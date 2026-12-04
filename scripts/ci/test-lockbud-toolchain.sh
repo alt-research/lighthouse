@@ -16,6 +16,7 @@ for scenario in clean double; do
   else
     result=$?
   fi
+  grep -Eq "LOCKBUD_ANALYZED crate=lockbud_$scenario instances=[1-9][0-9]*$" "$temporary/$scenario.log" || { cat "$temporary/$scenario.log"; exit 1; }
   if [[ "$scenario" == clean ]]; then
     [[ "$result" == 0 ]] || { cat "$temporary/$scenario.log"; exit 1; }
   else

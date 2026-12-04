@@ -17,3 +17,11 @@ if ! python3 "$script_directory/check-lockbud-reports.py" "$log"; then
   cat "$log" >&2
   exit 1
 fi
+
+# A successful compiler exit without analysis must never qualify the client.
+for crate in types state_processing slashing_protection lighthouse_validator_store validator_client beacon_chain lighthouse; do
+  if ! grep -Eq "LOCKBUD_ANALYZED crate=$crate instances=[1-9][0-9]*$" "$log"; then
+    printf 'Missing nonzero Lockbud analysis completion for %s.\n' "$crate" >&2
+    exit 1
+  fi
+done

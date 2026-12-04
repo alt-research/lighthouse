@@ -67,14 +67,18 @@ jobs:
       - name: Install the analyzer's supported compiler
         uses: moonrepo/setup-rust@v1
         with:
-          channel: nightly-2026-02-07
+          channel: nightly-2026-12-04
           components: rust-src,rustc-dev,llvm-tools-preview
           cache: false
       - name: Build pinned lockbud
-        run: cargo install --locked --git https://github.com/BurtonQin/lockbud --rev a1b5303cdbb1d4d0ad886359cc71418570e7c5fd lockbud
+        run: |
+          ./scripts/ci/install-lockbud.sh "${{ runner.temp }}/lockbud"
+          echo "${{ runner.temp }}/lockbud/bin" >> "$GITHUB_PATH"
       - name: Check for deadlocks
         env:
           CARGO_TARGET_DIR: ${{ runner.temp }}/lockbud-target
+          RUSTUP_TOOLCHAIN: nightly-2026-12-04
+          LOCKBUD_CHECK_ONLY: '1'
         run: |
           ./scripts/ci/test-check-lockbud.sh
           ./scripts/ci/test-lockbud-toolchain.sh

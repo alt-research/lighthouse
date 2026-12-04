@@ -280,6 +280,12 @@ Flags:
           database will have been initialized when you imported your validator
           keys. If you misplace your database and then run with this flag you
           risk being slashed.
+      --initialize-unused-pq-keys
+          Initialize XMSS signing history ONLY for ERC-8519 keys that have never
+          signed. This is an explicit assertion that these keys are unused. For
+          recovery, stop the previous signer and restore its complete latest
+          slashing_protection.sqlite instead. A keystore or BLS interchange
+          alone is insufficient.
       --log-color [<log-color>]
           Enables/Disables colors for logs in terminal. Set it to false to
           disable colors. [default: true] [possible values: true, false]

@@ -1786,10 +1786,21 @@ mod pq_measurement_cli_tests {
 
     #[test]
     fn sdk_leaf_exception_is_explicit_and_defaults_off() {
-        let plain = cli_app().try_get_matches_from(["beacon_node"]).unwrap();
+        let plain = cli_app()
+            .try_get_matches_from([
+                "beacon_node",
+                "--execution-endpoint",
+                "http://localhost:8551",
+            ])
+            .unwrap();
         assert!(!plain.get_flag("allow-unbound-pq-aggregate-leaves"));
         let explicit = cli_app()
-            .try_get_matches_from(["beacon_node", "--allow-unbound-pq-aggregate-leaves"])
+            .try_get_matches_from([
+                "beacon_node",
+                "--execution-endpoint",
+                "http://localhost:8551",
+                "--allow-unbound-pq-aggregate-leaves",
+            ])
             .unwrap();
         assert!(explicit.get_flag("allow-unbound-pq-aggregate-leaves"));
     }

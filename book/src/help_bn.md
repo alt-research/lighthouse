@@ -8,6 +8,10 @@ beacon chain and publishing messages to the network.
 Usage: lighthouse beacon_node [OPTIONS]
 
 Options:
+      --allow-unbound-pq-aggregate-leaves
+          Experimental devnet exception: permit the pinned SDK whose aggregate
+          proofs do not bind scheduled XMSS leaves. This does not provide the
+          consensus leaf-binding guarantee.
       --auto-compact-db <auto-compact-db>
           Enable or disable automatic compaction of the database on
           finalization. [default: true]

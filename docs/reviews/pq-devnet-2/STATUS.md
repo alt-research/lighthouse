@@ -186,10 +186,19 @@ tests (first missing the minimal feature, then zero tests); neither is counted.
 A new clean release build at 5f17dae9ac7d83e596136e5723bee52075d70e72
 reports v8.4.0-rc.0-5f17dae and SHA-256
 4752ba1e4a4dc6ae8f68d1a00486d22d729e39720fdfcc1de1232f7b7ab76740.
-RELEASE.json binds this patched source, fixed HEAD and clean worktree; BN/VC
+RELEASE-5f17dae9.json binds this patched source, fixed HEAD and clean worktree; BN/VC
 help commands execute. It supersedes the older artifact without claiming a
 network run. Later documentation commits do not change the artifact identity.
 
 The final EIP-8529 recheck moved to d8b7046d (392 lines), adding mandatory
 sender AggregateID consistency. That transport-specific change is being
 implemented/tested on the separate WOOF branch; baseline #24 remains gossipsub.
+
+## Final dependency-policy release
+
+The encoding macro selects existing Syn 2.0.119 within its supported range,
+resolving the hosted Syn 1 ban without changing deny.toml. Bans/sources and
+locked workspace/all-target checks pass. The new clean release at
+c66b064d6 reports its own commit and executes both BN/VC help commands.
+RELEASE.json binds that final lockfile/source; previous artifact identities
+are retained in separate reports. WOOF frame/policy work is confined to #26.

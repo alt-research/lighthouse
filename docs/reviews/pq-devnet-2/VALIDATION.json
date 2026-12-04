@@ -1116,5 +1116,17 @@
       "/tmp/lighthouse-pq-security-prover.log": "eec93d72275dc7d98fc080b605459e4e06c480e2d1b81e944746419637e88d05",
       "/tmp/lighthouse-pq-security-node-release.log": "a0a73b9e6b6a42c5369c6ef24cff2425f8cfa550e7ccedbb8f57b8b275962e84"
     }
+  },
+  "post_macro_parser": {
+    "source_revision": "c66b064d6",
+    "lock_sha256": "84b3b2be4a0593413befe9de10a9c92fab63194a7ee46f62d91fa130901bea92",
+    "selected_parser": "syn 2.0.119",
+    "deny_bans_sources": "passed, unchanged policy",
+    "workspace_all_targets": "passed",
+    "release_report": "RELEASE.json",
+    "logs_sha256": {
+      "/tmp/lighthouse-pq-deny-fixed.log": "a8ebf5d2896bbba04d420d11f1ac416a4b246e8129807b00046e640fb29cc551",
+      "/tmp/lighthouse-pq-syn-check.log": "402e2a255435330e3ebdd9ad9debfe2f3b7c6ea017599b76e1c199aaa058f87c"
+    }
   }
 }

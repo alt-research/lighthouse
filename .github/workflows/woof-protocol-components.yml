@@ -79,6 +79,10 @@ jobs:
         run: |
           cargo test --locked --release -p network --lib --features spec-minimal aggregates_reach_proposal_pool -- --nocapture --test-threads=1 2>&1 | tee woof-test-results/admission.log
           rg -q 'test result: ok. 2 passed; 0 failed; 0 ignored;' woof-test-results/admission.log
+      - name: Link and exercise the portable network test profile
+        run: |
+          cargo test --locked --release -p network --lib --features spec-minimal,portable,fake_crypto waggle_handlers -- --test-threads=2 2>&1 | tee woof-test-results/portable-network.log
+          rg -q 'test result: ok. [1-9][0-9]* passed; 0 failed; 0 ignored;' woof-test-results/portable-network.log
       - name: Check SDK leaf policy and retained legacy cache records
         run: |
           cargo test --locked --release -p beacon_chain --lib unbound_sdk_is_refused_without_explicit_devnet_exception 2>&1 | tee woof-test-results/leaf-policy.log

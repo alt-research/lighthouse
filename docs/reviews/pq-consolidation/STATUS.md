@@ -143,6 +143,16 @@ The full legacy suite and Lockbud failures above remain unresolved. Later
 commits retain archives and qualification documents only; source equivalence
 is checked before publication.
 
+## CPU-tier portable linking follow-up
+
+The x86 portable network test linked real XMSS/leanVM despite fake_crypto
+selecting fake BLS/KZG only. Keep all of those features and SDK pins. The tier
+wrapper now requests one codegen unit for each optimized CPU-tier library to
+prevent cross-CGU hidden monomorphizations from being discarded across target
+feature boundaries. ARM64 release portable linking, all 67 transport cases and
+all 11 real prover/claims cases pass locally. Add the exact portable network
+profile to hosted component checks; an x86 result is required before closing
+that build gate. Existing full-suite legacy and analyzer failures are separate.
 ## Remaining-security implementation follow-up
 
 The current fork/SDK/ERC comparison and ordered acceptance plan are recorded in

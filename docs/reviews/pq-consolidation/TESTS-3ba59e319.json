@@ -91,5 +91,8 @@
       ],
       "sha256": "2f0f48f0117a89935c42eab0c58409d2b6e7bee2f86b9692d9423387a7dd27e7"
     }
-  ]
+  ],
+  "upstream_sdk_scheduled_leaf_binding_fixed": false,
+  "actual_sdk_wrong_leaf_acceptance_retained_as_limitation_reproduction": true,
+  "unbound_sdk_refused_by_default": true
 }

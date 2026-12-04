@@ -1,0 +1,39 @@
+{
+  "source_revision": "3ba59e319b2f27d3a3281494370189828ba90b0b",
+  "run": "https://github.com/jiayaoqijia/lighthouse/actions/runs/47404453676",
+  "job": "https://github.com/jiayaoqijia/lighthouse/actions/runs/47404453676/job/145291168880",
+  "conclusion": "success",
+  "artifact_id": 15880597109,
+  "platform": "linux-x86_64",
+  "toolchain": "nightly-2026-12-04",
+  "same_reviewed_lock_pairs": 12,
+  "new_exclusions": 0,
+  "unreviewed_findings": 0,
+  "actual_clean_and_double_lock_controls": true,
+  "nonzero_critical_crate_instances": {
+    "types": [
+      49,
+      8054
+    ],
+    "state_processing": [
+      2245
+    ],
+    "slashing_protection": [
+      8
+    ],
+    "lighthouse_validator_store": [
+      8
+    ],
+    "validator_client": [
+      14
+    ],
+    "beacon_chain": [
+      5078
+    ],
+    "lighthouse": [
+      633665
+    ]
+  },
+  "raw_log_sha256": "8ed5a7837b1e7bae11afe0821bd68dd5845dfbca880d7ca9d92e9337e69db41e",
+  "retained_raw_log": "hosted-linux-3ba59e319.log.gz"
+}

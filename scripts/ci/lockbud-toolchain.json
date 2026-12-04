@@ -11,5 +11,7 @@
   "whole_client_analysis_complete": true,
   "whole_client_analysis_source": "3ba59e319b2f27d3a3281494370189828ba90b0b",
   "whole_client_analysis_platform": "aarch64-apple-darwin",
-  "qualification": "docs/reviews/pq-consolidation/analyzer/QUALIFICATION-3ba59e319.json"
+  "qualification": "docs/reviews/pq-consolidation/analyzer/QUALIFICATION-3ba59e319.json",
+  "hosted_linux_analysis_complete": true,
+  "hosted_linux_qualification": "docs/reviews/pq-consolidation/analyzer/HOSTED-LINUX-3ba59e319.json"
 }

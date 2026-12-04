@@ -68,6 +68,8 @@ and BLS interchange no longer grant ERC-8519 keys XMSS history readiness. For
 recovery, stop and retire the previous signer and transfer its complete latest
 `slashing_protection.sqlite` together with the keystores. Preserve the entire
 DB with its readiness and leaf records; do not merge only BLS interchange or
-reuse an old backup. Restore with both initialization flags absent. The caller
+reuse an old backup. After an unclean shutdown, preserve any pending SQLite
+journal/WAL state and make a consistent offline SQLite backup; copying only
+the main file while journal state is pending can lose reservations. Restore with both initialization flags absent. The caller
 is responsible for complete, current history and exclusive use across machines.
 Older DBs without readiness need a separately reviewed migration.

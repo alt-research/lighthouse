@@ -41,7 +41,9 @@ upstream unit tests, actual clean/double-lock controls and the merged-source
 whole-client analysis pass. All seven critical crates report nonzero analysis;
 the same 12 reviewed lock pairs remain, with three compiler-dependent records
 rebound and the old policy archived. See analyzer/QUALIFICATION-3ba59e319.json.
-Hosted Linux analysis is tracked separately. Do not ignore compiler errors, lower MSRV without evidence, widen
+Hosted Linux analysis also passes at the same runtime source; its raw artifact
+and all seven nonzero completion records are retained in
+analyzer/HOSTED-LINUX-3ba59e319.json. Do not ignore compiler errors, lower MSRV without evidence, widen
 analyzer exclusions or treat a source-only checker as completed analysis.
 
 ## P0: SDK scheduled-leaf binding
@@ -112,3 +114,16 @@ The ERC-8519 local database readiness marker records an explicit unused-key
 assertion or a complete local DB transfer. It is not authenticated proof of
 remote exclusivity, backup freshness or older history completeness. These are
 separate acceptance requirements for the handover/migration work.
+
+## Pinned normative reading
+
+- [Official comparison note](https://notes.ethereum.org/@ethpandaops/pq-devnet-2).
+- [Selected PQ beacon-chain contract](https://github.com/ethereum/consensus-specs/blob/66f143ec87da07452e3059b0954584014043125e/specs/_features/pq/beacon-chain.md).
+- [Current PQ beacon-chain contract](https://github.com/ethereum/consensus-specs/blob/ce96e033f01d138c72cf74f4faa1dfb80e84a08c/specs/_features/pq/beacon-chain.md) and [fork migration](https://github.com/ethereum/consensus-specs/blob/ce96e033f01d138c72cf74f4faa1dfb80e84a08c/specs/_features/pq/fork.md).
+- [Selected ERC-8517](https://github.com/ethereum/ERCs/blob/c431c06599b67dc7cd8385339b930fef0dfad507/ERCS/erc-8517.md) and [ERC-8519](https://github.com/ethereum/ERCs/blob/c3874cb53668850bddb0409aa4e27bfcfa0670e9/ERCS/erc-8519.md). The current ERC-8519 blob is unchanged; AUTHORITY-20261205.json records exact file identities.
+- [SDK leaf issue 787](https://github.com/leanEthereum/leanVM/issues/787) and [consensus issue 5829](https://github.com/ethereum/consensus-specs/issues/5829) remain open. Discussion is not an adopted claim-format update.
+
+For the legacy type split, the fixed-size Validator changes from 121 bytes
+(BLS48) to 137 bytes (XMSS32 plus VRF32), and the Gloas Builder changes from
+93 bytes to 77 bytes. These must remain distinct fork schemas with independent
+roots, rather than being inferred from spare cache metadata.

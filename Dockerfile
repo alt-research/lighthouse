@@ -3,6 +3,7 @@ RUN apt-get update && apt-get -y upgrade && apt-get install -y cmake libclang-de
 ARG FEATURES
 ARG PROFILE=release
 ARG CARGO_USE_GIT_CLI=true
+ARG TARGET_CACHE_ID=lighthouse-target
 ENV FEATURES=$FEATURES
 ENV PROFILE=$PROFILE
 ENV CARGO_NET_GIT_FETCH_WITH_CLI=$CARGO_USE_GIT_CLI
@@ -12,7 +13,7 @@ WORKDIR /lighthouse
 COPY . .
 # Persist the registry and target file across builds. See: https://docs.docker.com/build/cache/optimize/#use-cache-mounts
 RUN --mount=type=cache,target=/usr/local/cargo/registry \
-    --mount=type=cache,target=/lighthouse/target \
+    --mount=type=cache,id=${TARGET_CACHE_ID},target=/lighthouse/target \
     make
 
 FROM ubuntu:24.04

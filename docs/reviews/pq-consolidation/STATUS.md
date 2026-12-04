@@ -167,3 +167,10 @@ pubkey-cache records can now be decoded without rewriting their bytes, with
 typed legacy lookup and separate 32-byte PQ records. This closes a cache-format
 loss but does not restore the globally replaced pre-PQ Validator/Builder wire
 schemas, state transitions or database diffs; those remain in FOLLOW-UP-PLAN.md.
+
+History readiness I/O runs in a blocking worker at startup, and validation is
+still repeated within the blocking signature worker's leaf-reservation
+transaction. Docker accepts TARGET_CACHE_ID so an exact-source qualification
+build can isolate its target cache after compiler-wrapper changes. Registry
+downloads remain reusable. Both optimized lint presets and current node/key
+regressions are recorded separately from historical source receipts.

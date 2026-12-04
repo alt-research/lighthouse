@@ -1,0 +1,9 @@
+# Current PROOF wire backport
+
+Base: yq's eth2030 at e021d1bb17c16579432aa402441c82ed375a93ef.
+Authority: EIP-8141 PROOF c7dc1a493dac3aa607ef9aea36e7bd38aff7c49a.
+
+- [x] Read the selected six-field transaction authority and existing parser.
+- [x] Backport only wire parsing and independent EL vectors.
+- [x] Run parser tests, legacy captured-state regression, cargo check and formatting.
+- [ ] Commit and submit an English PR targeting eth2030.

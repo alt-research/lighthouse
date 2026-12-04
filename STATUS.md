@@ -95,3 +95,13 @@ The inherited v1.7.0-beta.4 fork vectors conflict with selected consensus refere
 ## 2026-11-23 eth2030 PR integration
 
 User-authorized Lighthouse-only integration is recorded in docs/qualification/eth2030-merge-20261123. PR4–12 are merged sequentially;1–3 were already contained and their duplicate reviews are closed. Final code head572fe1ff matches the qualified production source, format/all-target checks and500 scoped tests pass. Hosted integrated CI is a distinct pending gate, not a retrospective correction of old failed standalone CI or an original-incident/48h pass.
+
+
+## 2026-12-04 Current native PROOF wire compatibility
+
+The isolated `codex/frame-proof-wire-backport` branch accepts the current
+six-field EIP-8141 c7 transaction in the existing Heze payload parser while
+retaining the historical seven-field profile. It imports no PQ registry/state
+changes. All 47 EL unit tests, the unchanged captured Gloas state/proofs and
+workspace/all-targets compilation pass with an independent build directory.
+[Scope and evidence](docs/reviews/frame-proof-backport/STATUS.md).

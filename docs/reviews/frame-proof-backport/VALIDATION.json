@@ -1,0 +1,21 @@
+{
+  "base": "e021d1bb17c16579432aa402441c82ed375a93ef",
+  "proof_revision": "c7dc1a493dac3aa607ef9aea36e7bd38aff7c49a",
+  "rust": "1.100.1",
+  "isolated_target": true,
+  "el_tests_passed": 47,
+  "legacy_captured_state_tests_passed": 1,
+  "workspace_all_targets_check": "passed",
+  "vector_export_comparison": "byte_identical",
+  "source_sha256": {
+    "beacon_node/execution_layer/src/versioned_hashes.rs": "fbeb89dc7b245e80201f2378c81da6cd556f42f6444e37a52100a67905e11df0",
+    "beacon_node/execution_layer/tests/testdata/proof-claims-c7dc1a49.json": "8b1ce0d46fbf3afe74a5589b5fed6de74dcf7b64cfd72e825d17a6b6cbe4f807",
+    "scripts/local_testnet/proof/export-frame-vectors.go": "b6e1f5f4b507fc5ecf4927364ca200ea47deb44fddc7440af25c1e63fd2f16d2"
+  },
+  "log_sha256": {
+    "/tmp/lighthouse-frame-isolated-check.log": "880d89d70676f088643cad54ebc20bf93b03be285da61f8872004b201f4184d6",
+    "/tmp/lighthouse-frame-isolated-el-tests.log": "07808e9e16461bd82accb48e2d67fde10e29529dcd5c571d7a269b12df4f4231",
+    "/tmp/lighthouse-frame-isolated-legacy.log": "637d3bc094f9d17ead972e20d642be797e641cf728eb34fdec7cf4bba26c059f"
+  },
+  "release_binary_and_network": "not_executed_for_this_backport"
+}

@@ -163,3 +163,9 @@ compile/lint/policy checks pass. Four inherited nonzero-delay expectations
 were replaced with actual immediate-request/announcement behavior checks.
 [Profile qualification](docs/reviews/pq-announce-pull/STATUS.md) retains the
 release/public/legacy/SDK boundaries and exact campaign identities.
+
+The announce/pull candidate is published as draft PR #27. Its clean release
+at 737397bf8 reports the exact revision and executes BN/VC help; the source,
+retained executable, hash and build log are recorded in the profile review.
+Both WOOF parameter sets now have separate executed tests and fixed-revision
+artifacts, with public/independent-client/legacy/SDK gates still explicit.

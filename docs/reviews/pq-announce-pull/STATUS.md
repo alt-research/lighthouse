@@ -23,7 +23,14 @@ dependency bans/sources checks pass. Audit passes with the existing policy
 only. The base's separately executed four native node and 21 validator-store
 cases are retained as base evidence, not recounted as new profile runs.
 
-A clean fixed-revision standalone release and English stacked PR are being
-prepared. This is fresh PQ genesis/datadirs only. Independent-client/public
+The clean standalone release at 737397bf89bc8f3672b12296ac6a21417349f57a
+reports v8.4.0-rc.0-737397b, with SHA-256
+115faead6103cbf57a91ccd6ec974b23a98e0ba58f06e438c24f7ef321dcf429.
+The source/worktree remain fixed and clean through compilation; both BN/VC
+help commands execute. RELEASE.json binds the retained executable and build
+log. This is not a deployed network or independent-client finality run.
+The change is published as draft [PR #27](https://github.com/jiayaoqijia/lighthouse/pull/27),
+stacked on #26 after #24. Documentation commits do not relabel the tested
+source or earlier base campaigns. This is fresh PQ genesis/datadirs only. Independent-client/public
 finality, scale/soak, legacy database upgrades, SDK aggregate scheduled-leaf
 binding and native PROOF/EIP-8288 composition remain unqualified.

@@ -42,5 +42,9 @@
     "/tmp/lighthouse-announce-pull-admission.log": "bd893e575727c71ebc85ff96743cfc11669b51c7d5dd5b9a3fd6d93c8e883233"
   },
   "changed_transport_source_sha256": "bc490b355f1adee6c6968ede64a72e269da9d6bc42d2f6bfc0f6872a1f0e999a",
-  "public_network_or_legacy_upgrade_qualified": false
+  "public_network_or_legacy_upgrade_qualified": false,
+  "release_source": "737397bf89bc8f3672b12296ac6a21417349f57a",
+  "release_report": "RELEASE.json",
+  "standalone_deployed_network_run": false,
+  "pull_request": "https://github.com/jiayaoqijia/lighthouse/pull/27"
 }

@@ -12,7 +12,7 @@ EIP-8529 draft: kamilsa/EIPs@d8b7046df4a344907247bcc3c0c5fd82834cbf41.
 - [x] Exercise actual encrypted peers, tracking/quotas, timeout, metadata and proof admission.
 - [x] Validate both selected push/request parameter profiles.
 - [x] Run full/all-target checks, optimized lint presets, focused node/crypto tests.
-- [ ] Build exact clean revisions and submit English stacked PRs.
+- [x] Build exact clean revisions and submit English stacked PRs #26 and #27.
 - [ ] Record public-network/independent-client/legacy/leaf-binding gates separately.
 
 - [x] Recheck the 392-line d8b7046d draft and implement mandatory first sender-ID retention.

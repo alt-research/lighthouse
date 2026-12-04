@@ -1,7 +1,7 @@
 {
   "tool_revision": "a1b5303cdbb1d4d0ad886359cc71418570e7c5fd",
-  "toolchain": "nightly-2026-02-07",
-  "scope": "Only these exact complete reports from Tokio 1.53.2 are reviewed. No crate-wide exclusion; a changed span, call chain, type, verdict or new report fails. Original tokio_util exclusion remains unchanged. This is not proof of dependency deadlock freedom.",
+  "toolchain": "nightly-2026-12-04",
+  "scope": "Only these exact complete reports from Tokio 1.53.2 are reviewed. No crate-wide exclusion; a changed span, call chain, type, verdict or new report fails. Original tokio_util exclusion remains unchanged. This is not proof of dependency deadlock freedom. The same 12 lock pairs are retained. Three exact report records were re-reviewed and rebound for the new compiler; the original policy remains separately archived.",
   "findings": [
     {
       "sha256": "2bec3311ba3ca0b5d89e73d4df90f8637984599b1edda9ccf1d0d59cace00b3c",
@@ -136,7 +136,7 @@
       }
     },
     {
-      "sha256": "5ebbc4a1a31b56a3afcb28fc89eb11be588d7277527fd7f92be46f5af18f598a",
+      "sha256": "5992f4faddf4a02ac90a57d3242df234093ca5399b4d44f58fae6d06a8e2261c",
       "reason": "The two queue acquisitions belong to mutually exclusive if/else branches; closure/branch insensitivity creates an impossible same-thread path.",
       "record": {
         "DoubleLock": {
@@ -153,7 +153,7 @@
                   "tokio-1.53.2/src/task/local.rs:794:13: 801:15 (#0)"
                 ],
                 [
-                  "rust/library/core/src/option.rs:1656:21: 1656:24 (#0)"
+                  "rust/library/core/src/option.rs:1654:21: 1654:24 (#0)"
                 ]
               ],
               [
@@ -309,7 +309,7 @@
       }
     },
     {
-      "sha256": "73695fa4523f9cf8cea36b4ddc44e7d931c65c5429991e3a5447ad752d2ac7e5",
+      "sha256": "a62553a8c77a0ad9310a821c9ce69fd3c56ff62b9ec9407ccf41f46c6ae82dfd",
       "reason": "The second acquisition runs in the newly spawned OS thread, after the caller releases its guard; thread-spawn closure inlining creates an impossible same-thread path.",
       "record": {
         "DoubleLock": {
@@ -365,7 +365,7 @@
                 [],
                 [],
                 [
-                  "rust/library/std/src/thread/lifecycle.rs:91:13: 91:67 (#0)"
+                  "rust/library/std/src/thread/lifecycle.rs:70:13: 70:67 (#0)"
                 ],
                 [
                   "rust/library/std/src/sys/backtrace.rs:166:18: 166:21 (#0)"
@@ -449,7 +449,7 @@
       }
     },
     {
-      "sha256": "34fb0ba9d11f7fc094af7d24a6043e43f896e6af1f3d3971bf88ca707039f814",
+      "sha256": "cbe635a63a5fe12b4d690eef41d2696bd8bea0ed65bd2242c2d18c5fecf8f04e",
       "reason": "The two queue acquisitions belong to mutually exclusive if/else branches; closure/branch insensitivity creates an impossible same-thread path.",
       "record": {
         "DoubleLock": {
@@ -471,7 +471,7 @@
                   "tokio-1.53.2/src/task/local.rs:794:13: 801:15 (#0)"
                 ],
                 [
-                  "rust/library/core/src/option.rs:1656:21: 1656:24 (#0)"
+                  "rust/library/core/src/option.rs:1654:21: 1654:24 (#0)"
                 ],
                 [
                   "tokio-1.53.2/src/task/local.rs:795:17: 798:28 (#0)"

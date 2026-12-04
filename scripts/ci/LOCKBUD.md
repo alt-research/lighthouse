@@ -12,7 +12,10 @@ The patch ports private compiler APIs (entrypoint, MonoItem, binders, MIR Use
 retag metadata and deref patterns). It also identifies real build-script crates
 by crate name: modern Cargo puts ordinary crate outputs under /build/, so the
 old directory check silently excluded them. Detector exclusions and the exact
-reviewed-finding inventory are unchanged.
+reviewed lock-pair inventory is unchanged (12 cases). Three compiler-dependent
+standard-library spans were re-reviewed and rebound without adding an exception;
+the original policy and exact old/new hashes are archived in
+docs/reviews/pq-consolidation/analyzer/REVIEW-20261205.json.
 
 LOCKBUD_CHECK_ONLY=1 uses cargo check while explicitly running the same
 monomorphized-MIR collection query. It avoids LLVM/link work after analysis;

@@ -1,0 +1,33 @@
+{
+  "date": "2026-12-05",
+  "upstream": "a1b5303cdbb1d4d0ad886359cc71418570e7c5fd",
+  "toolchain": "nightly-2026-12-04",
+  "reviewed_case_count_before": 12,
+  "reviewed_case_count_after": 12,
+  "new_exclusions": 0,
+  "rebindings": [
+    {
+      "previous": "5ebbc4a1a31b56a3afcb28fc89eb11be588d7277527fd7f92be46f5af18f598a",
+      "current": "5992f4faddf4a02ac90a57d3242df234093ca5399b4d44f58fae6d06a8e2261c",
+      "reason": "The two queue acquisitions belong to mutually exclusive if/else branches; closure/branch insensitivity creates an impossible same-thread path.",
+      "lock_pair_unchanged": true
+    },
+    {
+      "previous": "34fb0ba9d11f7fc094af7d24a6043e43f896e6af1f3d3971bf88ca707039f814",
+      "current": "cbe635a63a5fe12b4d690eef41d2696bd8bea0ed65bd2242c2d18c5fecf8f04e",
+      "reason": "The two queue acquisitions belong to mutually exclusive if/else branches; closure/branch insensitivity creates an impossible same-thread path.",
+      "lock_pair_unchanged": true
+    },
+    {
+      "previous": "73695fa4523f9cf8cea36b4ddc44e7d931c65c5429991e3a5447ad752d2ac7e5",
+      "current": "a62553a8c77a0ad9310a821c9ce69fd3c56ff62b9ec9407ccf41f46c6ae82dfd",
+      "reason": "The second acquisition runs in the newly spawned OS thread, after the caller releases its guard; thread-spawn closure inlining creates an impossible same-thread path.",
+      "lock_pair_unchanged": true
+    }
+  ],
+  "source_files": {
+    "/Users/fy/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/tokio-1.53.2/src/task/local.rs": "20781947af1c4a17acaa1b786fa7c2cbe0506cb93cc6e65a8efbfa487232ab39",
+    "/Users/fy/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/tokio-1.53.2/src/runtime/blocking/pool.rs": "7d860091aee83e2876b6fcfeac1af02de5a95f608dea5fd4530a981f07f612fe"
+  },
+  "proof": "Queue acquisitions at local.rs:786 and :795 are in mutually exclusive branches. The blocking-pool acquisition at pool.rs:510 executes in the new OS thread launched at :473, not while holding the caller thread guard. Lock pairs and Tokio bytes are unchanged; core Option spans move by two lines and thread lifecycle spans/callchain frames change under the new compiler."
+}

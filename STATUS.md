@@ -211,3 +211,9 @@ ancestor retained. All three profiles are selectable on BN/VC. Clean release,
 local optimized admission/node checks and both PROOF wire revisions are verified;
 image/network acceptance and upstream leaf/history qualification remain tracked
 in docs/reviews/pq-consolidation/STATUS.md.
+
+Actual process acceptance found a pre-genesis payload-attestation wait that
+returned without sleeping, spinning the VC producer loop. Add a paused-clock
+regression and wait until the next clock boundary without signing before genesis.
+The original ec53 image run remains separately identified; new runtime artifacts
+must be rebuilt before a post-fix network pass is recorded.

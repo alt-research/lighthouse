@@ -80,3 +80,20 @@ ERC-8519 explicitly forbids signing restored keys without that history. Generic
 BLS interchange does not carry XMSS leaf history. Fresh devnet keys with retained
 datadirs must not be represented as backup/restore qualification; a compatible
 history transfer/import contract remains open.
+
+## Actual gossipsub process acceptance and scheduler correction
+
+The clean ec53e276a Linux image ran two BN/VC/geth pairs and 128 validators
+with minimal 6-second slots and the official public fixture key 0/root 0.
+Both nonoptimistic heads reached slot 32 and the same finalized checkpoint at
+epoch 2. The selected geometry is [4,2,1], PQ starts at epoch 0 and Heze is
+unscheduled. This is bounded honest-chain SDK acceptance, not leaf-binding,
+backup/restore, independent-client or scale qualification.
+
+The original run also exposed a pre-genesis payload-attestation loop returning
+without awaiting the next boundary. Each VC emitted over 240,000 repeated clock
+errors before genesis. The scheduler now yields until the boundary; a paused-
+clock regression fails on the old immediate return and verifies normal deadline
+waiting resumes after genesis. All 25 payload-attestation service tests pass.
+The fix changes no signing domain, leaf, fork schedule or publication validity.
+New source artifacts and post-fix network receipts are tracked independently.

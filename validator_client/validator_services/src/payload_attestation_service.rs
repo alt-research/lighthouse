@@ -7,6 +7,7 @@ use logging::crit;
 use slot_clock::SlotClock;
 use std::ops::Deref;
 use std::sync::Arc;
+use std::time::Duration;
 use task_executor::TaskExecutor;
 use tokio::sync::{Mutex, mpsc};
 use tokio::time::sleep;
@@ -221,7 +222,14 @@ where
         };
 
         let Some(current_slot) = self.slot_clock.now() else {
-            error!("Failed to read slot clock after trigger");
+            // The next boundary is genesis before slot zero. Returning immediately
+            // would let the outer producer loop spin until genesis, starving duties.
+            if self.slot_clock.is_prior_to_genesis() == Some(true) {
+                debug!("Waiting for genesis before payload attestations");
+            } else {
+                error!("Failed to read slot clock after trigger");
+            }
+            sleep(duration_to_next_slot.max(Duration::from_millis(1))).await;
             return None;
         };
 
@@ -667,6 +675,32 @@ mod tests {
     async fn advance_time(slot_clock: &ManualSlotClock, duration: Duration) {
         slot_clock.advance_time(duration);
         tokio::time::advance(duration).await;
+    }
+
+    #[tokio::test]
+    async fn pregenesis_payload_wait_yields_until_genesis() {
+        tokio::time::pause();
+        let mut test = TestHarness::new_with_validators(1, None).await;
+        let clock = ManualSlotClock::new(
+            Slot::new(0),
+            Duration::from_secs(10),
+            test.service.chain_spec.get_slot_duration(),
+        );
+        clock.set_current_time(Duration::ZERO);
+        Arc::get_mut(&mut test.service.inner).unwrap().slot_clock = clock.clone();
+        let wait = test.service.wait_for_attestation_slot();
+        tokio::pin!(wait);
+        assert!(wait.as_mut().now_or_never().is_none());
+        advance_time(&clock, Duration::from_secs(9)).await;
+        assert!(wait.as_mut().now_or_never().is_none());
+        advance_time(&clock, Duration::from_secs(2)).await;
+        assert_eq!(wait.as_mut().now_or_never(), Some(None));
+        assert_eq!(clock.now(), Some(Slot::new(0)));
+        // After genesis the ordinary deadline must still wait, rather than sign
+        // immediately or suppress the next slot's payload attestation duty.
+        let next = test.service.wait_for_attestation_slot();
+        tokio::pin!(next);
+        assert!(next.as_mut().now_or_never().is_none());
     }
 
     #[tokio::test]

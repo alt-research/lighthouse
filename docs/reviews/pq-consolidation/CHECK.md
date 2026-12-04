@@ -11,3 +11,5 @@ The user explicitly authorized consolidating every implementation into eth2030.
 - [ ] Recheck PQ key/keystore, committee rotation, expiry, telemetry and native PROOF bridge coverage.
 - [ ] Build the consolidated revision and update qualification boundaries and source identities.
 - [x] Publish all retained implementation ancestry to eth2030 and verify the actual remote target.
+
+- [x] Fix and exercise the pre-genesis payload-attestation busy loop found by actual process acceptance.

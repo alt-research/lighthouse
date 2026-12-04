@@ -507,7 +507,10 @@ mod tests {
                 (&builders[1], builder_key, 5_000_000_000),
                 (&builders[2], pending_key, 10_000_000_000),
             ] {
-                assert_eq!(builder.pubkey, key.pk.compress());
+                assert_eq!(
+                    builder.pubkey,
+                    types::compute_deposit_pubkey(&key.pk.compress())
+                );
                 assert_eq!(builder.balance, balance);
             }
             assert_eq!(post.pending_deposits().unwrap().to_vec(), expected_pending);

@@ -377,7 +377,7 @@ mod tests {
         );
 
         // A fabricated `.bin` entry cannot authorize a record for a different key.
-        for record in metadata.chunks_exact_mut(64) {
+        for record in metadata.as_chunks_mut::<64>().0 {
             record[..32].copy_from_slice(custom.public_key.as_bytes());
         }
         tokio::fs::write(path.with_extension("bin"), &metadata[..64])

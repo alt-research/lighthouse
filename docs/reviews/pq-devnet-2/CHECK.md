@@ -7,11 +7,13 @@ Shared ancestor: `3777cfd74868563842b9a535e34498f82cb16fe1`.
 - [x] Inventory ancestry and overlapping files (255/67 commits, 93 shared paths).
 - [x] Trial merge: 22 content conflicts; no target branch changed.
 - [x] Read pinned PQ consensus and ERC-8517/8519 key/proof interface authority.
-- [ ] Preserve the fork's Gloas/Heze state, Engine, FCR and recovery fixes.
-- [ ] Integrate upstream PQ types, signer/registry, networking and telemetry.
+- [x] Retain fork implementations and run focused Engine/PTC/self-build recovery regressions.
+- [ ] Establish legacy registry/state/database compatibility (original capture and 15 upgrade inputs still fail).
+- [x] Integrate upstream PQ types, signer/registry, networking and telemetry.
 - [x] Resolve each conflict by behavior; reconcile locked dependencies.
 - [x] Verify the latest native Frame codec/blob-hash path with shared EL vectors.
 - [x] Run workspace/all-targets cargo check and formatting.
-- [ ] Run targeted consensus/PQ/Engine regressions.
-- [ ] Build the candidate and run a bounded paired-client acceptance.
-- [ ] Record source/statement/environment gates and submit an English PR.
+- [x] Run targeted consensus/PQ/Engine regressions; count skips and legacy load errors separately.
+- [x] Build and execute the native release candidate; artifact pin is recorded in STATUS.md.
+- [ ] Run bounded paired-process acceptance and independent-client finality.
+- [x] Record source/statement/environment gates and submit [draft PR #24](https://github.com/jiayaoqijia/lighthouse/pull/24).

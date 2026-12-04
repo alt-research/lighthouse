@@ -130,3 +130,16 @@ that compiler cannot compile the selected keccak256 cfg_select dependency.
 This analyzer gate remains failed, without a skipped check or widened finding
 allowlist. A separate current-PROOF backport is being validated on the unchanged
 legacy fork so its wire fix can be reviewed independently of PQ registry layouts.
+
+The independent legacy-compatible wire backport is published as
+[PR #25](https://github.com/jiayaoqijia/lighthouse/pull/25). Its independent build
+passes all 47 EL unit tests, workspace/all-targets checks and the unchanged
+captured Gloas state/root/proofs. This supplies a separately reviewable merge
+without importing the PQ registry-layout changes.
+
+After integration cleanup, fresh executed checks pass 19 PQ configuration/type
+tests, 11 prover tests (including actual in-process leanVM), 5 initialized-validator
+and 9 signing-method tests, 101 validator-service tests, 5 VRF-state tests,
+5 XMSS-cache tests and all four native PQ node regressions. Full optimized-mode
+workspace lint passes. Minimal-preset lint and a refreshed release build are
+being completed. No known legacy fixture is rewritten to make this result green.

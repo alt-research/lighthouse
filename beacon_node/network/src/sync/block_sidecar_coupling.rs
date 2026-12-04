@@ -804,9 +804,11 @@ mod tests {
         let payload_hash = bid.block_hash;
         let block = Arc::new(SignedBeaconBlock::with_empty_signature(BeaconBlock::Pq(pq)));
         let root = block.canonical_root();
-        let mut payload = types::ExecutionPayloadGloas::default();
-        payload.slot_number = block.slot();
-        payload.block_hash = payload_hash;
+        let payload = types::ExecutionPayloadGloas {
+            slot_number: block.slot(),
+            block_hash: payload_hash,
+            ..Default::default()
+        };
         let envelope = Arc::new(SignedExecutionPayloadEnvelope::Pq(
             SignedExecutionPayloadEnvelopePq {
                 message: ExecutionPayloadEnvelopePq {

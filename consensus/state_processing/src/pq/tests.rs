@@ -518,7 +518,10 @@ fn pq_rotating_geometry_genesis_window_and_epoch_boundaries() {
             for index in 0..count {
                 committee_bits.set(index, true).unwrap();
             }
-            let bit_count = committees.iter().map(|c| c.committee.len()).sum();
+            let bit_count = committees
+                .iter()
+                .map(|c| c.committee.len())
+                .fold(0usize, usize::saturating_add);
             let mut aggregation_bits = ssz::ProgressiveBitList::with_capacity(bit_count);
             for index in 0..bit_count {
                 aggregation_bits.set(index, true).unwrap();
@@ -540,7 +543,10 @@ fn pq_rotating_geometry_genesis_window_and_epoch_boundaries() {
             let statements = attestation_statements(&state, &attestation, &spec).unwrap();
             assert_eq!(statements.len(), count);
             assert_eq!(
-                statements.iter().map(|s| s.pubkeys.len()).sum::<usize>(),
+                statements
+                    .iter()
+                    .map(|s| s.pubkeys.len())
+                    .fold(0usize, usize::saturating_add),
                 16
             );
             mixed_statements.extend(statements);

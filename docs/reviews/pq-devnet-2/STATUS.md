@@ -33,3 +33,16 @@ The official target does not select PQ DC, PQ DA or the additional native EL
 PROOF/aggregation composition. leanVM #787 and consensus-specs #5829 remain open
 about scheduled-leaf binding in aggregate statements. No image, enclave,
 independent-client finality or public launch is qualified by these compile checks.
+
+The native Frame bridge now handles the selected six-field c7 envelope, keeps
+the old seven-field form and retains raw transaction trie bytes. Five selected
+Rust versioned-hash tests pass using independent EL-exported upstream vectors;
+FRAME_BRIDGE.md records reproduction and scope.
+
+The first real-crypto reference run at merge checkpoint `13e221ddd` accounts for
+920 passing cases, 160 failing cases, 17 load errors, 176 crypto-mode skips and
+20 known skips across the selected state/network handlers. It is not green.
+Fifteen load errors are pre-fork registry-layout incompatibility. PQ-specific
+gossip decoding and explicit reference-prover setup have now been adapted;
+their rerun is pending. Runtime cryptography is not disabled by that test-harness
+configuration. All-targets workspace check still passes after these changes.

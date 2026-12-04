@@ -6,11 +6,11 @@ Shared ancestor: `3777cfd74868563842b9a535e34498f82cb16fe1`.
 
 - [x] Inventory ancestry and overlapping files (255/67 commits, 93 shared paths).
 - [x] Trial merge: 22 content conflicts; no target branch changed.
-- [ ] Read pinned PQ consensus and key/proof interface authority.
+- [x] Read pinned PQ consensus and ERC-8517/8519 key/proof interface authority.
 - [ ] Preserve the fork's Gloas/Heze state, Engine, FCR and recovery fixes.
 - [ ] Integrate upstream PQ types, signer/registry, networking and telemetry.
 - [x] Resolve each conflict by behavior; reconcile locked dependencies.
-- [ ] Verify the latest native Frame codec/blob-hash path with shared EL vectors.
+- [x] Verify the latest native Frame codec/blob-hash path with shared EL vectors.
 - [x] Run workspace/all-targets cargo check and formatting.
 - [ ] Run targeted consensus/PQ/Engine regressions.
 - [ ] Build the candidate and run a bounded paired-client acceptance.

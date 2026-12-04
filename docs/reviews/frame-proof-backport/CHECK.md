@@ -11,3 +11,5 @@ Authority: EIP-8141 PROOF c7dc1a493dac3aa607ef9aea36e7bd38aff7c49a.
 - [x] Remediate audit findings without adding advisory ignores.
 - [x] Recheck EL, legacy state, all-targets and release network tests.
 - [x] Execute pinned independent encrypted peer and actual delivered-byte KZG validation.
+
+- [x] Resolve the hosted Syn 1 dependency ban with an already supported parser; rerun the actual encrypted peer and delivered-byte KZG consumer.

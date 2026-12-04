@@ -49,3 +49,14 @@ in the evidence rather than counted as successful tests.
 
 This is existing Gloas partial-data interoperability, not a WOOF/PQ independent
 client finality claim. Standalone node deployment is not exercised.
+
+## Encoding macro dependency-policy follow-up
+
+Hosted check-code passed audit, both lint presets and compilation, then failed
+the existing Syn 1 ban through data-encoding-macro-internal. Its declared
+parser range is >=1,<4. Select existing Syn 2.0.119 for that one lockfile edge;
+deny.toml is unchanged. Cargo deny bans/sources and locked workspace/all-target
+check pass. After the change, all 47 EL cases, the unchanged legacy capture,
+the actual pinned Lodestar encrypted peer and the real delivered-byte KZG
+consumer pass again. The prior full 24-case network campaign remains tied
+to its earlier Noise-patched graph; these latest checks are separately hashed.

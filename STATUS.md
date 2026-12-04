@@ -110,3 +110,8 @@ The current-PROOF backport also updates Noise/curve dependencies for the hosted
 audit findings. Post-update release network, pinned Lodestar encrypted peer,
 and real KZG consumer checks pass; detailed evidence distinguishes initial
 parallel timeouts and an incorrect artifact-directory invocation.
+
+The legacy-compatible PROOF backport also resolves the hosted encoding-macro
+Syn 1 policy failure without changing the ban. Post-change policy/all-target
+checks, 47 EL cases, the old capture, actual Lodestar peer and KZG consumer
+all pass again; the separate review retains exact campaign/source identities.

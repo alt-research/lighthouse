@@ -45,5 +45,25 @@
     "actual_delivered_bytes_real_kzg_passed": 1,
     "debug_parallel_first_attempt": "21 passed, 3 timeouts, 1 ignored; single cases and full serial rerun passed",
     "consumer_first_attempt": "wrong artifact directory; rerun with retained peer output passed"
+  },
+  "post_macro_parser": {
+    "source_revision": "1bb83ad5f",
+    "lock_sha256": "9cc45ea8934b2147e10ce683ab97801ef0531694a9b2ab648c63321105b3e3fd",
+    "encoding_macro_parser": "syn 2.0.119 within declared >=1,<4",
+    "policy_exceptions_added": 0,
+    "deny_bans_sources": "passed",
+    "workspace_all_targets": "passed",
+    "el_unit_passed": 47,
+    "legacy_capture_passed": 1,
+    "actual_independent_lodestar_peer_passed": 1,
+    "actual_delivered_bytes_real_kzg_passed": 1,
+    "logs_sha256": {
+      "/tmp/lighthouse-frame-deny-fixed.log": "cafade44dffdd065e0348e5c3963d98cec138ba38bac6f558e57a59777386d37",
+      "/tmp/lighthouse-frame-syn-check.log": "d3ed86f668c69f4ef0af18ef8db00c0c368571e35ce6c85eb552764dc2e7de46",
+      "/tmp/lighthouse-frame-syn-el-tests.log": "fa6488557fe746894868ed6ec5dd28c838324f42fd074bd620b9e886346c61fc",
+      "/tmp/lighthouse-frame-syn-legacy.log": "a719f537c54e22bd2df6a170de065ba77b29851beb4a45850166cedc627d605b",
+      "/tmp/lighthouse-frame-syn-independent-peers.log": "4238f05e9e834e9790c227f914540ce758f9bf6f115d501702e4f21c26d0464d",
+      "/tmp/lighthouse-frame-syn-consumer.log": "0e685227e087416e6d07fa5a6243ad80e37882f03afcc04c09a4b6a0d30826e1"
+    }
   }
 }

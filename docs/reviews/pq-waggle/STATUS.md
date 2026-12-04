@@ -93,5 +93,24 @@ v8.4.0-rc.0-3416d3c and SHA-256
 dc2f7fed32c9bced8c6eb253a06b23fec366a2684d2865e4610f346a3c089ebc.
 RELEASE.json binds that fixed source, clean worktree and retained executable;
 both BN/VC help commands execute. Documentation after that build does not
-relabel its source. The 0/0ms announce/pull branch remains the next profile
-qualification, and public/independent-client/legacy/SDK gates stay separate.
+relabel its source. The separate 0/0ms announce/pull profile in #27 now has
+its own executed component campaign and clean source-pinned release.
+Public/independent-client/legacy/SDK gates stay separate.
+
+## Complete SDK packaging and hosted tool dependency
+
+The complete-source SDK packaging fix from #24 is inherited here and in #27.
+The real WOOF dependency graph, executed on announce/pull source 1e2b69162,
+passes offline metadata and prover compilation both before and after bundle
+relocation with the original lockfile. All Cargo manifests, lockfile, tier
+wrapper and packaging inputs are byte-identical to WOOF source e6aebcb98;
+SOURCE_PACKAGING.json records this reuse explicitly instead of claiming two
+separate executions. It retains 4,096 pinned SDK files and 907 ordinary vendor
+directories. No SDK source or project lockfile is rewritten.
+
+The focused Linux workflow now installs ripgrep. Its earlier run completed
+all three vector tests before the missing log-check tool failed the step;
+the fix retains every named/nonzero-test assertion. New hosted runs and the
+packaging helper's Linux qualification remain pending. No current-head hosted
+pass is inferred from earlier local tests or native artifacts. Legacy-state,
+Lockbud, SDK statement-binding and deployed finality gates remain open.

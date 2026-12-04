@@ -458,6 +458,10 @@ Options:
           verify the node's sync against. The block root should be 0x-prefixed.
           Note that this flag is for verification only, to perform a checkpoint
           sync from a recent state use --checkpoint-sync-url.
+      --pq-aggregate-transport <pq-aggregate-transport>
+          PQ aggregate transport. Defaults to gossipsub. Select the same profile
+          on the validator client. [possible values: gossipsub, waggle,
+          announce-pull]
       --telemetry-events <FAMILIES>
           Enable the selected measurement event families (pq, cl, bandwidth).
           Configure export with OTEL_EXPORTER_OTLP_LOGS_* and eth.node.id in

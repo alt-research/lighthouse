@@ -161,6 +161,9 @@ Options:
       --web3-signer-max-idle-connections <COUNT>
           Maximum number of idle connections to maintain per web3signer host.
           Default is unlimited.
+      --pq-aggregate-transport <TRANSPORT>
+          PQ aggregate transport: gossipsub, waggle or announce-pull. Must match
+          the beacon node. [default: gossipsub]
       --vrf-state-url <URL_OR_PATH>
           Load full-tree PQ VRF state from an HTTP(S) URL or local file.
           Required for PQ block proposals.

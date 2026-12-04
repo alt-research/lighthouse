@@ -203,3 +203,11 @@ with cross-profile signature rejection and transport-aware telemetry. Local
 configuration tests, all-target checks and both optimized lint presets.
 Clean artifact publication and process/network acceptance remain in progress.
 See docs/reviews/pq-consolidation/STATUS.md for exact scope and inherited gates.
+
+### 2026-12-05: Actual eth2030 target consolidation
+
+Published ec53e276a to jiayaoqijia/lighthouse:eth2030 with every merged transport
+ancestor retained. All three profiles are selectable on BN/VC. Clean release,
+local optimized admission/node checks and both PROOF wire revisions are verified;
+image/network acceptance and upstream leaf/history qualification remain tracked
+in docs/reviews/pq-consolidation/STATUS.md.

@@ -1,5 +1,5 @@
-// Run from the pinned ETH2030 pkg module; the input is the upstream c7dc1a49
-// transaction-hash-vectors.json. This does not authorize or execute its proofs.
+// Run from the pinned ETH2030 pkg module with an explicitly selected upstream
+// transaction-hash revision. This does not authorize or execute its proofs.
 package main
 
 import (
@@ -24,7 +24,11 @@ func (txs wireList) EncodeIndex(i int, out *bytes.Buffer) { out.Write(txs[i]) }
 func run() error {
 	input := flag.String("in", "", "pinned upstream transaction hash vectors")
 	output := flag.String("out", "", "CL fixture output")
+	revision := flag.String("revision", types.ProofClaimsRevision, "exact supported PROOF claims revision")
 	flag.Parse()
+	if !types.IsProofClaimsRevision(*revision) {
+		return fmt.Errorf("unsupported revision: %s", *revision)
+	}
 	data, err := os.ReadFile(*input)
 	if err != nil {
 		return err
@@ -48,13 +52,13 @@ func run() error {
 		Revision string   `json:"revision"`
 		Source   string   `json:"source"`
 		Cases    []vector `json:"cases"`
-	}{Revision: types.ProofClaimsRevision, Source: "https://github.com/lightclient/EIPs/blob/c7dc1a493dac3aa607ef9aea36e7bd38aff7c49a/assets/eip-8141/transaction-hash-vectors.json"}
+	}{Revision: *revision, Source: "https://github.com/lightclient/EIPs/blob/" + *revision + "/assets/eip-8141/transaction-hash-vectors.json"}
 	for _, v := range vectors {
 		raw, err := hex.DecodeString(strings.TrimPrefix(v.Raw, "0x"))
 		if err != nil {
 			return err
 		}
-		tx, err := types.DecodeProof12714(raw)
+		tx, err := types.DecodeProofClaimsAtRevision(raw, *revision)
 		if err != nil {
 			return err
 		}

@@ -10,4 +10,4 @@ The user explicitly authorized consolidating every implementation into eth2030.
 - [x] Exercise both timing policies, codec/frame bounds, encrypted admission and CLI/config persistence.
 - [ ] Recheck PQ key/keystore, committee rotation, expiry, telemetry and native PROOF bridge coverage.
 - [ ] Build the consolidated revision and update qualification boundaries and source identities.
-- [ ] Publish all retained implementation ancestry to eth2030 and verify the actual remote target.
+- [x] Publish all retained implementation ancestry to eth2030 and verify the actual remote target.

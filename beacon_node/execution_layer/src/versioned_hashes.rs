@@ -156,6 +156,20 @@ mod test {
         let vectors = proof_vectors();
         assert_eq!(vectors.revision, "c7dc1a493dac3aa607ef9aea36e7bd38aff7c49a");
         assert_eq!(vectors.cases.len(), 5);
+        check_proof_vectors(vectors);
+    }
+
+    #[test]
+    fn mode3_proof_blob_hashes_and_raw_trie_roots_match_el() {
+        let vectors: ProofVectors =
+            serde_json::from_str(include_str!("../tests/testdata/proof-claims-75fa26cc.json"))
+                .unwrap();
+        assert_eq!(vectors.revision, "75fa26cc90d42dbb34e34fa69e7363ae7cc4c7e0");
+        assert_eq!(vectors.cases.len(), 5);
+        check_proof_vectors(vectors);
+    }
+
+    fn check_proof_vectors(vectors: ProofVectors) {
         for vector in vectors.cases {
             let transaction = hex::decode(vector.raw_transaction.trim_start_matches("0x")).unwrap();
             let payload = types::ExecutionPayloadGloas::<E> {

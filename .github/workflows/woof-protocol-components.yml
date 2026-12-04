@@ -9,6 +9,7 @@ on:
       - codex/pq-devnet-2-integration
       - codex/pq-waggle-integration
     paths:
+      - 'beacon_node/execution_layer/**'
       - 'beacon_node/beacon_chain/**'
       - 'beacon_node/lighthouse_network/**'
       - 'beacon_node/network/**'
@@ -49,6 +50,10 @@ jobs:
           cargo test --locked -p types --test types_tests woof_vectors 2>&1 | tee woof-test-results/vectors.log
           rg -q 'test woof_vectors::mainnet_matches_independent_python ... ok' woof-test-results/vectors.log
           rg -q 'test woof_vectors::minimal_matches_independent_python ... ok' woof-test-results/vectors.log
+      - name: Check historical and latest PROOF raw wire bridge
+        run: |
+          cargo test --locked -p execution_layer proof_blob_hashes_and_raw_trie_roots_match_el 2>&1 | tee woof-test-results/proof-bridge.log
+          rg -q 'test result: ok. 2 passed; 0 failed; 0 ignored;' woof-test-results/proof-bridge.log
       - name: Check transport selection and paired client configuration
         run: |
           cargo test --locked -p types --lib aggregate_transport 2>&1 | tee woof-test-results/profiles.log

@@ -41,8 +41,16 @@ have explicit checks.
 
 ## Qualification boundaries
 
-Clean native release/image identities, actual target publication and bounded
-process/network acceptance are still being completed. The workflow now runs
+The actual remote eth2030 target was fast-forwarded to ec53e276a on 2026-12-05.
+All stacked implementation ancestors were checked before publication. The clean
+native release embeds ec53e27 and has SHA-256
+`efe496577eac1953d3a5fda7576eb0964df223f6394f2a248949cf8fc8020f05`.
+The exact-source binary is retained under target/review-artifacts/ec53e276a76b80f9a2be72ca802e1feeab98da8c.
+`make cli-local` generated the paired help pages. Historical and mode-3 PROOF
+wire bridge tests both pass (two tests, five upstream cases each). The exporter
+now takes an exact revision and retains the historical default.
+Docker image construction and bounded process/network acceptance are still
+being completed. The workflow now runs
 on pushes to eth2030 and exercises all profile/CLI guards, both admission
 paths, the independent vectors and native node/key cases with nonzero-test
 assertions. The existing full-suite legacy failures and Lockbud compiler
@@ -60,3 +68,15 @@ The EL PROOF draft separately advanced to 75fa26cc (mode 3). That additional
 EL transaction profile is not selected by the official all-geth aggregate-
 transport comparison. Its implementation and qualification are tracked in
 the EL repository; no combined PROOF/EIP-8288 or PQ DC/DA activation is invented.
+
+## Key recovery audit
+
+ERC-8517 derivation and both ERC-8519 KDF/encoding paths have dedicated vectors.
+The signer commits XMSS leaf reservations before signing, preserves reservations
+across restart and refuses conflicting messages; keystore file locking prevents
+concurrent opening of the same local file. These controls cannot prove that an
+imported or copied v5 keystore carries the complete history of a previous signer.
+ERC-8519 explicitly forbids signing restored keys without that history. Generic
+BLS interchange does not carry XMSS leaf history. Fresh devnet keys with retained
+datadirs must not be represented as backup/restore qualification; a compatible
+history transfer/import contract remains open.

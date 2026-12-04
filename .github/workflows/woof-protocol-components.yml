@@ -32,7 +32,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Install native build prerequisites
-        run: sudo apt-get update && sudo apt-get install -y cmake libclang-dev clang
+        run: sudo apt-get update && sudo apt-get install -y cmake libclang-dev clang ripgrep
       - uses: moonrepo/setup-rust@v1
         with:
           channel: stable

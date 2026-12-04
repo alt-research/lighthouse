@@ -24,7 +24,7 @@ use state_processing::{
 use tracing::debug;
 use types::{
     BeaconState, Builder, ChainSpec, Domain, EthSpec, ExecutionPayloadBidHeze,
-    ExecutionPayloadBidRef, ExecutionRequestsGloas, Hash256, SignedExecutionPayloadBid,
+    ExecutionPayloadBidRef, ExecutionRequestsGloas, ForkName, Hash256, SignedExecutionPayloadBid,
     SignedProposerPreferencesGloas, SignedProposerPreferencesPq, SignedRoot, Slot,
     consts::gloas::PAYLOAD_BUILDER_VERSION,
 };
@@ -265,6 +265,28 @@ pub(crate) fn is_bid_compatible_with_head<T: BeaconChainTypes>(
     };
 
     if builds_on_parent_block && builds_on_parent_payload {
+        if spec.fork_name_at_slot::<T::EthSpec>(bid.slot()) == ForkName::Pq {
+            // Gloas p2p-interface@66f143ec: re-organizing the head is allowed only
+            // in its next slot, when it was late or its proposer equivocated.
+            let proto = fork_choice_read.proto_array().core_proto_array();
+            let head_node = proto
+                .indices
+                .get(&head_block_root)
+                .and_then(|index| proto.nodes.get(*index))
+                .ok_or_else(|| PayloadBidError::InternalError("missing head proto node".into()))?;
+            let head_late = head_node
+                .block_timeliness_attestation_threshold()
+                .is_ok_and(|timely| !timely);
+            let proposer_equivocation = head_node.proposer_index().is_ok_and(|proposer| {
+                proto.nodes.iter().any(|node| {
+                    node.root() != head_block_root
+                        && node.slot() == head_block.slot
+                        && node.proposer_index() == Ok(proposer)
+                })
+            });
+            return Ok(head_block.slot.saturating_add(1_u64) == bid.slot()
+                && (head_late || proposer_equivocation));
+        }
         return Ok(true);
     }
 
@@ -342,6 +364,20 @@ impl<E: EthSpec> GossipVerifiedPayloadBid<E> {
             ctx.slot_clock,
             ctx.spec.maximum_gossip_clock_disparity(),
         )?;
+
+        if matches!(signed_bid.as_ref(), SignedExecutionPayloadBid::Pq(_)) {
+            let now = ctx
+                .slot_clock
+                .now_duration()
+                .ok_or(PayloadBidError::UnableToReadSlot)?;
+            let previous_start = ctx
+                .slot_clock
+                .start_of(bid_slot.saturating_sub(1_u64))
+                .ok_or(PayloadBidError::UnableToReadSlot)?;
+            if now < previous_start.saturating_add(ctx.spec.get_payload_attestation_due()) {
+                return Err(PayloadBidError::InvalidBidSlot { bid_slot });
+            }
+        }
 
         // TODO(gloas): Extract into `bid_value_over_threshold` on the bid cache and potentially
         // make this more sophisticated than just a <= check.

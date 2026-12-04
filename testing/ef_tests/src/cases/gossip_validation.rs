@@ -376,7 +376,8 @@ impl<E: EthSpec> GossipTester<E> {
                 .chain_config(beacon_chain::ChainConfig {
                     enable_partial_columns: case.meta.topic == Topic::PartialDataColumnSidecar,
                     // PQ reference fixtures use the spec proof representation.
-                    // Their payload hashes still undergo ordinary CL validation.
+                    // Message payload hashes still undergo ordinary CL validation;
+                    // abstract setup-store RPC payloads have a separate EF-only entry.
                     pq_prover: (case.state.fork_name_unchecked() == ForkName::Pq)
                         .then_some(beacon_chain::chain_config::PqProverConfig::Reference),
                     ..Default::default()
@@ -530,7 +531,12 @@ impl<E: EthSpec> GossipTester<E> {
                 Error::FailedToParseTest(format!("unknown block file {}", setup_block.block))
             })?;
             self.import_setup_block(block.clone(), setup_block.payload_status)?;
-            self.set_setup_timeliness(block.canonical_root(), !setup_block.late)?;
+            // Advanced timing-ignore cases anchor a later state. Their historical
+            // setup block may already be finalized and absent from proto-array.
+            // It cannot supply a timeliness fact for bid/head validation.
+            if !(case.is_advanced_timing_ignore() && block.slot() < case.state.slot()) {
+                self.set_setup_timeliness(block.canonical_root(), !setup_block.late)?;
+            }
             self.block_on_dangerous(self.harness.chain.recompute_head_at_current_slot())?;
             if let Some(payload) = &setup_block.payload {
                 self.import_setup_payload(&case.path, payload, setup_block.payload_status)?;
@@ -899,7 +905,7 @@ impl<E: EthSpec> GossipTester<E> {
                     let verified = self
                         .harness
                         .chain
-                        .verify_pq_envelope_for_rpc(Arc::new(envelope))
+                        .testing_verify_pq_reference_setup_envelope(Arc::new(envelope))
                         .await
                         .map_err(|error| {
                             Error::InternalError(format!(

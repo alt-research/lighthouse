@@ -63,3 +63,14 @@ integration tests, including the ERC-8517/8519 vectors and the real in-process
 leanVM prove/merge/verify test. Three measurement tests are explicitly ignored.
 These component results do not establish aggregate scheduled-leaf binding or
 independent-client finality.
+
+The third gossip-only pass records 229 passes, 21 failures and 19 known skips.
+The failures identified three missing PQ bid timing/head-parent conditions and
+an overly broad transaction decoder in envelope gossip. Those rules now follow
+Gloas p2p-interface and phase0 fork-choice at the selected consensus pin. Gossip
+checks the payload block hash; RPC and no-EL optimistic execution retain full
+transaction/versioned-hash validation. Abstract zero-hash reference setup
+payloads use a separately named EF-only RPC entry requiring Reference prover;
+actual gossip messages retain normal hash validation. Advanced timing-ignore
+fixtures do not assign timeliness to historical blocks absent from proto-array.
+Workspace/all-targets compilation passes; the fourth gossip run is in progress.

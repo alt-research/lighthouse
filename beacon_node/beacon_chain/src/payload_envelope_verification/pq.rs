@@ -38,7 +38,7 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
         self: &Arc<Self>,
         envelope: Arc<SignedExecutionPayloadEnvelopePq<T::EthSpec>>,
     ) -> Result<VerifiedPqEnvelope<T>, EnvelopeError> {
-        self.verify_pq_envelope(envelope, EnvelopeSource::Gossip)
+        self.verify_pq_envelope(envelope, EnvelopeSource::Gossip, true)
             .await
     }
 
@@ -46,13 +46,32 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
         self: &Arc<Self>,
         envelope: Arc<SignedExecutionPayloadEnvelopePq<T::EthSpec>>,
     ) -> Result<VerifiedPqEnvelope<T>, EnvelopeError> {
-        self.verify_pq_envelope(envelope, EnvelopeSource::Rpc).await
+        self.verify_pq_envelope(envelope, EnvelopeSource::Rpc, true)
+            .await
+    }
+
+    /// Initialize the abstract payload store used by consensus reference gossip cases.
+    /// Some reference setup payloads intentionally have a zero execution block hash.
+    /// This entry point is absent from production builds and cannot validate gossip.
+    #[cfg(feature = "ef_tests")]
+    pub async fn testing_verify_pq_reference_setup_envelope(
+        self: &Arc<Self>,
+        envelope: Arc<SignedExecutionPayloadEnvelopePq<T::EthSpec>>,
+    ) -> Result<VerifiedPqEnvelope<T>, EnvelopeError> {
+        if self.config.pq_prover != Some(crate::chain_config::PqProverConfig::Reference) {
+            return Err(EnvelopeError::InternalError(
+                "reference setup requires reference prover".into(),
+            ));
+        }
+        self.verify_pq_envelope(envelope, EnvelopeSource::Rpc, false)
+            .await
     }
 
     async fn verify_pq_envelope(
         self: &Arc<Self>,
         envelope: Arc<SignedExecutionPayloadEnvelopePq<T::EthSpec>>,
         source: EnvelopeSource,
+        verify_payload_hash: bool,
     ) -> Result<VerifiedPqEnvelope<T>, EnvelopeError> {
         let chain = Arc::clone(self);
         let observed = self.slot_clock.now_duration();
@@ -96,9 +115,15 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
             drop(_signature_timer);
             let bid = Arc::new(SignedExecutionPayloadBid::Pq(block.message.body.signed_execution_payload_bid.clone()));
             let request = payload_request::<T::EthSpec>(&envelope, &bid);
-            if chain.config.verify_envelope_payload_hash_on_cl || chain.execution_layer.is_none() {
-                request.perform_optimistic_sync_verifications(ForkName::Pq)
-                    .map_err(|error| EnvelopeError::InvalidPayloadHash(format!("{error:?}")))?;
+            if verify_payload_hash && (chain.config.verify_envelope_payload_hash_on_cl || chain.execution_layer.is_none()) {
+                // Gossip requires the block hash, not full transaction decoding. The
+                // EL (or no-EL optimistic import below) retains execution checks.
+                let result = if source == EnvelopeSource::Gossip {
+                    request.verify_payload_block_hash()
+                } else {
+                    request.perform_optimistic_sync_verifications(ForkName::Pq)
+                };
+                result.map_err(|error| EnvelopeError::InvalidPayloadHash(format!("{error:?}")))?;
             }
             // The shared pending/storage path retains the exact PQ authentication
             // separately from the common payload header and body.
@@ -166,6 +191,11 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
         let block_root = message.beacon_block_root;
         let slot = message.payload.slot_number;
         let request = payload_request::<T::EthSpec>(&envelope, &bid);
+        if self.execution_layer.is_none() {
+            request
+                .perform_optimistic_sync_verifications(ForkName::Pq)
+                .map_err(|error| EnvelopeError::InvalidPayloadHash(format!("{error:?}")))?;
+        }
         let status = crate::execution_payload::notify_new_payload(
             self,
             slot,

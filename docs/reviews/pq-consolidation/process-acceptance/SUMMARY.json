@@ -1,0 +1,58 @@
+{
+  "date": "2026-12-05",
+  "runtime_source_revision": "836134f7d2ab52f5cc952cbb0ad83a3436983569",
+  "source_tree_unchanged_after_archival_merges": true,
+  "cases": [
+    {
+      "mode": "gossipsub",
+      "passed": true,
+      "head_slots": [
+        33,
+        33
+      ],
+      "finalized_epochs": [
+        "2",
+        "2"
+      ],
+      "clock_errors": {
+        "vc-1-geth-lighthouse.log": 0,
+        "vc-2-geth-lighthouse.log": 0
+      }
+    },
+    {
+      "mode": "waggle",
+      "passed": true,
+      "head_slots": [
+        33,
+        33
+      ],
+      "finalized_epochs": [
+        "2",
+        "2"
+      ],
+      "clock_errors": {
+        "vc-1-geth-lighthouse.log": 0,
+        "vc-2-geth-lighthouse.log": 0
+      }
+    },
+    {
+      "mode": "announce-pull",
+      "passed": true,
+      "head_slots": [
+        33,
+        33
+      ],
+      "finalized_epochs": [
+        "2",
+        "2"
+      ],
+      "clock_errors": {
+        "vc-1-geth-lighthouse.log": 0,
+        "vc-2-geth-lighthouse.log": 0
+      }
+    }
+  ],
+  "image_id": "sha256:7924342295dd69aab2b5ad190e0065ca804f51f6db788d342d102dfa6632526e",
+  "upstream_security_gate": "https://github.com/leanEthereum/leanVM/issues/787",
+  "public_complete": false
+}

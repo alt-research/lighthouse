@@ -1,6 +1,6 @@
 use std::{fmt, hash::Hash, mem, sync::Arc};
 
-use bls::{AggregatePublicKey, PublicKeyBytes, Signature};
+use bls::Signature;
 use compare_fields::CompareFields;
 use context_deserialize::ContextDeserialize;
 use educe::Educe;
@@ -24,7 +24,7 @@ use typenum::Unsigned;
 
 use crate::{
     ExecutionBlockHash, ExecutionPayloadBidGloas, ExecutionPayloadBidHeze, ExecutionPayloadBidRef,
-    ExecutionPayloadBidRefMut, Withdrawal,
+    ExecutionPayloadBidRefMut, Withdrawal, XmssPublicKey,
     attestation::{
         AttestationData, AttestationDuty, BeaconCommittee, Checkpoint, CommitteeIndex, PTC,
         ParticipationFlags, PendingAttestation,
@@ -33,7 +33,7 @@ use crate::{
     builder::{Builder, BuilderIndex, BuilderPendingPayment, BuilderPendingWithdrawal},
     consolidation::PendingConsolidation,
     core::{ChainSpec, Domain, Epoch, EthSpec, Hash256, RelativeEpoch, RelativeEpochError, Slot},
-    deposit::PendingDeposit,
+    deposit::{PendingDeposit, encode_deposit_pubkey},
     execution::{
         Eth1Data, ExecutionPayloadHeaderBellatrix, ExecutionPayloadHeaderCapella,
         ExecutionPayloadHeaderDeneb, ExecutionPayloadHeaderElectra, ExecutionPayloadHeaderFulu,
@@ -46,6 +46,7 @@ use crate::{
         FINALIZED_ROOT_INDEX, FINALIZED_ROOT_INDEX_ELECTRA, NEXT_SYNC_COMMITTEE_FIELD_INDEX,
         NEXT_SYNC_COMMITTEE_INDEX, NEXT_SYNC_COMMITTEE_INDEX_ELECTRA,
     },
+    pq::{AggregationCommitteeWindow, BuilderPreregistration, ValidatorPreregistration},
     state::{
         BlockRootsIter, CommitteeCache, EpochCache, EpochCacheError, ExitCache, HistoricalBatch,
         HistoricalSummary, ProgressiveBalancesCache, PubkeyCache, SlashingsCache,
@@ -97,6 +98,9 @@ pub type BalancesOwned<E> = AnyList<u64, <E as EthSpec>::ValidatorRegistryLimit>
 pub enum BeaconStateError {
     /// A state for a different hard-fork was required -- a severe logic error.
     IncorrectStateVariant,
+    InvalidPqCommitteeConfig(String),
+    /// The operation is not implemented for the Pq fork yet. The string names the operation.
+    PqUnsupported(&'static str),
     EpochOutOfBounds,
     SlotOutOfBounds,
     UnknownValidator(usize),
@@ -137,6 +141,8 @@ pub enum BeaconStateError {
     },
     ZeroSlotsPerEpoch,
     PubkeyCacheInconsistent,
+    /// The operation requires BLS keys from the XMSS-only validator or builder registry.
+    BlsRegistryKeysUnavailable,
     PubkeyCacheIncomplete {
         cache_len: usize,
         registry_len: usize,
@@ -303,7 +309,9 @@ impl From<BeaconStateHash> for Hash256 {
 ///
 /// https://github.com/sigp/milhouse/issues/43
 #[superstruct(
-    variants(Base, Altair, Bellatrix, Capella, Deneb, Electra, Fulu, Gloas, Heze),
+    variants(
+        Base, Altair, Bellatrix, Capella, Deneb, Electra, Fulu, Gloas, Pq, Heze
+    ),
     variant_attributes(
         derive(
             Educe,
@@ -446,6 +454,32 @@ impl From<BeaconStateHash> for Hash256 {
                 )
             )
         ),
+        Pq(
+            metastruct(
+                mappings(
+                    map_beacon_state_pq_fields(),
+                    map_beacon_state_pq_tree_list_fields(mutable, fallible, groups(tree_lists)),
+                    map_beacon_state_pq_tree_list_fields_immutable(groups(tree_lists)),
+                ),
+                bimappings(bimap_beacon_state_pq_tree_list_fields(
+                    other_type = "BeaconStatePq",
+                    self_mutable,
+                    fallible,
+                    groups(tree_lists)
+                )),
+                num_fields(all()),
+            ),
+            tree_hash(
+                struct_behaviour = "progressive_container",
+                // [Modified in Pq] `active_fields(width=51, gaps=(22, 23, 46, 47))`: the sync
+                // committees are removed, and so are the two EIP-8483 registration lists that
+                // only exist between Gloas and Pq.
+                active_fields(
+                    1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 1, 1,
+                    1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 1, 1, 1
+                )
+            )
+        ),
         Heze(
             metastruct(
                 mappings(
@@ -542,7 +576,10 @@ where
     pub validators: Validators<E>,
     #[compare_fields(as_iter)]
     #[cfg_attr(feature = "arbitrary", arbitrary(default))]
-    #[superstruct(only(Gloas, Heze), partial_getter(rename = "validators_progressive"))]
+    #[superstruct(
+        only(Gloas, Pq, Heze),
+        partial_getter(rename = "validators_progressive")
+    )]
     pub validators: ValidatorsGloas,
     #[serde(with = "ssz_types::serde_utils::quoted_u64_var_list")]
     #[compare_fields(as_iter)]
@@ -555,7 +592,7 @@ where
     #[serde(with = "ssz_types::serde_utils::quoted_u64_var_list")]
     #[compare_fields(as_iter)]
     #[cfg_attr(feature = "arbitrary", arbitrary(default))]
-    #[superstruct(only(Gloas, Heze), partial_getter(rename = "balances_progressive"))]
+    #[superstruct(only(Gloas, Pq, Heze), partial_getter(rename = "balances_progressive"))]
     pub balances: BalancesGloas,
 
     // Randomness
@@ -585,7 +622,7 @@ where
     pub previous_epoch_participation: List<ParticipationFlags, E::ValidatorRegistryLimit>,
     #[compare_fields(as_iter)]
     #[superstruct(
-        only(Gloas, Heze),
+        only(Gloas, Pq, Heze),
         partial_getter(rename = "previous_epoch_participation_progressive")
     )]
     #[cfg_attr(feature = "arbitrary", arbitrary(default))]
@@ -597,7 +634,7 @@ where
     #[cfg_attr(feature = "arbitrary", arbitrary(default))]
     pub current_epoch_participation: List<ParticipationFlags, E::ValidatorRegistryLimit>,
     #[superstruct(
-        only(Gloas, Heze),
+        only(Gloas, Pq, Heze),
         partial_getter(rename = "current_epoch_participation_progressive")
     )]
     #[cfg_attr(feature = "arbitrary", arbitrary(default))]
@@ -627,13 +664,14 @@ where
     pub inactivity_scores: List<u64, E::ValidatorRegistryLimit>,
     #[serde(with = "ssz_types::serde_utils::quoted_u64_var_list")]
     #[superstruct(
-        only(Gloas, Heze),
+        only(Gloas, Pq, Heze),
         partial_getter(rename = "inactivity_scores_progressive")
     )]
     #[cfg_attr(feature = "arbitrary", arbitrary(default))]
     pub inactivity_scores: ProgressiveList<u64>,
 
     // Light-client sync committees
+    // [Modified in Pq] Removed `current_sync_committee` and `next_sync_committee`.
     #[superstruct(only(Altair, Bellatrix, Capella, Deneb, Electra, Fulu, Gloas, Heze))]
     #[metastruct(exclude_from(tree_lists))]
     pub current_sync_committee: Arc<SyncCommittee<E>>,
@@ -673,43 +711,49 @@ where
     #[metastruct(exclude_from(tree_lists))]
     pub latest_execution_payload_header: ExecutionPayloadHeaderFulu<E>,
     #[cfg_attr(feature = "arbitrary", arbitrary(default))]
-    #[superstruct(only(Gloas, Heze))]
+    #[superstruct(only(Gloas, Pq, Heze))]
     #[metastruct(exclude_from(tree_lists))]
     pub latest_block_hash: ExecutionBlockHash,
-    #[superstruct(only(Capella, Deneb, Electra, Fulu, Gloas, Heze), partial_getter(copy))]
+    #[superstruct(
+        only(Capella, Deneb, Electra, Fulu, Gloas, Pq, Heze),
+        partial_getter(copy)
+    )]
     #[serde(with = "serde_utils::quoted_u64")]
     #[metastruct(exclude_from(tree_lists))]
     pub next_withdrawal_index: u64,
-    #[superstruct(only(Capella, Deneb, Electra, Fulu, Gloas, Heze), partial_getter(copy))]
+    #[superstruct(
+        only(Capella, Deneb, Electra, Fulu, Gloas, Pq, Heze),
+        partial_getter(copy)
+    )]
     #[serde(with = "serde_utils::quoted_u64")]
     #[metastruct(exclude_from(tree_lists))]
     pub next_withdrawal_validator_index: u64,
     // Deep history valid from Capella onwards.
-    #[superstruct(only(Capella, Deneb, Electra, Fulu, Gloas, Heze))]
+    #[superstruct(only(Capella, Deneb, Electra, Fulu, Gloas, Pq, Heze))]
     #[cfg_attr(feature = "arbitrary", arbitrary(default))]
     pub historical_summaries: List<HistoricalSummary, E::HistoricalRootsLimit>,
 
     // Electra
-    #[superstruct(only(Electra, Fulu, Gloas, Heze), partial_getter(copy))]
+    #[superstruct(only(Electra, Fulu, Gloas, Pq, Heze), partial_getter(copy))]
     #[metastruct(exclude_from(tree_lists))]
     #[serde(with = "serde_utils::quoted_u64")]
     pub deposit_requests_start_index: u64,
-    #[superstruct(only(Electra, Fulu, Gloas, Heze), partial_getter(copy))]
+    #[superstruct(only(Electra, Fulu, Gloas, Pq, Heze), partial_getter(copy))]
     #[metastruct(exclude_from(tree_lists))]
     #[serde(with = "serde_utils::quoted_u64")]
     pub deposit_balance_to_consume: u64,
-    #[superstruct(only(Electra, Fulu, Gloas, Heze), partial_getter(copy))]
+    #[superstruct(only(Electra, Fulu, Gloas, Pq, Heze), partial_getter(copy))]
     #[metastruct(exclude_from(tree_lists))]
     #[serde(with = "serde_utils::quoted_u64")]
     pub exit_balance_to_consume: u64,
-    #[superstruct(only(Electra, Fulu, Gloas, Heze), partial_getter(copy))]
+    #[superstruct(only(Electra, Fulu, Gloas, Pq, Heze), partial_getter(copy))]
     #[metastruct(exclude_from(tree_lists))]
     pub earliest_exit_epoch: Epoch,
-    #[superstruct(only(Electra, Fulu, Gloas, Heze), partial_getter(copy))]
+    #[superstruct(only(Electra, Fulu, Gloas, Pq, Heze), partial_getter(copy))]
     #[metastruct(exclude_from(tree_lists))]
     #[serde(with = "serde_utils::quoted_u64")]
     pub consolidation_balance_to_consume: u64,
-    #[superstruct(only(Electra, Fulu, Gloas, Heze), partial_getter(copy))]
+    #[superstruct(only(Electra, Fulu, Gloas, Pq, Heze), partial_getter(copy))]
     #[metastruct(exclude_from(tree_lists))]
     pub earliest_consolidation_epoch: Epoch,
     #[compare_fields(as_iter)]
@@ -719,7 +763,7 @@ where
     #[compare_fields(as_iter)]
     #[cfg_attr(feature = "arbitrary", arbitrary(default))]
     #[superstruct(
-        only(Gloas, Heze),
+        only(Gloas, Pq, Heze),
         partial_getter(rename = "pending_deposits_progressive")
     )]
     pub pending_deposits: ProgressiveList<PendingDeposit>,
@@ -734,7 +778,7 @@ where
     #[compare_fields(as_iter)]
     #[cfg_attr(feature = "arbitrary", arbitrary(default))]
     #[superstruct(
-        only(Gloas, Heze),
+        only(Gloas, Pq, Heze),
         partial_getter(rename = "pending_partial_withdrawals_progressive")
     )]
     pub pending_partial_withdrawals: ProgressiveList<PendingPartialWithdrawal>,
@@ -748,7 +792,7 @@ where
     #[compare_fields(as_iter)]
     #[cfg_attr(feature = "arbitrary", arbitrary(default))]
     #[superstruct(
-        only(Gloas, Heze),
+        only(Gloas, Pq, Heze),
         partial_getter(rename = "pending_consolidations_progressive")
     )]
     pub pending_consolidations: ProgressiveList<PendingConsolidation>,
@@ -756,38 +800,38 @@ where
     // Fulu
     #[compare_fields(as_iter)]
     #[cfg_attr(feature = "arbitrary", arbitrary(default))]
-    #[superstruct(only(Fulu, Gloas, Heze))]
+    #[superstruct(only(Fulu, Gloas, Pq, Heze))]
     #[serde(with = "ssz_types::serde_utils::quoted_u64_fixed_vec")]
     pub proposer_lookahead: Vector<u64, E::ProposerLookaheadSlots>,
     // Gloas
     #[compare_fields(as_iter)]
     #[cfg_attr(feature = "arbitrary", arbitrary(default))]
-    #[superstruct(only(Gloas, Heze))]
+    #[superstruct(only(Gloas, Pq, Heze))]
     pub builders: ProgressiveList<Builder>,
 
     #[metastruct(exclude_from(tree_lists))]
     #[serde(with = "serde_utils::quoted_u64")]
-    #[superstruct(only(Gloas, Heze), partial_getter(copy))]
+    #[superstruct(only(Gloas, Pq, Heze), partial_getter(copy))]
     pub next_withdrawal_builder_index: BuilderIndex,
 
     #[cfg_attr(feature = "arbitrary", arbitrary(default))]
-    #[superstruct(only(Gloas, Heze))]
+    #[superstruct(only(Gloas, Pq, Heze))]
     #[metastruct(exclude_from(tree_lists))]
     pub execution_payload_availability: BitVector<E::SlotsPerHistoricalRoot>,
 
     #[compare_fields(as_iter)]
     #[cfg_attr(feature = "arbitrary", arbitrary(default))]
-    #[superstruct(only(Gloas, Heze))]
+    #[superstruct(only(Gloas, Pq, Heze))]
     pub builder_pending_payments: Vector<BuilderPendingPayment, E::BuilderPendingPaymentsLimit>,
 
     #[compare_fields(as_iter)]
     #[cfg_attr(feature = "arbitrary", arbitrary(default))]
-    #[superstruct(only(Gloas, Heze))]
+    #[superstruct(only(Gloas, Pq, Heze))]
     pub builder_pending_withdrawals: ProgressiveList<BuilderPendingWithdrawal>,
 
     #[cfg_attr(feature = "arbitrary", arbitrary(default))]
     #[superstruct(
-        only(Gloas),
+        only(Gloas, Pq),
         partial_getter(rename = "latest_execution_payload_bid_gloas")
     )]
     #[metastruct(exclude_from(tree_lists))]
@@ -802,13 +846,30 @@ where
 
     #[compare_fields(as_iter)]
     #[cfg_attr(feature = "arbitrary", arbitrary(default))]
-    #[superstruct(only(Gloas, Heze))]
+    #[superstruct(only(Gloas, Pq, Heze))]
     pub payload_expected_withdrawals: ProgressiveList<Withdrawal>,
 
     #[compare_fields(as_iter)]
     #[cfg_attr(feature = "arbitrary", arbitrary(default))]
-    #[superstruct(only(Gloas, Heze))]
+    #[superstruct(only(Gloas, Pq, Heze))]
     pub ptc_window: Vector<FixedVector<u64, E::PTCSize>, E::PtcWindowLength>,
+
+    // Pq
+    // [New in Pq:EIP8205]
+    #[compare_fields(as_iter)]
+    #[cfg_attr(feature = "arbitrary", arbitrary(default))]
+    #[superstruct(only(Pq))]
+    pub validator_preregistrations: ProgressiveList<ValidatorPreregistration>,
+    // [New in Pq:EIP8205]
+    #[compare_fields(as_iter)]
+    #[cfg_attr(feature = "arbitrary", arbitrary(default))]
+    #[superstruct(only(Pq))]
+    pub builder_preregistrations: ProgressiveList<BuilderPreregistration>,
+    // [New in Pq]
+    #[compare_fields(as_iter)]
+    #[cfg_attr(feature = "arbitrary", arbitrary(default))]
+    #[superstruct(only(Pq))]
+    pub aggregation_committee_window: AggregationCommitteeWindow<E>,
 
     // Caching (not in the spec)
     #[serde(skip_serializing, skip_deserializing)]
@@ -914,7 +975,7 @@ impl<E: EthSpec> BeaconState<E> {
         ValidatorsRef<'_, E>,
         ValidatorsMut<'_, E>,
         basic(Base, Altair, Bellatrix, Capella, Deneb, Electra, Fulu),
-        progressive(Gloas, Heze)
+        progressive(Gloas, Pq, Heze)
     );
 
     impl_any_list_accessors!(
@@ -923,7 +984,7 @@ impl<E: EthSpec> BeaconState<E> {
         BalancesRef<'_, E>,
         BalancesMut<'_, E>,
         basic(Base, Altair, Bellatrix, Capella, Deneb, Electra, Fulu),
-        progressive(Gloas, Heze)
+        progressive(Gloas, Pq, Heze)
     );
 
     impl_any_list_accessors!(
@@ -932,7 +993,7 @@ impl<E: EthSpec> BeaconState<E> {
         AnyListRef<'_, ParticipationFlags, E::ValidatorRegistryLimit>,
         AnyListMut<'_, ParticipationFlags, E::ValidatorRegistryLimit>,
         basic(Altair, Bellatrix, Capella, Deneb, Electra, Fulu),
-        progressive(Gloas, Heze),
+        progressive(Gloas, Pq, Heze),
         absent(Base)
     );
 
@@ -942,7 +1003,7 @@ impl<E: EthSpec> BeaconState<E> {
         AnyListRef<'_, ParticipationFlags, E::ValidatorRegistryLimit>,
         AnyListMut<'_, ParticipationFlags, E::ValidatorRegistryLimit>,
         basic(Altair, Bellatrix, Capella, Deneb, Electra, Fulu),
-        progressive(Gloas, Heze),
+        progressive(Gloas, Pq, Heze),
         absent(Base)
     );
 
@@ -952,7 +1013,7 @@ impl<E: EthSpec> BeaconState<E> {
         AnyListRef<'_, u64, E::ValidatorRegistryLimit>,
         AnyListMut<'_, u64, E::ValidatorRegistryLimit>,
         basic(Altair, Bellatrix, Capella, Deneb, Electra, Fulu),
-        progressive(Gloas, Heze),
+        progressive(Gloas, Pq, Heze),
         absent(Base)
     );
 
@@ -962,7 +1023,7 @@ impl<E: EthSpec> BeaconState<E> {
         AnyListRef<'_, PendingDeposit, E::PendingDepositsLimit>,
         AnyListMut<'_, PendingDeposit, E::PendingDepositsLimit>,
         basic(Electra, Fulu),
-        progressive(Gloas, Heze),
+        progressive(Gloas, Pq, Heze),
         absent(Base, Altair, Bellatrix, Capella, Deneb)
     );
 
@@ -972,7 +1033,7 @@ impl<E: EthSpec> BeaconState<E> {
         AnyListRef<'_, PendingPartialWithdrawal, E::PendingPartialWithdrawalsLimit>,
         AnyListMut<'_, PendingPartialWithdrawal, E::PendingPartialWithdrawalsLimit>,
         basic(Electra, Fulu),
-        progressive(Gloas, Heze),
+        progressive(Gloas, Pq, Heze),
         absent(Base, Altair, Bellatrix, Capella, Deneb)
     );
 
@@ -982,7 +1043,7 @@ impl<E: EthSpec> BeaconState<E> {
         AnyListRef<'_, PendingConsolidation, E::PendingConsolidationsLimit>,
         AnyListMut<'_, PendingConsolidation, E::PendingConsolidationsLimit>,
         basic(Electra, Fulu),
-        progressive(Gloas, Heze),
+        progressive(Gloas, Pq, Heze),
         absent(Base, Altair, Bellatrix, Capella, Deneb)
     );
 
@@ -1079,6 +1140,7 @@ impl<E: EthSpec> BeaconState<E> {
             BeaconState::Electra { .. } => ForkName::Electra,
             BeaconState::Fulu { .. } => ForkName::Fulu,
             BeaconState::Gloas { .. } => ForkName::Gloas,
+            BeaconState::Pq { .. } => ForkName::Pq,
             BeaconState::Heze { .. } => ForkName::Heze,
         }
     }
@@ -1104,10 +1166,25 @@ impl<E: EthSpec> BeaconState<E> {
     /// otherwise returns `None`.
     pub fn get_validator_index(
         &mut self,
-        pubkey: &PublicKeyBytes,
+        pubkey: &XmssPublicKey,
     ) -> Result<Option<usize>, BeaconStateError> {
         self.update_pubkey_cache()?;
         Ok(self.pubkey_cache().get(pubkey))
+    }
+
+    /// Resolve an XMSS key in a read-only state, scanning only the uncached suffix.
+    pub fn find_validator_index(
+        &self,
+        pubkey: &XmssPublicKey,
+    ) -> Result<Option<usize>, BeaconStateError> {
+        let cache = self.pubkey_cache();
+        let start_index = cache.len();
+        let mut suffix = self.validators().iter_from(start_index)?;
+        let suffix_index = suffix.position(|validator| validator.pubkey == *pubkey);
+        if let Some(index) = suffix_index {
+            return Ok(Some(start_index.safe_add(index)?));
+        }
+        Ok(cache.get(pubkey))
     }
 
     /// The epoch corresponding to `self.slot()`.
@@ -1537,6 +1614,7 @@ impl<E: EthSpec> BeaconState<E> {
             )),
             // TODO(EIP-7732): investigate calling functions
             BeaconState::Gloas(_) => Err(BeaconStateError::IncorrectStateVariant),
+            BeaconState::Pq(_) => Err(BeaconStateError::IncorrectStateVariant),
             BeaconState::Heze(_) => Err(BeaconStateError::IncorrectStateVariant),
         }
     }
@@ -1565,6 +1643,7 @@ impl<E: EthSpec> BeaconState<E> {
             )),
             // TODO(EIP-7732): investigate calling functions
             BeaconState::Gloas(_) => Err(BeaconStateError::IncorrectStateVariant),
+            BeaconState::Pq(_) => Err(BeaconStateError::IncorrectStateVariant),
             BeaconState::Heze(_) => Err(BeaconStateError::IncorrectStateVariant),
         }
     }
@@ -1582,6 +1661,9 @@ impl<E: EthSpec> BeaconState<E> {
             | BeaconState::Electra(_)
             | BeaconState::Fulu(_) => Err(BeaconStateError::IncorrectStateVariant),
             BeaconState::Gloas(state) => Ok(ExecutionPayloadBidRef::Gloas(
+                &state.latest_execution_payload_bid,
+            )),
+            BeaconState::Pq(state) => Ok(ExecutionPayloadBidRef::Gloas(
                 &state.latest_execution_payload_bid,
             )),
             BeaconState::Heze(state) => Ok(ExecutionPayloadBidRef::Heze(
@@ -1602,6 +1684,9 @@ impl<E: EthSpec> BeaconState<E> {
             | BeaconState::Electra(_)
             | BeaconState::Fulu(_) => Err(BeaconStateError::IncorrectStateVariant),
             BeaconState::Gloas(state) => Ok(ExecutionPayloadBidRefMut::Gloas(
+                &mut state.latest_execution_payload_bid,
+            )),
+            BeaconState::Pq(state) => Ok(ExecutionPayloadBidRefMut::Gloas(
                 &mut state.latest_execution_payload_bid,
             )),
             BeaconState::Heze(state) => Ok(ExecutionPayloadBidRefMut::Heze(
@@ -1749,129 +1834,30 @@ impl<E: EthSpec> BeaconState<E> {
         }
     }
 
-    /// Get the validator indices of all validators from `sync_committee`.
+    /// Resolve the members of a BLS sync committee against the validator registry.
     pub fn get_sync_committee_indices(
         &mut self,
-        sync_committee: &SyncCommittee<E>,
+        _sync_committee: &SyncCommittee<E>,
     ) -> Result<Vec<usize>, BeaconStateError> {
-        self.update_pubkey_cache()?;
-        sync_committee
-            .pubkeys
-            .iter()
-            .map(|pubkey| {
-                self.pubkey_cache()
-                    .get(pubkey)
-                    .ok_or(BeaconStateError::PubkeyCacheInconsistent)
-            })
-            .collect()
+        Err(BeaconStateError::BlsRegistryKeysUnavailable)
     }
 
-    /// Compute the sync committee indices for the next sync committee.
-    fn get_next_sync_committee_indices(
-        &self,
-        spec: &ChainSpec,
-    ) -> Result<Vec<usize>, BeaconStateError> {
-        let epoch = self.current_epoch().safe_add(1)?;
-
-        let active_validator_indices = self.get_active_validator_indices(epoch, spec)?;
-        let seed = self.get_seed(epoch, Domain::SyncCommittee, spec)?;
-
-        if self.fork_name_unchecked().gloas_enabled() {
-            self.compute_balance_weighted_selection(
-                &active_validator_indices,
-                seed.as_slice(),
-                E::SyncCommitteeSize::to_usize(),
-                true,
-                spec,
-            )
-        } else {
-            let active_validator_count = active_validator_indices.len();
-            let max_effective_balance =
-                spec.max_effective_balance_for_fork(self.fork_name_unchecked());
-            let max_random_value = if self.fork_name_unchecked().electra_enabled() {
-                MAX_RANDOM_VALUE
-            } else {
-                MAX_RANDOM_BYTE
-            };
-
-            let mut i = 0;
-            let mut sync_committee_indices = Vec::with_capacity(E::SyncCommitteeSize::to_usize());
-            while sync_committee_indices.len() < E::SyncCommitteeSize::to_usize() {
-                let shuffled_index = compute_shuffled_index(
-                    i.safe_rem(active_validator_count)?,
-                    active_validator_count,
-                    seed.as_slice(),
-                    spec.shuffle_round_count,
-                )
-                .ok_or(BeaconStateError::UnableToShuffle)?;
-                let candidate_index = *active_validator_indices
-                    .get(shuffled_index)
-                    .ok_or(BeaconStateError::ShuffleIndexOutOfBounds(shuffled_index))?;
-                let random_value = self.shuffling_random_value(i, seed.as_slice())?;
-                let effective_balance = self.get_validator(candidate_index)?.effective_balance;
-                if effective_balance.safe_mul(max_random_value)?
-                    >= max_effective_balance.safe_mul(random_value)?
-                {
-                    sync_committee_indices.push(candidate_index);
-                }
-                i.safe_add_assign(1)?;
-            }
-            Ok(sync_committee_indices)
-        }
-    }
-
-    /// Compute the next sync committee.
+    /// Compute the next BLS sync committee.
     pub fn get_next_sync_committee(
         &self,
-        spec: &ChainSpec,
+        _spec: &ChainSpec,
     ) -> Result<SyncCommittee<E>, BeaconStateError> {
-        let sync_committee_indices = self.get_next_sync_committee_indices(spec)?;
-
-        let pubkeys = sync_committee_indices
-            .iter()
-            .map(|&index| {
-                self.validators()
-                    .get(index)
-                    .map(|v| v.pubkey)
-                    .ok_or(BeaconStateError::UnknownValidator(index))
-            })
-            .collect::<Result<Vec<_>, _>>()?;
-        let decompressed_pubkeys = pubkeys
-            .iter()
-            .map(|pk| pk.decompress())
-            .collect::<Result<Vec<_>, _>>()?;
-        let aggregate_pubkey = AggregatePublicKey::aggregate(&decompressed_pubkeys)?;
-
-        Ok(SyncCommittee {
-            pubkeys: FixedVector::new(pubkeys)?,
-            aggregate_pubkey: aggregate_pubkey.to_public_key().compress(),
-        })
+        Err(BeaconStateError::BlsRegistryKeysUnavailable)
     }
 
-    /// Get the sync committee duties for a list of validator indices.
-    ///
-    /// Will return a `SyncCommitteeNotKnown` error if the `epoch` is out of bounds with respect
-    /// to the current or next sync committee periods.
+    /// Get the BLS sync committee duties for a list of validator indices.
     pub fn get_sync_committee_duties(
         &self,
-        epoch: Epoch,
-        validator_indices: &[u64],
-        spec: &ChainSpec,
+        _epoch: Epoch,
+        _validator_indices: &[u64],
+        _spec: &ChainSpec,
     ) -> Result<Vec<Result<Option<SyncDuty>, BeaconStateError>>, BeaconStateError> {
-        let sync_committee = self.get_built_sync_committee(epoch, spec)?;
-
-        Ok(validator_indices
-            .iter()
-            .map(|&validator_index| {
-                let pubkey = self.get_validator(validator_index as usize)?.pubkey;
-
-                Ok(SyncDuty::from_sync_committee(
-                    validator_index,
-                    pubkey,
-                    sync_committee,
-                ))
-            })
-            .collect())
+        Err(BeaconStateError::BlsRegistryKeysUnavailable)
     }
 
     /// Get the canonical root of the `latest_block_header`, filling in its state root if necessary.
@@ -2136,6 +2122,7 @@ impl<E: EthSpec> BeaconState<E> {
             Self::Electra(state) => validators_and_balances!(state, Basic),
             Self::Fulu(state) => validators_and_balances!(state, Basic),
             Self::Gloas(state) => validators_and_balances!(state, Progressive),
+            Self::Pq(state) => validators_and_balances!(state, Progressive),
             Self::Heze(state) => validators_and_balances!(state, Progressive),
         }
     }
@@ -2180,6 +2167,7 @@ impl<E: EthSpec> BeaconState<E> {
             BeaconState::Electra(state) => mutable_validator_fields!(state, Basic),
             BeaconState::Fulu(state) => mutable_validator_fields!(state, Basic),
             BeaconState::Gloas(state) => mutable_validator_fields!(state, Progressive),
+            BeaconState::Pq(state) => mutable_validator_fields!(state, Progressive),
             BeaconState::Heze(state) => mutable_validator_fields!(state, Progressive),
         }
     }
@@ -2188,6 +2176,7 @@ impl<E: EthSpec> BeaconState<E> {
     ///
     /// Used by the database layer for efficient diffing.
     pub fn take_validators<'a>(&'a mut self) -> ValidatorsOwned<E> {
+        self.drop_pubkey_cache();
         map_beacon_state_ref_mut!(&'a _, self.to_mut(), |inner, cons| {
             let _: fn(_) -> BeaconStateRefMut<'a, E> = cons;
             std::mem::take(&mut inner.validators).into()
@@ -2208,8 +2197,10 @@ impl<E: EthSpec> BeaconState<E> {
             Self::Electra(state) => state.validators = List::try_from_iter(iter)?,
             Self::Fulu(state) => state.validators = List::try_from_iter(iter)?,
             Self::Gloas(state) => state.validators = ProgressiveList::try_from_iter(iter)?,
+            Self::Pq(state) => state.validators = ProgressiveList::try_from_iter(iter)?,
             Self::Heze(state) => state.validators = ProgressiveList::try_from_iter(iter)?,
         }
+        self.drop_pubkey_cache();
         Ok(())
     }
 
@@ -2237,6 +2228,7 @@ impl<E: EthSpec> BeaconState<E> {
             Self::Electra(state) => state.balances = List::try_from_iter(iter)?,
             Self::Fulu(state) => state.balances = List::try_from_iter(iter)?,
             Self::Gloas(state) => state.balances = ProgressiveList::try_from_iter(iter)?,
+            Self::Pq(state) => state.balances = ProgressiveList::try_from_iter(iter)?,
             Self::Heze(state) => state.balances = ProgressiveList::try_from_iter(iter)?,
         }
         Ok(())
@@ -2263,6 +2255,9 @@ impl<E: EthSpec> BeaconState<E> {
             }
             Self::Fulu(state) => Ok(AnyList::Basic(std::mem::take(&mut state.inactivity_scores))),
             Self::Gloas(state) => Ok(AnyList::Progressive(std::mem::take(
+                &mut state.inactivity_scores,
+            ))),
+            Self::Pq(state) => Ok(AnyList::Progressive(std::mem::take(
                 &mut state.inactivity_scores,
             ))),
             Self::Heze(state) => Ok(AnyList::Progressive(std::mem::take(
@@ -2302,6 +2297,13 @@ impl<E: EthSpec> BeaconState<E> {
                     std::iter::repeat_n(ParticipationFlags::default(), num_validators),
                 )?;
             }
+            Self::Pq(state) => {
+                state.previous_epoch_participation =
+                    std::mem::take(&mut state.current_epoch_participation);
+                state.current_epoch_participation = ProgressiveList::try_from_iter(
+                    std::iter::repeat_n(ParticipationFlags::default(), num_validators),
+                )?;
+            }
             Self::Heze(state) => {
                 state.previous_epoch_participation =
                     std::mem::take(&mut state.current_epoch_participation);
@@ -2327,6 +2329,7 @@ impl<E: EthSpec> BeaconState<E> {
             Self::Electra(state) => state.pending_deposits = List::try_from_iter(iter)?,
             Self::Fulu(state) => state.pending_deposits = List::try_from_iter(iter)?,
             Self::Gloas(state) => state.pending_deposits = ProgressiveList::try_from_iter(iter)?,
+            Self::Pq(state) => state.pending_deposits = ProgressiveList::try_from_iter(iter)?,
             Self::Heze(state) => state.pending_deposits = ProgressiveList::try_from_iter(iter)?,
         }
         Ok(())
@@ -2346,6 +2349,7 @@ impl<E: EthSpec> BeaconState<E> {
             Self::Electra(state) => state.inactivity_scores = List::try_from_iter(iter)?,
             Self::Fulu(state) => state.inactivity_scores = List::try_from_iter(iter)?,
             Self::Gloas(state) => state.inactivity_scores = ProgressiveList::try_from_iter(iter)?,
+            Self::Pq(state) => state.inactivity_scores = ProgressiveList::try_from_iter(iter)?,
             Self::Heze(state) => state.inactivity_scores = ProgressiveList::try_from_iter(iter)?,
         }
         Ok(())
@@ -2433,7 +2437,8 @@ impl<E: EthSpec> BeaconState<E> {
     /// Add a validator to the registry and return the validator index that was allocated for it.
     pub fn add_validator_to_registry(
         &mut self,
-        pubkey: PublicKeyBytes,
+        pubkey: XmssPublicKey,
+        vrf_root: Hash256,
         withdrawal_credentials: Hash256,
         amount: u64,
         spec: &ChainSpec,
@@ -2442,6 +2447,7 @@ impl<E: EthSpec> BeaconState<E> {
         let fork_name = self.fork_name_unchecked();
         self.validators_mut().push(Validator::from_deposit(
             pubkey,
+            vrf_root,
             withdrawal_credentials,
             amount,
             fork_name,
@@ -2479,7 +2485,7 @@ impl<E: EthSpec> BeaconState<E> {
     /// Add a builder to the registry and return the builder index that was allocated for it.
     pub fn add_builder_to_registry(
         &mut self,
-        pubkey: PublicKeyBytes,
+        pubkey: XmssPublicKey,
         version: u8,
         withdrawal_credentials: Hash256,
         amount: u64,
@@ -2603,6 +2609,7 @@ impl<E: EthSpec> BeaconState<E> {
             | BeaconState::Electra(_)
             | BeaconState::Fulu(_)
             | BeaconState::Gloas(_)
+            | BeaconState::Pq(_)
             | BeaconState::Heze(_) => std::cmp::min(
                 spec.max_per_epoch_activation_churn_limit,
                 self.get_validator_churn_limit(spec)?,
@@ -3049,6 +3056,11 @@ impl<E: EthSpec> BeaconState<E> {
                     any_pending_mutations |= self_field.has_pending_updates();
                 });
             }
+            Self::Pq(self_inner) => {
+                map_beacon_state_pq_tree_list_fields_immutable!(self_inner, |_, self_field| {
+                    any_pending_mutations |= self_field.has_pending_updates();
+                });
+            }
             Self::Heze(self_inner) => {
                 map_beacon_state_heze_tree_list_fields_immutable!(self_inner, |_, self_field| {
                     any_pending_mutations |= self_field.has_pending_updates();
@@ -3283,11 +3295,16 @@ impl<E: EthSpec> BeaconState<E> {
             let excess_balance = balance.safe_sub(spec.min_activation_balance)?;
             *balance = spec.min_activation_balance;
             let validator = self.get_validator(validator_index)?.clone();
+            let signature = if self.fork_name_unchecked() == ForkName::Pq {
+                Signature::empty().into()
+            } else {
+                Signature::infinity()?.into()
+            };
             self.pending_deposits_mut()?.push(PendingDeposit {
-                pubkey: validator.pubkey,
+                pubkey: encode_deposit_pubkey(validator.pubkey)?,
                 withdrawal_credentials: validator.withdrawal_credentials,
                 amount: excess_balance,
-                signature: Signature::infinity()?.into(),
+                signature,
                 slot: spec.genesis_slot,
             })?;
         }
@@ -3353,6 +3370,7 @@ impl<E: EthSpec> BeaconState<E> {
             BeaconState::Electra(_)
             | BeaconState::Fulu(_)
             | BeaconState::Gloas(_)
+            | BeaconState::Pq(_)
             | BeaconState::Heze(_) => {
                 // Consume the balance and update state variables
                 *self.exit_balance_to_consume_mut()? =
@@ -3403,6 +3421,7 @@ impl<E: EthSpec> BeaconState<E> {
             BeaconState::Electra(_)
             | BeaconState::Fulu(_)
             | BeaconState::Gloas(_)
+            | BeaconState::Pq(_)
             | BeaconState::Heze(_) => {
                 // Consume the balance and update state variables.
                 *self.consolidation_balance_to_consume_mut()? =
@@ -3481,6 +3500,13 @@ impl<E: EthSpec> BeaconState<E> {
                 );
             }
             (Self::Gloas(_), _) => (),
+            (Self::Pq(self_inner), Self::Pq(base_inner)) => {
+                bimap_beacon_state_pq_tree_list_fields!(
+                    self_inner,
+                    base_inner,
+                    |_, self_field, base_field| { self_field.rebase_on(base_field) }
+                );
+            }
             (Self::Heze(self_inner), Self::Heze(base_inner)) => {
                 bimap_beacon_state_heze_tree_list_fields!(
                     self_inner,
@@ -3488,6 +3514,7 @@ impl<E: EthSpec> BeaconState<E> {
                     |_, self_field, base_field| { self_field.rebase_on(base_field) }
                 );
             }
+            (Self::Pq(_), _) => (),
             (Self::Heze(_), _) => (),
         }
 
@@ -3627,6 +3654,52 @@ impl<E: EthSpec> BeaconState<E> {
         Ok(PTC(FixedVector::new(indices)?))
     }
 
+    /// Sample up to four aggregators without replacement from each committee at the slot.
+    pub fn compute_aggregation_committees(
+        &self,
+        slot: Slot,
+        cache: &CommitteeCache,
+        spec: &ChainSpec,
+    ) -> Result<crate::AggregationCommittees, BeaconStateError> {
+        const AGGREGATORS_PER_COMMITTEE: usize = 4;
+        let seed = self.get_seed(
+            slot.epoch(E::slots_per_epoch()),
+            Domain::SelectionProof,
+            spec,
+        )?;
+        let mut committees = Vec::new();
+        for committee in cache.get_beacon_committees_at_slot(slot)? {
+            let seed = hash(
+                &[
+                    seed.as_slice(),
+                    &slot.as_u64().to_le_bytes(),
+                    &committee.index.to_le_bytes(),
+                ]
+                .concat(),
+            );
+            let mut candidates = committee.committee.to_vec();
+            let mut aggregators = Vec::new();
+            while aggregators.len() < AGGREGATORS_PER_COMMITTEE && !candidates.is_empty() {
+                let candidate_seed =
+                    hash(&[seed.as_slice(), &(aggregators.len() as u64).to_le_bytes()].concat());
+                let selected = self.compute_balance_weighted_selection(
+                    &candidates,
+                    &candidate_seed,
+                    1,
+                    false,
+                    spec,
+                )?;
+                let aggregator = *selected
+                    .first()
+                    .ok_or(BeaconStateError::InvalidIndicesCount)?;
+                aggregators.push(aggregator as u64);
+                candidates.retain(|candidate| *candidate != aggregator);
+            }
+            committees.push(crate::AggregationCommittee::new(aggregators)?);
+        }
+        Ok(crate::AggregationCommittees::new(committees)?)
+    }
+
     /// Compute the payload timeliness committee for the given `slot` from scratch.
     ///
     /// Requires the committee cache to be initialized for the slot's epoch.
@@ -3751,7 +3824,7 @@ impl<E: EthSpec> BeaconState<E> {
     ) -> Result<bool, BeaconStateError> {
         // TODO(EIP-7732): Consider grabbing effective balances from the epoch cache here.
         // Note that this function will be used in a loop, so using cached values could be nice for performance.
-        // However, post-gloas, this function will be used in `compute_proposer_indices`, `get_next_sync_committee_indices`, and `get_ptc`, which has ~15 call sites in total
+        // However, post-gloas, this function will be used in `compute_proposer_indices` and `get_ptc`, which has ~15 call sites in total
         // so we will need to check each one to ensure epoch cache is initialized first, if we deem a good idea.
         // Currently, we can't test if making the change would work since the test suite is not ready for gloas.
         let effective_balance = self.get_effective_balance(index)?;
@@ -3812,8 +3885,22 @@ impl<E: EthSpec> ForkVersionDecode for BeaconState<E> {
 
 /// The `active_fields` of the progressive-container `BeaconState` variants (EIP-7688).
 ///
-/// Must match the `active_fields` attribute on the Gloas and Heze variants.
+/// Must match the `active_fields` attribute on the Gloas, Pq and Heze variants.
 pub const BEACON_STATE_ACTIVE_FIELDS: [bool; 46] = [true; 46];
+
+/// The `active_fields` of the Pq `BeaconState`: `active_fields(width=51, gaps=(22, 23, 46, 47))`.
+///
+/// The gaps are the removed `current_sync_committee` and `next_sync_committee`, and the EIP-8483
+/// `validator_pq_registrations` and `builder_pq_registrations`, which exist only between Gloas
+/// and Pq. Must match the `active_fields` attribute on the Pq variant.
+pub const BEACON_STATE_ACTIVE_FIELDS_PQ: [bool; 51] = {
+    let mut active_fields = [true; 51];
+    active_fields[22] = false;
+    active_fields[23] = false;
+    active_fields[46] = false;
+    active_fields[47] = false;
+    active_fields
+};
 
 impl<E: EthSpec> BeaconState<E> {
     /// The number of fields of the `BeaconState` rounded up to the nearest power of two.
@@ -3830,6 +3917,7 @@ impl<E: EthSpec> BeaconState<E> {
             ForkName::Electra => BeaconStateElectra::<E>::NUM_FIELDS.next_power_of_two(),
             ForkName::Fulu => BeaconStateFulu::<E>::NUM_FIELDS.next_power_of_two(),
             ForkName::Gloas => BeaconStateGloas::<E>::NUM_FIELDS.next_power_of_two(),
+            ForkName::Pq => BeaconStatePq::<E>::NUM_FIELDS.next_power_of_two(),
             ForkName::Heze => BeaconStateHeze::<E>::NUM_FIELDS.next_power_of_two(),
         }
     }
@@ -3883,6 +3971,9 @@ impl<E: EthSpec> BeaconState<E> {
             }
             Self::Gloas(inner) => {
                 map_beacon_state_gloas_tree_list_fields!(inner, |_, x| { x.apply_updates() })
+            }
+            Self::Pq(inner) => {
+                map_beacon_state_pq_tree_list_fields!(inner, |_, x| { x.apply_updates() })
             }
             Self::Heze(inner) => {
                 map_beacon_state_heze_tree_list_fields!(inner, |_, x| { x.apply_updates() })
@@ -3946,22 +4037,41 @@ impl<E: EthSpec> BeaconState<E> {
         Ok(proof)
     }
 
+    /// The `active_fields` of this state if it is a progressive container (Gloas onwards).
+    pub fn progressive_active_fields(&self) -> Option<&'static [bool]> {
+        match self {
+            BeaconState::Base(_)
+            | BeaconState::Altair(_)
+            | BeaconState::Bellatrix(_)
+            | BeaconState::Capella(_)
+            | BeaconState::Deneb(_)
+            | BeaconState::Electra(_)
+            | BeaconState::Fulu(_) => None,
+            BeaconState::Gloas(_) | BeaconState::Heze(_) => Some(&BEACON_STATE_ACTIVE_FIELDS),
+            BeaconState::Pq(_) => Some(&BEACON_STATE_ACTIVE_FIELDS_PQ),
+        }
+    }
+
     pub fn generate_proof(
         &self,
         field_index: usize,
         leaves: &[Hash256],
     ) -> Result<Vec<Hash256>, BeaconStateError> {
-        if field_index >= leaves.len() {
-            return Err(BeaconStateError::IndexNotSupported(field_index));
-        }
-
-        // [Modified in Gloas:EIP7688] the state is a progressive container.
-        if self.fork_name_unchecked().gloas_enabled() {
+        // [Modified in Gloas:EIP7688] the state is a progressive container. `field_index` counts
+        // entries of `active_fields`, so with gaps (Pq) it can exceed the number of leaves.
+        if let Some(active_fields) = self.progressive_active_fields() {
+            if active_fields.get(field_index) != Some(&true) {
+                return Err(BeaconStateError::IndexNotSupported(field_index));
+            }
             return Ok(merkle_proof::progressive_container_proof(
                 leaves,
-                &BEACON_STATE_ACTIVE_FIELDS,
+                active_fields,
                 field_index,
             )?);
+        }
+
+        if field_index >= leaves.len() {
+            return Err(BeaconStateError::IndexNotSupported(field_index));
         }
 
         let depth = self.num_fields_pow2().ilog2() as usize;
@@ -4010,6 +4120,11 @@ impl<E: EthSpec> BeaconState<E> {
             }
             BeaconState::Gloas(state) => {
                 map_beacon_state_gloas_fields!(state, |_, field| {
+                    leaves.push(field.tree_hash_root());
+                });
+            }
+            BeaconState::Pq(state) => {
+                map_beacon_state_pq_fields!(state, |_, field| {
                     leaves.push(field.tree_hash_root());
                 });
             }
@@ -4077,6 +4192,7 @@ impl<E: EthSpec> CompareFields for BeaconState<E> {
             (BeaconState::Electra(x), BeaconState::Electra(y)) => x.compare_fields(y),
             (BeaconState::Fulu(x), BeaconState::Fulu(y)) => x.compare_fields(y),
             (BeaconState::Gloas(x), BeaconState::Gloas(y)) => x.compare_fields(y),
+            (BeaconState::Pq(x), BeaconState::Pq(y)) => x.compare_fields(y),
             (BeaconState::Heze(x), BeaconState::Heze(y)) => x.compare_fields(y),
             _ => panic!("compare_fields: mismatched state variants",),
         }
@@ -4147,6 +4263,14 @@ mod progressive_container_tests {
         assert_eq!(
             BEACON_STATE_ACTIVE_FIELDS.len(),
             BeaconStateGloas::<MainnetEthSpec>::NUM_FIELDS
+        );
+        // The Pq state has gaps: only the active entries are fields.
+        assert_eq!(
+            BEACON_STATE_ACTIVE_FIELDS_PQ
+                .iter()
+                .filter(|active| **active)
+                .count(),
+            BeaconStatePq::<MainnetEthSpec>::NUM_FIELDS
         );
         assert_eq!(
             BEACON_STATE_ACTIVE_FIELDS.len(),

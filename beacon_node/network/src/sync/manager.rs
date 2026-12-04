@@ -167,6 +167,12 @@ pub enum SyncMessage<E: EthSpec> {
     /// for `block_root` via `ExecutionPayloadEnvelopesByRoot`.
     UnknownPayloadEnvelopeFromAttestation(PeerId, Hash256),
 
+    /// A downloaded range has a FULL child of a known block whose payload is missing locally.
+    MissingRangeParentPayload {
+        parent_root: Hash256,
+        child_peer: PeerId,
+    },
+
     /// A peer has disconnected.
     Disconnect(PeerId),
 
@@ -831,6 +837,9 @@ impl<T: BeaconChainTypes> SyncManager<T> {
                     self.prune_requests();
                 }
                 _ = register_metrics_interval.tick() => {
+                    if self.range_sync.resume_waiting_payloads(&mut self.network) {
+                        self.update_sync_state();
+                    }
                     self.network.register_metrics();
                     self.range_sync.register_metrics();
                     self.backfill_sync.register_metrics();
@@ -940,6 +949,34 @@ impl<T: BeaconChainTypes> SyncManager<T> {
                     self.handle_unknown_payload_envelope(peer_id, block_root);
                 }
             }
+            SyncMessage::MissingRangeParentPayload {
+                parent_root,
+                child_peer,
+            } => {
+                let parent = self
+                    .chain
+                    .canonical_head
+                    .fork_choice_read_lock()
+                    .get_block(&parent_root);
+                if let Some(block) = parent
+                    && !block.payload_received
+                    && let Some(hash) = block.execution_payload_block_hash
+                {
+                    if self
+                        .network_globals()
+                        .peers
+                        .read()
+                        .is_connected(&child_peer)
+                    {
+                        let _ = self.block_lookups.search_payload_envelope(
+                            parent_root,
+                            hash,
+                            &[child_peer],
+                            &mut self.network,
+                        );
+                    }
+                }
+            }
             SyncMessage::Disconnect(peer_id) => {
                 debug!(%peer_id, "Received disconnected message");
                 self.peer_disconnect(&peer_id);
@@ -952,9 +989,16 @@ impl<T: BeaconChainTypes> SyncManager<T> {
             SyncMessage::BlockComponentProcessed {
                 process_type,
                 result,
-            } => self
-                .block_lookups
-                .on_processing_result(process_type, result, &mut self.network),
+            } => {
+                let component_imported = matches!(result, BlockProcessingResult::Imported(..));
+                self.block_lookups
+                    .on_processing_result(process_type, result, &mut self.network);
+                if component_imported && self.range_sync.resume_waiting_payloads(&mut self.network)
+                {
+                    self.update_sync_state();
+                }
+            }
+
             SyncMessage::BatchProcessed { sync_type, result } => match sync_type {
                 ChainSegmentProcessId::RangeBatchId(chain_id, epoch) => {
                     self.range_sync.handle_block_process_result(

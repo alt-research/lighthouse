@@ -60,28 +60,6 @@ fn captured_harness() -> (
     assert_eq!(state.canonical_root().unwrap(), block.state_root());
     assert_eq!(block.canonical_root(), vectors.beacon_root);
     assert_eq!(state.validators().len(), 384);
-    let proposer = &state
-        .validators()
-        .get(block.message().proposer_index() as usize)
-        .unwrap()
-        .pubkey;
-    let pubkey = proposer.decompress().unwrap();
-    assert!(block.verify_signature(
-        None,
-        &pubkey,
-        &state.fork(),
-        state.genesis_validators_root(),
-        &spec
-    ));
-    let mut bad_signature = block.clone();
-    *bad_signature.signature_mut() = bls::Signature::empty();
-    assert!(!bad_signature.verify_signature(
-        None,
-        &pubkey,
-        &state.fork(),
-        state.genesis_validators_root(),
-        &spec
-    ));
 
     let clock = TestingSlotClock::new(
         Slot::new(0),
@@ -99,6 +77,32 @@ fn captured_harness() -> (
         .mock_execution_layer()
         .build();
     harness.set_current_slot(Slot::new(vectors.slot));
+    // Preserve legacy anchor authentication. A PQ-only registry cannot supply
+    // its BLS key, so this compatibility regression must fail closed.
+    let pubkey = harness
+        .chain
+        .validator_bls_pubkey_bytes(block.message().proposer_index() as usize)
+        .expect("legacy anchor requires BLS registry access")
+        .expect("legacy anchor proposer exists")
+        .decompress()
+        .unwrap();
+    assert!(block.verify_signature(
+        None,
+        &pubkey,
+        &harness.get_current_state().fork(),
+        harness.get_current_state().genesis_validators_root(),
+        &harness.spec
+    ));
+    let mut bad_signature = (*block).clone();
+    *bad_signature.signature_mut().unwrap() = bls::Signature::empty();
+    assert!(!bad_signature.verify_signature(
+        None,
+        &pubkey,
+        &harness.get_current_state().fork(),
+        harness.get_current_state().genesis_validators_root(),
+        &harness.spec
+    ));
+
     harness.chain.pending_payload_cache.insert_block(
         vectors.beacon_root,
         block,

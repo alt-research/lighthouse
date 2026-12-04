@@ -11,9 +11,10 @@ use beacon_chain::partial_data_column_assembler::AssemblyColumn;
 use beacon_chain::payload_envelope_verification::EnvelopeSource;
 use beacon_chain::test_utils::{BeaconChainHarness, EphemeralHarnessType};
 use beacon_chain::{AvailabilityProcessingStatus, BeaconChain, BeaconChainTypes, BlockError};
+use beacon_processor::work_reprocessing_queue::ReprocessQueueMessage;
 use beacon_processor::{
-    BeaconProcessorSend, DuplicateCache, GossipAggregatePackage, GossipAttestationPackage, Work,
-    WorkEvent as BeaconWorkEvent,
+    BeaconProcessorSend, DuplicateCache, GossipAggregatePackage, GossipAttestationPackage,
+    GossipSyncDrop, Work, WorkEvent as BeaconWorkEvent,
 };
 use lighthouse_network::rpc::InboundRequestId;
 use lighthouse_network::rpc::methods::{
@@ -34,7 +35,7 @@ use ssz_types::{ProgressiveVariableList, VariableList};
 use std::collections::HashSet;
 use std::path::PathBuf;
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use task_executor::TaskExecutor;
 use tokio::sync::mpsc::{self, error::TrySendError};
 use tracing::{Instrument, Span, debug, error, instrument, trace, warn};
@@ -78,9 +79,85 @@ pub struct NetworkBeaconProcessor<T: BeaconChainTypes> {
     pub executor: TaskExecutor,
 }
 
+/// Telemetry reason for a refused beacon-processor submission.
+fn send_refusal_reason<E: EthSpec>(error: &TrySendError<BeaconWorkEvent<E>>) -> &'static str {
+    match error {
+        TrySendError::Full(_) => "queue_full",
+        TrySendError::Closed(_) => "shutdown",
+    }
+}
+
 impl<T: BeaconChainTypes> NetworkBeaconProcessor<T> {
     fn try_send(&self, event: BeaconWorkEvent<T::EthSpec>) -> Result<(), Error<T::EthSpec>> {
         self.beacon_processor_send.try_send(event)
+    }
+
+    /// Observe the result while a refused WorkEvent still owns its closures.
+    fn observe_cl_send(
+        submission: Option<pq_measurement::cl::Submission>,
+        result: &Result<(), Error<T::EthSpec>>,
+    ) {
+        if let Some(submission) = submission {
+            match result {
+                Ok(()) => submission.accepted(),
+                Err(error) => submission.refused(send_refusal_reason(error)),
+            }
+        }
+    }
+
+    /// A refusal here is downstream of validation admission and prevents retention.
+    fn submit_reprocess(&self, message: ReprocessQueueMessage) -> bool {
+        match self.beacon_processor_send.try_send(BeaconWorkEvent {
+            drop_during_sync: false,
+            work: Work::Reprocess(message),
+        }) {
+            Ok(()) => true,
+            Err(error) => {
+                let disposition = match error.as_ref() {
+                    TrySendError::Full(_) => pq_measurement::DeferralOutcome::Full,
+                    TrySendError::Closed(_) => pq_measurement::DeferralOutcome::Closed,
+                };
+                if let Work::Reprocess(mut message) = error.into_inner().work {
+                    message.rejected(disposition);
+                }
+                false
+            }
+        }
+    }
+
+    fn report_pq_sync_drop(
+        &self,
+        kind: beacon_chain::PqGossipKind,
+        message_id: &MessageId,
+        slot: Slot,
+        received_at: Option<Instant>,
+    ) -> Option<GossipSyncDrop> {
+        received_at.map(|received_at| {
+            let chain = self.chain.clone();
+            let message_id = message_id.clone();
+            GossipSyncDrop::new(move || {
+                if matches!(kind, beacon_chain::PqGossipKind::Aggregate)
+                    && pq_measurement::global().is_some()
+                {
+                    pq_measurement::gossip::sync_dropped(&format!(
+                        "0x{}",
+                        hex::encode(&message_id.0)
+                    ));
+                }
+                let wall = SystemTime::now()
+                    .duration_since(UNIX_EPOCH)
+                    .unwrap_or_default();
+                chain.record_pq_gossip_validation(
+                    kind,
+                    || message_id.to_string(),
+                    slot,
+                    Some(received_at),
+                    Instant::now(),
+                    u64::try_from(wall.as_nanos()).unwrap_or(u64::MAX),
+                    beacon_chain::PqValidationOutcome::SyncDropped,
+                );
+            })
+        })
     }
 
     /// Create a new `Work` event for some unaggregated attestation.
@@ -92,6 +169,7 @@ impl<T: BeaconChainTypes> NetworkBeaconProcessor<T> {
         subnet_id: SubnetId,
         should_import: bool,
         seen_timestamp: Duration,
+        received_at: Option<Instant>,
     ) -> Result<(), Error<T::EthSpec>> {
         // Define a closure for processing individual attestations.
         let processor = self.clone();
@@ -104,6 +182,7 @@ impl<T: BeaconChainTypes> NetworkBeaconProcessor<T> {
                 package.should_import,
                 ReprocessAllowance::BlockAndPayload,
                 package.seen_timestamp,
+                package.received_at,
             )
         };
 
@@ -114,6 +193,12 @@ impl<T: BeaconChainTypes> NetworkBeaconProcessor<T> {
                 .process_gossip_attestation_batch(attestations, ReprocessAllowance::BlockAndPayload)
         };
 
+        let on_sync_drop = self.report_pq_sync_drop(
+            beacon_chain::PqGossipKind::Individual,
+            &message_id,
+            attestation.data().slot,
+            received_at,
+        );
         self.try_send(BeaconWorkEvent {
             drop_during_sync: true,
             work: Work::GossipAttestation {
@@ -124,6 +209,8 @@ impl<T: BeaconChainTypes> NetworkBeaconProcessor<T> {
                     subnet_id,
                     should_import,
                     seen_timestamp,
+                    received_at,
+                    on_sync_drop,
                 }),
                 process_individual: Box::new(process_individual),
                 process_batch: Box::new(process_batch),
@@ -138,6 +225,7 @@ impl<T: BeaconChainTypes> NetworkBeaconProcessor<T> {
         peer_id: PeerId,
         aggregate: SignedAggregateAndProof<T::EthSpec>,
         seen_timestamp: Duration,
+        received_at: Option<Instant>,
     ) -> Result<(), Error<T::EthSpec>> {
         // Define a closure for processing individual attestations.
         let processor = self.clone();
@@ -148,6 +236,7 @@ impl<T: BeaconChainTypes> NetworkBeaconProcessor<T> {
                 package.aggregate,
                 ReprocessAllowance::BlockAndPayload,
                 package.seen_timestamp,
+                package.received_at,
             )
         };
 
@@ -159,7 +248,18 @@ impl<T: BeaconChainTypes> NetworkBeaconProcessor<T> {
         };
 
         let beacon_block_root = aggregate.message().aggregate().data().beacon_block_root;
-        self.try_send(BeaconWorkEvent {
+        let on_sync_drop = self.report_pq_sync_drop(
+            beacon_chain::PqGossipKind::Aggregate,
+            &message_id,
+            aggregate.message().aggregate().data().slot,
+            received_at,
+        );
+        let measurement_id =
+            pq_measurement::global().map(|_| format!("0x{}", hex::encode(&message_id.0)));
+        if let Some(id) = &measurement_id {
+            pq_measurement::gossip::submitted(id);
+        }
+        let result = self.try_send(BeaconWorkEvent {
             drop_during_sync: true,
             work: Work::GossipAggregate {
                 aggregate: Box::new(GossipAggregatePackage {
@@ -168,11 +268,24 @@ impl<T: BeaconChainTypes> NetworkBeaconProcessor<T> {
                     aggregate: Box::new(aggregate),
                     beacon_block_root,
                     seen_timestamp,
+                    received_at,
+                    on_sync_drop,
+                    on_discard: measurement_id.as_ref().and_then(|id| {
+                        let attempt = pq_measurement::gossip::attempt(id)?;
+                        let id = id.clone();
+                        Some(beacon_processor::GossipDiscard::new(move || {
+                            pq_measurement::gossip::abandoned(&id, &attempt)
+                        }))
+                    }),
                 }),
                 process_individual: Box::new(process_individual),
                 process_batch: Box::new(process_batch),
             },
-        })
+        });
+        if let (Err(error), Some(id)) = (&result, &measurement_id) {
+            pq_measurement::gossip::queue_refused(id, send_refusal_reason(error));
+        }
+        result
     }
 
     /// Create a new `Work` event for some block.
@@ -184,9 +297,16 @@ impl<T: BeaconChainTypes> NetworkBeaconProcessor<T> {
         block: Arc<SignedBeaconBlock<T::EthSpec>>,
         seen_timestamp: Duration,
     ) -> Result<(), Error<T::EthSpec>> {
+        let cl_id =
+            pq_measurement::cl_global().map(|_| format!("0x{}", hex::encode(&message_id.0)));
+        let cl_guard = cl_id.as_deref().and_then(pq_measurement::cl::submit);
+        let submission = cl_guard
+            .as_ref()
+            .map(pq_measurement::cl::Attempt::submission);
         let processor = self.clone();
         let process_peer_id = peer_id;
         let process_fn = async move {
+            let _cl_guard = cl_guard;
             let invalid_block_storage = processor.invalid_block_storage.clone();
             let duplicate_cache = processor.duplicate_cache.clone();
             processor
@@ -202,13 +322,15 @@ impl<T: BeaconChainTypes> NetworkBeaconProcessor<T> {
                 .await;
         };
 
-        self.try_send(BeaconWorkEvent {
+        let result = self.try_send(BeaconWorkEvent {
             drop_during_sync: false,
             work: Work::GossipBlock {
                 peer_id,
                 process_fn: Box::pin(process_fn),
             },
-        })
+        });
+        Self::observe_cl_send(submission, &result);
+        result
     }
 
     /// Create a new `Work` event for some data column sidecar.
@@ -339,7 +461,7 @@ impl<T: BeaconChainTypes> NetworkBeaconProcessor<T> {
         self: &Arc<Self>,
         message_id: MessageId,
         peer_id: PeerId,
-        proposer_slashing: Box<ProposerSlashing>,
+        proposer_slashing: Box<ProposerSlashingBase>,
     ) -> Result<(), Error<T::EthSpec>> {
         let processor = self.clone();
         let process_fn = move || {
@@ -349,6 +471,21 @@ impl<T: BeaconChainTypes> NetworkBeaconProcessor<T> {
         self.try_send(BeaconWorkEvent {
             drop_during_sync: false,
             work: Work::GossipProposerSlashing(Box::new(process_fn)),
+        })
+    }
+
+    pub fn send_gossip_pq_proposer_slashing(
+        self: &Arc<Self>,
+        message_id: MessageId,
+        peer_id: PeerId,
+        slashing: Box<ProposerSlashingPq>,
+    ) -> Result<(), Error<T::EthSpec>> {
+        let processor = Arc::clone(self);
+        self.try_send(BeaconWorkEvent {
+            drop_during_sync: false,
+            work: Work::GossipProposerSlashing(Box::new(move || {
+                processor.process_gossip_pq_proposer_slashing(message_id, peer_id, *slashing);
+            })),
         })
     }
 
@@ -446,9 +583,15 @@ impl<T: BeaconChainTypes> NetworkBeaconProcessor<T> {
         self: &Arc<Self>,
         message_id: MessageId,
         peer_id: PeerId,
-        execution_payload: Box<SignedExecutionPayloadEnvelope<T::EthSpec>>,
+        execution_payload: Box<SignedExecutionPayloadEnvelopeGloas<T::EthSpec>>,
         seen_timestamp: Duration,
     ) -> Result<(), Error<T::EthSpec>> {
+        let cl_id =
+            pq_measurement::cl_global().map(|_| format!("0x{}", hex::encode(&message_id.0)));
+        let cl_guard = cl_id.as_deref().and_then(pq_measurement::cl::submit);
+        let submission = cl_guard
+            .as_ref()
+            .map(pq_measurement::cl::Attempt::submission);
         let processor = self.clone();
         let process_fn = async move {
             processor
@@ -457,13 +600,61 @@ impl<T: BeaconChainTypes> NetworkBeaconProcessor<T> {
                     peer_id,
                     Arc::new(*execution_payload),
                     seen_timestamp,
+                    cl_guard,
                 )
                 .await
         };
 
-        self.try_send(BeaconWorkEvent {
+        let result = self.try_send(BeaconWorkEvent {
             drop_during_sync: false,
             work: Work::GossipExecutionPayload(Box::pin(process_fn)),
+        });
+        Self::observe_cl_send(submission, &result);
+        result
+    }
+
+    pub fn send_gossip_execution_payload_pq(
+        self: &Arc<Self>,
+        message_id: MessageId,
+        peer_id: PeerId,
+        envelope: Box<types::SignedExecutionPayloadEnvelopePq<T::EthSpec>>,
+    ) -> Result<(), Error<T::EthSpec>> {
+        let cl_id =
+            pq_measurement::cl_global().map(|_| format!("0x{}", hex::encode(&message_id.0)));
+        let cl_guard = cl_id.as_deref().and_then(pq_measurement::cl::submit);
+        let submission = cl_guard
+            .as_ref()
+            .map(pq_measurement::cl::Attempt::submission);
+        let processor = Arc::clone(self);
+        let result = self.try_send(BeaconWorkEvent {
+            drop_during_sync: false,
+            work: Work::GossipExecutionPayload(Box::pin(async move {
+                processor
+                    .process_gossip_execution_payload_pq(
+                        message_id,
+                        peer_id,
+                        Arc::from(envelope),
+                        cl_guard,
+                    )
+                    .await;
+            })),
+        });
+        Self::observe_cl_send(submission, &result);
+        result
+    }
+
+    pub fn send_gossip_payload_attestation_pq(
+        self: &Arc<Self>,
+        message_id: MessageId,
+        peer_id: PeerId,
+        message: Box<types::PayloadAttestationMessagePq>,
+    ) -> Result<(), Error<T::EthSpec>> {
+        let processor = Arc::clone(self);
+        self.try_send(BeaconWorkEvent {
+            drop_during_sync: false,
+            work: Work::GossipPayloadAttestation(Box::new(move || {
+                processor.process_gossip_payload_attestation_pq(message_id, peer_id, &message);
+            })),
         })
     }
 
@@ -514,7 +705,7 @@ impl<T: BeaconChainTypes> NetworkBeaconProcessor<T> {
         self: &Arc<Self>,
         message_id: MessageId,
         peer_id: PeerId,
-        payload_attestation_message: Box<PayloadAttestationMessage>,
+        payload_attestation_message: Box<PayloadAttestationMessageGloas>,
     ) -> Result<(), Error<T::EthSpec>> {
         let processor = self.clone();
         let process_fn = move || {
@@ -537,7 +728,7 @@ impl<T: BeaconChainTypes> NetworkBeaconProcessor<T> {
         self: &Arc<Self>,
         message_id: MessageId,
         peer_id: PeerId,
-        proposer_preferences: Arc<SignedProposerPreferences>,
+        proposer_preferences: Arc<SignedProposerPreferencesGloas>,
     ) -> Result<(), Error<T::EthSpec>> {
         let processor = self.clone();
         let process_fn = move || {
@@ -547,6 +738,21 @@ impl<T: BeaconChainTypes> NetworkBeaconProcessor<T> {
         self.try_send(BeaconWorkEvent {
             drop_during_sync: true,
             work: Work::GossipProposerPreferences(Box::new(process_fn)),
+        })
+    }
+
+    pub fn send_gossip_proposer_preferences_pq(
+        self: &Arc<Self>,
+        message_id: MessageId,
+        peer_id: PeerId,
+        preferences: Arc<types::SignedProposerPreferencesPq>,
+    ) -> Result<(), Error<T::EthSpec>> {
+        let processor = Arc::clone(self);
+        self.try_send(BeaconWorkEvent {
+            drop_during_sync: true,
+            work: Work::GossipProposerPreferences(Box::new(move || {
+                processor.process_gossip_proposer_preferences_pq(message_id, peer_id, preferences);
+            })),
         })
     }
 
@@ -602,7 +808,7 @@ impl<T: BeaconChainTypes> NetworkBeaconProcessor<T> {
     pub fn send_lookup_envelope(
         self: &Arc<Self>,
         block_root: Hash256,
-        envelope: Arc<SignedExecutionPayloadEnvelope<T::EthSpec>>,
+        envelope: Arc<types::SignedExecutionPayloadEnvelope<T::EthSpec>>,
         process_type: BlockProcessType,
     ) -> Result<(), Error<T::EthSpec>> {
         let s = self.clone();
@@ -983,7 +1189,7 @@ impl<T: BeaconChainTypes> NetworkBeaconProcessor<T> {
     ///
     /// Creates a log if there is an internal error.
     fn send_network_message(&self, message: NetworkMessage<T::EthSpec>) {
-        self.network_tx.send(message).unwrap_or_else(|e| {
+        self.network_tx.send(crate::service::observe_publication(message, false)).unwrap_or_else(|e| {
             debug!(error = %e, "Could not send message to the network service. Likely shutdown")
         });
     }

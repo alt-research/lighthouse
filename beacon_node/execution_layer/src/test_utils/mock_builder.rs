@@ -467,7 +467,7 @@ impl<E: EthSpec> MockBuilder<E> {
             SignedBlindedBeaconBlock::Fulu(block) => {
                 block.message.body.execution_payload.tree_hash_root()
             }
-            SignedBlindedBeaconBlock::Gloas(_) => {
+            SignedBlindedBeaconBlock::Gloas(_) | SignedBlindedBeaconBlock::Pq(_) => {
                 // TODO(EIP7732) Check if this is how we want to do error handling for gloas
                 return Err("invalid fork".to_string());
             }
@@ -584,7 +584,7 @@ impl<E: EthSpec> MockBuilder<E> {
                 ) = payload_response.into();
 
                 match fork {
-                    ForkName::Gloas => {
+                    ForkName::Gloas | ForkName::Pq => {
                         // TODO(EIP7732) Check if this is how we want to do error handling for gloas
                         return Err("invalid fork".to_string());
                     }
@@ -921,7 +921,7 @@ impl<E: EthSpec> MockBuilder<E> {
                 None,
                 None,
             ),
-            ForkName::Gloas => PayloadAttributes::new(
+            ForkName::Gloas | ForkName::Pq => PayloadAttributes::new(
                 timestamp,
                 *prev_randao,
                 fee_recipient,
@@ -950,7 +950,7 @@ impl<E: EthSpec> MockBuilder<E> {
         // a block on top of `head_block_root` for the given slot
         let val_index = validator_index.unwrap_or(
             self.beacon_client
-                .get_beacon_states_validator_id(StateId::Head, &ValidatorId::PublicKey(pubkey))
+                .get_beacon_states_validator_id(StateId::Head, &ValidatorId::BlsPublicKey(pubkey))
                 .await
                 .map_err(|_| "couldn't get validator".to_string())?
                 .ok_or_else(|| "missing validator".to_string())?

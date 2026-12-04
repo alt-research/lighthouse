@@ -27,11 +27,26 @@ impl ObservedPayloadEnvelopes {
         envelope: &GossipVerifiedEnvelope<T>,
     ) -> bool {
         let message = &envelope.signed_envelope.message;
+        self.observe_envelope_identity(
+            envelope.block.slot(),
+            message.beacon_block_root,
+            message.builder_index,
+        )
+    }
+
+    /// Atomically record a verified envelope identity, independently of its signature format.
+    /// Returns true only for the first observation, including concurrent observations.
+    pub(super) fn observe_envelope_identity(
+        &self,
+        slot: Slot,
+        block_root: Hash256,
+        builder_index: BuilderIndex,
+    ) -> bool {
         self.seen_envelopes
             .write()
-            .entry(envelope.block.slot())
+            .entry(slot)
             .or_default()
-            .insert((message.beacon_block_root, message.builder_index))
+            .insert((block_root, builder_index))
     }
 
     /// Checks if a payload envelope revealed by `builder_index` at `block_root`
@@ -65,9 +80,9 @@ mod tests {
     use bls::Signature;
     use std::sync::Arc;
     use types::{
-        BeaconBlock, BuilderIndex, EthSpec, ExecutionPayloadEnvelope, ExecutionPayloadGloas,
-        ExecutionRequestsGloas, Hash256, SignedBeaconBlock, SignedExecutionPayloadEnvelope, Slot,
-        Spec,
+        BeaconBlock, BuilderIndex, EthSpec, ExecutionPayloadEnvelopeGloas, ExecutionPayloadGloas,
+        ExecutionRequestsGloas, Hash256, SignedBeaconBlock, SignedExecutionPayloadEnvelopeGloas,
+        Slot, Spec,
     };
 
     type E = Spec;
@@ -77,8 +92,8 @@ mod tests {
         block_root: Hash256,
         builder_index: BuilderIndex,
     ) -> GossipVerifiedEnvelope<EphemeralHarnessType<E>> {
-        let signed_envelope = SignedExecutionPayloadEnvelope {
-            message: ExecutionPayloadEnvelope {
+        let signed_envelope = SignedExecutionPayloadEnvelopeGloas {
+            message: ExecutionPayloadEnvelopeGloas {
                 payload: ExecutionPayloadGloas {
                     slot_number: slot,
                     ..ExecutionPayloadGloas::default()
@@ -95,7 +110,7 @@ mod tests {
 
         GossipVerifiedEnvelope {
             signed_envelope: Arc::new(signed_envelope),
-            block: Arc::new(SignedBeaconBlock::from_block(block, Signature::empty())),
+            block: Arc::new(SignedBeaconBlock::with_empty_signature(block)),
             snapshot: None,
         }
     }

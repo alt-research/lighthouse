@@ -13,15 +13,14 @@ use beacon_chain::inclusion_list_store::InsertOutcome;
 use beacon_chain::inclusion_list_verification::InclusionListVerificationError;
 use beacon_chain::proposer_preferences_verification::ProposerPreferencesError;
 use beacon_chain::{AttestationError, BeaconChain, BeaconChainError, BeaconChainTypes};
-use bls::PublicKeyBytes;
 use bytes::Bytes;
 use context_deserialize::ContextDeserialize;
 use eth2::types::{
     Accept, BeaconCommitteeSubscription, BuilderConfig, BuilderPreferenceEntry, EndpointVersion,
     Failure, GenericResponse, MAX_SUBMITTED_BUILDER_PREFERENCES, StandardLivenessResponseData,
     StateId as CoreStateId, ValidatorAggregateAttestationQuery, ValidatorAttestationDataQuery,
-    ValidatorBlocksQuery, ValidatorIndexData, ValidatorPayloadAttestationDataQuery,
-    ValidatorStatus,
+    ValidatorBlocksQuery, ValidatorBlocksV4Query, ValidatorIndexData,
+    ValidatorPayloadAttestationDataQuery, ValidatorStatus,
 };
 use eth2::{CONSENSUS_VERSION_HEADER, CONTENT_TYPE_HEADER, SSZ_CONTENT_TYPE_HEADER};
 use lighthouse_network::PubsubMessage;
@@ -34,34 +33,15 @@ use tokio::sync::mpsc::{Sender, UnboundedSender};
 use tokio::sync::oneshot;
 use tracing::{debug, error, info, warn};
 use types::{
-    BeaconState, Epoch, EthSpec, ForkName, ProposerPreparationData, SignedAggregateAndProof,
+    Epoch, EthSpec, ForkName, ProposerPreparationData, SignedAggregateAndProof,
     SignedContributionAndProof, SignedInclusionList, SignedProposerPreferences,
-    SignedValidatorRegistrationData, Slot, SyncContributionData, ValidatorSubscription,
+    SignedProposerPreferencesGloas, SignedProposerPreferencesPq, SignedValidatorRegistrationData,
+    Slot, SyncContributionData, ValidatorSubscription,
 };
 use warp::{Filter, Rejection, Reply, http::response::Builder};
 use warp_utils::reject::convert_rejection;
 
 pub mod execution_payload_envelopes;
-
-/// Uses the `chain.validator_pubkey_cache` to resolve a pubkey to a validator
-/// index and then ensures that the validator exists in the given `state`.
-pub fn pubkey_to_validator_index<T: BeaconChainTypes>(
-    chain: &BeaconChain<T>,
-    state: &BeaconState<T::EthSpec>,
-    pubkey: &PublicKeyBytes,
-) -> Result<Option<usize>, Box<BeaconChainError>> {
-    chain
-        .validator_index(pubkey)
-        .map_err(Box::new)?
-        .filter(|&index| {
-            state
-                .validators()
-                .get(index)
-                .is_some_and(|v| v.pubkey == *pubkey)
-        })
-        .map(Result::Ok)
-        .transpose()
-}
 
 // GET validator/sync_committee_contribution
 pub fn get_validator_sync_committee_contribution<T: BeaconChainTypes>(
@@ -170,7 +150,9 @@ pub fn post_validator_duties_attester<T: BeaconChainTypes>(
              chain: Arc<BeaconChain<T>>| {
                 task_spawner.blocking_json_task(Priority::P0, move || {
                     not_synced_filter?;
-                    attester_duties::attester_duties(epoch, &indices.0, &chain)
+                    let duties = attester_duties::attester_duties(epoch, &indices.0, &chain)?;
+                    chain.refresh_pq_attester_duties(epoch, &indices.0);
+                    Ok(duties)
                 })
             },
         )
@@ -290,11 +272,19 @@ fn inclusion_list_duties<T: BeaconChainTypes>(
         }
         for &validator_index in committee.iter() {
             if remaining.remove(&validator_index) {
-                let validator = state
+                state
                     .get_validator(validator_index as usize)
                     .map_err(warp_utils::reject::unhandled_error)?;
+                let pubkey = chain
+                    .validator_bls_pubkey_bytes(validator_index as usize)
+                    .map_err(warp_utils::reject::unhandled_error)?
+                    .ok_or_else(|| {
+                        warp_utils::reject::custom_server_error(
+                            "Missing BLS key for inclusion-list duty".into(),
+                        )
+                    })?;
                 duties.push(eth2::types::InclusionListDuty {
-                    pubkey: validator.pubkey,
+                    pubkey,
                     validator_index,
                     slot,
                 });
@@ -337,6 +327,7 @@ pub fn get_validator_aggregate_attestation<T: BeaconChainTypes>(
                         query.slot,
                         &query.attestation_data_root,
                         query.committee_index,
+                        query.aggregator_position,
                         endpoint_version,
                         chain,
                         accept_header,
@@ -632,7 +623,7 @@ pub fn post_validator_blocks_v4<T: BeaconChainTypes>(
         .and(warp::header::optional::<Accept>("accept"))
         .and(warp::header::<ForkName>(CONSENSUS_VERSION_HEADER))
         .and(not_while_syncing_filter)
-        .and(warp::query::<ValidatorBlocksQuery>())
+        .and(warp::query::<ValidatorBlocksV4Query>())
         .and(
             warp::header::optional::<String>(CONTENT_TYPE_HEADER)
                 .and(warp::body::bytes())
@@ -668,7 +659,7 @@ pub fn post_validator_blocks_v4<T: BeaconChainTypes>(
              accept_header: Option<Accept>,
              consensus_version: ForkName,
              not_synced_filter: Result<(), Rejection>,
-             query: ValidatorBlocksQuery,
+             query: ValidatorBlocksV4Query,
              builder_config: BuilderConfig,
              task_spawner: TaskSpawner<T::EthSpec>,
              chain: Arc<BeaconChain<T>>| {
@@ -816,6 +807,11 @@ pub fn post_validator_register_validator<T: BeaconChainTypes>(
                             .now_or_genesis()
                             .ok_or(BeaconChainError::UnableToReadSlot)
                             .map_err(warp_utils::reject::unhandled_error)?;
+                        if chain.spec.fork_name_at_slot::<T::EthSpec>(current_slot) == ForkName::Pq
+                            && !register_val_data.is_empty()
+                        {
+                            return Err(crate::validators::bls_id_unsupported());
+                        }
                         let current_epoch = current_slot.epoch(T::EthSpec::slots_per_epoch());
 
                         debug!(
@@ -833,7 +829,9 @@ pub fn post_validator_register_validator<T: BeaconChainTypes>(
                             .into_iter()
                             .filter_map(|register_data| {
                                 chain
-                                    .validator_index(&register_data.message.pubkey)
+                                    .validator_index(&types::compute_deposit_pubkey(
+                                        &register_data.message.pubkey,
+                                    ))
                                     .ok()
                                     .flatten()
                                     .and_then(|validator_index| {
@@ -882,6 +880,7 @@ pub fn post_validator_register_validator<T: BeaconChainTypes>(
                                 preparation_data.iter().map(|(data, limit)| (data, limit)),
                             )
                             .await;
+                        chain.refresh_pq_local_duties();
 
                         info!(
                             count = filtered_registration_data.len(),
@@ -1123,12 +1122,14 @@ pub fn post_validator_prepare_beacon_proposer<T: BeaconChainTypes>(
         .and(task_spawner_filter.clone())
         .and(chain_filter.clone())
         .and(warp_utils::json::json())
+        .and(warp::header::headers_cloned())
         .then(
             |not_synced_filter: Result<(), Rejection>,
              network_tx: UnboundedSender<NetworkMessage<T::EthSpec>>,
              task_spawner: TaskSpawner<T::EthSpec>,
              chain: Arc<BeaconChain<T>>,
-             preparation_data: Vec<ProposerPreparationData>| {
+             preparation_data: Vec<ProposerPreparationData>,
+             measurement_headers: warp::http::HeaderMap| {
                 task_spawner.spawn_async_with_rejection(Priority::P0, async move {
                     not_synced_filter?;
                     let current_slot = chain
@@ -1137,6 +1138,24 @@ pub fn post_validator_prepare_beacon_proposer<T: BeaconChainTypes>(
                         .ok_or(BeaconChainError::UnableToReadSlot)
                         .map_err(warp_utils::reject::unhandled_error)?;
                     let current_epoch = current_slot.epoch(T::EthSpec::slots_per_epoch());
+                    if let Some(header) = measurement_headers
+                        .get(pq_measurement::handoff::HEADER)
+                        .and_then(|value| value.to_str().ok())
+                    {
+                        pq_measurement::handoff::import(header, |entry| {
+                            entry.is_proposal()
+                                && entry.slot().is_some_and(|slot| {
+                                    slot >= current_slot.as_u64()
+                                        && slot
+                                            <= current_slot.as_u64().saturating_add(
+                                                T::EthSpec::slots_per_epoch().saturating_mul(2),
+                                            )
+                                })
+                                && preparation_data
+                                    .iter()
+                                    .any(|item| Some(item.validator_index) == entry.validator_index)
+                        });
+                    }
 
                     debug!(
                         count = preparation_data.len(),
@@ -1150,6 +1169,7 @@ pub fn post_validator_prepare_beacon_proposer<T: BeaconChainTypes>(
                                 preparation_data.iter().map(|data| (data, &None)),
                             )
                             .await;
+                        chain.refresh_pq_local_duties();
                     }
 
                     // TODO(gloas): verify this is correct. We skip proposer preparation for
@@ -1248,15 +1268,36 @@ pub fn post_validator_beacon_committee_subscriptions<T: BeaconChainTypes>(
         .and(validator_subscription_tx_filter.clone())
         .and(task_spawner_filter.clone())
         .and(chain_filter.clone())
+        .and(warp::header::headers_cloned())
         .then(
             |committee_subscriptions: Vec<BeaconCommitteeSubscription>,
              validator_subscription_tx: Sender<ValidatorSubscriptionMessage>,
              task_spawner: TaskSpawner<T::EthSpec>,
-             chain: Arc<BeaconChain<T>>| {
+             chain: Arc<BeaconChain<T>>,
+             measurement_headers: warp::http::HeaderMap| {
                 task_spawner.blocking_json_task(Priority::P0, move || {
+                    if let Some(header) = measurement_headers
+                        .get(pq_measurement::handoff::HEADER)
+                        .and_then(|value| value.to_str().ok())
+                    {
+                        pq_measurement::handoff::import(header, |entry| {
+                            !entry.is_proposal()
+                                && committee_subscriptions.iter().any(|item| {
+                                    item.is_aggregator
+                                        && Some(item.slot.as_u64()) == entry.slot()
+                                        && Some(item.committee_index) == entry.committee()
+                                        && Some(item.validator_index) == entry.validator_index
+                                })
+                        });
+                    }
                     let subscriptions: std::collections::BTreeSet<_> = committee_subscriptions
                         .iter()
                         .map(|subscription| {
+                            chain.register_pq_aggregation_duty(
+                                subscription.slot,
+                                subscription.committee_index,
+                                subscription.validator_index,
+                            );
                             chain
                                 .validator_monitor
                                 .write()
@@ -1344,6 +1385,7 @@ pub fn post_validator_aggregate_and_proofs<T: BeaconChainTypes>(
         .and(warp_utils::json::json())
         .and(warp::header::optional::<ForkName>(CONSENSUS_VERSION_HEADER))
         .and(network_tx_filter.clone())
+        .and(warp::header::headers_cloned())
         .then(
             // V1 and V2 are identical except V2 has a consensus version header in the request.
             // The header (or, failing that, the fork at the current wall-clock slot) decides
@@ -1356,7 +1398,8 @@ pub fn post_validator_aggregate_and_proofs<T: BeaconChainTypes>(
              chain: Arc<BeaconChain<T>>,
              aggregates_json: serde_json::Value,
              consensus_version: Option<ForkName>,
-             network_tx: UnboundedSender<NetworkMessage<T::EthSpec>>| {
+             network_tx: UnboundedSender<NetworkMessage<T::EthSpec>>,
+             measurement_headers: warp::http::HeaderMap| {
                 task_spawner.blocking_json_task(Priority::P0, move || {
                     not_synced_filter?;
                     let fork_name = match consensus_version {
@@ -1381,6 +1424,12 @@ pub fn post_validator_aggregate_and_proofs<T: BeaconChainTypes>(
                         ))
                     })?;
                     let seen_timestamp = chain.slot_clock.now_duration().unwrap_or_default();
+                    if let Some(header) = measurement_headers.get(pq_measurement::handoff::HEADER).and_then(|value|value.to_str().ok()) {
+                        pq_measurement::handoff::import(header, |entry| !entry.is_proposal() && aggregates.iter().any(|item|
+                            Some(item.message().aggregate().data().slot.as_u64())==entry.slot()
+                            && item.message().aggregate().committee_index()==entry.committee()
+                            && Some(item.message().aggregator_index())==entry.validator_index));
+                    }
                     let mut verified_aggregates = Vec::with_capacity(aggregates.len());
                     let mut messages = Vec::with_capacity(aggregates.len());
                     let mut failures = Vec::new();
@@ -1413,7 +1462,16 @@ pub fn post_validator_aggregate_and_proofs<T: BeaconChainTypes>(
                             // It's reasonably likely that two different validators produce
                             // identical aggregates, especially if they're using the same beacon
                             // node.
-                            Err(AttestationError::AttestationSupersetKnown(_)) => continue,
+                            Err(AttestationError::AttestationSupersetKnown(_)) => {
+                                if pq_measurement::global().is_some() && fork_name == ForkName::Pq {
+                                    let slot = aggregate.message().aggregate().data().slot.as_u64();
+                                    let validator = aggregate.message().aggregator_index();
+                                    if let Some(committee) = aggregate.message().aggregate().committee_index() {
+                                        pq_measurement::duty::committee_suppressed(slot, committee, validator);
+                                    }
+                                }
+                                continue;
+                            },
                             // If we've already seen this aggregator produce an aggregate, just
                             // skip this one.
                             //
@@ -1537,12 +1595,34 @@ pub fn post_validator_proposer_preferences<T: BeaconChainTypes>(
         .and(network_tx_filter)
         .then(
             |preferences: Vec<SignedProposerPreferences>,
-             _fork_name: ForkName,
+             fork_name: ForkName,
              task_spawner: TaskSpawner<T::EthSpec>,
              chain: Arc<BeaconChain<T>>,
              network_tx: UnboundedSender<NetworkMessage<T::EthSpec>>| {
                 task_spawner.blocking_response_task(Priority::P0, move || {
-                    publish_proposer_preferences(&chain, &network_tx, preferences)?;
+                    if fork_name == ForkName::Pq {
+                        let preferences = preferences
+                            .into_iter()
+                            .map(|item| match item {
+                                SignedProposerPreferences::Pq(item) => Ok(item),
+                                _ => Err(warp_utils::reject::custom_bad_request(
+                                    "expected PQ proposer preferences".into(),
+                                )),
+                            })
+                            .collect::<Result<Vec<_>, _>>()?;
+                        publish_pq_proposer_preferences(&chain, &network_tx, preferences)?;
+                    } else {
+                        let preferences = preferences
+                            .into_iter()
+                            .map(|item| match item {
+                                SignedProposerPreferences::Gloas(item) => Ok(item),
+                                _ => Err(warp_utils::reject::custom_bad_request(
+                                    "expected BLS proposer preferences".into(),
+                                )),
+                            })
+                            .collect::<Result<Vec<_>, _>>()?;
+                        publish_proposer_preferences(&chain, &network_tx, preferences)?;
+                    }
                     Ok(warp::reply())
                 })
             },
@@ -1568,15 +1648,29 @@ pub fn post_validator_proposer_preferences_ssz<T: BeaconChainTypes>(
         .and(network_tx_filter)
         .then(
             |body_bytes: Bytes,
-             _fork_name: ForkName,
+             fork_name: ForkName,
              task_spawner: TaskSpawner<T::EthSpec>,
              chain: Arc<BeaconChain<T>>,
              network_tx: UnboundedSender<NetworkMessage<T::EthSpec>>| {
                 task_spawner.blocking_response_task(Priority::P0, move || {
-                    let preferences = Vec::<SignedProposerPreferences>::from_ssz_bytes(&body_bytes)
-                        .map_err(|e| {
-                            warp_utils::reject::custom_bad_request(format!("invalid SSZ: {e:?}"))
-                        })?;
+                    if fork_name == ForkName::Pq {
+                        let preferences =
+                            Vec::<SignedProposerPreferencesPq>::from_ssz_bytes(&body_bytes)
+                                .map_err(|error| {
+                                    warp_utils::reject::custom_bad_request(format!(
+                                        "invalid PQ proposer preferences: {error:?}"
+                                    ))
+                                })?;
+                        publish_pq_proposer_preferences(&chain, &network_tx, preferences)?;
+                        return Ok(warp::reply());
+                    }
+                    let preferences =
+                        Vec::<SignedProposerPreferencesGloas>::from_ssz_bytes(&body_bytes)
+                            .map_err(|e| {
+                                warp_utils::reject::custom_bad_request(format!(
+                                    "invalid SSZ: {e:?}"
+                                ))
+                            })?;
                     publish_proposer_preferences(&chain, &network_tx, preferences)?;
                     Ok(warp::reply())
                 })
@@ -1585,10 +1679,37 @@ pub fn post_validator_proposer_preferences_ssz<T: BeaconChainTypes>(
         .boxed()
 }
 
+fn publish_pq_proposer_preferences<T: BeaconChainTypes>(
+    chain: &BeaconChain<T>,
+    network_tx: &UnboundedSender<NetworkMessage<T::EthSpec>>,
+    preferences: Vec<SignedProposerPreferencesPq>,
+) -> Result<(), warp::Rejection> {
+    let mut failures = Vec::new();
+    for (index, preferences) in preferences.into_iter().enumerate() {
+        let preferences = Arc::new(preferences);
+        match chain.verify_pq_proposer_preferences_for_gossip(preferences.clone()) {
+            Ok(()) => crate::utils::publish_pubsub_message(
+                network_tx,
+                PubsubMessage::ProposerPreferencesPq(preferences),
+            )?,
+            Err(ProposerPreferencesError::AlreadySeen { .. }) => {}
+            Err(error) => failures.push(Failure::new(index, format!("{error:?}"))),
+        }
+    }
+    if failures.is_empty() {
+        Ok(())
+    } else {
+        Err(warp_utils::reject::indexed_bad_request(
+            "error processing PQ proposer preferences".into(),
+            failures,
+        ))
+    }
+}
+
 fn publish_proposer_preferences<T: BeaconChainTypes>(
     chain: &BeaconChain<T>,
     network_tx: &UnboundedSender<NetworkMessage<T::EthSpec>>,
-    preferences_list: Vec<SignedProposerPreferences>,
+    preferences_list: Vec<SignedProposerPreferencesGloas>,
 ) -> Result<(), warp::Rejection> {
     let mut failures = vec![];
     let mut num_already_known = 0;

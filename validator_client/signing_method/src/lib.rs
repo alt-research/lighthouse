@@ -5,7 +5,7 @@
 
 use bls::{Keypair, PublicKey, Signature};
 use builder_types::RequestAuth;
-use eth2_keystore::Keystore;
+use eth2_keystore::{Keystore, PqKeystore};
 use lockfile::Lockfile;
 use parking_lot::Mutex;
 use reqwest::{Client, header::ACCEPT};
@@ -19,7 +19,10 @@ use web3signer::{ForkInfo, MessageType, SigningRequest, SigningResponse};
 
 pub use web3signer::Web3SignerObject;
 
+mod pq;
 mod web3signer;
+
+pub use pq::{PqIdentityError, PqSeeds, PqValidatorIdentity};
 
 #[derive(Debug, PartialEq)]
 pub enum Error {
@@ -33,6 +36,8 @@ pub enum Error {
     TokioJoin(String),
     MergeForkNotSupported,
     GenesisForkVersionRequired,
+    /// A validator loaded from an ERC-8519 keystore has no BLS key.
+    PqKeystoreHasNoBlsKey,
 }
 
 /// Enumerates all messages that can be signed by a validator.
@@ -50,7 +55,7 @@ pub enum SignableMessage<'a, E: EthSpec, Payload: AbstractExecPayload<E> = FullP
     SignedContributionAndProof(&'a ContributionAndProof<E>),
     ValidatorRegistration(&'a ValidatorRegistrationData),
     VoluntaryExit(&'a VoluntaryExit),
-    ExecutionPayloadEnvelope(&'a ExecutionPayloadEnvelope<E>),
+    ExecutionPayloadEnvelopeGloas(&'a ExecutionPayloadEnvelopeGloas<E>),
     PayloadAttestationData(&'a PayloadAttestationData),
     InclusionList(&'a InclusionList),
     ProposerPreferences(&'a ProposerPreferences),
@@ -76,7 +81,7 @@ impl<E: EthSpec, Payload: AbstractExecPayload<E>> SignableMessage<'_, E, Payload
             SignableMessage::SignedContributionAndProof(c) => c.signing_root(domain),
             SignableMessage::ValidatorRegistration(v) => v.signing_root(domain),
             SignableMessage::VoluntaryExit(exit) => exit.signing_root(domain),
-            SignableMessage::ExecutionPayloadEnvelope(e) => e.signing_root(domain),
+            SignableMessage::ExecutionPayloadEnvelopeGloas(e) => e.signing_root(domain),
             SignableMessage::PayloadAttestationData(d) => d.signing_root(domain),
             SignableMessage::InclusionList(list) => list.signing_root(domain),
             SignableMessage::ProposerPreferences(p) => p.signing_root(domain),
@@ -96,6 +101,17 @@ pub enum SigningMethod {
         voting_keystore_lockfile: Mutex<Option<Lockfile>>,
         voting_keystore: Keystore,
         voting_keypair: Arc<Keypair>,
+    },
+    /// A validator that is defined by an ERC-8519 keystore on the local filesystem.
+    ///
+    /// It has leanXMSS and VRF seeds and no BLS key. `identity` is the keystore's claim: the
+    /// validator store verifies it against the key generated from `seeds` before any duty.
+    LocalPqKeystore {
+        voting_keystore_path: PathBuf,
+        voting_keystore_lockfile: Mutex<Option<Lockfile>>,
+        voting_keystore: PqKeystore,
+        identity: PqValidatorIdentity,
+        seeds: Arc<PqSeeds>,
     },
     /// A validator that defers to a Web3Signer server for signing.
     ///
@@ -136,7 +152,7 @@ impl SigningMethod {
     ) -> bool {
         match self {
             // Slashing protection is ALWAYS required for local keys. DO NOT TURN THIS OFF.
-            SigningMethod::LocalKeystore { .. } => true,
+            SigningMethod::LocalKeystore { .. } | SigningMethod::LocalPqKeystore { .. } => true,
             // Slashing protection is only required for remote signer keys when the configuration
             // dictates that it is desired.
             SigningMethod::Web3Signer { .. } => enable_web3signer_slashing_protection,
@@ -204,6 +220,8 @@ impl SigningMethod {
                     .map_err(|_| Error::ShuttingDown)?;
                 Ok(signature)
             }
+            // There is no BLS key to sign with, and none is derived.
+            SigningMethod::LocalPqKeystore { .. } => Err(Error::PqKeystoreHasNoBlsKey),
             SigningMethod::Web3Signer {
                 signing_url,
                 http_client,
@@ -244,7 +262,7 @@ impl SigningMethod {
                         Web3SignerObject::ValidatorRegistration(v)
                     }
                     SignableMessage::VoluntaryExit(e) => Web3SignerObject::VoluntaryExit(e),
-                    SignableMessage::ExecutionPayloadEnvelope(e) => {
+                    SignableMessage::ExecutionPayloadEnvelopeGloas(e) => {
                         Web3SignerObject::execution_payload_envelope(e)
                     }
                     SignableMessage::PayloadAttestationData(d) => {

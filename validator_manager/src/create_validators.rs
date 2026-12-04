@@ -444,7 +444,7 @@ impl ValidatorsAndDeposits {
                 match bn_http_client
                     .get_beacon_states_validator_id(
                         StateId::Head,
-                        &ValidatorId::PublicKey(voting_public_key),
+                        &ValidatorId::BlsPublicKey(voting_public_key),
                     )
                     .await
                 {
@@ -621,7 +621,7 @@ pub mod tests {
     use tempfile::{TempDir, tempdir};
     use tree_hash::TreeHash;
 
-    type E = MainnetEthSpec;
+    type E = Spec;
 
     const TEST_VECTOR_DEPOSIT_CLI_VERSION: &str = "1.3.0"; // Update to ethstaker-deposit-cli version
 

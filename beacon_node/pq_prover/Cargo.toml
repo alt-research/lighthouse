@@ -1,0 +1,17 @@
+[package]
+name = "pq_prover"
+version = "0.1.0"
+edition = { workspace = true }
+
+[features]
+# Use the reference backend with fake signatures; leanVM requires real signatures.
+fake_crypto = ["xmss/fake_crypto"]
+
+[dependencies]
+lean_vm = { workspace = true }
+lean_xmss = { workspace = true }
+leanvm_claims = { workspace = true }
+pq_measurement = { workspace = true }
+serde_json = { workspace = true }
+thiserror = { workspace = true }
+xmss = { workspace = true }

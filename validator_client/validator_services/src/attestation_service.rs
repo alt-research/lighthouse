@@ -1,4 +1,5 @@
 use crate::duties_service::{DutiesService, DutyAndProof};
+use crate::pq_duty::{PqDuty, terminal_reason};
 use beacon_node_fallback::{
     ApiTopic, BeaconNodeFallback,
     beacon_head_monitor::{HeadEvent, head_event_or_deadline},
@@ -15,7 +16,19 @@ use tokio::time::{Duration, Instant, sleep, sleep_until};
 use tracing::{Instrument, debug, error, info, info_span, instrument, warn};
 use tree_hash::TreeHash;
 use types::{AttestationData, ChainSpec, CommitteeIndex, EthSpec, Hash256, Slot};
-use validator_store::{AggregateToSign, AttestationToSign, ValidatorStore};
+use validator_store::{
+    AggregateAuthorization, AggregateToSign, AttestationToSign, DutyValidity, ValidatorStore,
+};
+
+fn aggregate_delay(to_next_slot: Duration, slot_duration: Duration, due: Duration) -> Duration {
+    to_next_slot
+        .saturating_add(due)
+        .saturating_sub(slot_duration)
+}
+
+fn valid_pq_aggregator_position(position: Option<u64>) -> bool {
+    position.is_some_and(|position| position < types::consts::pq::AGGREGATORS_PER_COMMITTEE)
+}
 
 /// Builds an `AttestationService`.
 #[derive(Default)]
@@ -253,6 +266,17 @@ impl<S: ValidatorStore + 'static, T: SlotClock + 'static> AttestationService<S, 
     ) -> Result<(), String> {
         let slot = self.slot_clock.now().ok_or("Failed to read slot clock")?;
 
+        let freshness = PqDuty::new(
+            self.chain_spec.fork_name_at_slot::<S::E>(slot) == types::ForkName::Pq,
+            DutyValidity::CurrentSlot(slot),
+            &self.slot_clock,
+            "attestation",
+        );
+        let freshness = &freshness;
+        freshness
+            .check(&self.slot_clock)
+            .map_err(|error| format!("{error:?}"))?;
+
         // Create and publish an `Attestation` for all validators only once
         // as the committee_index is not included in AttestationData post-Electra
         let attestation_duties: Vec<_> = self.duties_service.attesters(slot).into_iter().collect();
@@ -276,6 +300,9 @@ impl<S: ValidatorStore + 'static, T: SlotClock + 'static> AttestationService<S, 
             match attestation_service
                 .beacon_nodes
                 .run_on_candidate_index(beacon_node_index, |beacon_node| async move {
+                    freshness
+                        .check(&self.slot_clock)
+                        .map_err(|error| format!("{error:?}"))?;
                     let _timer = validator_metrics::start_timer_vec(
                         &validator_metrics::ATTESTATION_SERVICE_TIMES,
                         &[validator_metrics::ATTESTATIONS_HTTP_GET],
@@ -324,6 +351,9 @@ impl<S: ValidatorStore + 'static, T: SlotClock + 'static> AttestationService<S, 
             attestation_service
                 .beacon_nodes
                 .first_success(|beacon_node| async move {
+                    freshness
+                        .check(&self.slot_clock)
+                        .map_err(|error| format!("{error:?}"))?;
                     let _timer = validator_metrics::start_timer_vec(
                         &validator_metrics::ATTESTATION_SERVICE_TIMES,
                         &[validator_metrics::ATTESTATIONS_HTTP_GET],
@@ -338,6 +368,16 @@ impl<S: ValidatorStore + 'static, T: SlotClock + 'static> AttestationService<S, 
                 .await
                 .map_err(|e| e.to_string())?
         };
+
+        freshness
+            .check(&self.slot_clock)
+            .map_err(|error| format!("{error:?}"))?;
+
+        // PQ aggregate timers must not wait for the last local validator to finish signing.
+        // The data is already known; proving is scheduled independently by the beacon node.
+        let pq_aggregate_data = (self.chain_spec.fork_name_at_slot::<S::E>(slot)
+            == types::ForkName::Pq)
+            .then(|| attestation_data.clone());
 
         // Sign and publish attestations.
         let publication_handle = self
@@ -372,53 +412,96 @@ impl<S: ValidatorStore + 'static, T: SlotClock + 'static> AttestationService<S, 
             .slot_clock
             .duration_to_slot(slot + 1)
             .ok_or("Unable to determine duration to next slot")?;
-        let aggregate_production_instant = Instant::now()
-            + duration_to_next_slot
-                .checked_add(self.chain_spec.get_aggregate_attestation_due::<S::E>(slot))
-                .and_then(|offset| offset.checked_sub(self.chain_spec.get_slot_duration()))
-                .unwrap_or_else(|| Duration::from_secs(0));
+        let aggregate_clock_instant = Instant::now();
+        let aggregate_production_instant = aggregate_clock_instant
+            .checked_add(aggregate_delay(
+                duration_to_next_slot,
+                self.chain_spec.get_slot_duration(),
+                self.chain_spec.get_aggregate_attestation_due::<S::E>(slot),
+            ))
+            .ok_or("Aggregate timer overflow")?;
 
-        let aggregate_duties_by_committee_index: HashMap<CommitteeIndex, Vec<DutyAndProof>> = self
-            .duties_service
-            .attesters(slot)
-            .into_iter()
-            .fold(HashMap::new(), |mut map, duty_and_proof| {
-                map.entry(duty_and_proof.duty.committee_index)
+        let aggregate_duties_by_committee_index: HashMap<(CommitteeIndex, u64), Vec<DutyAndProof>> =
+            self.duties_service
+                .attesters(slot)
+                .into_iter()
+                .filter(DutyAndProof::is_aggregator)
+                .filter(|duty| {
+                    if pq_aggregate_data.is_some()
+                        && !valid_pq_aggregator_position(duty.duty.aggregator_position)
+                    {
+                        error!(slot = slot.as_u64(), validator_index = duty.duty.validator_index,
+                            position = ?duty.duty.aggregator_position,
+                            "Beacon node returned missing or invalid PQ aggregator position");
+                        false
+                    } else {
+                        true
+                    }
+                })
+                .fold(HashMap::new(), |mut map, duty_and_proof| {
+                    map.entry((
+                        duty_and_proof.duty.committee_index,
+                        duty_and_proof.duty.aggregator_position.unwrap_or(0),
+                    ))
                     .or_default()
                     .push(duty_and_proof);
-                map
-            });
+                    map
+                });
 
-        // Spawn a task that awaits the attestation data handle and then spawns aggregate tasks
+        // Schedule PQ aggregation independently; legacy forks await attestation publication.
         let attestation_service_clone = self.clone();
         let executor = self.inner.executor.clone();
         self.inner.executor.spawn(
             async move {
-                // Log an error if the handle fails and return, skipping aggregates
-                let attestation_data = match publication_handle.await {
-                    Ok(Some(Ok(data))) => data,
-                    Ok(Some(Err(err))) => {
-                        error!(?err, "Attestation production failed");
-                        return;
-                    }
-                    Ok(None) | Err(_) => {
-                        info!("Aborting attestation production due to shutdown");
-                        return;
+                // Legacy paths require successful publication before attempting aggregation.
+                let attestation_data = if let Some(data) = pq_aggregate_data {
+                    // Dropping a Tokio JoinHandle detaches the already-running publication
+                    // task. Its own error path logs signing/publication failures.
+                    data
+                } else {
+                    match publication_handle.await {
+                        Ok(Some(Ok(data))) => data,
+                        Ok(Some(Err(err))) => {
+                            error!(?err, "Attestation production failed");
+                            return;
+                        }
+                        Ok(None) | Err(_) => {
+                            info!("Aborting attestation production due to shutdown");
+                            return;
+                        }
                     }
                 };
 
                 // For each committee index for this slot:
                 // Create and publish `SignedAggregateAndProof` for all aggregating validators.
                 aggregate_duties_by_committee_index.into_iter().for_each(
-                    |(committee_index, validator_duties)| {
+                    |((committee_index, position), validator_duties)| {
                         let attestation_service = attestation_service_clone.clone();
                         let attestation_data = attestation_data.clone();
+                        let production_instant = if attestation_service
+                            .chain_spec
+                            .fork_name_at_slot::<S::E>(slot)
+                            == types::ForkName::Pq
+                        {
+                            let delay = aggregate_delay(
+                                duration_to_next_slot,
+                                attestation_service.chain_spec.get_slot_duration(),
+                                attestation_service.chain_spec.get_pq_aggregate_due(position),
+                            );
+                            let Some(instant) = aggregate_clock_instant.checked_add(delay) else {
+                                error!(%slot, committee_index, position, "PQ aggregate timer overflow");
+                                return;
+                            };
+                            instant
+                        } else {
+                            aggregate_production_instant
+                        };
                         executor.spawn_ignoring_error(
                             attestation_service.handle_aggregates(
                                 slot,
                                 committee_index,
                                 validator_duties,
-                                aggregate_production_instant,
+                                production_instant,
                                 attestation_data,
                             ),
                             "aggregate publish",
@@ -474,6 +557,22 @@ impl<S: ValidatorStore + 'static, T: SlotClock + 'static> AttestationService<S, 
         self.produce_and_publish_aggregates(&attestation_data, committee_index, &validator_duties)
             .await
             .map_err(move |e| {
+                if pq_measurement::global().is_some() {
+                    for duty in &validator_duties {
+                        if let Some(position) = duty.duty.aggregator_position {
+                            pq_measurement::duty::complete(
+                                &pq_measurement::duty::committee_key(
+                                    slot.as_u64(),
+                                    committee_index,
+                                    position,
+                                ),
+                                "failed",
+                                "other",
+                                None,
+                            );
+                        }
+                    }
+                }
                 crit!(
                     error = format!("{:?}", e),
                     committee_index,
@@ -500,6 +599,16 @@ impl<S: ValidatorStore + 'static, T: SlotClock + 'static> AttestationService<S, 
         validator_duties: &[DutyAndProof],
         attestation_data: AttestationData,
     ) -> Result<(), String> {
+        let freshness = PqDuty::new(
+            self.chain_spec.fork_name_at_slot::<S::E>(slot) == types::ForkName::Pq,
+            DutyValidity::CurrentSlot(slot),
+            &self.slot_clock,
+            "attestation",
+        );
+        let freshness = &freshness;
+        freshness
+            .check(&self.slot_clock)
+            .map_err(|error| format!("{error:?}"))?;
         let _attestations_timer = validator_metrics::start_timer_vec(
             &validator_metrics::ATTESTATION_SERVICE_TIMES,
             &[validator_metrics::ATTESTATIONS],
@@ -551,6 +660,9 @@ impl<S: ValidatorStore + 'static, T: SlotClock + 'static> AttestationService<S, 
             return Ok(());
         }
 
+        freshness
+            .check(&self.slot_clock)
+            .map_err(|error| format!("{error:?}"))?;
         let attestation_stream = self.validator_store.sign_attestations(attestations_to_sign);
         tokio::pin!(attestation_stream);
 
@@ -560,7 +672,11 @@ impl<S: ValidatorStore + 'static, T: SlotClock + 'static> AttestationService<S, 
 
         // Publish each batch as it arrives from the stream.
         let mut received_non_empty_batch = false;
-        while let Some(result) = attestation_stream.next().await {
+        while let Some(result) = freshness
+            .wait(&self.slot_clock, attestation_stream.next())
+            .await
+            .map_err(|error| format!("{error:?}"))?
+        {
             match result {
                 Ok(batch) if !batch.is_empty() => {
                     received_non_empty_batch = true;
@@ -568,7 +684,7 @@ impl<S: ValidatorStore + 'static, T: SlotClock + 'static> AttestationService<S, 
                     let single_attestations = &batch;
                     let validator_indices = single_attestations
                         .iter()
-                        .map(|att| att.attester_index)
+                        .map(|att| att.attester_index())
                         .collect::<Vec<_>>();
                     let published_count = single_attestations.len();
 
@@ -576,6 +692,9 @@ impl<S: ValidatorStore + 'static, T: SlotClock + 'static> AttestationService<S, 
                     match self
                         .beacon_nodes
                         .request(ApiTopic::Attestations, |beacon_node| async move {
+                            freshness
+                                .check(&self.slot_clock)
+                                .map_err(|error| format!("{error:?}"))?;
                             let _timer = validator_metrics::start_timer_vec(
                                 &validator_metrics::ATTESTATION_SERVICE_TIMES,
                                 &[validator_metrics::ATTESTATIONS_HTTP_POST],
@@ -587,6 +706,7 @@ impl<S: ValidatorStore + 'static, T: SlotClock + 'static> AttestationService<S, 
                                     fork_name,
                                 )
                                 .await
+                                .map_err(|error| format!("{error:?}"))
                         })
                         .instrument(info_span!("publish_attestations", count = published_count))
                         .await
@@ -643,10 +763,7 @@ impl<S: ValidatorStore + 'static, T: SlotClock + 'static> AttestationService<S, 
         committee_index: CommitteeIndex,
         validator_duties: &[DutyAndProof],
     ) -> Result<(), String> {
-        if !validator_duties
-            .iter()
-            .any(|duty_and_proof| duty_and_proof.selection_proof.is_some())
-        {
+        if !validator_duties.iter().any(DutyAndProof::is_aggregator) {
             // Exit early if no validator is aggregator
             return Ok(());
         }
@@ -655,14 +772,69 @@ impl<S: ValidatorStore + 'static, T: SlotClock + 'static> AttestationService<S, 
             .chain_spec
             .fork_name_at_slot::<S::E>(attestation_data.slot);
 
-        let aggregated_attestation = &self
+        let freshness = PqDuty::new(
+            fork_name == types::ForkName::Pq,
+            DutyValidity::CurrentSlot(attestation_data.slot),
+            &self.slot_clock,
+            "aggregate",
+        );
+        let freshness = &freshness;
+        let record_failure = |error: validator_store::Error<()>| {
+            let terminal = terminal_reason(&error, &self.slot_clock);
+            for duty in validator_duties {
+                if let (Some(position), Some((outcome, reason, deadline))) =
+                    (duty.duty.aggregator_position, terminal)
+                {
+                    pq_measurement::duty::complete(
+                        &pq_measurement::duty::committee_key(
+                            attestation_data.slot.as_u64(),
+                            committee_index,
+                            position,
+                        ),
+                        outcome,
+                        reason,
+                        deadline,
+                    );
+                }
+            }
+            format!("{error:?}")
+        };
+        let record_failure = &record_failure;
+        freshness.check(&self.slot_clock).map_err(record_failure)?;
+        let (aggregated_attestation, pq_proof) = self
             .beacon_nodes
             .first_success(|beacon_node| async move {
+                freshness.check(&self.slot_clock).map_err(record_failure)?;
                 let _timer = validator_metrics::start_timer_vec(
                     &validator_metrics::ATTESTATION_SERVICE_TIMES,
                     &[validator_metrics::AGGREGATES_HTTP_GET],
                 );
-                if fork_name.electra_enabled() {
+                if fork_name == types::ForkName::Pq {
+                    let result = beacon_node
+                        .get_validator_pq_aggregate_at(
+                            attestation_data.slot,
+                            attestation_data.tree_hash_root(),
+                            committee_index,
+                            validator_duties
+                                .iter()
+                                .find(|duty| duty.is_aggregator())
+                                .and_then(|duty| duty.duty.aggregator_position)
+                                .ok_or_else(|| "Missing PQ aggregator position".to_string())?,
+                        )
+                        .await
+                        .map_err(|error| format!("Failed to fetch PQ aggregate: {error:?}"))?
+                        .ok_or_else(|| {
+                            format!("No PQ aggregate available for {attestation_data:?}")
+                        })?;
+                    let entry = result.data;
+                    if result.version != fork_name
+                        || &entry.aggregate.data != attestation_data
+                        || entry.aggregate.get_committee_indices().as_slice() != [committee_index]
+                    {
+                        return Err("Beacon node returned mismatched PQ aggregate".into());
+                    }
+                    Ok((types::Attestation::Pq(entry.aggregate), Some(entry.proof)))
+                } else if fork_name.electra_enabled() {
                     beacon_node
                         .get_validator_aggregate_attestation_v2(
                             attestation_data.slot,
@@ -674,7 +846,7 @@ impl<S: ValidatorStore + 'static, T: SlotClock + 'static> AttestationService<S, 
                             format!("Failed to produce an aggregate attestation: {:?}", e)
                         })?
                         .ok_or_else(|| format!("No aggregate available for {:?}", attestation_data))
-                        .map(|result| result.into_data())
+                        .map(|result| (result.into_data(), None))
                 } else {
                     beacon_node
                         .get_validator_aggregate_attestation_v1(
@@ -686,22 +858,46 @@ impl<S: ValidatorStore + 'static, T: SlotClock + 'static> AttestationService<S, 
                             format!("Failed to produce an aggregate attestation: {:?}", e)
                         })?
                         .ok_or_else(|| format!("No aggregate available for {:?}", attestation_data))
-                        .map(|result| result.data)
+                        .map(|result| (result.data, None))
                 }
             })
             .instrument(info_span!("fetch_aggregate_attestation"))
             .await
-            .map_err(|e| e.to_string())?;
+            .map_err(|error| match freshness.check(&self.slot_clock) {
+                Err(expired) => record_failure(expired),
+                Ok(()) => error.to_string(),
+            })?;
 
+        freshness.check(&self.slot_clock).map_err(record_failure)?;
         // Build the batch of aggregates to sign.
         let aggregates_to_sign: Vec<_> = validator_duties
             .iter()
             .filter_map(|duty_and_proof| {
                 let duty = &duty_and_proof.duty;
-                let selection_proof = duty_and_proof.selection_proof.as_ref()?;
+                if !duty_and_proof.is_aggregator() {
+                    return None;
+                }
+                let authorization = match &pq_proof {
+                    Some(proof) => AggregateAuthorization::Pq(proof.clone()),
+                    None => AggregateAuthorization::Bls(duty_and_proof.selection_proof.clone()?),
+                };
 
                 if !duty.match_attestation_data::<S::E>(attestation_data, &self.chain_spec) {
                     crit!("Inconsistent validator duties during signing");
+                    if pq_measurement::global().is_some() {
+                        if let Some(position) = duty.aggregator_position {
+                            pq_measurement::duty::complete(
+                                &pq_measurement::duty::committee_key(
+                                    duty.slot.as_u64(),
+                                    duty.committee_index,
+                                    position,
+                                ),
+                                "cancelled",
+                                "reorg",
+                                None,
+                            );
+                        }
+                    }
                     return None;
                 }
 
@@ -709,42 +905,114 @@ impl<S: ValidatorStore + 'static, T: SlotClock + 'static> AttestationService<S, 
                     pubkey: duty.pubkey,
                     aggregator_index: duty.validator_index,
                     aggregate: aggregated_attestation.clone(),
-                    selection_proof: selection_proof.clone(),
+                    authorization,
                 })
             })
             .collect();
 
+        // Keep input identities until signing has completed. The signer may omit individual
+        // failures from an otherwise successful batch. Removing signed identities before HTTP
+        // submission ensures a later HTTP timeout is never reported as a signing failure.
+        let mut unsigned_measurement_duties: HashMap<u64, String> =
+            if pq_measurement::global().is_some() {
+                aggregates_to_sign
+                    .iter()
+                    .filter_map(|aggregate| {
+                        let duty = validator_duties
+                            .iter()
+                            .find(|duty| duty.duty.validator_index == aggregate.aggregator_index)?;
+                        let position = duty.duty.aggregator_position?;
+                        Some((
+                            aggregate.aggregator_index,
+                            pq_measurement::duty::committee_key(
+                                attestation_data.slot.as_u64(),
+                                committee_index,
+                                position,
+                            ),
+                        ))
+                    })
+                    .collect()
+            } else {
+                HashMap::new()
+            };
+
         // Sign aggregates. Returns a stream of batches.
+        freshness.check(&self.slot_clock).map_err(record_failure)?;
         let aggregate_stream = self
             .validator_store
             .sign_aggregate_and_proofs(aggregates_to_sign);
         tokio::pin!(aggregate_stream);
 
         // Publish each batch as it arrives from the stream.
-        while let Some(result) = aggregate_stream.next().await {
+        while let Some(result) = freshness
+            .wait(&self.slot_clock, aggregate_stream.next())
+            .await
+            .map_err(record_failure)?
+        {
             match result {
                 Ok(batch) if !batch.is_empty() => {
                     let signed_aggregate_and_proofs = batch.as_slice();
+                    for signed in signed_aggregate_and_proofs {
+                        unsigned_measurement_duties.remove(&signed.message().aggregator_index());
+                    }
+                    let measurement_keys = if pq_measurement::global().is_some() {
+                        validator_duties
+                            .iter()
+                            .filter_map(|duty| {
+                                duty.duty.aggregator_position.map(|position| {
+                                    pq_measurement::duty::committee_key(
+                                        attestation_data.slot.as_u64(),
+                                        committee_index,
+                                        position,
+                                    )
+                                })
+                            })
+                            .collect::<Vec<_>>()
+                    } else {
+                        Vec::new()
+                    };
+                    let measurement_keys = &measurement_keys;
+                    let measurement = pq_measurement::handoff::encode(measurement_keys);
+                    let measurement_ref = measurement.as_deref();
                     match self
                         .beacon_nodes
                         .first_success(|beacon_node| async move {
+                            freshness.check(&self.slot_clock).map_err(record_failure)?;
+                            for signed in signed_aggregate_and_proofs {
+                                if let Some(duty) = validator_duties.iter().find(|duty| {
+                                    duty.duty.validator_index == signed.message().aggregator_index()
+                                }) {
+                                    if let Some(position) = duty.duty.aggregator_position {
+                                        pq_measurement::duty::submitted(
+                                            &pq_measurement::duty::committee_key(
+                                                attestation_data.slot.as_u64(),
+                                                committee_index,
+                                                position,
+                                            ),
+                                        );
+                                    }
+                                }
+                            }
                             let _timer = validator_metrics::start_timer_vec(
                                 &validator_metrics::ATTESTATION_SERVICE_TIMES,
                                 &[validator_metrics::AGGREGATES_HTTP_POST],
                             );
                             if fork_name.electra_enabled() {
                                 beacon_node
-                                    .post_validator_aggregate_and_proof_v2(
+                                    .post_validator_aggregate_and_proof_v2_with_measurement(
                                         signed_aggregate_and_proofs,
                                         fork_name,
+                                        measurement_ref,
                                     )
                                     .await
+                                    .map_err(|error| format!("{error:?}"))
                             } else {
                                 beacon_node
                                     .post_validator_aggregate_and_proof_v1(
                                         signed_aggregate_and_proofs,
                                     )
                                     .await
+                                    .map_err(|error| format!("{error:?}"))
                             }
                         })
                         .instrument(info_span!(
@@ -793,6 +1061,11 @@ impl<S: ValidatorStore + 'static, T: SlotClock + 'static> AttestationService<S, 
             }
         }
 
+        // Normal exhaustion proves these requested identities never produced a signed output
+        // and therefore were never submitted by this routine. Interrupted streams remain unknown.
+        for key in unsigned_measurement_duties.into_values() {
+            pq_measurement::duty::complete(&key, "failed", "other", None);
+        }
         Ok(())
     }
 
@@ -829,11 +1102,11 @@ mod tests {
     use futures::future::FutureExt;
     use parking_lot::RwLock;
     use slot_clock::ManualSlotClock;
-    use types::{Epoch, MainnetEthSpec};
+    use types::{Epoch, Spec};
 
     #[test]
     fn duration_to_attestation_deadline_is_fork_aware() {
-        type E = MainnetEthSpec;
+        type E = Spec;
 
         let mut spec = E::default_spec();
         let gloas_fork_epoch = Epoch::new(1);
@@ -844,25 +1117,28 @@ mod tests {
         let slot_clock = ManualSlotClock::new(Slot::new(0), genesis_time, slot_duration);
         let first_gloas_slot = gloas_fork_epoch.start_slot(E::slots_per_epoch());
         let last_pre_gloas_slot = first_gloas_slot - 1;
+        let due = |bps| spec.compute_slot_component_duration(bps).unwrap();
+        let pre_gloas_due = due(spec.attestation_due_bps);
+        let gloas_due = due(spec.attestation_due_bps_gloas);
 
         let test_cases = [
             (
                 "pre-genesis",
                 genesis_time - Duration::from_secs(1),
                 slot_clock.genesis_slot(),
-                Duration::from_millis(4999),
+                Duration::from_secs(1) + pre_gloas_due,
             ),
             (
                 "pre-Gloas",
                 slot_clock.start_of(last_pre_gloas_slot - 1).unwrap(),
                 last_pre_gloas_slot,
-                Duration::from_millis(15999),
+                slot_duration + pre_gloas_due,
             ),
             (
                 "post-Gloas",
                 slot_clock.start_of(last_pre_gloas_slot).unwrap(),
                 first_gloas_slot,
-                Duration::from_millis(15000),
+                slot_duration + gloas_due,
             ),
         ];
 
@@ -891,5 +1167,43 @@ mod tests {
             *state_2.read() > in_the_past,
             "state should have been updated"
         );
+    }
+}
+
+#[cfg(test)]
+mod pq_position_tests {
+    use super::{aggregate_delay, valid_pq_aggregator_position};
+    use std::time::Duration;
+
+    #[test]
+    fn delayed_start_preserves_each_positions_absolute_due_time() {
+        // Called eight seconds into a 12-second slot: position zero is already due,
+        // but position three is due one second from now, not 1.8 seconds from now.
+        assert_eq!(
+            aggregate_delay(
+                Duration::from_secs(4),
+                Duration::from_secs(12),
+                Duration::from_millis(7200)
+            ),
+            Duration::ZERO
+        );
+        assert_eq!(
+            aggregate_delay(
+                Duration::from_secs(4),
+                Duration::from_secs(12),
+                Duration::from_secs(9)
+            ),
+            Duration::from_secs(1)
+        );
+    }
+
+    #[test]
+    fn rejects_missing_and_unbounded_positions_before_timer_arithmetic() {
+        assert!(!valid_pq_aggregator_position(None));
+        for position in 0..4 {
+            assert!(valid_pq_aggregator_position(Some(position)));
+        }
+        assert!(!valid_pq_aggregator_position(Some(4)));
+        assert!(!valid_pq_aggregator_position(Some(u64::MAX)));
     }
 }

@@ -11,6 +11,7 @@ use ssz::Encode;
 use ssz_types::RuntimeVariableList;
 use tracing::error;
 use tree_hash::TreeHash;
+use typenum::Unsigned;
 
 use crate::{
     consts::bellatrix::BASIS_POINTS,
@@ -67,6 +68,9 @@ pub struct ChainSpec {
      * Misc
      */
     pub max_committees_per_slot: usize,
+    /// Experimental PQ static cap and immutable eight-epoch rotation.
+    pub x_max_committee_count_per_slot: usize,
+    pub x_committee_counts: Vec<u64>,
     pub target_committee_size: usize,
     pub min_per_epoch_churn_limit: u64,
     pub max_per_epoch_activation_churn_limit: u64,
@@ -116,6 +120,9 @@ pub struct ChainSpec {
     pub payload_attestation_due_bps: u64,
     pub aggregate_due_bps: u64,
     pub aggregate_due_bps_gloas: u64,
+    pub aggregation_cutoff_bps: u64,
+    pub aggregate_due_bps_pq: u64,
+    pub aggregator_delay_bps: u64,
     pub sync_message_due_bps: u64,
     pub sync_message_due_bps_gloas: u64,
     pub contribution_due_bps: u64,
@@ -280,6 +287,18 @@ pub struct ChainSpec {
     pub gas_limit_schedule: GasLimitSchedule,
 
     /*
+     * Pq hard fork params
+     */
+    pub pq_fork_version: [u8; 4],
+    /// The Pq fork epoch is optional, with `None` representing "Pq never happens".
+    pub pq_fork_epoch: Option<Epoch>,
+    pub unregistered_validator_withdrawability_delay: Epoch,
+    pub min_attestation_inclusion_delay_pq: u64,
+    pub preregistrations_limit: u64,
+    pub preregistration_expiry_epochs: Epoch,
+    pub attestation_subnet_count_pq: u64,
+
+    /*
      * Heze hard fork params
      */
     pub heze_fork_version: [u8; 4],
@@ -365,6 +384,53 @@ pub struct ChainSpec {
 }
 
 impl ChainSpec {
+    /// Setup-time checks only; runtime stage selection never repairs the schedule.
+    pub fn validate_pq_committee_config<E: EthSpec>(&self) -> Result<(), String> {
+        let cap = self.x_max_committee_count_per_slot;
+        if cap == 0 || cap > E::max_committees_per_slot_pq() {
+            return Err("X_MAX_COMMITTEE_COUNT_PER_SLOT outside preset bounds".into());
+        }
+        let mut seen = std::collections::HashSet::new();
+        for &count in &self.x_committee_counts {
+            if !count.is_power_of_two() || count > cap as u64 || !seen.insert(count) {
+                return Err("X_COMMITTEE_COUNTS must contain distinct positive powers of two within the static cap".into());
+            }
+        }
+        if !self.x_committee_counts.is_empty() && self.pq_fork_epoch != Some(E::genesis_epoch()) {
+            return Err("Committee rotation requires PQ from genesis".into());
+        }
+        Ok(())
+    }
+
+    /// Validate the fixed experiment against its genesis active set, never a later active set.
+    pub fn validate_pq_committee_genesis<E: EthSpec>(&self, active: usize) -> Result<(), String> {
+        self.validate_pq_committee_config::<E>()?;
+        if self.x_committee_counts.is_empty() {
+            return Ok(());
+        }
+        let ordinary = E::get_committee_count_per_slot_with(
+            active,
+            self.x_max_committee_count_per_slot,
+            self.target_committee_size,
+        )
+        .map_err(|e| format!("Invalid committee arithmetic: {e:?}"))? as u64;
+        for &count in &self.x_committee_counts {
+            let committees = E::slots_per_epoch()
+                .checked_mul(count)
+                .ok_or("Committee count overflow")?;
+            let active = u64::try_from(active).map_err(|_| "Validator count overflow")?;
+            if count > ordinary
+                || active < committees
+                || active.div_ceil(committees) > E::MaxValidatorsPerCommittee::to_u64()
+            {
+                return Err(format!(
+                    "X_COMMITTEE_COUNTS stage {count} is infeasible for {active} genesis validators"
+                ));
+            }
+        }
+        Ok(())
+    }
+
     /// Construct a `ChainSpec` from a standard config.
     pub fn from_config<E: EthSpec>(config: &Config) -> Option<Self> {
         let spec = E::default_spec();
@@ -406,6 +472,14 @@ impl ChainSpec {
     /// If no future forks are scheduled, this function returns `None`.
     pub fn next_fork_epoch<E: EthSpec>(&self, slot: Slot) -> Option<(ForkName, Epoch)> {
         let current_fork_name = self.fork_name_at_slot::<E>(slot);
+        if current_fork_name == ForkName::Gloas
+            && let Some(heze_epoch) = self.heze_fork_epoch
+            && self
+                .pq_fork_epoch
+                .is_none_or(|pq_epoch| pq_epoch >= heze_epoch)
+        {
+            return Some((ForkName::Heze, heze_epoch));
+        }
         let next_fork_name = current_fork_name.next_fork()?;
         let fork_epoch = self.fork_epoch(next_fork_name)?;
         Some((next_fork_name, fork_epoch))
@@ -420,6 +494,7 @@ impl ChainSpec {
     pub fn fork_name_at_epoch(&self, epoch: Epoch) -> ForkName {
         let forks = [
             (self.heze_fork_epoch, ForkName::Heze),
+            (self.pq_fork_epoch, ForkName::Pq),
             (self.gloas_fork_epoch, ForkName::Gloas),
             (self.fulu_fork_epoch, ForkName::Fulu),
             (self.electra_fork_epoch, ForkName::Electra),
@@ -452,6 +527,7 @@ impl ChainSpec {
             ForkName::Electra => self.electra_fork_version,
             ForkName::Fulu => self.fulu_fork_version,
             ForkName::Gloas => self.gloas_fork_version,
+            ForkName::Pq => self.pq_fork_version,
             ForkName::Heze => self.heze_fork_version,
         }
     }
@@ -472,6 +548,7 @@ impl ChainSpec {
             ForkName::Electra => self.electra_fork_epoch,
             ForkName::Fulu => self.fulu_fork_epoch,
             ForkName::Gloas => self.gloas_fork_epoch,
+            ForkName::Pq => self.pq_fork_epoch,
             ForkName::Heze => self.heze_fork_epoch,
         }
     }
@@ -517,6 +594,12 @@ impl ChainSpec {
             .is_some_and(|gloas_fork_epoch| gloas_fork_epoch != self.far_future_epoch)
     }
 
+    /// Returns true if `PQ_FORK_EPOCH` is set and is not set to `FAR_FUTURE_EPOCH`.
+    pub fn is_pq_scheduled(&self) -> bool {
+        self.pq_fork_epoch
+            .is_some_and(|pq_fork_epoch| pq_fork_epoch != self.far_future_epoch)
+    }
+
     /// Returns true if `HEZE_FORK_EPOCH` is set and is not set to `FAR_FUTURE_EPOCH`.
     pub fn is_heze_scheduled(&self) -> bool {
         self.heze_fork_epoch
@@ -536,7 +619,7 @@ impl ChainSpec {
         let previous_fork_name = if fork_epoch == 0 {
             current_fork_name
         } else {
-            current_fork_name.previous_fork().unwrap_or(ForkName::Base)
+            Self::previous_fork_for_version(current_fork_name)
         };
 
         Fork {
@@ -549,7 +632,7 @@ impl ChainSpec {
     /// Returns a full `Fork` struct for a given `ForkName` or `None` if the fork does not yet have
     /// an activation epoch.
     pub fn fork_for_name(&self, fork_name: ForkName) -> Option<Fork> {
-        let previous_fork_name = fork_name.previous_fork().unwrap_or(ForkName::Base);
+        let previous_fork_name = Self::previous_fork_for_version(fork_name);
         let epoch = self.fork_epoch(fork_name)?;
 
         Some(Fork {
@@ -557,6 +640,15 @@ impl ChainSpec {
             current_version: self.fork_version_for_name(fork_name),
             epoch,
         })
+    }
+
+    fn previous_fork_for_version(fork_name: ForkName) -> ForkName {
+        // Heze is only supported as an upgrade from Gloas.
+        if fork_name == ForkName::Heze {
+            ForkName::Gloas
+        } else {
+            fork_name.previous_fork().unwrap_or(ForkName::Base)
+        }
     }
 
     /// Get the domain number, unmodified by the fork.
@@ -1001,11 +1093,38 @@ impl ChainSpec {
 
     /// Spec: `get_aggregate_attestation_due_ms`. Returns the epoch-appropriate threshold.
     pub fn get_aggregate_attestation_due<E: EthSpec>(&self, slot: Slot) -> Duration {
+        if self.fork_name_at_slot::<E>(slot) == ForkName::Pq {
+            return self.get_pq_aggregate_due(0);
+        }
         if self.fork_name_at_slot::<E>(slot).gloas_enabled() {
             self.aggregate_attestation_due_gloas
         } else {
             self.aggregate_attestation_due
         }
+    }
+
+    /// PQ collection cutoff, in aggregation-committee order.
+    pub fn get_pq_aggregation_cutoff(&self, position: u64) -> Duration {
+        self.pq_staggered_duration(self.aggregation_cutoff_bps, position)
+    }
+
+    /// PQ aggregate publication time, in aggregation-committee order.
+    pub fn get_pq_aggregate_due(&self, position: u64) -> Duration {
+        self.pq_staggered_duration(self.aggregate_due_bps_pq, position)
+    }
+
+    fn pq_staggered_duration(&self, base: u64, position: u64) -> Duration {
+        // Round each component separately, as specified by get_slot_component_duration_ms.
+        let component = |bps: u64| {
+            self.get_slot_duration()
+                .as_millis()
+                .saturating_mul(u128::from(bps))
+                / u128::from(BASIS_POINTS)
+        };
+        let millis = component(base).saturating_add(
+            component(self.aggregator_delay_bps).saturating_mul(u128::from(position)),
+        );
+        Duration::from_millis(u64::try_from(millis).unwrap_or(u64::MAX))
     }
 
     /// Spec: `get_contribution_due_ms`. Returns the epoch-appropriate threshold.
@@ -1061,6 +1180,17 @@ impl ChainSpec {
     ///
     /// Panics if any computation fails (indicates invalid config).
     pub fn compute_derived_values<E: EthSpec>(mut self) -> Self {
+        assert!(
+            self.aggregation_cutoff_bps < self.aggregate_due_bps_pq,
+            "invalid PQ timing: collection cutoff must precede aggregate publication"
+        );
+        assert!(
+            self.aggregator_delay_bps
+                .checked_mul(crate::consts::pq::AGGREGATORS_PER_COMMITTEE.saturating_sub(1))
+                .and_then(|delay| self.aggregate_due_bps_pq.checked_add(delay))
+                .is_some_and(|last| last <= BASIS_POINTS),
+            "invalid PQ timing: last aggregator publication exceeds the slot"
+        );
         assert!(
             self.attestation_due_bps <= BASIS_POINTS,
             "invalid chain spec: attestation_due_bps ({}) exceeds slot duration",
@@ -1217,6 +1347,8 @@ impl ChainSpec {
              * Misc
              */
             max_committees_per_slot: 64,
+            x_max_committee_count_per_slot: 16,
+            x_committee_counts: vec![],
             target_committee_size: 128,
             min_per_epoch_churn_limit: 4,
             max_per_epoch_activation_churn_limit: 8,
@@ -1276,6 +1408,9 @@ impl ChainSpec {
             payload_attestation_due_bps: 7500,
             aggregate_due_bps: 6667,
             aggregate_due_bps_gloas: 5000,
+            aggregation_cutoff_bps: 4000,
+            aggregate_due_bps_pq: 6000,
+            aggregator_delay_bps: 500,
             sync_message_due_bps: 3333,
             sync_message_due_bps_gloas: 2500,
             contribution_due_bps: 6667,
@@ -1465,6 +1600,17 @@ impl ChainSpec {
             max_request_payloads: 128,
 
             /*
+             * Pq hard fork params
+             */
+            pq_fork_version: [0xe0, 0x00, 0x00, 0x00],
+            pq_fork_epoch: None,
+            unregistered_validator_withdrawability_delay: Epoch::new(16384),
+            min_attestation_inclusion_delay_pq: 2,
+            preregistrations_limit: 524_288,
+            preregistration_expiry_epochs: Epoch::new(8_192),
+            attestation_subnet_count_pq: 16,
+
+            /*
              * Heze hard fork params
              */
             heze_fork_version: [0x08, 0x00, 0x00, 0x00],
@@ -1559,6 +1705,8 @@ impl ChainSpec {
         Self {
             config_name: None,
             max_committees_per_slot: 4,
+            x_max_committee_count_per_slot: 4,
+            x_committee_counts: vec![],
             target_committee_size: 4,
             min_per_epoch_churn_limit: 2,
             max_per_epoch_activation_churn_limit: 4,
@@ -1626,6 +1774,11 @@ impl ChainSpec {
             })
             .expect("calculation does not overflow"),
             gas_limit_schedule: GasLimitSchedule::default(),
+            // Pq
+            pq_fork_version: [0xe0, 0x00, 0x00, 0x01],
+            pq_fork_epoch: None,
+            preregistrations_limit: 64,
+            preregistration_expiry_epochs: Epoch::new(8),
             // Heze
             heze_fork_version: [0x08, 0x00, 0x00, 0x01],
             heze_fork_epoch: None,
@@ -1677,6 +1830,8 @@ impl ChainSpec {
              * Misc
              */
             max_committees_per_slot: 64,
+            x_max_committee_count_per_slot: 16,
+            x_committee_counts: vec![],
             target_committee_size: 128,
             min_per_epoch_churn_limit: 4,
             max_per_epoch_activation_churn_limit: 2,
@@ -1736,6 +1891,9 @@ impl ChainSpec {
             payload_attestation_due_bps: 7500,
             aggregate_due_bps: 6667,
             aggregate_due_bps_gloas: 5000,
+            aggregation_cutoff_bps: 4000,
+            aggregate_due_bps_pq: 6000,
+            aggregator_delay_bps: 500,
 
             /*
              * Derived time values (set by `compute_derived_values()`)
@@ -1923,6 +2081,17 @@ impl ChainSpec {
             .expect("calculation does not overflow"),
             gas_limit_schedule: GasLimitSchedule::default(),
             max_request_payloads: 128,
+
+            /*
+             * Pq hard fork params
+             */
+            pq_fork_version: [0xe0, 0x00, 0x00, 0x64],
+            pq_fork_epoch: None,
+            unregistered_validator_withdrawability_delay: Epoch::new(16384),
+            min_attestation_inclusion_delay_pq: 2,
+            preregistrations_limit: 524_288,
+            preregistration_expiry_epochs: Epoch::new(8_192),
+            attestation_subnet_count_pq: 16,
 
             /*
              * Heze hard fork params
@@ -2245,6 +2414,28 @@ pub struct Config {
     #[serde(deserialize_with = "deserialize_fork_epoch")]
     pub gloas_fork_epoch: Option<MaybeQuoted<Epoch>>,
 
+    #[serde(default = "default_pq_fork_version")]
+    #[serde(with = "serde_utils::bytes_4_hex")]
+    pq_fork_version: [u8; 4],
+    #[serde(default)]
+    #[serde(serialize_with = "serialize_fork_epoch")]
+    #[serde(deserialize_with = "deserialize_fork_epoch")]
+    pub pq_fork_epoch: Option<MaybeQuoted<Epoch>>,
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "committee_count_list::deserialize_cap"
+    )]
+    pub x_max_committee_count_per_slot: Option<MaybeQuoted<u64>>,
+    #[serde(default, with = "committee_count_list")]
+    pub x_committee_counts: Vec<u64>,
+    #[serde(default = "default_unregistered_validator_withdrawability_delay")]
+    #[serde(with = "serde_utils::quoted_u64")]
+    unregistered_validator_withdrawability_delay: u64,
+    #[serde(default = "default_attestation_subnet_count_pq")]
+    #[serde(with = "serde_utils::quoted_u64")]
+    attestation_subnet_count_pq: u64,
+
     #[serde(default = "default_heze_fork_version")]
     #[serde(with = "serde_utils::bytes_4_hex")]
     heze_fork_version: [u8; 4],
@@ -2429,6 +2620,15 @@ pub struct Config {
     #[serde(default = "default_aggregate_due_bps_gloas")]
     #[serde(with = "serde_utils::quoted_u64")]
     aggregate_due_bps_gloas: u64,
+    #[serde(default = "default_aggregation_cutoff_bps")]
+    #[serde(with = "serde_utils::quoted_u64")]
+    aggregation_cutoff_bps: u64,
+    #[serde(default = "default_aggregate_due_bps_pq")]
+    #[serde(with = "serde_utils::quoted_u64")]
+    aggregate_due_bps_pq: u64,
+    #[serde(default = "default_aggregator_delay_bps")]
+    #[serde(with = "serde_utils::quoted_u64")]
+    aggregator_delay_bps: u64,
     #[serde(default = "default_sync_message_due_bps")]
     #[serde(with = "serde_utils::quoted_u64")]
     sync_message_due_bps: u64,
@@ -2503,6 +2703,19 @@ fn default_fulu_fork_version() -> [u8; 4] {
 fn default_gloas_fork_version() -> [u8; 4] {
     // This value shouldn't be used.
     [0xff, 0xff, 0xff, 0xff]
+}
+
+fn default_pq_fork_version() -> [u8; 4] {
+    // This value shouldn't be used.
+    [0xff, 0xff, 0xff, 0xff]
+}
+
+const fn default_unregistered_validator_withdrawability_delay() -> u64 {
+    16384
+}
+
+const fn default_attestation_subnet_count_pq() -> u64 {
+    16
 }
 
 fn default_heze_fork_version() -> [u8; 4] {
@@ -2710,6 +2923,16 @@ const fn default_payload_attestation_due_bps() -> u64 {
 
 const fn default_aggregate_due_bps() -> u64 {
     6667
+}
+
+const fn default_aggregation_cutoff_bps() -> u64 {
+    4000
+}
+const fn default_aggregate_due_bps_pq() -> u64 {
+    6000
+}
+const fn default_aggregator_delay_bps() -> u64 {
+    500
 }
 
 const fn default_aggregate_due_bps_gloas() -> u64 {
@@ -2946,6 +3169,17 @@ impl Config {
                 .gloas_fork_epoch
                 .map(|epoch| MaybeQuoted { value: epoch }),
 
+            pq_fork_version: spec.pq_fork_version,
+            pq_fork_epoch: spec.pq_fork_epoch.map(|epoch| MaybeQuoted { value: epoch }),
+            x_max_committee_count_per_slot: Some(MaybeQuoted {
+                value: spec.x_max_committee_count_per_slot as u64,
+            }),
+            x_committee_counts: spec.x_committee_counts.clone(),
+            unregistered_validator_withdrawability_delay: spec
+                .unregistered_validator_withdrawability_delay
+                .as_u64(),
+            attestation_subnet_count_pq: spec.attestation_subnet_count_pq,
+
             heze_fork_version: spec.heze_fork_version,
             heze_fork_epoch: spec
                 .heze_fork_epoch
@@ -3028,6 +3262,9 @@ impl Config {
             payload_attestation_due_bps: spec.payload_attestation_due_bps,
             aggregate_due_bps: spec.aggregate_due_bps,
             aggregate_due_bps_gloas: spec.aggregate_due_bps_gloas,
+            aggregation_cutoff_bps: spec.aggregation_cutoff_bps,
+            aggregate_due_bps_pq: spec.aggregate_due_bps_pq,
+            aggregator_delay_bps: spec.aggregator_delay_bps,
             sync_message_due_bps: spec.sync_message_due_bps,
             sync_message_due_bps_gloas: spec.sync_message_due_bps_gloas,
             contribution_due_bps: spec.contribution_due_bps,
@@ -3047,6 +3284,23 @@ impl Config {
                 .max_per_epoch_activation_churn_limit_gloas,
             gas_limit_schedule: spec.gas_limit_schedule.clone(),
         }
+    }
+
+    /// Deployment YAML uses integer flow sequences; the config API uses decimal strings.
+    pub fn to_yaml_string(&self) -> Result<String, String> {
+        let mut value = yaml_serde::to_value(self).map_err(|e| e.to_string())?;
+        if let Some(mapping) = value.as_mapping_mut() {
+            mapping.remove(yaml_serde::Value::String("X_COMMITTEE_COUNTS".into()));
+        }
+        let mut yaml = yaml_serde::to_string(&value).map_err(|e| e.to_string())?;
+        let counts = self
+            .x_committee_counts
+            .iter()
+            .map(u64::to_string)
+            .collect::<Vec<_>>()
+            .join(", ");
+        yaml.push_str(&format!("X_COMMITTEE_COUNTS: [{counts}]\n"));
+        Ok(yaml)
     }
 
     pub fn from_file(filename: &Path) -> Result<Self, String> {
@@ -3082,6 +3336,12 @@ impl Config {
             fulu_fork_version,
             gloas_fork_version,
             gloas_fork_epoch,
+            pq_fork_version,
+            pq_fork_epoch,
+            x_max_committee_count_per_slot,
+            ref x_committee_counts,
+            unregistered_validator_withdrawability_delay,
+            attestation_subnet_count_pq,
             heze_fork_version,
             heze_fork_epoch,
             seconds_per_slot,
@@ -3144,6 +3404,9 @@ impl Config {
             payload_attestation_due_bps,
             aggregate_due_bps,
             aggregate_due_bps_gloas,
+            aggregation_cutoff_bps,
+            aggregate_due_bps_pq,
+            aggregator_delay_bps,
             sync_message_due_bps,
             sync_message_due_bps_gloas,
             contribution_due_bps,
@@ -3221,6 +3484,18 @@ impl Config {
             fulu_fork_version,
             gloas_fork_version,
             gloas_fork_epoch: gloas_fork_epoch.map(|q| q.value),
+            pq_fork_version,
+            pq_fork_epoch: pq_fork_epoch.map(|q| q.value),
+            x_max_committee_count_per_slot: x_max_committee_count_per_slot
+                .map(|q| usize::try_from(q.value))
+                .transpose()
+                .ok()?
+                .unwrap_or(chain_spec.x_max_committee_count_per_slot),
+            x_committee_counts: x_committee_counts.clone(),
+            unregistered_validator_withdrawability_delay: Epoch::new(
+                unregistered_validator_withdrawability_delay,
+            ),
+            attestation_subnet_count_pq,
             heze_fork_version,
             heze_fork_epoch: heze_fork_epoch.map(|q| q.value),
             seconds_per_slot: seconds_per_slot
@@ -3295,6 +3570,9 @@ impl Config {
             payload_attestation_due_bps,
             aggregate_due_bps,
             aggregate_due_bps_gloas,
+            aggregation_cutoff_bps,
+            aggregate_due_bps_pq,
+            aggregator_delay_bps,
             sync_message_due_bps,
             sync_message_due_bps_gloas,
             contribution_due_bps,
@@ -3315,6 +3593,10 @@ impl Config {
 
             ..chain_spec.clone()
         };
+        if let Err(reason) = spec.validate_pq_committee_config::<E>() {
+            error!(%reason, "Invalid PQ committee configuration");
+            return None;
+        }
         Some(spec.compute_derived_values::<E>())
     }
 }
@@ -3470,6 +3752,26 @@ mod tests {
                 // Fork is not activated, check that `next_fork_epoch` returns `None`.
                 assert_eq!(spec.next_fork_epoch::<E>(last_fork_slot), None);
             }
+        }
+    }
+
+    #[test]
+    fn heze_fork_metadata_uses_gloas_when_pq_is_skipped() {
+        type E = crate::MinimalEthSpec;
+        let mut spec = ForkName::Gloas.make_genesis_spec(E::default_spec());
+        let heze_epoch = Epoch::new(4);
+        spec.heze_fork_epoch = Some(heze_epoch);
+
+        for pq_epoch in [None, Some(heze_epoch)] {
+            spec.pq_fork_epoch = pq_epoch;
+            assert_eq!(
+                spec.next_fork_epoch::<E>(Slot::new(0)),
+                Some((ForkName::Heze, heze_epoch))
+            );
+            let fork = spec.fork_at_epoch(heze_epoch);
+            assert_eq!(fork.previous_version, spec.gloas_fork_version);
+            assert_eq!(fork.current_version, spec.heze_fork_version);
+            assert_eq!(Some(fork), spec.fork_for_name(ForkName::Heze));
         }
     }
 
@@ -4792,6 +5094,11 @@ mod yaml_tests {
         if upstream_config.seconds_per_slot.is_none() {
             upstream_config.seconds_per_slot = our_config.seconds_per_slot;
         }
+        // PQ experiment fields are absent from upstream non-PQ configurations.
+        if upstream_config.x_max_committee_count_per_slot.is_none() {
+            upstream_config.x_max_committee_count_per_slot =
+                our_config.x_max_committee_count_per_slot;
+        }
         assert_eq!(
             upstream_config, our_config,
             "Config mismatch for {config_name}"
@@ -4808,5 +5115,210 @@ mod yaml_tests {
     fn minimal_config_consistent() {
         let spec = ChainSpec::minimal();
         config_test::<MinimalEthSpec>(&spec, "minimal");
+    }
+}
+
+#[cfg(test)]
+mod pq_stagger_tests {
+    use super::*;
+    #[test]
+    fn staggered_aggregators_have_equal_proving_windows() {
+        let spec = ChainSpec::mainnet();
+        for position in 0..4 {
+            assert_eq!(
+                spec.get_pq_aggregation_cutoff(position),
+                Duration::from_millis(4800 + position * 600)
+            );
+            assert_eq!(
+                spec.get_pq_aggregate_due(position),
+                Duration::from_millis(7200 + position * 600)
+            );
+            assert_eq!(
+                spec.get_pq_aggregate_due(position) - spec.get_pq_aggregation_cutoff(position),
+                Duration::from_millis(2400)
+            );
+        }
+        let decoded = Config::from_chain_spec::<MainnetEthSpec>(&spec);
+        let yaml = yaml_serde::to_string(&decoded).unwrap();
+        assert!(yaml.contains("AGGREGATION_CUTOFF_BPS"));
+        assert!(yaml.contains("AGGREGATOR_DELAY_BPS"));
+        assert!(yaml.contains("AGGREGATE_DUE_BPS_PQ"));
+    }
+}
+
+/// JSON exports quote uint64s; deserialization also accepts canonical integer YAML sequences.
+mod committee_count_list {
+    use serde::{Deserialize, Deserializer, Serialize, Serializer};
+    use serde_utils::quoted_u64::MaybeQuoted;
+    pub fn deserialize_cap<'de, D: Deserializer<'de>>(
+        deserializer: D,
+    ) -> Result<Option<MaybeQuoted<u64>>, D::Error> {
+        // Omission uses the preset default; an explicitly malformed value must not.
+        MaybeQuoted::<u64>::deserialize(deserializer).map(Some)
+    }
+    pub fn serialize<S: Serializer>(counts: &[u64], serializer: S) -> Result<S::Ok, S::Error> {
+        counts
+            .iter()
+            .map(u64::to_string)
+            .collect::<Vec<_>>()
+            .serialize(serializer)
+    }
+    pub fn deserialize<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Vec<u64>, D::Error> {
+        let counts = Vec::<MaybeQuoted<u64>>::deserialize(deserializer)?
+            .into_iter()
+            .map(|v| v.value)
+            .collect::<Vec<_>>();
+        let mut seen = std::collections::HashSet::new();
+        if counts
+            .iter()
+            .any(|c| !c.is_power_of_two() || !seen.insert(*c))
+        {
+            return Err(serde::de::Error::custom(
+                "X_COMMITTEE_COUNTS must contain distinct positive powers of two",
+            ));
+        }
+        Ok(counts)
+    }
+}
+
+#[cfg(test)]
+mod pq_rotation_tests {
+    use super::*;
+    use crate::MinimalEthSpec;
+
+    fn spec() -> ChainSpec {
+        let mut spec = crate::ForkName::Pq.make_genesis_spec(ChainSpec::minimal());
+        spec.x_committee_counts = vec![4, 2, 1];
+        spec
+    }
+
+    #[test]
+    fn pq_rotation_epoch_and_static_fallback() {
+        let mut spec = spec();
+        for (epoch, count) in [(0, 4), (7, 4), (8, 2), (15, 2), (16, 1), (23, 1), (24, 4)] {
+            assert_eq!(
+                MinimalEthSpec::get_pq_committee_count_per_slot(128, Epoch::new(epoch), &spec)
+                    .unwrap(),
+                count
+            );
+            // Active-set drift must not silently change the configured schedule.
+            assert_eq!(
+                MinimalEthSpec::get_pq_committee_count_per_slot(256, Epoch::new(epoch), &spec)
+                    .unwrap(),
+                count
+            );
+        }
+        spec.x_committee_counts.clear();
+        assert_eq!(
+            MinimalEthSpec::get_pq_committee_count_per_slot(96, Epoch::new(8), &spec).unwrap(),
+            3
+        );
+        spec.x_max_committee_count_per_slot = 1;
+        assert_eq!(
+            MinimalEthSpec::get_pq_committee_count_per_slot(128, Epoch::new(8), &spec).unwrap(),
+            1
+        );
+    }
+
+    #[test]
+    fn pq_rotation_config_wire_formats_and_validation() {
+        let spec = spec();
+        let config = Config::from_chain_spec::<MinimalEthSpec>(&spec);
+        let yaml = config.to_yaml_string().unwrap();
+        assert!(yaml.contains("X_COMMITTEE_COUNTS: [4, 2, 1]\n"));
+        let decoded: Config = yaml_serde::from_str(&yaml).unwrap();
+        assert_eq!(
+            decoded
+                .apply_to_chain_spec::<MinimalEthSpec>(&ChainSpec::minimal())
+                .unwrap()
+                .x_committee_counts,
+            vec![4, 2, 1]
+        );
+        let json = serde_json::to_value(&config).unwrap();
+        assert_eq!(
+            json["X_COMMITTEE_COUNTS"],
+            serde_json::json!(["4", "2", "1"])
+        );
+        for invalid in [
+            "[0]",
+            "[3]",
+            "[2, 2]",
+            "[true]",
+            "[1.5]",
+            "[-1]",
+            "[18446744073709551616]",
+            "null",
+            "4",
+        ] {
+            let bad = yaml.replace(
+                "X_COMMITTEE_COUNTS: [4, 2, 1]",
+                &format!("X_COMMITTEE_COUNTS: {invalid}"),
+            );
+            assert!(
+                yaml_serde::from_str::<Config>(&bad).is_err(),
+                "accepted {invalid}"
+            );
+        }
+        for invalid in [
+            serde_json::Value::Null,
+            serde_json::json!(true),
+            serde_json::json!(-1),
+            serde_json::json!(1.5),
+        ] {
+            let mut bad = json.clone();
+            bad["X_MAX_COMMITTEE_COUNT_PER_SLOT"] = invalid;
+            assert!(serde_json::from_value::<Config>(bad).is_err());
+        }
+        let missing = yaml.replace("X_COMMITTEE_COUNTS: [4, 2, 1]\n", "");
+        assert!(
+            yaml_serde::from_str::<Config>(&missing)
+                .unwrap()
+                .x_committee_counts
+                .is_empty()
+        );
+        let mut bad = spec.clone();
+        bad.x_committee_counts = vec![8];
+        assert!(
+            bad.validate_pq_committee_config::<MinimalEthSpec>()
+                .is_err()
+        );
+        bad = spec.clone();
+        bad.pq_fork_epoch = Some(Epoch::new(1));
+        assert!(
+            bad.validate_pq_committee_config::<MinimalEthSpec>()
+                .is_err()
+        );
+        for cap in [0, 5] {
+            bad = spec.clone();
+            bad.x_max_committee_count_per_slot = cap;
+            assert!(
+                bad.validate_pq_committee_config::<MinimalEthSpec>()
+                    .is_err()
+            );
+        }
+    }
+
+    #[test]
+    fn pq_rotation_genesis_feasibility() {
+        let spec = spec();
+        assert!(
+            spec.validate_pq_committee_genesis::<MinimalEthSpec>(128)
+                .is_ok()
+        );
+        assert!(
+            spec.validate_pq_committee_genesis::<MinimalEthSpec>(64)
+                .is_err()
+        );
+        assert!(
+            spec.validate_pq_committee_genesis::<MinimalEthSpec>(0)
+                .is_err()
+        );
+        let too_many = MinimalEthSpec::slots_per_epoch() as usize
+            * <MinimalEthSpec as EthSpec>::MaxValidatorsPerCommittee::to_usize()
+            + 1;
+        assert!(
+            spec.validate_pq_committee_genesis::<MinimalEthSpec>(too_many)
+                .is_err()
+        );
     }
 }

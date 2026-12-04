@@ -57,7 +57,7 @@ fn check_limits<E: EthSpec>() {
         E::MaxBlobCommitmentsPerBlock
     );
 
-    let envelope = ExecutionPayloadEnvelope::<E>::empty();
+    let envelope = ExecutionPayloadEnvelopeGloas::<E>::empty();
     check!(envelope, payload.withdrawals, E::MaxWithdrawalsPerPayload);
     check!(
         envelope,
@@ -108,7 +108,7 @@ fn progressive_list_limits() {
 #[test]
 fn progressive_block_body_errors_propagate() {
     type E = Spec;
-    for fork in [ForkName::Gloas, ForkName::Heze] {
+    for fork in [ForkName::Gloas, ForkName::Pq, ForkName::Heze] {
         let spec = fork.make_genesis_spec(E::default_spec());
         let mut block = BeaconBlock::<E>::empty(&spec);
         let mut body = block.body_mut();
@@ -129,23 +129,50 @@ fn progressive_block_body_errors_propagate() {
             Err(BeaconStateError::SszTypesError(_))
         ));
 
-        for _ in 0..<E as EthSpec>::MaxProposerSlashings::to_usize() {
-            body.proposer_slashings_push(test_arbitrary_instance())
-                .unwrap();
+        if let BeaconBlockBodyRefMut::Pq(pq_body) = &mut body {
+            for _ in 0..<E as EthSpec>::MaxProposerSlashings::to_usize() {
+                pq_body
+                    .proposer_slashings
+                    .push(test_arbitrary_instance())
+                    .unwrap();
+            }
+            assert!(
+                pq_body
+                    .proposer_slashings
+                    .push(test_arbitrary_instance())
+                    .is_err()
+            );
+            assert!(matches!(
+                body.proposer_slashings_push(test_arbitrary_instance()),
+                Err(BeaconStateError::PqUnsupported(_))
+            ));
+        } else {
+            for _ in 0..<E as EthSpec>::MaxProposerSlashings::to_usize() {
+                body.proposer_slashings_push(test_arbitrary_instance())
+                    .unwrap();
+            }
+            assert!(matches!(
+                body.proposer_slashings_push(test_arbitrary_instance()),
+                Err(BeaconStateError::SszTypesError(_))
+            ));
         }
-        assert!(matches!(
-            body.proposer_slashings_push(test_arbitrary_instance()),
-            Err(BeaconStateError::SszTypesError(_))
-        ));
 
-        for _ in 0..<E as EthSpec>::MaxVoluntaryExits::to_usize() {
-            body.voluntary_exits_push(test_arbitrary_instance())
-                .unwrap();
+        if fork == ForkName::Pq {
+            // The Pq body has no voluntary exits.
+            assert!(matches!(
+                body.voluntary_exits_push(test_arbitrary_instance()),
+                Err(BeaconStateError::IncorrectStateVariant)
+            ));
+        } else {
+            for _ in 0..<E as EthSpec>::MaxVoluntaryExits::to_usize() {
+                body.voluntary_exits_push(test_arbitrary_instance())
+                    .unwrap();
+            }
+            assert!(matches!(
+                body.voluntary_exits_push(test_arbitrary_instance()),
+                Err(BeaconStateError::SszTypesError(_))
+            ));
         }
-        assert!(matches!(
-            body.voluntary_exits_push(test_arbitrary_instance()),
-            Err(BeaconStateError::SszTypesError(_))
-        ));
         assert_eq!(
             block.body().deposits().len(),
             <E as EthSpec>::MaxDeposits::to_usize()

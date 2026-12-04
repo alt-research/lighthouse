@@ -13,7 +13,7 @@ use typenum::Unsigned;
 use types::{
     Address, BeaconState, BeaconStateError as Error, BeaconStateGloas, Builder,
     BuilderPendingPayment, ChainSpec, EthSpec, ExecutionPayloadBidGloas, ExecutionRequestsGloas,
-    Fork, PendingDeposit, ProgressiveKzgCommitments,
+    Fork, PendingDeposit, ProgressiveKzgCommitments, compute_deposit_pubkey,
     consts::gloas::{BUILDER_INDEX_SELF_BUILD, PAYLOAD_BUILDER_VERSION},
     is_builder_withdrawal_credential,
 };
@@ -197,7 +197,7 @@ pub fn upgrade_state_to_gloas<E: EthSpec>(
 /// The window contains:
 /// - One epoch of empty entries (previous epoch)
 /// - Computed PTC for the current epoch through `1 + MIN_SEED_LOOKAHEAD` epochs
-fn initialize_ptc_window<E: EthSpec>(
+pub(super) fn initialize_ptc_window<E: EthSpec>(
     state: &mut BeaconState<E>,
     spec: &ChainSpec,
 ) -> Result<(), Error> {
@@ -268,7 +268,9 @@ fn onboard_builders_from_pending_deposits<E: EthSpec>(
         // Validator deposits stay queued even when this pubkey is also a builder.
         if !is_builder_withdrawal_credential(deposit.withdrawal_credentials, spec) {
             pending_deposits.push(deposit.clone());
-            if state.get_validator_index(&deposit.pubkey)?.is_none()
+            if state
+                .get_validator_index(&compute_deposit_pubkey(&deposit.pubkey))?
+                .is_none()
                 && is_valid_deposit_signature_cached(builder_onboarding_cache, deposit, spec)
             {
                 valid_pending_validator_pubkeys.insert(deposit.pubkey);
@@ -287,7 +289,9 @@ fn onboard_builders_from_pending_deposits<E: EthSpec>(
         if !is_valid_deposit_signature_cached(builder_onboarding_cache, deposit, spec) {
             // Invalid builder registrations can still be validator top-ups. Only
             // earlier retained deposits establish a pending validator here.
-            if state.get_validator_index(&deposit.pubkey)?.is_some()
+            if state
+                .get_validator_index(&compute_deposit_pubkey(&deposit.pubkey))?
+                .is_some()
                 || valid_pending_validator_pubkeys.contains(&deposit.pubkey)
             {
                 pending_deposits.push(deposit.clone());
@@ -298,7 +302,7 @@ fn onboard_builders_from_pending_deposits<E: EthSpec>(
         // A valid builder registration is independent of the validator registry.
         builder_pubkey_to_index.insert(deposit.pubkey, builders.len() as u64);
         builders.push(Builder::from_deposit(
-            deposit.pubkey,
+            compute_deposit_pubkey(&deposit.pubkey),
             PAYLOAD_BUILDER_VERSION,
             deposit.withdrawal_credentials,
             deposit.amount,
@@ -751,7 +755,7 @@ mod tests {
                 256_000_000_000,
             ),
         ] {
-            assert_eq!(builder.pubkey, pubkey);
+            assert_eq!(builder.pubkey, compute_deposit_pubkey(&pubkey));
             assert_eq!(builder.balance, balance);
         }
 

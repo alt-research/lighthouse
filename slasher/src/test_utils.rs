@@ -5,11 +5,11 @@ use std::sync::Arc;
 use types::{
     AttestationData, AttesterSlashing, AttesterSlashingBase, AttesterSlashingElectra,
     AttesterSlashingGloas, BeaconBlockHeader, ChainSpec, Checkpoint, Epoch, EthSpec, Hash256,
-    IndexedAttestation, MainnetEthSpec, SignedBeaconBlockHeader, Slot,
+    IndexedAttestation, SignedBeaconBlockHeaderBase, Slot, Spec,
     attestation::{IndexedAttestationBase, IndexedAttestationElectra},
 };
 
-pub type E = MainnetEthSpec;
+pub type E = Spec;
 
 pub fn indexed_att_electra(
     attesting_indices: impl AsRef<[u64]>,
@@ -143,8 +143,8 @@ pub fn slashed_validators_from_attestations(
     slashed_validators
 }
 
-pub fn block(slot: u64, proposer_index: u64, block_root: u64) -> SignedBeaconBlockHeader {
-    SignedBeaconBlockHeader {
+pub fn block(slot: u64, proposer_index: u64, block_root: u64) -> SignedBeaconBlockHeaderBase {
+    SignedBeaconBlockHeaderBase {
         message: BeaconBlockHeader {
             slot: Slot::new(slot),
             proposer_index,

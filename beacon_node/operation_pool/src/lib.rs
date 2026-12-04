@@ -10,7 +10,10 @@ mod sync_aggregate_id;
 
 pub use crate::bls_to_execution_changes::ReceivedPreCapella;
 pub use attestation::{AttMaxCover, PROPOSER_REWARD_DENOMINATOR, earliest_attestation_validators};
-pub use attestation_storage::{CompactAttestationRef, SplitAttestation};
+pub use attestation_storage::{
+    CompactAttestationRef, CompactIndexedAttestationPq, PqAttestationInsertOutcome,
+    PqAttestationInsertResult, SplitAttestation,
+};
 pub use max_cover::MaxCover;
 pub use persistence::{
     PersistedOperationPool, PersistedOperationPoolV15, PersistedOperationPoolV20,
@@ -19,7 +22,7 @@ pub use reward_cache::RewardCache;
 use state_processing::epoch_cache::is_epoch_cache_initialized;
 use types::EpochCacheError;
 
-use crate::attestation_storage::{AttestationMap, CheckpointKey};
+use crate::attestation_storage::{AttestationMap, CheckpointKey, PqAttestationMap};
 use crate::bls_to_execution_changes::BlsToExecutionChanges;
 use crate::sync_aggregate_id::SyncAggregateId;
 use attester_slashing::AttesterSlashingMaxCover;
@@ -37,13 +40,14 @@ use state_processing::{SigVerifiedOp, VerifyOperation};
 use std::collections::{HashMap, HashSet, hash_map::Entry};
 use std::marker::PhantomData;
 use std::ptr;
+use std::sync::Arc;
 use typenum::Unsigned;
 use types::{
     AbstractExecPayload, Attestation, AttestationData, AttesterSlashing, BeaconState,
     BeaconStateError, ChainSpec, Epoch, EthSpec, Hash256, PTC, PayloadAttestation,
-    PayloadAttestationData, PayloadAttestationMessage, ProposerSlashing, SignedBeaconBlock,
-    SignedBlsToExecutionChange, SignedVoluntaryExit, Slot, SyncAggregate, SyncAggregateError,
-    SyncCommitteeContribution, Validator,
+    PayloadAttestationData, PayloadAttestationMessageGloas, ProposerSlashingBase,
+    ProposerSlashingPq, SignedBeaconBlock, SignedBlsToExecutionChange, SignedVoluntaryExit, Slot,
+    SyncAggregate, SyncAggregateError, SyncCommitteeContribution, Validator,
 };
 
 type SyncContributions<E> = RwLock<HashMap<SyncAggregateId, Vec<SyncCommitteeContribution<E>>>>;
@@ -52,12 +56,14 @@ type SyncContributions<E> = RwLock<HashMap<SyncAggregateId, Vec<SyncCommitteeCon
 pub struct OperationPool<E: EthSpec + Default> {
     /// Map from attestation ID (see below) to vectors of attestations.
     pub attestations: RwLock<AttestationMap<E>>,
+    pq_attestations: RwLock<PqAttestationMap<E>>,
     /// Map from sync aggregate ID to the best `SyncCommitteeContribution`s seen for that ID.
     sync_contributions: SyncContributions<E>,
     /// Set of attester slashings, and the fork version they were verified against.
     attester_slashings: RwLock<HashSet<SigVerifiedOp<AttesterSlashing<E>, E>>>,
     /// Map from proposer index to slashing.
-    proposer_slashings: RwLock<HashMap<u64, SigVerifiedOp<ProposerSlashing, E>>>,
+    proposer_slashings: RwLock<HashMap<u64, SigVerifiedOp<ProposerSlashingBase, E>>>,
+    pq_proposer_slashings: RwLock<HashMap<u64, ProposerSlashingPq>>,
     /// Map from exiting validator to their exit data.
     voluntary_exits: RwLock<HashMap<u64, SigVerifiedOp<SignedVoluntaryExit, E>>>,
     /// Map from credential changing validator to their position in the queue.
@@ -81,6 +87,8 @@ pub enum OpPoolError {
     RewardCacheValidatorUnknown(BeaconStateError),
     RewardCacheOutOfBounds,
     IncorrectOpPoolVariant,
+    /// An attestation could not be inserted into the pool's attestation map.
+    AttestationInsertError(types::AttestationError),
     EpochCacheNotInitialized,
     EpochCacheError(EpochCacheError),
     PayloadAttestationBitError,
@@ -103,6 +111,44 @@ impl From<SyncAggregateError> for OpPoolError {
 }
 
 impl<E: EthSpec> OperationPool<E> {
+    pub fn insert_pq_attestation(
+        &self,
+        current_epoch: Epoch,
+        entry: Arc<CompactIndexedAttestationPq<E>>,
+    ) -> bool {
+        let mut pool = self.pq_attestations.write();
+        pool.prune(current_epoch);
+        entry.attestation.data.target.epoch.saturating_add(1u64) >= current_epoch
+            && pool.insert(entry)
+    }
+
+    /// Return the incoming aggregate's admission outcome under the same lock as insertion.
+    /// `changed` retains the existing scheduler notification semantics independently of admission.
+    pub fn insert_pq_attestation_with_outcome(
+        &self,
+        current_epoch: Epoch,
+        entry: Arc<CompactIndexedAttestationPq<E>>,
+    ) -> PqAttestationInsertResult {
+        let mut pool = self.pq_attestations.write();
+        pool.prune(current_epoch);
+        if entry.attestation.data.target.epoch.saturating_add(1u64) < current_epoch {
+            PqAttestationInsertResult::unchanged(PqAttestationInsertOutcome::Expired)
+        } else {
+            pool.insert_with_outcome(entry)
+        }
+    }
+
+    pub fn prune_pq_attestations(&self, current_epoch: Epoch) {
+        self.pq_attestations.write().prune(current_epoch);
+    }
+
+    pub fn pq_attestation_candidates(
+        &self,
+        latest_slot: Slot,
+    ) -> Vec<Arc<CompactIndexedAttestationPq<E>>> {
+        self.pq_attestations.read().candidates(latest_slot)
+    }
+
     /// Create a new operation pool.
     pub fn new() -> Self {
         Self::default()
@@ -203,11 +249,11 @@ impl<E: EthSpec> OperationPool<E> {
         });
     }
 
-    /// Insert a validated `PayloadAttestationMessage` into the pool, aggregating it into the
+    /// Insert a validated `PayloadAttestationMessageGloas` into the pool, aggregating it into the
     /// running `PayloadAttestation` for its data.
     pub fn insert_payload_attestation(
         &self,
-        message: &PayloadAttestationMessage,
+        message: &PayloadAttestationMessageGloas,
         ptc: &PTC<E>,
     ) -> Result<(), OpPoolError> {
         // A validator absent from the PTC must not leave a permanently-empty aggregate behind.
@@ -304,8 +350,12 @@ impl<E: EthSpec> OperationPool<E> {
     ) -> Result<(), AttestationValidationError> {
         self.attestations
             .write()
-            .insert(attestation, attesting_indices);
-        Ok(())
+            .insert(attestation, attesting_indices)
+            .map_err(|_| {
+                AttestationValidationError::BeaconStateError(BeaconStateError::PqUnsupported(
+                    "operation pool attestation aggregation",
+                ))
+            })
     }
 
     /// Total number of attestations in the pool, including attestations for the same data.
@@ -465,12 +515,47 @@ impl<E: EthSpec> OperationPool<E> {
     /// Insert a proposer slashing into the pool.
     pub fn insert_proposer_slashing(
         &self,
-        verified_proposer_slashing: SigVerifiedOp<ProposerSlashing, E>,
+        verified_proposer_slashing: SigVerifiedOp<ProposerSlashingBase, E>,
     ) {
         self.proposer_slashings.write().insert(
             verified_proposer_slashing.as_inner().proposer_index(),
             verified_proposer_slashing,
         );
+    }
+
+    pub fn insert_pq_proposer_slashing(&self, slashing: ProposerSlashingPq) -> bool {
+        let index = slashing.signed_header_1.message.proposer_index;
+        match self.pq_proposer_slashings.write().entry(index) {
+            Entry::Occupied(_) => false,
+            Entry::Vacant(entry) => {
+                entry.insert(slashing);
+                true
+            }
+        }
+    }
+
+    pub fn get_pq_proposer_slashings(
+        &self,
+        state: &BeaconState<E>,
+        spec: &ChainSpec,
+    ) -> Vec<ProposerSlashingPq> {
+        let mut slashings = self
+            .pq_proposer_slashings
+            .read()
+            .values()
+            .cloned()
+            .collect::<Vec<_>>();
+        slashings.sort_by_key(|slashing| slashing.signed_header_1.message.proposer_index);
+        slashings
+            .into_iter()
+            .filter(|slashing| {
+                state_processing::per_block_processing::verify_proposer_slashing_pq(
+                    slashing, state, spec,
+                )
+                .is_ok()
+            })
+            .take(E::MaxProposerSlashings::to_usize())
+            .collect()
     }
 
     /// Insert an attester slashing into the pool.
@@ -491,7 +576,7 @@ impl<E: EthSpec> OperationPool<E> {
         state: &BeaconState<E>,
         spec: &ChainSpec,
     ) -> (
-        Vec<ProposerSlashing>,
+        Vec<ProposerSlashingBase>,
         Vec<AttesterSlashing<E>>,
         Vec<SignedVoluntaryExit>,
     ) {
@@ -573,6 +658,12 @@ impl<E: EthSpec> OperationPool<E> {
             },
             finalized_state,
         );
+        self.pq_proposer_slashings.write().retain(|&index, _| {
+            finalized_state
+                .validators()
+                .get(index as usize)
+                .is_none_or(|validator| validator.is_slashable_at(finalized_state.current_epoch()))
+        });
     }
 
     /// Prune attester slashings for all slashed or withdrawn validators, or attestations on another
@@ -801,15 +892,29 @@ impl<E: EthSpec> OperationPool<E> {
             .collect()
     }
 
-    /// Returns all known `ProposerSlashing` objects.
+    /// Returns all known `ProposerSlashingBase` objects.
     ///
     /// This method may return objects that are invalid for block inclusion.
-    pub fn get_all_proposer_slashings(&self) -> Vec<ProposerSlashing> {
+    pub fn get_all_proposer_slashings(&self) -> Vec<ProposerSlashingBase> {
         self.proposer_slashings
             .read()
             .values()
             .map(|slashing| slashing.as_inner().clone())
             .collect()
+    }
+
+    pub fn get_all_pq_proposer_slashings(&self) -> Vec<ProposerSlashingPq> {
+        self.pq_proposer_slashings
+            .read()
+            .values()
+            .cloned()
+            .collect()
+    }
+
+    pub fn contains_pq_proposer_slashing(&self, validator_index: u64) -> bool {
+        self.pq_proposer_slashings
+            .read()
+            .contains_key(&validator_index)
     }
 
     /// Returns all known `SignedVoluntaryExit` objects.
@@ -1047,8 +1152,9 @@ mod release_tests {
 
             let att1_indices = get_attesting_indices_from_state(&state, att1.to_ref()).unwrap();
             let att2_indices = get_attesting_indices_from_state(&state, att2).unwrap();
-            let att1_split = SplitAttestation::new(att1.clone(), att1_indices);
-            let att2_split = SplitAttestation::new(att2.clone_as_attestation(), att2_indices);
+            let att1_split = SplitAttestation::new(att1.clone(), att1_indices).unwrap();
+            let att2_split =
+                SplitAttestation::new(att2.clone_as_attestation(), att2_indices).unwrap();
 
             assert_eq!(
                 att1.num_set_aggregation_bits(),
@@ -1504,7 +1610,7 @@ mod release_tests {
 
         for att in best_attestations {
             let attesting_indices = get_attesting_indices_from_state(&state, att.to_ref()).unwrap();
-            let split_attestation = SplitAttestation::new(att, attesting_indices);
+            let split_attestation = SplitAttestation::new(att, attesting_indices).unwrap();
             let mut fresh_validators_rewards = AttMaxCover::new(
                 split_attestation.as_ref(),
                 &state,
@@ -1538,7 +1644,7 @@ mod release_tests {
         let proposer_index = 0;
         let slashing1 = harness.make_proposer_slashing(proposer_index);
 
-        let slashing2 = ProposerSlashing {
+        let slashing2 = ProposerSlashingBase {
             signed_header_1: slashing1.signed_header_2.clone(),
             signed_header_2: slashing1.signed_header_1.clone(),
         };
@@ -2284,7 +2390,7 @@ mod release_tests {
         slot: Slot,
         validator_index: u64,
         beacon_block_root: Hash256,
-    ) -> PayloadAttestationMessage {
+    ) -> PayloadAttestationMessageGloas {
         make_payload_attestation_message_with_flags(
             slot,
             validator_index,
@@ -2300,8 +2406,8 @@ mod release_tests {
         beacon_block_root: Hash256,
         payload_present: bool,
         blob_data_available: bool,
-    ) -> PayloadAttestationMessage {
-        PayloadAttestationMessage {
+    ) -> PayloadAttestationMessageGloas {
+        PayloadAttestationMessageGloas {
             validator_index,
             data: PayloadAttestationData {
                 beacon_block_root,

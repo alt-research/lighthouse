@@ -33,17 +33,42 @@ pub fn process_operations<E: EthSpec, Payload: AbstractExecPayload<E>>(
         verify_operation_list_lengths(block_body)?;
     }
 
-    process_proposer_slashings(
-        state,
-        &block_body.proposer_slashings().to_cow_slice(),
-        verify_signatures,
-        ctxt,
-        spec,
-    )?;
+    if let BeaconBlockBodyRef::Pq(body) = block_body {
+        block_verify!(
+            body.deposits.is_empty(),
+            BlockProcessingError::DepositCountInvalid {
+                expected: 0,
+                found: body.deposits.len()
+            }
+        );
+        for (index, slashing) in body.proposer_slashings.iter().enumerate() {
+            super::verify_proposer_slashing::verify_proposer_slashing_pq(slashing, state, spec)
+                .map_err(|err| err.into_with_index(index))?;
+            slash_validator(
+                state,
+                slashing.signed_header_1.message.proposer_index as usize,
+                None,
+                ctxt,
+                spec,
+            )?;
+        }
+    } else {
+        process_proposer_slashings(
+            state,
+            &block_body.proposer_slashings()?.to_cow_slice(),
+            verify_signatures,
+            ctxt,
+            spec,
+        )?;
+    }
     process_attester_slashings(
         state,
         block_body.attester_slashings(),
-        verify_signatures,
+        if matches!(block_body, BeaconBlockBodyRef::Pq(_)) {
+            VerifySignatures::True
+        } else {
+            verify_signatures
+        },
         ctxt,
         spec,
     )?;
@@ -55,10 +80,20 @@ pub fn process_operations<E: EthSpec, Payload: AbstractExecPayload<E>>(
         ctxt,
         spec,
     )?;
+    if let BeaconBlockBodyRef::Pq(body) = block_body {
+        // The network import pipeline checks the configured PQ proof before
+        // invoking a transition without signature verification. Store replay
+        // and locally produced blocks likewise use that trusted path.
+        return if verify_signatures.is_true() {
+            crate::pq::process_stark(state, body, spec)
+        } else {
+            Ok(())
+        };
+    }
     process_deposits(state, &block_body.deposits().to_cow_slice(), spec)?;
     process_exits(
         state,
-        &block_body.voluntary_exits().to_cow_slice(),
+        &block_body.voluntary_exits()?.to_cow_slice(),
         verify_signatures,
         spec,
     )?;
@@ -103,7 +138,7 @@ pub fn verify_operation_list_lengths<E: EthSpec, Payload: AbstractExecPayload<E>
     let checks: [(&str, usize, usize); 6] = [
         (
             "proposer_slashings",
-            block_body.proposer_slashings().len(),
+            block_body.proposer_slashings_len(),
             E::MaxProposerSlashings::to_usize(),
         ),
         (
@@ -114,11 +149,19 @@ pub fn verify_operation_list_lengths<E: EthSpec, Payload: AbstractExecPayload<E>
         (
             "attestations",
             block_body.attestations_len(),
-            E::MaxAttestationsElectra::to_usize(),
+            // [Modified in Pq]
+            if matches!(block_body, BeaconBlockBodyRef::Pq(_)) {
+                E::MaxAttestationsPq::to_usize()
+            } else {
+                E::MaxAttestationsElectra::to_usize()
+            },
         ),
         (
             "voluntary_exits",
-            block_body.voluntary_exits().len(),
+            block_body
+                .voluntary_exits()
+                .map(|exits| exits.len())
+                .unwrap_or(0),
             E::MaxVoluntaryExits::to_usize(),
         ),
         (
@@ -471,13 +514,13 @@ pub mod gloas {
     }
 }
 
-/// Validates each `ProposerSlashing` and updates the state, short-circuiting on an invalid object.
+/// Validates each `ProposerSlashingBase` and updates the state, short-circuiting on an invalid object.
 ///
 /// Returns `Ok(())` if the validation and state updates completed successfully, otherwise returns
 /// an `Err` describing the invalid object or cause of failure.
 pub fn process_proposer_slashings<E: EthSpec>(
     state: &mut BeaconState<E>,
-    proposer_slashings: &[ProposerSlashing],
+    proposer_slashings: &[ProposerSlashingBase],
     verify_signatures: VerifySignatures,
     ctxt: &mut ConsensusContext<E>,
     spec: &ChainSpec,
@@ -767,7 +810,8 @@ pub fn apply_deposit<E: EthSpec>(
         }
 
         state.add_validator_to_registry(
-            deposit_data.pubkey,
+            compute_deposit_pubkey(&deposit_data.pubkey),
+            compute_deposit_vrf_root(&deposit_data.pubkey, &deposit_data.signature),
             deposit_data.withdrawal_credentials,
             if state.fork_name_unchecked() >= ForkName::Electra {
                 0
@@ -799,6 +843,11 @@ pub fn process_withdrawal_requests<E: EthSpec>(
     spec: &ChainSpec,
 ) -> Result<(), BlockProcessingError> {
     for request in requests {
+        if state.fork_name_unchecked() == ForkName::Pq
+            && is_legacy_deposit_pubkey(&request.validator_pubkey)
+        {
+            continue;
+        }
         let amount = request.amount;
         let is_full_exit_request = amount == spec.full_exit_request_amount;
 
@@ -810,7 +859,10 @@ pub fn process_withdrawal_requests<E: EthSpec>(
         }
 
         // Verify pubkey exists
-        let Some(validator_index) = state.pubkey_cache().get(&request.validator_pubkey) else {
+        let Some(validator_index) = state
+            .pubkey_cache()
+            .get(&compute_deposit_pubkey(&request.validator_pubkey))
+        else {
             continue;
         };
 
@@ -894,6 +946,33 @@ pub fn process_deposit_requests<E: EthSpec>(
     spec: &ChainSpec,
 ) -> Result<(), BlockProcessingError> {
     for request in deposit_requests {
+        if state.fork_name_unchecked() == ForkName::Pq {
+            let pubkey = compute_deposit_pubkey(&request.pubkey);
+            let pq_state = state.as_pq_mut()?;
+            // The spec's `get_validator_preregistration` matches on the public key alone. A
+            // stored record is live until the epoch sweep removes it, so no expiry comparison
+            // belongs here.
+            if let Some(binding) = pq_state
+                .validator_preregistrations
+                .iter()
+                .find(|record| record.pubkey == pubkey)
+            {
+                if request.withdrawal_credentials != binding.withdrawal_credentials
+                    || request.signature.serialize().first_chunk::<32>()
+                        != Some(&binding.vrf_root.0)
+                {
+                    continue;
+                }
+                pq_state.validator_preregistrations = milhouse::ProgressiveList::new(
+                    pq_state
+                        .validator_preregistrations
+                        .iter()
+                        .filter(|record| record.pubkey != pubkey)
+                        .cloned()
+                        .collect(),
+                )?;
+            }
+        }
         // Set deposit receipt start index if pre-Fulu.
         // Support for the former Eth1 bridge deposit mechanism was removed in Fulu.
         if !state.fork_name_unchecked().fulu_enabled()
@@ -918,6 +997,110 @@ pub fn process_deposit_requests<E: EthSpec>(
     Ok(())
 }
 
+/// The spec's `process_validator_preregistration_request`, for each request in order.
+///
+/// The caller must have brought the public key cache up to date.
+pub fn process_validator_preregistration_requests<E: EthSpec>(
+    state: &mut BeaconState<E>,
+    requests: &[ValidatorPreregistrationRequest],
+    spec: &ChainSpec,
+) -> Result<(), BlockProcessingError> {
+    for request in requests {
+        let expiry_epoch = state
+            .current_epoch()
+            .safe_add(spec.preregistration_expiry_epochs)?;
+        if state.as_pq()?.validator_preregistrations.len() as u64 >= spec.preregistrations_limit
+            || state
+                .as_pq()?
+                .validator_preregistrations
+                .iter()
+                .any(|record| record.pubkey == request.pubkey)
+            || state.pubkey_cache().get(&request.pubkey).is_some()
+            || state
+                .pending_deposits()?
+                .iter()
+                .any(|deposit| compute_deposit_pubkey(&deposit.pubkey) == request.pubkey)
+        {
+            continue;
+        }
+        state
+            .as_pq_mut()?
+            .validator_preregistrations
+            .push(ValidatorPreregistration {
+                pubkey: request.pubkey,
+                withdrawal_credentials: request.withdrawal_credentials,
+                vrf_root: request.vrf_root,
+                expiry_epoch,
+            })?;
+    }
+    Ok(())
+}
+
+/// The spec's `process_builder_preregistration_request`, for each request in order.
+pub fn process_builder_preregistration_requests<E: EthSpec>(
+    state: &mut BeaconState<E>,
+    requests: &[BuilderPreregistrationRequest],
+    spec: &ChainSpec,
+) -> Result<(), BlockProcessingError> {
+    for request in requests {
+        let expiry_epoch = state
+            .current_epoch()
+            .safe_add(spec.preregistration_expiry_epochs)?;
+        if state.as_pq()?.builder_preregistrations.len() as u64 >= spec.preregistrations_limit
+            || state
+                .as_pq()?
+                .builder_preregistrations
+                .iter()
+                .any(|record| record.pubkey == request.pubkey)
+            || state
+                .builders()?
+                .iter()
+                .any(|builder| builder.pubkey == request.pubkey)
+        {
+            continue;
+        }
+        state
+            .as_pq_mut()?
+            .builder_preregistrations
+            .push(BuilderPreregistration {
+                pubkey: request.pubkey,
+                withdrawal_credentials: request.withdrawal_credentials,
+                expiry_epoch,
+            })?;
+    }
+    Ok(())
+}
+
+/// The spec's `process_voluntary_exit_request`, for each request in order.
+///
+/// The system contract verifies the exit's signature, so the request carries none. The caller
+/// must have brought the public key cache up to date.
+pub fn process_voluntary_exit_requests<E: EthSpec>(
+    state: &mut BeaconState<E>,
+    requests: &[VoluntaryExitRequest],
+    spec: &ChainSpec,
+) -> Result<(), BlockProcessingError> {
+    for request in requests {
+        let Some(index) = state.pubkey_cache().get(&request.pubkey) else {
+            continue;
+        };
+        let current_epoch = state.current_epoch();
+        let validator = state.get_validator(index)?;
+        if !validator.is_active_at(current_epoch)
+            || validator.exit_epoch != spec.far_future_epoch
+            || current_epoch
+                < validator
+                    .activation_epoch
+                    .safe_add(spec.shard_committee_period)?
+            || state.get_pending_balance_to_withdraw(index)? != 0
+        {
+            continue;
+        }
+        initiate_validator_exit(state, index, spec)?;
+    }
+    Ok(())
+}
+
 pub fn process_builder_deposit_requests<E: EthSpec>(
     state: &mut BeaconState<E>,
     builder_deposit_requests: &[BuilderDepositRequest],
@@ -939,23 +1122,50 @@ fn process_builder_deposit_request<E: EthSpec>(
         return Ok(());
     }
 
+    let pubkey = compute_deposit_pubkey(&builder_deposit_request.pubkey);
+    let is_pq = state.fork_name_unchecked() == ForkName::Pq;
+    if is_pq {
+        let pq_state = state.as_pq_mut()?;
+        // As for validators, the spec's `get_builder_preregistration` matches on the public key
+        // alone.
+        if let Some(binding) = pq_state
+            .builder_preregistrations
+            .iter()
+            .find(|record| record.pubkey == pubkey)
+        {
+            if builder_deposit_request.withdrawal_credentials != binding.withdrawal_credentials {
+                return Ok(());
+            }
+            pq_state.builder_preregistrations = milhouse::ProgressiveList::new(
+                pq_state
+                    .builder_preregistrations
+                    .iter()
+                    .filter(|record| record.pubkey != pubkey)
+                    .cloned()
+                    .collect(),
+            )?;
+        }
+    }
     let builder_index = state
         .builders()?
         .iter()
-        .position(|builder| builder.pubkey == builder_deposit_request.pubkey);
+        .position(|builder| builder.pubkey == pubkey);
 
     match builder_index {
         None => {
-            if builder_deposit_request.is_valid_builder_deposit_signature(spec) {
+            if is_pq || builder_deposit_request.is_valid_builder_deposit_signature(spec) {
                 let slot = state.slot();
-                state.add_builder_to_registry(
-                    builder_deposit_request.pubkey,
+                let index = state.add_builder_to_registry(
+                    pubkey,
                     PAYLOAD_BUILDER_VERSION,
                     builder_deposit_request.withdrawal_credentials,
                     builder_deposit_request.amount,
                     slot,
                     spec,
                 )?;
+                if is_pq && is_legacy_deposit_pubkey(&builder_deposit_request.pubkey) {
+                    initiate_builder_exit(state, index, spec)?;
+                }
             }
         }
         Some(builder_index) => {
@@ -996,10 +1206,21 @@ fn process_builder_exit_request<E: EthSpec>(
     builder_exit_request: &BuilderExitRequest,
     spec: &ChainSpec,
 ) -> Result<(), BlockProcessingError> {
+    let pubkey = if state.fork_name_unchecked() == ForkName::Pq {
+        // The builder exit request names the suffix regardless of its prefix.
+        let (_, key) = builder_exit_request
+            .pubkey
+            .as_serialized()
+            .split_last_chunk::<32>()
+            .ok_or(BeaconStateError::IncorrectStateVariant)?;
+        XmssPublicKey::from(*key)
+    } else {
+        compute_deposit_pubkey(&builder_exit_request.pubkey)
+    };
     let Some(builder_index) = state
         .builders()?
         .iter()
-        .position(|builder| builder.pubkey == builder_exit_request.pubkey)
+        .position(|builder| builder.pubkey == pubkey)
         .map(|i| i as u64)
     else {
         return Ok(());
@@ -1046,10 +1267,9 @@ fn is_valid_switch_to_compounding_request<E: EthSpec>(
     }
 
     // Verify pubkey exists
-    let Some(source_index) = state
-        .pubkey_cache()
-        .get(&consolidation_request.source_pubkey)
-    else {
+    let Some(source_index) = state.pubkey_cache().get(&compute_deposit_pubkey(
+        &consolidation_request.source_pubkey,
+    )) else {
         // source validator doesn't exist
         return Ok(false);
     };
@@ -1095,11 +1315,16 @@ pub fn process_consolidation_request<E: EthSpec>(
     consolidation_request: &ConsolidationRequest,
     spec: &ChainSpec,
 ) -> Result<(), BlockProcessingError> {
+    if state.fork_name_unchecked() == ForkName::Pq
+        && (is_legacy_deposit_pubkey(&consolidation_request.source_pubkey)
+            || is_legacy_deposit_pubkey(&consolidation_request.target_pubkey))
+    {
+        return Ok(());
+    }
     if is_valid_switch_to_compounding_request(state, consolidation_request, spec)? {
-        let Some(source_index) = state
-            .pubkey_cache()
-            .get(&consolidation_request.source_pubkey)
-        else {
+        let Some(source_index) = state.pubkey_cache().get(&compute_deposit_pubkey(
+            &consolidation_request.source_pubkey,
+        )) else {
             // source validator doesn't exist. This is unreachable as `is_valid_switch_to_compounding_request`
             // will return false in that case.
             return Ok(());
@@ -1122,17 +1347,15 @@ pub fn process_consolidation_request<E: EthSpec>(
         return Ok(());
     }
 
-    let Some(source_index) = state
-        .pubkey_cache()
-        .get(&consolidation_request.source_pubkey)
-    else {
+    let Some(source_index) = state.pubkey_cache().get(&compute_deposit_pubkey(
+        &consolidation_request.source_pubkey,
+    )) else {
         // source validator doesn't exist
         return Ok(());
     };
-    let Some(target_index) = state
-        .pubkey_cache()
-        .get(&consolidation_request.target_pubkey)
-    else {
+    let Some(target_index) = state.pubkey_cache().get(&compute_deposit_pubkey(
+        &consolidation_request.target_pubkey,
+    )) else {
         // target validator doesn't exist
         return Ok(());
     };

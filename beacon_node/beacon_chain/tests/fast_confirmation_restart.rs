@@ -18,7 +18,8 @@ use store::database::interface::BeaconNodeBackend;
 use store::{HotColdDB, ItemStore, StoreConfig};
 use tempfile::{TempDir, tempdir};
 use types::{
-    BeaconState, BlockImportSource, EthSpec, Hash256, SignedExecutionPayloadEnvelope, Slot, Spec,
+    BeaconState, BlockImportSource, EthSpec, Hash256, SignedExecutionPayloadEnvelopeGloas, Slot,
+    Spec,
 };
 
 type E = Spec;
@@ -117,7 +118,7 @@ struct Produced {
     slot: Slot,
     root: Hash256,
     contents: SignedBlockContentsTuple<E>,
-    envelope: Option<SignedExecutionPayloadEnvelope<E>>,
+    envelope: Option<SignedExecutionPayloadEnvelopeGloas<E>>,
     post_state: BeaconState<E>,
 }
 

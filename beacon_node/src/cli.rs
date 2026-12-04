@@ -426,6 +426,52 @@ pub fn cli_app() -> Command {
                 .display_order(0)
         )
         .arg(
+            Arg::new("pq-prover-backend")
+                .long("pq-prover-backend")
+                .value_parser(["in-process"])
+                .default_value("in-process")
+                .help("Proof backend for a PQ network.")
+                .display_order(0)
+        )
+        .arg(
+            Arg::new("pq-prover-threads")
+                .long("pq-prover-threads")
+                .value_name("COUNT")
+                .default_value("0")
+                .value_parser(clap::value_parser!(usize))
+                .help("Threads in the in-process leanVM prover (0 selects physical cores).")
+                .display_order(0)
+        )
+        .arg(
+            Arg::new("pq-aggregate-all")
+                .long("pq-aggregate-all")
+                .help("Prove PQ attestation aggregates for every observed committee.")
+                .action(ArgAction::SetTrue)
+                .display_order(0)
+        )
+        .arg(
+            Arg::new("pq-measurement")
+                .long("pq-measurement")
+                .help("Run PQ observer timing experiments using live gossip on all attestation subnets.")
+                .conflicts_with_all(["pq-aggregate-all", "proposer-only"])
+                .action(ArgAction::SetTrue)
+                .display_order(0)
+        )
+        .arg(
+            Arg::new("telemetry-events")
+                .long("telemetry-events")
+                .value_name("FAMILIES")
+                .value_parser(pq_measurement::client::event_families)
+                .help("Enable the selected measurement event families (pq, cl, bandwidth). Configure export with OTEL_EXPORTER_OTLP_LOGS_* and eth.node.id in OTEL_RESOURCE_ATTRIBUTES; does not enable traces, ordinary-log export or observer duties.")
+        )
+        .arg(
+            Arg::new("pq-timing-output")
+                .long("pq-timing-output")
+                .value_name("DIR")
+                .help("Export local PQ timing events. Observer mode defaults to pq-timing under the beacon data directory.")
+                .display_order(0)
+        )
+        .arg(
             Arg::new("genesis-backfill")
                 .long("genesis-backfill")
                 .help("Attempts to download blocks all the way back to genesis when checkpoint syncing.")
@@ -1165,7 +1211,7 @@ pub fn cli_app() -> Command {
             Arg::new("slasher-max-db-size")
                 .long("slasher-max-db-size")
                 .help(
-                    "Maximum size of the MDBX database used by the slasher."
+                    "Maximum size of the LMDB database used by the slasher."
                 )
                 .value_name("GIGABYTES")
                 .requires("slasher")
@@ -1718,4 +1764,93 @@ pub fn cli_app() -> Command {
                 .hide(true)
         )
         .group(ArgGroup::new("enable_http").args(["http", "gui", "staking"]).multiple(true))
+}
+
+#[cfg(test)]
+mod pq_measurement_cli_tests {
+    use super::*;
+
+    #[test]
+    fn events_do_not_enable_observer_or_subscriptions() {
+        let disabled = cli_app()
+            .try_get_matches_from([
+                "beacon_node",
+                "--execution-endpoint",
+                "http://localhost:8551",
+            ])
+            .unwrap();
+        assert!(disabled.get_one::<String>("telemetry-events").is_none());
+        for families in [
+            "pq",
+            "pq,pq",
+            "cl",
+            "pq,cl",
+            "cl,pq,cl",
+            "bandwidth",
+            "bandwidth,cl,pq",
+        ] {
+            let enabled = cli_app()
+                .try_get_matches_from([
+                    "beacon_node",
+                    "--execution-endpoint",
+                    "http://localhost:8551",
+                    "--telemetry-events",
+                    families,
+                ])
+                .unwrap();
+            assert_eq!(
+                enabled
+                    .get_one::<String>("telemetry-events")
+                    .map(String::as_str),
+                Some(
+                    pq_measurement::client::event_families(families)
+                        .unwrap()
+                        .as_str()
+                )
+            );
+            assert!(!enabled.get_flag("pq-measurement"));
+            assert!(!enabled.get_flag("pq-aggregate-all"));
+            assert!(!enabled.get_flag("subscribe-all-subnets"));
+            assert!(enabled.get_one::<String>("pq-timing-output").is_none());
+        }
+    }
+
+    #[test]
+    fn events_require_known_explicit_family_and_single_option() {
+        for family in ["", "pq,", "*", "pq.*", "eth.cl", "pq,eth.cl", " pq", "PQ"] {
+            assert!(
+                cli_app()
+                    .try_get_matches_from([
+                        "beacon_node",
+                        "--execution-endpoint",
+                        "http://localhost:8551",
+                        "--telemetry-events",
+                        family,
+                    ])
+                    .is_err(),
+                "{family}"
+            );
+        }
+        assert!(
+            cli_app()
+                .try_get_matches_from([
+                    "beacon_node",
+                    "--execution-endpoint",
+                    "http://localhost:8551",
+                    "--telemetry-events=pq",
+                    "--telemetry-events=pq",
+                ])
+                .is_err()
+        );
+        assert!(
+            cli_app()
+                .try_get_matches_from([
+                    "beacon_node",
+                    "--execution-endpoint",
+                    "http://localhost:8551",
+                    "--pq-measurement-otlp-endpoint=http://localhost:4317",
+                ])
+                .is_err()
+        );
+    }
 }

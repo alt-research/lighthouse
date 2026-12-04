@@ -138,6 +138,11 @@ Options:
       --telemetry-collector-url <URL>
           URL of the OpenTelemetry collector to export tracing spans (e.g.,
           http://localhost:4317). If not set, tracing export is disabled.
+      --telemetry-events <FAMILIES>
+          Enable the selected measurement event families (pq). Configure export
+          with OTEL_EXPORTER_OTLP_LOGS_* and eth.node.id in
+          OTEL_RESOURCE_ATTRIBUTES; does not enable traces or ordinary-log
+          export.
       --telemetry-service-name <NAME>
           Override the OpenTelemetry service name. Defaults to 'lighthouse-bn'
           for beacon node, 'lighthouse-vc' for validator client, or 'lighthouse'
@@ -156,6 +161,12 @@ Options:
       --web3-signer-max-idle-connections <COUNT>
           Maximum number of idle connections to maintain per web3signer host.
           Default is unlimited.
+      --vrf-state-url <URL_OR_PATH>
+          Load full-tree PQ VRF state from an HTTP(S) URL or local file.
+          Required for PQ block proposals.
+      --xmss-cache-url <URL_OR_PATH>
+          Load pregenerated devnet-0 PQ XMSS signing trees from an HTTP(S) URL
+          or local file. Missing or invalid records are built locally.
 
 Flags:
       --beacon-nodes-sync-tolerances <SYNC_TOLERANCES>

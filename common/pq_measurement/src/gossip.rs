@@ -1,0 +1,1258 @@
+//! Bounded correlation for application aggregate processing. This is independent of observer
+//! experiments. No networking/consensus locks may be held while calling these helpers.
+use crate::{Mode, Point, Reference, global};
+use serde_json::{Value, json};
+use std::{
+    collections::{HashMap, VecDeque},
+    sync::{
+        Arc, LazyLock, Mutex, OnceLock, TryLockError,
+        atomic::{AtomicU64, Ordering},
+    },
+};
+
+const CAPACITY: usize = 16_384;
+pub const MAX_RECORDED_AGGREGATION_BITS: usize = 2_048;
+
+/// Decoded claims only: authentication and committee interpretation belong to validation.
+/// This never retains proof bytes, and its bitlist input is bounded by the caller.
+#[derive(Clone, Debug, PartialEq)]
+pub struct AggregateMetadata {
+    vote: Value,
+    sizes: Value,
+}
+impl AggregateMetadata {
+    #[allow(clippy::too_many_arguments)]
+    pub fn decoded(
+        slot: u64,
+        committee_index: Option<u64>,
+        data_root: String,
+        signers: usize,
+        bit_length: usize,
+        bitlist_ssz: Option<Vec<u8>>,
+        ssz_bytes: usize,
+        proof_bytes: usize,
+    ) -> Self {
+        let bits = if bit_length > MAX_RECORDED_AGGREGATION_BITS {
+            json!({"bit_length":bit_length,"missing":"limit_exceeded"})
+        } else if let Some(bytes) = bitlist_ssz {
+            use std::fmt::Write;
+            let mut encoded = String::from("0x");
+            for byte in bytes {
+                let _ = write!(&mut encoded, "{byte:02x}");
+            }
+            json!({"bit_length":bit_length,"ssz":encoded})
+        } else {
+            json!({"missing":"not_exposed"})
+        };
+        Self {
+            vote: json!({"slot":slot,"committee_index":committee_index.map_or_else(
+                ||json!({"missing":"invalid_committee_bits"}), |index|json!(index)),
+                "attestation_data_root":data_root,"signers":signers,"aggregation_bits":bits,
+                "committee":{"missing":"not_checked"}}),
+            sizes: json!({"ssz_bytes":ssz_bytes,"proof_bytes":proof_bytes,
+                "compressed_payload_bytes":{"missing":"not_exposed"}}),
+        }
+    }
+
+    /// A known decoded/constructed object whose enrichment hook was unavailable or lost.
+    /// Do not infer fields, including a committee length, from signer counts.
+    pub fn unavailable(ssz_bytes: Option<usize>) -> Self {
+        let missing = json!({"missing":"not_exposed"});
+        Self {
+            vote: json!({"slot":missing,"committee_index":missing,"attestation_data_root":missing,
+                "signers":missing,"aggregation_bits":missing,"committee":missing}),
+            sizes: json!({"ssz_bytes":ssz_bytes.map_or_else(||missing.clone(), |n|json!(n)),
+                "proof_bytes":missing,"compressed_payload_bytes":missing}),
+        }
+    }
+
+    pub fn compressed_bytes(&mut self, bytes: Option<usize>) {
+        if let Some(bytes) = bytes {
+            self.sizes["compressed_payload_bytes"] = json!(bytes);
+        }
+    }
+
+    fn add_to(&self, data: &mut Value, committee: Option<&Value>) {
+        data["metadata_status"] = json!("decoded");
+        data["vote"] = self.vote.clone();
+        data["sizes"] = self.sizes.clone();
+        if let Some(committee) = committee {
+            data["vote"]["committee"] = committee.clone();
+        }
+    }
+}
+#[derive(Clone)]
+struct Attempt {
+    reference: Reference,
+    submitted: Option<Point>,
+    started: Option<Point>,
+    finished: Option<Point>,
+    closed: bool,
+    loss_epoch: u64,
+    committee: Value,
+}
+#[derive(Clone)]
+struct Receipt {
+    topic: String,
+    first: Reference,
+    current: Attempt,
+    // Terminal snapshots share immutable decoded claims; deep copies belong outside STATE.
+    metadata: Option<Arc<AggregateMetadata>>,
+    ssz_bytes: usize,
+}
+#[derive(Default)]
+struct State {
+    messages: HashMap<String, Receipt>,
+    order: VecDeque<String>,
+}
+static STATE: OnceLock<Mutex<State>> = OnceLock::new();
+// A failed nonblocking hook cannot safely mutate its attempt. Conservatively mark missing
+// boundaries in all attempts spanning that loss as unknown, rather than asserting they never ran.
+static LOSS_EPOCH: AtomicU64 = AtomicU64::new(0);
+// Fixed reason/hook labels only; IDs and topics must never become metric labels.
+static CORRELATION_EVENTS: LazyLock<metrics::Result<metrics::IntCounterVec>> =
+    LazyLock::new(|| {
+        metrics::try_create_int_counter_vec(
+            "pq_measurement_gossip_correlation_events_total",
+            "Gossip measurement correlation losses and removals by cause and hook",
+            &["reason", "hook"],
+        )
+    });
+fn diagnostic(reason: &'static str, hook: &'static str) {
+    metrics::inc_counter_vec(&CORRELATION_EVENTS, &[reason, hook]);
+}
+fn with_state(hook: &'static str, f: impl FnOnce(&mut State)) {
+    let _ = with_state_result(hook, f);
+}
+fn with_state_result<R>(hook: &'static str, f: impl FnOnce(&mut State) -> R) -> Option<R> {
+    let recorder = global()?;
+    match STATE
+        .get_or_init(|| Mutex::new(State::default()))
+        .try_lock()
+    {
+        Ok(mut state) => Some(f(&mut state)),
+        Err(error) => {
+            LOSS_EPOCH.fetch_add(1, Ordering::Relaxed);
+            recorder.record_summary_eviction("pq.aggregate_processed");
+            diagnostic(
+                match error {
+                    TryLockError::WouldBlock => "lock_contention",
+                    TryLockError::Poisoned(_) => "lock_poisoned",
+                },
+                hook,
+            );
+            None
+        }
+    }
+}
+fn point(value: &Option<Point>, missing: &str) -> Value {
+    value
+        .as_ref()
+        .map_or_else(|| json!({"missing":missing}), |p| json!(p))
+}
+fn fresh(reference: Reference) -> Attempt {
+    Attempt {
+        reference,
+        submitted: None,
+        started: None,
+        finished: None,
+        closed: false,
+        loss_epoch: LOSS_EPOCH.load(Ordering::Relaxed),
+        committee: json!({"missing":"not_checked"}),
+    }
+}
+/// IDs are already computed by gossipsub. The caller supplies lowercase 0x hex.
+pub fn received(topic: &str, id: &str, uncompressed_bytes: usize) {
+    let Some(recorder) = global() else { return };
+    let received = recorder.point();
+    received_at(topic, id, uncompressed_bytes, received);
+}
+pub fn received_at(topic: &str, id: &str, uncompressed_bytes: usize, received: Point) {
+    let Some(recorder) = global() else { return };
+    // Install correlation atomically, but serialize/export after releasing the lock.
+    // Concurrent processing can finish first; the original clock/IDs still join.
+    let captured = with_state_result("received", |state| {
+        if state.messages.contains_key(id) {
+            return None;
+        }
+        let evicted = if state.messages.len() >= CAPACITY {
+            state
+                .order
+                .pop_front()
+                .and_then(|old| state.messages.remove(&old))
+        } else {
+            None
+        };
+        let attempt = recorder.reference();
+        state.order.push_back(id.to_owned());
+        state.messages.insert(
+            id.to_owned(),
+            Receipt {
+                topic: topic.to_owned(),
+                first: attempt.clone(),
+                current: fresh(attempt.clone()),
+                metadata: None,
+                ssz_bytes: uncompressed_bytes,
+            },
+        );
+        Some((attempt, evicted))
+    })
+    .flatten();
+    if let Some((attempt, evicted)) = captured {
+        if let Some(evicted) = evicted {
+            recorder.record_summary_eviction("pq.aggregate_received");
+            diagnostic(
+                if evicted.current.closed {
+                    "closed_eviction"
+                } else {
+                    "open_eviction"
+                },
+                "received",
+            );
+        }
+        #[cfg(test)]
+        before_build("received");
+        recorder.emit(
+            "pq.aggregate_received",
+            &received,
+            Mode::Production,
+            json!({
+                "message":{"topic":topic,"gossip_id":id},"attempt":attempt,"received":received
+            }),
+        );
+    }
+}
+/// Stamp before executor submission. This is a submission point, never an acceptance time: a
+/// refused submission keeps it and records the refusal in `admission` (see `queue_refused`).
+pub fn submitted(id: &str) {
+    let Some(recorder) = global() else { return };
+    let at = recorder.point();
+    // The fixed diagnostic hook label predates the wire rename and is kept for metric continuity.
+    with_state("queued", |state| {
+        if let Some(receipt) = state.messages.get_mut(id) {
+            if receipt.current.closed {
+                receipt.current = fresh(recorder.reference());
+            }
+            receipt.current.submitted = Some(at);
+        }
+    });
+}
+pub fn started(id: &str) -> Option<ValidationScope> {
+    let recorder = global()?;
+    let at = recorder.point();
+    let reference = with_state_result("started", |state| {
+        if let Some(receipt) = state.messages.get_mut(id) {
+            if receipt.current.closed {
+                receipt.current = fresh(recorder.reference());
+            }
+            receipt.current.started = Some(at);
+            // The verifier consumes a decoded object even if its enrichment hook was lost.
+            if receipt.metadata.is_none() {
+                receipt.metadata = Some(Arc::new(AggregateMetadata::unavailable(Some(
+                    receipt.ssz_bytes,
+                ))));
+            }
+            return Some(receipt.current.reference.clone());
+        }
+        None
+    })??;
+    Some(ValidationScope::enter(id, reference))
+}
+
+thread_local! {
+    static VALIDATION: std::cell::RefCell<Option<(String, Reference)>> = const { std::cell::RefCell::new(None) };
+}
+/// Scoped to the synchronous verifier invocation, including early errors and unwinding.
+pub struct ValidationScope {
+    previous: Option<(String, Reference)>,
+    _thread_bound: std::marker::PhantomData<std::rc::Rc<()>>,
+}
+impl ValidationScope {
+    fn enter(id: &str, reference: Reference) -> Self {
+        let previous = VALIDATION.with(|value| value.replace(Some((id.to_owned(), reference))));
+        Self {
+            previous,
+            _thread_bound: std::marker::PhantomData,
+        }
+    }
+}
+impl Drop for ValidationScope {
+    fn drop(&mut self) {
+        VALIDATION.with(|value| *value.borrow_mut() = self.previous.take());
+    }
+}
+/// Called only where the verifier already obtained its actual ordered committee.
+/// The head block root is not necessarily this state's root; no root is invented or hashed here.
+pub fn committee_members(members: usize) {
+    if global().is_none() {
+        return;
+    }
+    VALIDATION.with(|value| {
+        if let Some((id, reference)) = value.borrow().as_ref() {
+            with_state("committee_members", |state| {
+                if let Some(receipt) = state.messages.get_mut(id)
+                    && &receipt.current.reference == reference
+                    && !receipt.current.closed
+                {
+                    receipt.current.committee =
+                        json!({"members":members,"state_root":{"missing":"not_exposed"}});
+                }
+            });
+        }
+    });
+}
+pub fn finished(id: &str) {
+    let Some(recorder) = global() else { return };
+    let at = recorder.point();
+    with_state("finished", |state| {
+        if let Some(receipt) = state.messages.get_mut(id) {
+            receipt.current.finished = Some(at);
+        }
+    });
+}
+struct Completion {
+    // None means an uncertain fallback was closed without inventing a terminal outcome.
+    snapshot: Option<(Receipt, &'static str)>,
+}
+
+/// Queue disposition evidence held by the closing hook. No hook exposes an acceptance instant.
+#[derive(Clone, Copy)]
+enum Admission {
+    /// Closed before any submission, such as a failed decode.
+    NotReached,
+    /// The executor's `try_send` refused the work; captured at its error return.
+    Refused(&'static str),
+    /// The work left the queue it was submitted to.
+    Accepted,
+    /// A deferred retry discarded unexecuted: unreached before its ready callback stamped a
+    /// submission, otherwise the ready-work queue's disposition is unavailable.
+    Retry,
+}
+/// One summary closure: the application decision and the independent pool resolution.
+struct Close<'a> {
+    hook: &'static str,
+    outcome: &'a str,
+    decision_stage: Option<&'static str>,
+    reason: &'a str,
+    pool: &'a str,
+    pool_reason: Option<&'a str>,
+    usable: Option<Point>,
+    admission: Admission,
+}
+impl<'a> Close<'a> {
+    /// An application decision that never reached the production pool.
+    fn decision(
+        outcome: &'a str,
+        decision_stage: &'static str,
+        reason: &'a str,
+        admission: Admission,
+    ) -> Self {
+        Self {
+            hook: decision_stage,
+            outcome,
+            decision_stage: Some(decision_stage),
+            reason,
+            pool: "not_applicable",
+            pool_reason: None,
+            usable: None,
+            admission,
+        }
+    }
+    /// A pool resolution of an accepted aggregate, observed at the insertion call's return.
+    fn pool(pool: &'a str, pool_reason: Option<&'a str>, usable: Option<Point>) -> Self {
+        Self {
+            hook: "pool",
+            outcome: "accepted",
+            decision_stage: Some("validation"),
+            reason: "none",
+            pool,
+            pool_reason,
+            usable,
+            admission: Admission::Accepted,
+        }
+    }
+}
+fn complete(id: &str, close: Close) {
+    complete_if(id, close, None);
+}
+fn complete_if(id: &str, close: Close, expected: Option<&Reference>) {
+    let Some(recorder) = global() else { return };
+    let closed = recorder.point();
+    let hook = if expected.is_some() {
+        "fallback"
+    } else {
+        close.hook
+    };
+    let captured = with_state_result(hook, |state| {
+        let receipt = state.messages.get_mut(id)?;
+        let attempt = &mut receipt.current;
+        if attempt.closed || expected.is_some_and(|reference| reference != &attempt.reference) {
+            return None;
+        }
+        let missing = if attempt.loss_epoch != LOSS_EPOCH.load(Ordering::Relaxed) {
+            "not_exposed"
+        } else {
+            "not_reached"
+        };
+        // Claim completion before unlocking. Concurrent discard/completion cannot emit
+        // twice, and a later retry cannot mutate this captured attempt.
+        attempt.closed = true;
+        if expected.is_some() && missing == "not_exposed" {
+            // The real terminal may have been lost; never invent a cancellation.
+            return Some(Completion { snapshot: None });
+        }
+        Some(Completion {
+            snapshot: Some((receipt.clone(), missing)),
+        })
+    })
+    .flatten();
+    let Some(captured) = captured else { return };
+    let Some((receipt, missing)) = captured.snapshot else {
+        recorder.record_summary_eviction("pq.aggregate_processed");
+        diagnostic("fallback_suppressed", "fallback");
+        return;
+    };
+    #[cfg(test)]
+    before_build("processed");
+    let attempt = &receipt.current;
+    let unexposed = json!({"missing":"not_exposed"});
+    let unreached = json!({"missing":"not_reached"});
+    // A known disposition of a submission whose stamp is missing leaves that stamp unexposed.
+    let (admission, submitted_missing) = match close.admission {
+        Admission::NotReached => (json!({"outcome":"not_reached"}), "not_reached"),
+        Admission::Refused(reason) => (
+            json!({"outcome":"rejected","at":closed,"reason":reason}),
+            "not_exposed",
+        ),
+        Admission::Accepted => (json!({"outcome":"accepted","at":unexposed}), "not_exposed"),
+        Admission::Retry if attempt.submitted.is_some() => {
+            (json!({"outcome":"unknown"}), "not_exposed")
+        }
+        Admission::Retry => (json!({"outcome":"not_reached"}), "not_reached"),
+    };
+    let refused = matches!(close.admission, Admission::Refused(_));
+    // The pool disposition is observed by this hook, so it alone fixes the usability marker.
+    let usable = match close.pool {
+        "inserted" => point(&close.usable, "not_exposed"),
+        "already_available" => json!({"missing":"not_applicable"}),
+        _ => unreached.clone(),
+    };
+    let mut data = json!({
+        "message":{"topic":receipt.topic,"gossip_id":id},"attempt":attempt.reference,"receipt_attempt":receipt.first,
+        "submitted":point(&attempt.submitted,submitted_missing),"admission":admission,
+        "started":point(&attempt.started,missing),"finished":point(&attempt.finished,missing),"usable":usable,
+        "outcome":close.outcome,"pool_outcome":close.pool,"reason":close.reason,
+        "closed":{"at":closed,"cause":"resolved"}
+    });
+    if let Some(stage) = close.decision_stage {
+        data["decision_stage"] = json!(stage);
+    }
+    if let Some(pool_reason) = close.pool_reason {
+        data["pool_reason"] = json!(pool_reason);
+    }
+    if refused {
+        // Refused work never started, even if unrelated observations were lost meanwhile.
+        data["started"] = unreached.clone();
+        data["finished"] = unreached.clone();
+    }
+    if close.decision_stage == Some("decode") {
+        data["metadata_status"] = json!("malformed");
+        // A failed SSZ decode cannot have reached queue/validation/pool, even if
+        // unrelated observations were lost elsewhere during this attempt.
+        for boundary in ["submitted", "started", "finished", "usable"] {
+            data[boundary] = unreached.clone();
+        }
+    } else if let Some(metadata) = &receipt.metadata {
+        let committee =
+            if missing == "not_exposed" && attempt.committee == json!({"missing":"not_checked"}) {
+                json!({"missing":"not_exposed"})
+            } else {
+                attempt.committee.clone()
+            };
+        metadata.add_to(&mut data, Some(&committee));
+    } else if close.outcome == "accepted" || close.usable.is_some() || attempt.finished.is_some() {
+        AggregateMetadata::unavailable(Some(receipt.ssz_bytes)).add_to(&mut data, None);
+    } else {
+        data["metadata_status"] = json!(if missing == "not_exposed" {
+            "not_exposed"
+        } else {
+            "not_decoded"
+        });
+    }
+    recorder.emit("pq.aggregate_processed", &closed, Mode::Production, data);
+}
+
+pub fn decode_failed(id: &str) {
+    complete(
+        id,
+        Close::decision("rejected", "decode", "decode_error", Admission::NotReached),
+    );
+}
+/// The executor refused the submission. The application decision is unreached; `reason` is
+/// `queue_full`, or `shutdown` when the executor's channel is closed.
+pub fn queue_refused(id: &str, reason: &'static str) {
+    queue_refused_if(id, reason, None);
+}
+
+fn queue_refused_if(id: &str, reason: &'static str, expected: Option<&Reference>) {
+    complete_if(
+        id,
+        Close {
+            hook: "queue",
+            outcome: "not_reached",
+            decision_stage: None,
+            reason: "none",
+            pool: "not_applicable",
+            pool_reason: None,
+            usable: None,
+            admission: Admission::Refused(reason),
+        },
+        expected,
+    );
+}
+/// The processor discarded already admitted work at its sync gate.
+pub fn sync_dropped(id: &str) {
+    complete(
+        id,
+        Close::decision("dropped", "queue", "early_gate", Admission::Accepted),
+    );
+}
+pub fn validation_failed(id: &str, outcome: &str, reason: &str) {
+    complete(
+        id,
+        Close::decision(outcome, "validation", reason, Admission::Accepted),
+    );
+}
+/// Invoked directly after the production proposal-pool insertion returns.
+pub fn pool_result(id: &str, outcome: &str) {
+    let Some(recorder) = global() else { return };
+    let close = match outcome {
+        "inserted" => Close::pool("inserted", None, Some(recorder.point())),
+        "covered" => Close::pool("already_available", Some("already_covered"), None),
+        "expired" => Close::pool("not_inserted", Some("deadline"), None),
+        "capacity" => Close::pool("not_inserted", Some("queue_full"), None),
+        "invalid" => Close::pool("not_inserted", Some("invalid"), None),
+        _ => Close::pool("not_inserted", Some("other"), None),
+    };
+    complete(id, close);
+}
+pub fn pool_error(id: &str) {
+    complete(id, Close::pool("error", Some("pool_error"), None));
+}
+
+// Publication ID capture spans only the synchronous libp2p call.
+thread_local! {
+    static PUBLICATION_ID: std::cell::RefCell<Option<Option<String>>> = const { std::cell::RefCell::new(None) };
+    static PUBLICATION_COMPRESSED: std::cell::Cell<Option<usize>> = const { std::cell::Cell::new(None) };
+}
+pub fn publication_started() -> Option<Point> {
+    let recorder = global().or_else(crate::cl_global)?;
+    let point = recorder.point();
+    PUBLICATION_ID.with(|value| *value.borrow_mut() = Some(None));
+    PUBLICATION_COMPRESSED.with(|value| value.set(None));
+    Some(point)
+}
+/// Observe the ID already computed by the configured libp2p callback, without hashing again.
+/// This synchronous scope also retains IDs when publication fails after ID creation.
+pub fn observe_message_id(id: &[u8]) {
+    if global().or_else(crate::cl_global).is_none() {
+        return;
+    }
+    PUBLICATION_ID.with(|value| {
+        if let Some(pending) = value.borrow_mut().as_mut() {
+            let mut text = String::from("0x");
+            use std::fmt::Write;
+            for byte in id {
+                let _ = write!(&mut text, "{byte:02x}");
+            }
+            *pending = Some(text);
+        }
+    });
+}
+pub fn publication_id() -> Option<String> {
+    PUBLICATION_ID.with(|value| value.borrow_mut().take().flatten())
+}
+/// Actual output of the existing compression operation, never recompression for telemetry.
+pub fn observe_compressed_payload(bytes: usize) {
+    if global().or_else(crate::cl_global).is_some()
+        && PUBLICATION_ID.with(|value| value.borrow().is_some())
+    {
+        PUBLICATION_COMPRESSED.with(|value| value.set(Some(bytes)));
+    }
+}
+pub fn publication_compressed_bytes() -> Option<usize> {
+    PUBLICATION_COMPRESSED.with(|value| value.take())
+}
+
+/// One actual libp2p invocation and its synchronous networking result. Invocation-only
+/// coverage: no earlier application handoff is observed, so there is no `handoff` and no local
+/// pre-call disposition. The summary closes here, at the first opportunity with a known result.
+#[allow(clippy::too_many_arguments)]
+pub fn published(
+    topic: &str,
+    id: Option<&str>,
+    invoked: &Point,
+    returned: &Point,
+    outcome: &str,
+    reason: &str,
+    aggregate: AggregateMetadata,
+    metadata: Value,
+) -> Option<Reference> {
+    let recorder = global()?;
+    let closed = recorder.point();
+    let publication = recorder.reference();
+    let message = id.map_or_else(
+        || json!({"topic":topic,"missing":"not_created"}),
+        |id| json!({"topic":topic,"gossip_id":id}),
+    );
+    let mut data = json!({
+        "message":message,"publication":publication,"invoked":invoked,
+        "result":{"stage":"network","outcome":outcome,"at":returned,"reason":reason},
+        "closed":{"at":closed,"cause":"resolved"}
+    });
+    if let (Some(data), Some(metadata)) = (data.as_object_mut(), metadata.as_object()) {
+        data.extend(
+            metadata
+                .iter()
+                .map(|(key, value)| (key.clone(), value.clone())),
+        );
+    }
+    aggregate.add_to(&mut data, None);
+    recorder.emit("pq.aggregate_publication", &closed, Mode::Production, data);
+    Some(publication)
+}
+
+/// Metadata enrichment is deliberately after the receipt timestamp and does not delay it.
+pub fn annotate(id: &str, metadata: AggregateMetadata) {
+    let mut metadata = Some(Arc::new(metadata));
+    let previous = with_state_result("annotate", |state| {
+        let receipt = state.messages.get_mut(id)?;
+        std::mem::replace(&mut receipt.metadata, metadata.take())
+    });
+    // Release replaced metadata after unlocking, including its final large JSON allocation.
+    drop(previous);
+}
+
+/// Keeps the original validation attempt open until the dependency store decides.
+pub struct Deferred {
+    id: String,
+    reference: Reference,
+    unresolved: bool,
+}
+
+impl Deferred {
+    pub fn new(id: String) -> Option<Self> {
+        Some(Self {
+            reference: attempt(&id)?,
+            id,
+            unresolved: true,
+        })
+    }
+
+    pub fn resolve(&mut self, disposition: crate::DeferralOutcome) {
+        if !std::mem::take(&mut self.unresolved) {
+            return;
+        }
+        let (outcome, reason) = match disposition {
+            crate::DeferralOutcome::Retained => ("deferred", "missing_state"),
+            crate::DeferralOutcome::Duplicate => ("ignored", "duplicate"),
+            crate::DeferralOutcome::Full => ("dropped", "queue_full"),
+            crate::DeferralOutcome::Closed => ("cancelled", "other"),
+        };
+        complete_if(
+            &self.id,
+            Close::decision(outcome, "validation", reason, Admission::Accepted),
+            Some(&self.reference),
+        );
+    }
+
+    pub fn submit_retry(self) -> Option<RetryGuard> {
+        let recorder = global()?;
+        let at = recorder.point();
+        let reference = with_state_result("retry", |state| {
+            let current = &mut state.messages.get_mut(&self.id)?.current;
+            if current.reference != self.reference {
+                return None;
+            }
+            *current = fresh(recorder.reference());
+            current.submitted = Some(at);
+            Some(current.reference.clone())
+        })??;
+        Some(RetryGuard {
+            id: self.id.clone(),
+            reference: Some(reference),
+            armed: true,
+            submitted: true,
+        })
+    }
+}
+
+impl Drop for Deferred {
+    fn drop(&mut self) {
+        self.resolve(crate::DeferralOutcome::Closed);
+    }
+}
+
+/// Identifies a submitted attempt without taking ownership of its cancellation guard.
+pub struct RetrySubmission {
+    id: String,
+    reference: Reference,
+}
+
+impl RetrySubmission {
+    pub fn refused(self, reason: &'static str) {
+        queue_refused_if(&self.id, reason, Some(&self.reference));
+    }
+}
+
+/// Carries a deferred attempt through the existing dependency queue. Dropping a queued callback
+/// without executing it closes this attempt as cancelled rather than inventing validation.
+pub struct RetryGuard {
+    id: String,
+    reference: Option<Reference>,
+    armed: bool,
+    submitted: bool,
+}
+impl RetryGuard {
+    #[cfg(test)]
+    fn new(id: String) -> Self {
+        // Capture ownership atomically with creating the attempt. A lost capture must never
+        // fall back to an unqualified cancellation of whatever later attempt occupies this ID.
+        let reference = global().and_then(|recorder| {
+            with_state_result("retry", |state| {
+                let receipt = state.messages.get_mut(&id)?;
+                receipt.current = fresh(recorder.reference());
+                Some(receipt.current.reference.clone())
+            })
+            .flatten()
+        });
+        Self {
+            id,
+            reference,
+            armed: true,
+            submitted: false,
+        }
+    }
+
+    pub fn submission(&self) -> Option<RetrySubmission> {
+        Some(RetrySubmission {
+            id: self.id.clone(),
+            reference: self.reference.clone()?,
+        })
+    }
+
+    pub fn executing(mut self) {
+        self.armed = false;
+    }
+}
+impl Drop for RetryGuard {
+    fn drop(&mut self) {
+        if self.armed
+            && let Some(reference) = &self.reference
+        {
+            complete_if(
+                &self.id,
+                Close::decision(
+                    "cancelled",
+                    "queue",
+                    "other",
+                    if self.submitted {
+                        Admission::Accepted
+                    } else {
+                        Admission::Retry
+                    },
+                ),
+                Some(reference),
+            );
+        }
+    }
+}
+
+pub fn attempt(id: &str) -> Option<Reference> {
+    let mut result = None;
+    with_state("attempt", |state| {
+        result = state.messages.get(id).map(|r| r.current.reference.clone());
+    });
+    result
+}
+/// An admitted package was discarded unprocessed. A refused submission is closed first by
+/// `queue_refused`, so reaching this fallback establishes that the executor accepted the work.
+pub fn abandoned(id: &str, expected: &Reference) {
+    complete_if(
+        id,
+        Close::decision("cancelled", "queue", "other", Admission::Accepted),
+        Some(expected),
+    );
+}
+
+#[cfg(test)]
+pub(crate) fn exercise_test_observation_loss() {
+    let topic = "/eth2/01234567/beacon_aggregate_and_proof/ssz_snappy";
+    let id = format!("0x{:040x}", 201);
+    received(topic, &id, 500);
+    submitted(&id);
+    {
+        let _locked = STATE.get().unwrap().lock().unwrap();
+        started(&id);
+    }
+    finished(&id);
+    pool_result(&id, "inserted");
+
+    let id = format!("0x{:040x}", 202);
+    received(topic, &id, 500);
+    submitted(&id);
+    started(&id);
+    {
+        let _locked = STATE.get().unwrap().lock().unwrap();
+        finished(&id);
+    }
+    pool_result(&id, "capacity");
+
+    let id = format!("0x{:040x}", 203);
+    received(topic, &id, 500);
+    submitted(&id);
+    started(&id);
+    finished(&id);
+    validation_failed(&id, "deferred", "missing_state");
+    let unowned = {
+        let _locked = STATE.get().unwrap().lock().unwrap();
+        RetryGuard::new(id.clone())
+    };
+    assert!(unowned.reference.is_none());
+    let retry = RetryGuard::new(id.clone());
+    let owned = retry.reference.clone().unwrap();
+    drop(unowned);
+    assert_eq!(attempt(&id), Some(owned));
+    assert!(
+        !STATE.get().unwrap().lock().unwrap().messages[&id]
+            .current
+            .closed
+    );
+    submitted(&id);
+    retry.executing();
+    started(&id);
+    finished(&id);
+    pool_result(&id, "inserted");
+
+    // Losing the actual successful terminal must not let the package's fallback Drop guard
+    // rewrite it as a queue cancellation.
+    let contention_before = diagnostic_count("lock_contention", "pool");
+    let fallback_before = diagnostic_count("fallback_suppressed", "fallback");
+    let id = format!("0x{:040x}", 204);
+    received(topic, &id, 500);
+    submitted(&id);
+    started(&id);
+    finished(&id);
+    let reference = attempt(&id).unwrap();
+    {
+        let _locked = STATE.get().unwrap().lock().unwrap();
+        pool_result(&id, "inserted");
+    }
+    abandoned(&id, &reference);
+    assert_eq!(
+        diagnostic_count("lock_contention", "pool"),
+        contention_before + 1
+    );
+    assert_eq!(
+        diagnostic_count("fallback_suppressed", "fallback"),
+        fallback_before + 1
+    );
+}
+
+#[cfg(test)]
+pub(crate) fn exercise_test_lifecycle() {
+    let topic = "/eth2/01234567/beacon_aggregate_and_proof/ssz_snappy";
+    let first = format!("0x{:040x}", 1);
+    received(topic, &first, 500);
+    received(topic, &first, 500); // The first-receipt record is unique.
+    let metadata = AggregateMetadata::decoded(
+        1,
+        Some(0),
+        format!("0x{}", "33".repeat(32)),
+        3,
+        10,
+        Some(vec![9, 6]),
+        500,
+        100,
+    );
+    annotate(&first, metadata.clone());
+    submitted(&first);
+    let scope = started(&first);
+    committee_members(10);
+    finished(&first);
+    drop(scope);
+    pool_result(&first, "inserted");
+    for (number, failure) in [
+        (2, decode_failed as fn(&str)),
+        (3, |id| queue_refused(id, "queue_full")),
+        (4, sync_dropped),
+    ] {
+        let id = format!("0x{number:040x}");
+        received(topic, &id, 500);
+        if number != 2 {
+            annotate(&id, metadata.clone());
+            submitted(&id);
+        }
+        failure(&id);
+    }
+    let id = format!("0x{:040x}", 5);
+    received(topic, &id, 500);
+    annotate(&id, metadata.clone());
+    submitted(&id);
+    let scope = started(&id);
+    committee_members(11); // An actual invalid assignment can precede a failed verdict.
+    finished(&id);
+    drop(scope);
+    let original = attempt(&id).expect("recorded attempt");
+    validation_failed(&id, "deferred", "missing_state");
+    let retry = RetryGuard::new(id.clone());
+    // Dropping the old package must not cancel its new deferred retry.
+    abandoned(&id, &original);
+    submitted(&id);
+    retry.executing();
+    let scope = started(&id);
+    committee_members(10); // Reprocessing must not retain the previous assignment.
+    finished(&id);
+    drop(scope);
+    pool_result(&id, "covered");
+    let cancelled = format!("0x{:040x}", 6);
+    received(topic, &cancelled, 500);
+    submitted(&cancelled);
+    started(&cancelled);
+    finished(&cancelled);
+    validation_failed(&cancelled, "deferred", "missing_state");
+    drop(RetryGuard::new(cancelled));
+    let failed_pool = format!("0x{:040x}", 7);
+    received(topic, &failed_pool, 500);
+    submitted(&failed_pool);
+    let scope = started(&failed_pool);
+    finished(&failed_pool);
+    drop(scope);
+    pool_error(&failed_pool);
+    let recorder = global().expect("test installs recorder");
+    let requested = publication_started().expect("enabled");
+    observe_message_id(&[11; 20]);
+    let id = publication_id().expect("observed existing ID");
+    published(
+        topic,
+        Some(&id),
+        &requested,
+        &recorder.point(),
+        "failed",
+        "no_peers",
+        AggregateMetadata::unavailable(Some(500)),
+        json!({}),
+    );
+    let requested = publication_started().expect("enabled");
+    assert!(publication_id().is_none());
+    published(
+        topic,
+        None,
+        &requested,
+        &recorder.point(),
+        "failed",
+        "other",
+        AggregateMetadata::unavailable(Some(500)),
+        json!({}),
+    );
+    let requested = publication_started().expect("enabled");
+    observe_message_id(&[9; 20]);
+    let id = publication_id().expect("observed existing ID");
+    published(
+        topic,
+        Some(&id),
+        &requested,
+        &recorder.point(),
+        "duplicate_suppressed",
+        "duplicate",
+        AggregateMetadata::unavailable(Some(500)),
+        json!({}),
+    );
+    let requested = publication_started().expect("enabled");
+    observe_message_id(&[10; 20]);
+    observe_compressed_payload(450);
+    let id = publication_id().expect("observed existing ID");
+    let mut metadata = metadata;
+    metadata.compressed_bytes(publication_compressed_bytes());
+    published(
+        topic,
+        Some(&id),
+        &requested,
+        &recorder.point(),
+        "accepted",
+        "none",
+        metadata,
+        json!({}),
+    );
+}
+
+/// Resolve an already-observed message without recomputing its identity or retaining payloads.
+pub fn message(id: &str) -> Option<Value> {
+    let topic = with_state_result("message", |state| {
+        state.messages.get(id).map(|receipt| receipt.topic.clone())
+    })??;
+    #[cfg(test)]
+    before_build("message");
+    Some(json!({"topic":topic,"gossip_id":id}))
+}
+
+// Pause only the calling test thread after capture, before JSON construction/export.
+#[cfg(test)]
+type BeforeBuildHook = Box<dyn FnOnce(&'static str)>;
+#[cfg(test)]
+thread_local! {
+    static BEFORE_BUILD: std::cell::RefCell<Option<BeforeBuildHook>> = const { std::cell::RefCell::new(None) };
+}
+#[cfg(test)]
+fn before_build(family: &'static str) {
+    let hook = BEFORE_BUILD.with(|hook| hook.borrow_mut().take());
+    if let Some(hook) = hook {
+        hook(family);
+    }
+}
+
+#[cfg(test)]
+pub(crate) fn exercise_test_unlocked_emission() -> Point {
+    let loss_before = LOSS_EPOCH.load(Ordering::Relaxed);
+    use std::sync::mpsc::sync_channel;
+    let topic = "/eth2/01234567/beacon_aggregate_and_proof/ssz_snappy";
+    let id = format!("0x{:040x}", 301);
+    let received = global().unwrap().point();
+    let expected_received = received.clone();
+    let (entered, waiting) = sync_channel(0);
+    let (resume, resumed) = sync_channel(0);
+    let receipt_id = id.clone();
+    let receipt = std::thread::spawn(move || {
+        BEFORE_BUILD.with(|hook| {
+            *hook.borrow_mut() = Some(Box::new(move |family| {
+                assert_eq!(family, "received");
+                assert!(STATE.get().unwrap().try_lock().is_ok());
+                entered.send(()).unwrap();
+                resumed
+                    .recv_timeout(std::time::Duration::from_secs(5))
+                    .unwrap();
+            }))
+        });
+        received_at(topic, &receipt_id, 500, received);
+    });
+    waiting
+        .recv_timeout(std::time::Duration::from_secs(5))
+        .unwrap();
+    // While the receipt's event construction is paused, duplicate receipt and actual
+    // validation/completion can access the correlation entry without losing a hook.
+    received_at(topic, &id, 500, global().unwrap().point());
+    submitted(&id);
+    started(&id);
+    finished(&id);
+    pool_result(&id, "inserted");
+    resume.send(()).unwrap();
+    receipt.join().unwrap();
+
+    let id = format!("0x{:040x}", 302);
+    received_at(topic, &id, 500, expected_received.clone());
+    let mut bits = vec![u8::MAX; MAX_RECORDED_AGGREGATION_BITS / 8];
+    bits.push(1); // Canonical SSZ delimiter after the maximum recorded bit length.
+    let metadata = AggregateMetadata::decoded(
+        302,
+        Some(1),
+        format!("0x{}", "11".repeat(32)),
+        MAX_RECORDED_AGGREGATION_BITS,
+        MAX_RECORDED_AGGREGATION_BITS,
+        Some(bits),
+        500,
+        100,
+    );
+    annotate(&id, metadata.clone());
+    let retained_metadata = {
+        let state = STATE.get().unwrap().lock().unwrap();
+        Arc::downgrade(state.messages[&id].metadata.as_ref().unwrap())
+    };
+    submitted(&id);
+    {
+        let _scope = started(&id);
+        committee_members(MAX_RECORDED_AGGREGATION_BITS);
+        finished(&id);
+    }
+    let original = attempt(&id).unwrap();
+    let (entered, waiting) = sync_channel(0);
+    let (resume, resumed) = sync_channel(0);
+    let completion_id = id.clone();
+    let completion = std::thread::spawn(move || {
+        BEFORE_BUILD.with(|hook| {
+            *hook.borrow_mut() = Some(Box::new(move |family| {
+                assert_eq!(family, "processed");
+                assert!(STATE.get().unwrap().try_lock().is_ok());
+                entered.send(()).unwrap();
+                resumed
+                    .recv_timeout(std::time::Duration::from_secs(5))
+                    .unwrap();
+            }))
+        });
+        pool_result(&completion_id, "inserted");
+    });
+    waiting
+        .recv_timeout(std::time::Duration::from_secs(5))
+        .unwrap();
+    // Completion owns an immutable snapshot and has already claimed its attempt.
+    assert_eq!(retained_metadata.strong_count(), 2);
+    pool_result(&id, "capacity");
+    abandoned(&id, &original);
+    let retry = RetryGuard::new(id.clone());
+    let next = attempt(&id).unwrap();
+    assert_ne!(original, next);
+    // Retrying retains the decoded claims; replacing the map's copy cannot release
+    // the old allocation while the terminal snapshot still needs it.
+    assert_eq!(retained_metadata.strong_count(), 2);
+    annotate(&id, metadata);
+    assert_eq!(retained_metadata.strong_count(), 1);
+    submitted(&id);
+    retry.executing();
+    {
+        let _scope = started(&id);
+        committee_members(MAX_RECORDED_AGGREGATION_BITS);
+        finished(&id);
+    }
+    pool_result(&id, "covered");
+    abandoned(&id, &original);
+    resume.send(()).unwrap();
+    completion.join().unwrap();
+    assert!(retained_metadata.upgrade().is_none());
+
+    // A handoff keeps only the captured topic. Removing correlation while construction
+    // is paused must not lose or alter that message, and must not retain its metadata.
+    let retained_metadata = {
+        let state = STATE.get().unwrap().lock().unwrap();
+        Arc::downgrade(state.messages[&id].metadata.as_ref().unwrap())
+    };
+    let (entered, waiting) = sync_channel(0);
+    let (resume, resumed) = sync_channel(0);
+    let message_id = id.clone();
+    let handoff = std::thread::spawn(move || {
+        BEFORE_BUILD.with(|hook| {
+            *hook.borrow_mut() = Some(Box::new(move |family| {
+                assert_eq!(family, "message");
+                assert!(STATE.get().unwrap().try_lock().is_ok());
+                entered.send(()).unwrap();
+                resumed
+                    .recv_timeout(std::time::Duration::from_secs(5))
+                    .unwrap();
+            }))
+        });
+        message(&message_id)
+    });
+    waiting
+        .recv_timeout(std::time::Duration::from_secs(5))
+        .unwrap();
+    let removed = with_state_result("test_removal", |state| {
+        state.order.retain(|queued| queued != &id);
+        state.messages.remove(&id)
+    })
+    .unwrap();
+    drop(removed);
+    assert!(retained_metadata.upgrade().is_none());
+    resume.send(()).unwrap();
+    assert_eq!(
+        handoff.join().unwrap(),
+        Some(json!({"topic":topic,"gossip_id":id}))
+    );
+    assert!(message(&id).is_none());
+    assert_eq!(LOSS_EPOCH.load(Ordering::Relaxed), loss_before);
+    expected_received
+}
+
+#[cfg(test)]
+fn diagnostic_count(reason: &'static str, hook: &'static str) -> u64 {
+    CORRELATION_EVENTS
+        .as_ref()
+        .unwrap()
+        .with_label_values(&[reason, hook])
+        .get()
+}
+
+#[cfg(test)]
+pub(crate) fn exercise_test_eviction_and_full_export_queue() {
+    let recorder = global().unwrap();
+    let topic = "/eth2/01234567/beacon_aggregate_and_proof/ssz_snappy";
+    let open_before = diagnostic_count("open_eviction", "received");
+    let closed_before = diagnostic_count("closed_eviction", "received");
+    // Seed bounded correlation state without manufacturing thousands of export records.
+    let original = {
+        let mut state = STATE.get().unwrap().lock().unwrap();
+        let original = std::mem::take(&mut *state);
+        for n in 0..CAPACITY {
+            let id = format!("seed-{n}");
+            let reference = recorder.reference();
+            let mut current = fresh(reference.clone());
+            current.closed = n == 0;
+            state.order.push_back(id.clone());
+            state.messages.insert(
+                id,
+                Receipt {
+                    topic: topic.into(),
+                    first: reference,
+                    current,
+                    metadata: None,
+                    ssz_bytes: 500,
+                },
+            );
+        }
+        original
+    };
+    for n in [401, 402] {
+        let id = format!("0x{n:040x}");
+        received(topic, &id, 500);
+        submitted(&id);
+        queue_refused(&id, if n == 401 { "queue_full" } else { "shutdown" });
+        assert_eq!(
+            STATE.get().unwrap().lock().unwrap().messages.len(),
+            CAPACITY
+        );
+    }
+    assert_eq!(
+        diagnostic_count("open_eviction", "received"),
+        open_before + 1
+    );
+    assert_eq!(
+        diagnostic_count("closed_eviction", "received"),
+        closed_before + 1
+    );
+    *STATE.get().unwrap().lock().unwrap() = original;
+
+    // Reserve every free queue slot. The current-thread test runtime cannot drain it
+    // during these synchronous hooks: full-queue rejection is deterministic.
+    let before = recorder.snapshot();
+    let permits: Vec<_> = (0..recorder.sender.capacity())
+        .map(|_| recorder.sender.try_reserve().unwrap())
+        .collect();
+    let id = format!("0x{:040x}", 501);
+    received(topic, &id, 500);
+    submitted(&id);
+    queue_refused(&id, "queue_full");
+    // Failed export does not reopen the attempt or create a duplicate terminal.
+    pool_result(&id, "inserted");
+    let reference = attempt(&id).unwrap();
+    abandoned(&id, &reference);
+    {
+        let state = STATE.get().unwrap().lock().unwrap();
+        assert!(state.messages[&id].current.closed);
+        assert!(state.messages[&id].current.submitted.is_some());
+    }
+    let after = recorder.snapshot();
+    for family in ["pq.aggregate_received", "pq.aggregate_processed"] {
+        let before = &before
+            .families
+            .iter()
+            .find(|(name, _)| *name == family)
+            .unwrap()
+            .1;
+        let after = &after
+            .families
+            .iter()
+            .find(|(name, _)| *name == family)
+            .unwrap()
+            .1;
+        assert_eq!(after.generated, before.generated + 1);
+        assert_eq!(after.dropped, before.dropped + 1);
+    }
+    drop(permits);
+}

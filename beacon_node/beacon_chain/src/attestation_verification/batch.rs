@@ -33,11 +33,40 @@ where
     T: BeaconChainTypes,
     I: Iterator<Item = &'a SignedAggregateAndProof<T::EthSpec>> + ExactSizeIterator,
 {
+    batch_verify_aggregated_attestations_observed(aggregates, chain, |_, _| {})
+}
+
+pub(crate) fn batch_verify_aggregated_attestations_observed<'a, T, I>(
+    aggregates: I,
+    chain: &BeaconChain<T>,
+    mut completed: impl FnMut(usize, bool),
+) -> Result<Vec<Result<VerifiedAggregatedAttestation<'a, T>, Error>>, Error>
+where
+    T: BeaconChainTypes,
+    I: Iterator<Item = &'a SignedAggregateAndProof<T::EthSpec>> + ExactSizeIterator,
+{
+    let aggregates = aggregates.collect::<Vec<_>>();
+    if aggregates
+        .iter()
+        .any(|aggregate| matches!(aggregate, SignedAggregateAndProof::Pq(_)))
+    {
+        return Ok(aggregates
+            .into_iter()
+            .enumerate()
+            .map(|(index, aggregate)| {
+                completed(index, true);
+                let result = VerifiedAggregatedAttestation::verify(aggregate, chain);
+                completed(index, false);
+                result
+            })
+            .collect());
+    }
     let mut num_indexed = 0;
     let mut num_failed = 0;
 
     // Perform indexing of all attestations, collecting the results.
     let indexing_results = aggregates
+        .into_iter()
         .map(|aggregate| {
             let result = IndexedAggregatedAttestation::verify(aggregate, chain);
             if result.is_ok() {
@@ -70,7 +99,7 @@ where
 
             signature_sets.push(
                 signed_aggregate_selection_proof_signature_set(
-                    |validator_index| pubkey_cache.get(validator_index).map(Cow::Borrowed),
+                    |validator_index| pubkey_cache.get_bls(validator_index).map(Cow::Borrowed),
                     signed_aggregate,
                     &fork,
                     chain.genesis_validators_root,
@@ -80,7 +109,7 @@ where
             );
             signature_sets.push(
                 signed_aggregate_signature_set(
-                    |validator_index| pubkey_cache.get(validator_index).map(Cow::Borrowed),
+                    |validator_index| pubkey_cache.get_bls(validator_index).map(Cow::Borrowed),
                     signed_aggregate,
                     &fork,
                     chain.genesis_validators_root,
@@ -90,8 +119,8 @@ where
             );
             signature_sets.push(
                 indexed_attestation_signature_set_from_pubkeys(
-                    |validator_index| pubkey_cache.get(validator_index).map(Cow::Borrowed),
-                    indexed_attestation.signature(),
+                    |validator_index| pubkey_cache.get_bls(validator_index).map(Cow::Borrowed),
+                    indexed_attestation.signature()?,
                     indexed_attestation,
                     &fork,
                     chain.genesis_validators_root,
@@ -138,11 +167,39 @@ where
     T: BeaconChainTypes,
     I: Iterator<Item = (&'a SingleAttestation, Option<SubnetId>)> + ExactSizeIterator,
 {
+    batch_verify_unaggregated_attestations_observed(attestations, chain, |_, _| {})
+}
+
+pub(crate) fn batch_verify_unaggregated_attestations_observed<'a, T, I>(
+    attestations: I,
+    chain: &BeaconChain<T>,
+    mut completed: impl FnMut(usize, &Result<VerifiedUnaggregatedAttestation<'a, T>, Error>),
+) -> Result<Vec<Result<VerifiedUnaggregatedAttestation<'a, T>, Error>>, Error>
+where
+    T: BeaconChainTypes,
+    I: Iterator<Item = (&'a SingleAttestation, Option<SubnetId>)> + ExactSizeIterator,
+{
+    let attestations = attestations.collect::<Vec<_>>();
+    if attestations
+        .iter()
+        .any(|(attestation, _)| matches!(attestation, SingleAttestation::Pq(_)))
+    {
+        return Ok(attestations
+            .into_iter()
+            .enumerate()
+            .map(|(index, (attestation, subnet))| {
+                let result = VerifiedUnaggregatedAttestation::verify(attestation, subnet, chain);
+                completed(index, &result);
+                result
+            })
+            .collect());
+    }
     let mut num_partially_verified = 0;
     let mut num_failed = 0;
 
     // Perform partial verification of all attestations, collecting the results.
     let partial_results = attestations
+        .into_iter()
         .map(|(attn, subnet_opt)| {
             let result = IndexedUnaggregatedAttestation::verify(attn, subnet_opt, chain);
             if result.is_ok() {
@@ -175,8 +232,8 @@ where
                 .fork_at_epoch(indexed_attestation.data().target.epoch);
 
             let signature_set = indexed_attestation_signature_set_from_pubkeys(
-                |validator_index| pubkey_cache.get(validator_index).map(Cow::Borrowed),
-                indexed_attestation.signature(),
+                |validator_index| pubkey_cache.get_bls(validator_index).map(Cow::Borrowed),
+                indexed_attestation.signature()?,
                 indexed_attestation,
                 &fork,
                 chain.genesis_validators_root,

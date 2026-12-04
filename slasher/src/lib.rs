@@ -1,6 +1,6 @@
 #![deny(missing_debug_implementations)]
 #![cfg_attr(
-    not(any(feature = "mdbx", feature = "lmdb", feature = "redb")),
+    not(any(feature = "lmdb", feature = "redb")),
     allow(unused, clippy::drop_non_drop)
 )]
 
@@ -21,7 +21,7 @@ pub use crate::slasher::Slasher;
 pub use attestation_queue::{AttestationBatch, AttestationQueue, SimpleBatch};
 pub use attester_record::{AttesterRecord, CompactAttesterRecord, IndexedAttesterRecord};
 pub use block_queue::BlockQueue;
-pub use config::{Config, DatabaseBackend, DatabaseBackendOverride};
+pub use config::{Config, DatabaseBackend};
 pub use database::{
     IndexedAttestationId, SlasherDB,
     interface::{Database, Environment, RwTransaction},
@@ -31,8 +31,9 @@ pub use error::Error;
 use tracing::error;
 use types::{
     AttesterSlashing, AttesterSlashingBase, AttesterSlashingElectra, AttesterSlashingGloas,
+    AttesterSlashingPq,
 };
-use types::{EthSpec, IndexedAttestation, ProposerSlashing};
+use types::{EthSpec, IndexedAttestation, ProposerSlashingBase};
 
 #[derive(Debug, PartialEq)]
 pub enum AttesterSlashingStatus<E: EthSpec> {
@@ -49,7 +50,7 @@ pub enum AttesterSlashingStatus<E: EthSpec> {
 #[derive(Debug, PartialEq)]
 pub enum ProposerSlashingStatus {
     NotSlashable,
-    DoubleVote(Box<ProposerSlashing>),
+    DoubleVote(Box<ProposerSlashingBase>),
 }
 
 impl<E: EthSpec> AttesterSlashingStatus<E> {
@@ -71,6 +72,12 @@ impl<E: EthSpec> AttesterSlashingStatus<E> {
                             attestation_2: new.clone(),
                         }))
                     }
+                    (IndexedAttestation::Pq(existing_att), IndexedAttestation::Pq(new)) => {
+                        Some(AttesterSlashing::Pq(AttesterSlashingPq {
+                            attestation_1: existing_att.clone(),
+                            attestation_2: new.clone(),
+                        }))
+                    }
                     // A slashing involving a gloas attestation type must return an
                     // `AttesterSlashingGloas` type.
                     (IndexedAttestation::Gloas(_), _) | (_, IndexedAttestation::Gloas(_)) => {
@@ -86,6 +93,12 @@ impl<E: EthSpec> AttesterSlashingStatus<E> {
             SurroundsExisting(existing) => match (&*existing, new_attestation) {
                 (IndexedAttestation::Base(existing_att), IndexedAttestation::Base(new)) => {
                     Some(AttesterSlashing::Base(AttesterSlashingBase {
+                        attestation_1: new.clone(),
+                        attestation_2: existing_att.clone(),
+                    }))
+                }
+                (IndexedAttestation::Pq(existing_att), IndexedAttestation::Pq(new)) => {
+                    Some(AttesterSlashing::Pq(AttesterSlashingPq {
                         attestation_1: new.clone(),
                         attestation_2: existing_att.clone(),
                     }))

@@ -1,10 +1,10 @@
 //! The incremental processing steps (e.g., signatures verified but not the state transition) is
 //! represented as a sequence of wrapper-types around the envelope. There is a linear progression of
-//! types, starting at a `SignedExecutionPayloadEnvelope` and finishing with an `AvailableExecutedEnvelope` (see
+//! types, starting at a `SignedExecutionPayloadEnvelopeGloas` and finishing with an `AvailableExecutedEnvelope` (see
 //! diagram below).
 //!
 //! ```ignore
-//! SignedExecutionPayloadEnvelope
+//! SignedExecutionPayloadEnvelopeGloas
 //!              |
 //!              ▼
 //!    GossipVerifiedEnvelope
@@ -30,8 +30,9 @@ use strum::AsRefStr;
 use tracing::{instrument, warn};
 use types::{
     BeaconState, BeaconStateError, BuilderIndex, DataColumnSidecarList, EthSpec,
-    ExecutionBlockHash, ExecutionPayloadEnvelope, Hash256, SignedExecutionPayloadBidRef,
-    SignedExecutionPayloadEnvelope, Slot,
+    ExecutionBlockHash, ExecutionPayloadEnvelopeGloas, Hash256, SignedExecutionPayloadBidRef,
+    SignedExecutionPayloadEnvelope, SignedExecutionPayloadEnvelopeGloas,
+    SignedExecutionPayloadEnvelopePq, Slot,
 };
 
 pub mod execution_pending_envelope;
@@ -39,8 +40,10 @@ pub mod gossip_verified_envelope;
 pub mod import;
 pub mod observed_payload_envelopes;
 mod payload_notifier;
+mod pq;
 
 pub use execution_pending_envelope::ExecutionPendingEnvelope;
+pub use pq::VerifiedPqEnvelope;
 
 /// The path through which a payload envelope reached this node.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, AsRefStr)]
@@ -52,7 +55,8 @@ pub enum EnvelopeSource {
 
 #[derive(Debug, Clone)]
 pub struct AvailableEnvelope<E: EthSpec> {
-    envelope: Arc<SignedExecutionPayloadEnvelope<E>>,
+    envelope: Arc<SignedExecutionPayloadEnvelopeGloas<E>>,
+    pub(crate) pq_auth: Option<PqEnvelopeAuth<E>>,
     pub columns: DataColumnSidecarList<E>,
 }
 
@@ -68,7 +72,7 @@ impl<E: EthSpec> AvailableEnvelope<E> {
     /// Returns `AvailabilityCheckError` if:
     /// - `MissingCustodyColumns`: Required custody columns are missing or incomplete
     pub fn new<T>(
-        envelope: Arc<SignedExecutionPayloadEnvelope<E>>,
+        envelope: Arc<SignedExecutionPayloadEnvelopeGloas<E>>,
         columns: DataColumnSidecarList<E>,
         bid: SignedExecutionPayloadBidRef<E>,
         custody_context: &CustodyContext<T>,
@@ -114,9 +118,14 @@ impl<E: EthSpec> AvailableEnvelope<E> {
             Ok(Self {
                 envelope,
                 columns: filtered_columns,
+                pq_auth: None,
             })
         } else if columns.is_empty() {
-            Ok(Self { envelope, columns })
+            Ok(Self {
+                envelope,
+                columns,
+                pq_auth: None,
+            })
         } else {
             warn!(
                 message = "Custody columns provided for envelope that does not require them",
@@ -125,15 +134,46 @@ impl<E: EthSpec> AvailableEnvelope<E> {
             Ok(Self {
                 envelope,
                 columns: vec![],
+                pq_auth: None,
             })
         }
     }
 
-    pub fn envelope(&self) -> &Arc<SignedExecutionPayloadEnvelope<E>> {
+    pub fn from_rpc<T>(
+        envelope: Arc<SignedExecutionPayloadEnvelope<E>>,
+        columns: DataColumnSidecarList<E>,
+        bid: SignedExecutionPayloadBidRef<E>,
+        custody_context: &CustodyContext<T>,
+    ) -> Result<Self, AvailabilityCheckError>
+    where
+        T: BeaconChainTypes<EthSpec = E>,
+    {
+        match Arc::unwrap_or_clone(envelope) {
+            SignedExecutionPayloadEnvelope::Gloas(envelope) => {
+                Self::new(Arc::new(envelope), columns, bid, custody_context)
+            }
+            SignedExecutionPayloadEnvelope::Pq(envelope) => {
+                let (projected, auth) = envelope.into_projection();
+                let mut envelope = Self::new(Arc::new(projected), columns, bid, custody_context)?;
+                envelope.pq_auth = Some(Arc::new(auth));
+                Ok(envelope)
+            }
+        }
+    }
+
+    pub(super) fn pq_envelope(&self) -> Option<SignedExecutionPayloadEnvelopePq<E>> {
+        let auth = self.pq_auth.as_deref()?;
+        Some(SignedExecutionPayloadEnvelopePq::from_projection(
+            self.envelope.as_ref().clone(),
+            auth.clone(),
+        ))
+    }
+
+    pub fn envelope(&self) -> &Arc<SignedExecutionPayloadEnvelopeGloas<E>> {
         &self.envelope
     }
 
-    pub fn message(&self) -> &ExecutionPayloadEnvelope<E> {
+    pub fn message(&self) -> &ExecutionPayloadEnvelopeGloas<E> {
         &self.envelope.message
     }
 
@@ -141,7 +181,7 @@ impl<E: EthSpec> AvailableEnvelope<E> {
     pub fn deconstruct(
         self,
     ) -> (
-        Arc<SignedExecutionPayloadEnvelope<E>>,
+        Arc<SignedExecutionPayloadEnvelopeGloas<E>>,
         DataColumnSidecarList<E>,
     ) {
         let AvailableEnvelope {
@@ -164,24 +204,28 @@ pub struct EnvelopeProcessingSnapshot<E: EthSpec> {
 /// by an EL client but does not have all requisite columns to get imported into
 /// fork choice.
 pub struct AvailabilityPendingExecutedEnvelope<E: EthSpec> {
-    pub envelope: Arc<SignedExecutionPayloadEnvelope<E>>,
+    pub envelope: Arc<SignedExecutionPayloadEnvelopeGloas<E>>,
+    pub(crate) pq_auth: Option<PqEnvelopeAuth<E>>,
     pub block_root: Hash256,
     pub payload_verification_outcome: PayloadVerificationOutcome,
 }
 
 impl<E: EthSpec> AvailabilityPendingExecutedEnvelope<E> {
     pub fn new(
-        envelope: Arc<SignedExecutionPayloadEnvelope<E>>,
+        envelope: Arc<SignedExecutionPayloadEnvelopeGloas<E>>,
         block_root: Hash256,
         payload_verification_outcome: PayloadVerificationOutcome,
     ) -> Self {
         Self {
             envelope,
+            pq_auth: None,
             block_root,
             payload_verification_outcome,
         }
     }
 }
+
+pub(crate) type PqEnvelopeAuth<E> = Arc<(types::ExecutionRequestsPq<E>, types::XmssSignature)>;
 
 /// A payload envelope that has completed all payload processing checks including verification
 /// by an EL client **and** has all requisite blob data to be imported into fork choice.
@@ -255,6 +299,7 @@ pub enum EnvelopeError {
         latest_finalized_slot: Slot,
     },
     /// An envelope list exceeds its spec limit
+    InvalidPqExecutionRequests(String),
     OperationListTooLong {
         kind: &'static str,
         length: usize,
@@ -297,6 +342,7 @@ impl EnvelopeError {
             | EnvelopeError::ExecutionRequestsRootMismatch { .. }
             | EnvelopeError::UnknownValidator { .. }
             | EnvelopeError::IncorrectBlockProposer { .. }
+            | EnvelopeError::InvalidPqExecutionRequests(_)
             | EnvelopeError::OperationListTooLong { .. }
             | EnvelopeError::EnvelopeProcessingError(_) => true,
             EnvelopeError::ExecutionPayloadError(e) => e.penalize_peer(),
@@ -379,17 +425,33 @@ pub(crate) fn load_snapshot_from_state_root<T: BeaconChainTypes>(
 ) -> Result<EnvelopeProcessingSnapshot<T::EthSpec>, EnvelopeError> {
     // TODO(EIP-7732): add metrics here
 
-    // We can use `get_hot_state` here rather than `get_advanced_hot_state` because the envelope
-    // must be from the same slot as its block (so no advance is required).
-    let cache_state = true;
-    let state = store
-        .get_hot_state(&block_state_root, cache_state)
-        .map_err(EnvelopeError::from)?
-        .ok_or_else(|| {
-            BeaconChainError::DBInconsistent(format!(
-                "Missing state for envelope block {block_state_root:?}",
-            ))
-        })?;
+    // The envelope needs the exact post-block state. When a checkpoint slot is skipped, the
+    // finalized block's state can move to the freezer ahead of its reveal being repaired.
+    let state = match store.get_hot_state(&block_state_root, true)? {
+        Some(state) => state,
+        None => {
+            let state = match store.load_cold_state(&block_state_root)? {
+                Some(state) => Some(state),
+                None => store.load_split_pq_block_state(beacon_block_root, block_state_root)?,
+            };
+            let mut state = state.ok_or_else(|| {
+                BeaconChainError::DBInconsistent(format!(
+                    "Missing state for envelope block {block_state_root:?}",
+                ))
+            })?;
+            if state
+                .canonical_root()
+                .map_err(EnvelopeError::BeaconStateError)?
+                != block_state_root
+            {
+                return Err(BeaconChainError::DBInconsistent(format!(
+                    "Replayed state does not match envelope block state root {block_state_root:?}",
+                ))
+                .into());
+            }
+            state
+        }
+    };
 
     Ok(EnvelopeProcessingSnapshot {
         pre_state: state,
@@ -404,7 +466,7 @@ pub(crate) fn load_snapshot_from_state_root<T: BeaconChainTypes>(
 /// proposer-signed block), so a subsequent `perform_optimistic_sync_verifications` binds the
 /// payload's blob transactions to the committed commitments.
 pub fn build_new_payload_request<'a, E: EthSpec>(
-    envelope: &'a SignedExecutionPayloadEnvelope<E>,
+    envelope: &'a SignedExecutionPayloadEnvelopeGloas<E>,
     block: &'a types::SignedBeaconBlock<E>,
 ) -> Result<execution_layer::NewPayloadRequest<'a, E>, EnvelopeError> {
     let bid = &block
@@ -425,7 +487,9 @@ pub fn build_new_payload_request<'a, E: EthSpec>(
             execution_payload: &envelope.message.payload,
             versioned_hashes,
             parent_beacon_block_root: envelope.message.parent_beacon_block_root,
-            execution_requests: &envelope.message.execution_requests,
+            execution_requests: types::ExecutionRequestsRef::Gloas(
+                &envelope.message.execution_requests,
+            ),
         },
     ))
 }
@@ -437,7 +501,7 @@ pub fn build_new_payload_request<'a, E: EthSpec>(
 /// `verify_and_notify_new_payload`, used where the execution layer cannot be consulted
 /// (historical backfill).
 pub fn verify_envelope_payload_hash<E: EthSpec>(
-    envelope: &SignedExecutionPayloadEnvelope<E>,
+    envelope: &SignedExecutionPayloadEnvelopeGloas<E>,
     block: &types::SignedBeaconBlock<E>,
 ) -> Result<(), EnvelopeError> {
     build_new_payload_request(envelope, block)?
@@ -453,10 +517,11 @@ mod payload_hash_tests {
     use ssz_types::ProgressiveVariableList;
     use std::marker::PhantomData;
     use types::{
-        BeaconBlock, BeaconBlockBodyGloas, BeaconBlockGloas, Eth1Data, ExecutionPayloadEnvelope,
-        ExecutionPayloadGloas, ExecutionPayloadRef, ExecutionRequestsGloas, ExecutionRequestsRef,
-        Graffiti, Hash256, SignedBeaconBlock, SignedExecutionPayloadBidGloas,
-        SignedExecutionPayloadEnvelope, Slot, Spec, SyncAggregate,
+        BeaconBlock, BeaconBlockBodyGloas, BeaconBlockGloas, Eth1Data,
+        ExecutionPayloadEnvelopeGloas, ExecutionPayloadGloas, ExecutionPayloadRef,
+        ExecutionRequestsGloas, ExecutionRequestsRef, Graffiti, Hash256, SignedBeaconBlock,
+        SignedExecutionPayloadBidGloas, SignedExecutionPayloadEnvelopeGloas, Slot, Spec,
+        SyncAggregate,
     };
 
     type E = Spec;
@@ -488,11 +553,11 @@ mod payload_hash_tests {
                 _phantom: PhantomData,
             },
         });
-        SignedBeaconBlock::from_block(block, Signature::empty())
+        SignedBeaconBlock::with_empty_signature(block)
     }
 
     /// Envelope whose payload's `block_hash` is the genuinely recomputed execution block hash.
-    fn make_consistent_envelope(slot: Slot) -> SignedExecutionPayloadEnvelope<E> {
+    fn make_consistent_envelope(slot: Slot) -> SignedExecutionPayloadEnvelopeGloas<E> {
         let mut payload = ExecutionPayloadGloas::<E> {
             slot_number: slot,
             ..ExecutionPayloadGloas::default()
@@ -506,8 +571,8 @@ mod payload_hash_tests {
         );
         payload.block_hash = block_hash;
 
-        SignedExecutionPayloadEnvelope {
-            message: ExecutionPayloadEnvelope {
+        SignedExecutionPayloadEnvelopeGloas {
+            message: ExecutionPayloadEnvelopeGloas {
                 payload,
                 execution_requests: requests,
                 builder_index: 0,
@@ -548,7 +613,8 @@ mod payload_hash_tests {
                 ..BeaconBlockHeze::empty(&spec)
             }),
             Signature::empty(),
-        );
+        )
+        .expect("Heze block accepts a BLS signature");
         let mut envelope = make_consistent_envelope(slot);
         let payload = &mut envelope.message.payload;
         let frame = hex::decode(
@@ -609,7 +675,8 @@ mod payload_hash_tests {
             .message
             .blob_kzg_commitments = ProgressiveVariableList::new(commitments.clone()).unwrap();
         let signed =
-            SignedBeaconBlock::from_block(BeaconBlock::Heze(block.clone()), Signature::empty());
+            SignedBeaconBlock::from_block(BeaconBlock::Heze(block.clone()), Signature::empty())
+                .expect("Heze block accepts a BLS signature");
         assert!(verify_envelope_payload_hash(&envelope, &signed).is_ok());
 
         let mut reversed = commitments;
@@ -619,7 +686,8 @@ mod payload_hash_tests {
             .signed_execution_payload_bid
             .message
             .blob_kzg_commitments = ProgressiveVariableList::new(reversed).unwrap();
-        let reordered = SignedBeaconBlock::from_block(BeaconBlock::Heze(block), Signature::empty());
+        let reordered = SignedBeaconBlock::from_block(BeaconBlock::Heze(block), Signature::empty())
+            .expect("Heze block accepts a BLS signature");
         assert!(verify_envelope_payload_hash(&envelope, &reordered).is_err());
 
         envelope.message.payload.timestamp += 1;

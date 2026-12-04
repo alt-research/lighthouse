@@ -561,10 +561,10 @@ mod tests {
         let mut block = BeaconBlock::<E>::empty(&spec);
         *block.state_root_mut() = root;
         let snapshot = BeaconSnapshot::new(
-            Arc::new(SignedBeaconBlock::from_block(
-                block,
-                bls::Signature::empty(),
-            )),
+            Arc::new(
+                SignedBeaconBlock::from_block(block, bls::Signature::empty())
+                    .expect("Gloas block accepts a BLS signature"),
+            ),
             None,
             block_root,
             state,

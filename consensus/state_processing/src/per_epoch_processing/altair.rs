@@ -34,7 +34,26 @@ pub fn process_epoch<E: EthSpec>(
     initialize_epoch_cache(state, spec)?;
     initialize_progressive_balances_cache::<E>(state, spec)?;
 
-    let sync_committee = state.current_sync_committee()?.clone();
+    let is_pq = state.fork_name_unchecked() == types::ForkName::Pq;
+    if is_pq && !spec.x_committee_counts.is_empty() {
+        let current = state
+            .committee_cache(RelativeEpoch::Current)?
+            .active_validator_count();
+        let next = state
+            .committee_cache(RelativeEpoch::Next)?
+            .active_validator_count();
+        if current != next {
+            // Keep the consensus schedule unchanged. Samples after active-set drift are
+            // outside the fixed-size experiment and must be identified during analysis.
+            tracing::warn!(epoch = %state.next_epoch()?, previous_active_validators = current,
+                active_validators = next, "PQ rotating geometry active set changed; measurements are outside the fixed-size experiment");
+        }
+    }
+    let sync_committee = if is_pq {
+        None
+    } else {
+        Some(state.current_sync_committee()?.clone())
+    };
 
     // Justification and finalization.
     let justification_and_finalization_state = process_justification_and_finalization(state)?;
@@ -75,7 +94,14 @@ pub fn process_epoch<E: EthSpec>(
     // Rotate current/previous epoch participation
     process_participation_flag_updates(state)?;
 
-    process_sync_committee_updates(state, spec)?;
+    if is_pq {
+        if let Some(cache) = epoch_result.lookahead_committee_cache.as_deref() {
+            crate::pq::process_aggregation_committee_window(state, cache, spec)?;
+        }
+        crate::pq::expire_preregistrations(state)?;
+    } else {
+        process_sync_committee_updates(state, spec)?;
+    }
 
     // Rotate the epoch caches to suit the epoch transition.
     state.advance_caches()?;

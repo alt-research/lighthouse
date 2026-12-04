@@ -23,7 +23,8 @@ use beacon_chain::proposer_preferences_verification::ProposerPreferencesError;
 use beacon_chain::store::Error;
 use beacon_chain::{
     AvailabilityProcessingStatus, BeaconChainError, BeaconChainTypes, BlockError, ExitInvalid,
-    ExitValidationError, ForkChoiceError, GossipVerifiedBlock, NotifyExecutionLayer,
+    ExitValidationError, ForkChoiceError, GossipVerifiedBlock, NotifyExecutionLayer, PqGossipKind,
+    PqValidationOutcome,
     attestation_verification::{self, Error as AttnError, VerifiedAttestation},
     data_availability_checker::AvailabilityCheckErrorCategory,
     light_client_finality_update_verification::Error as LightClientFinalityUpdateError,
@@ -42,6 +43,7 @@ use lighthouse_network::{
 };
 use logging::crit;
 use operation_pool::ReceivedPreCapella;
+use pq_prover::Statement;
 use slot_clock::SlotClock;
 use ssz::Encode;
 use std::fs;
@@ -54,11 +56,11 @@ use tracing::{Span, debug, error, info, instrument, trace, warn};
 use types::{
     Attestation, AttestationData, AttestationRef, AttesterSlashing, ColumnIndex, DataColumnSidecar,
     DataColumnSubnetId, EthSpec, Hash256, IndexedAttestation, LightClientFinalityUpdate,
-    LightClientOptimisticUpdate, PartialDataColumn, PayloadAttestationMessage, ProposerSlashing,
-    SignedAggregateAndProof, SignedBeaconBlock, SignedBlsToExecutionChange,
-    SignedContributionAndProof, SignedExecutionPayloadBid, SignedExecutionPayloadEnvelope,
-    SignedInclusionList, SignedProposerPreferences, SignedVoluntaryExit, SingleAttestation, Slot,
-    SubnetId, SyncCommitteeMessage, SyncSubnetId, block::BlockImportSource, data::CellBitmap,
+    LightClientOptimisticUpdate, PartialDataColumn, PayloadAttestationMessageGloas,
+    ProposerSlashingBase, SignedAggregateAndProof, SignedBeaconBlock, SignedBlsToExecutionChange,
+    SignedContributionAndProof, SignedExecutionPayloadBid, SignedExecutionPayloadEnvelopeGloas,
+    SignedInclusionList, SignedProposerPreferencesGloas, SignedVoluntaryExit, SingleAttestation,
+    Slot, SubnetId, SyncCommitteeMessage, SyncSubnetId, block::BlockImportSource, data::CellBitmap,
     execution::SignedExecutionProofEnvelope,
 };
 
@@ -162,6 +164,7 @@ struct RejectedUnaggregate {
 struct VerifiedAggregate<T: BeaconChainTypes> {
     signed_aggregate: Box<SignedAggregateAndProof<T::EthSpec>>,
     indexed_attestation: IndexedAttestation<T::EthSpec>,
+    pq_statement: Option<Statement>,
 }
 
 /// This implementation allows `Self` to be imported to fork choice and other functions on the
@@ -173,6 +176,10 @@ impl<T: BeaconChainTypes> VerifiedAttestation<T> for VerifiedAggregate<T> {
 
     fn indexed_attestation(&self) -> &IndexedAttestation<T::EthSpec> {
         &self.indexed_attestation
+    }
+
+    fn pq_statement(&self) -> Option<&Statement> {
+        self.pq_statement.as_ref()
     }
 
     /// Efficient clone-free implementation that moves out of the `Box`.
@@ -196,10 +203,12 @@ enum FailedAtt<E: EthSpec> {
         subnet_id: SubnetId,
         should_import: bool,
         seen_timestamp: Duration,
+        received_at: Option<Instant>,
     },
     Aggregate {
         attestation: Box<SignedAggregateAndProof<E>>,
         seen_timestamp: Duration,
+        received_at: Option<Instant>,
     },
 }
 
@@ -217,9 +226,41 @@ impl<E: EthSpec> FailedAtt<E> {
 
     pub fn attestation_data(&self) -> &AttestationData {
         match self {
-            FailedAtt::Unaggregate { attestation, .. } => &attestation.data,
+            FailedAtt::Unaggregate { attestation, .. } => attestation.data(),
             FailedAtt::Aggregate { attestation, .. } => attestation.message().aggregate().data(),
         }
+    }
+}
+
+fn validation_stamp() -> (Instant, u64) {
+    let instant = Instant::now();
+    let wall = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap_or_default();
+    (instant, u64::try_from(wall.as_nanos()).unwrap_or(u64::MAX))
+}
+
+fn pq_validation_outcome(
+    error: Option<&AttnError>,
+    allowance: ReprocessAllowance,
+) -> PqValidationOutcome {
+    match error {
+        None => PqValidationOutcome::Accepted,
+        Some(
+            AttnError::AggregatorAlreadyKnown(_)
+            | AttnError::PriorAttestationKnown { .. }
+            | AttnError::AttestationSupersetKnown(_),
+        ) => PqValidationOutcome::Duplicate,
+        Some(AttnError::UnknownHeadBlock { .. }) if allowance.allows_block() => {
+            PqValidationOutcome::Deferred
+        }
+        Some(AttnError::UnknownPayloadEnvelope { .. }) if allowance.allows_payload() => {
+            PqValidationOutcome::Deferred
+        }
+        Some(AttnError::UnknownHeadBlock { .. } | AttnError::UnknownPayloadEnvelope { .. }) => {
+            PqValidationOutcome::Ignored
+        }
+        Some(_) => PqValidationOutcome::Rejected,
     }
 }
 
@@ -243,6 +284,21 @@ impl<T: BeaconChainTypes> NetworkBeaconProcessor<T> {
     /// Propagates the result of the validation for the given message to the network. If the result
     /// is valid the message gets forwarded to other peers.
     pub(crate) fn propagate_validation_result(
+        &self,
+        message_id: MessageId,
+        propagation_source: PeerId,
+        validation_result: MessageAcceptance,
+    ) {
+        let (outcome, reason) = match validation_result {
+            MessageAcceptance::Accept => ("accepted", "none"),
+            MessageAcceptance::Reject => ("rejected", "invalid"),
+            MessageAcceptance::Ignore => ("ignored", "other"),
+        };
+        pq_measurement::cl::verdict(&message_id.0, outcome, reason);
+        self.send_validation_result(message_id, propagation_source, validation_result);
+    }
+
+    fn send_validation_result(
         &self,
         message_id: MessageId,
         propagation_source: PeerId,
@@ -287,12 +343,26 @@ impl<T: BeaconChainTypes> NetworkBeaconProcessor<T> {
         should_import: bool,
         reprocess_allowance: ReprocessAllowance,
         seen_timestamp: Duration,
+        received_at: Option<Instant>,
     ) {
-        let result = match self
+        let verified = self
             .chain
-            .verify_unaggregated_attestation_for_gossip(&attestation, Some(subnet_id))
-        {
+            .verify_unaggregated_attestation_for_gossip(&attestation, Some(subnet_id));
+        if matches!(attestation.as_ref(), SingleAttestation::Pq(_)) {
+            let (completed, wall) = validation_stamp();
+            self.chain.record_pq_gossip_validation(
+                PqGossipKind::Individual,
+                || message_id.to_string(),
+                attestation.data().slot,
+                received_at,
+                completed,
+                wall,
+                pq_validation_outcome(verified.as_ref().err(), reprocess_allowance),
+            );
+        }
+        let result = match verified {
             Ok(verified_attestation) => {
+                verified_attestation.observe_pq_network_signature(&self.chain);
                 let attestation =
                     Box::new(verified_attestation.attestation().clone_as_attestation());
                 Ok(VerifiedUnaggregate {
@@ -311,6 +381,7 @@ impl<T: BeaconChainTypes> NetworkBeaconProcessor<T> {
             reprocess_allowance,
             should_import,
             seen_timestamp,
+            received_at,
         );
     }
 
@@ -323,10 +394,18 @@ impl<T: BeaconChainTypes> NetworkBeaconProcessor<T> {
             .iter()
             .map(|package| (package.attestation.as_ref(), Some(package.subnet_id)));
 
+        let mut stamps = Vec::new();
         let results = match self
             .chain
-            .batch_verify_unaggregated_attestations_for_gossip(attestations_and_subnets)
-        {
+            .batch_verify_unaggregated_attestations_for_gossip_observed(
+                attestations_and_subnets,
+                |index, result| {
+                    stamps.push((index, validation_stamp()));
+                    if let Ok(verified) = result {
+                        verified.observe_pq_network_signature(&self.chain);
+                    }
+                },
+            ) {
             Ok(results) => results,
             Err(e) => {
                 error!(
@@ -346,6 +425,23 @@ impl<T: BeaconChainTypes> NetworkBeaconProcessor<T> {
                 packages = packages.len(),
                 "Batch attestation result mismatch"
             );
+        }
+
+        for ((index, (completed, wall)), (result, package)) in
+            stamps.into_iter().zip(results.iter().zip(&packages))
+        {
+            debug_assert!(index < packages.len());
+            if matches!(package.attestation.as_ref(), SingleAttestation::Pq(_)) {
+                self.chain.record_pq_gossip_validation(
+                    PqGossipKind::Individual,
+                    || package.message_id.to_string(),
+                    package.attestation.data().slot,
+                    package.received_at,
+                    completed,
+                    wall,
+                    pq_validation_outcome(result.as_ref().err(), reprocess_allowance),
+                );
+            }
         }
 
         // Map the results into a new `Vec` so that `results` no longer holds a reference to
@@ -381,6 +477,7 @@ impl<T: BeaconChainTypes> NetworkBeaconProcessor<T> {
                 reprocess_allowance,
                 package.should_import,
                 package.seen_timestamp,
+                package.received_at,
             );
         }
     }
@@ -397,6 +494,7 @@ impl<T: BeaconChainTypes> NetworkBeaconProcessor<T> {
         reprocess_allowance: ReprocessAllowance,
         should_import: bool,
         seen_timestamp: Duration,
+        received_at: Option<Instant>,
     ) {
         match result {
             Ok(verified_attestation) => {
@@ -477,6 +575,7 @@ impl<T: BeaconChainTypes> NetworkBeaconProcessor<T> {
                         subnet_id,
                         should_import,
                         seen_timestamp,
+                        received_at,
                     },
                     reprocess_allowance,
                     error,
@@ -500,17 +599,43 @@ impl<T: BeaconChainTypes> NetworkBeaconProcessor<T> {
         aggregate: Box<SignedAggregateAndProof<T::EthSpec>>,
         reprocess_allowance: ReprocessAllowance,
         seen_timestamp: Duration,
+        received_at: Option<Instant>,
     ) {
         let beacon_block_root = aggregate.message().aggregate().data().beacon_block_root;
 
-        let result = match self
+        let measurement_id =
+            pq_measurement::global().map(|_| format!("0x{}", hex::encode(&message_id.0)));
+        let measurement_scope = measurement_id
+            .as_deref()
+            .and_then(pq_measurement::gossip::started);
+        let verified = self
             .chain
-            .verify_aggregated_attestation_for_gossip(&aggregate)
-        {
-            Ok(verified_aggregate) => Ok(VerifiedAggregate {
-                indexed_attestation: verified_aggregate.into_indexed_attestation(),
-                signed_aggregate: aggregate,
-            }),
+            .verify_aggregated_attestation_for_gossip(&aggregate);
+        if let Some(id) = &measurement_id {
+            pq_measurement::gossip::finished(id);
+        }
+        drop(measurement_scope);
+        if matches!(aggregate.as_ref(), SignedAggregateAndProof::Pq(_)) {
+            let (completed, wall) = validation_stamp();
+            self.chain.record_pq_gossip_validation(
+                PqGossipKind::Aggregate,
+                || message_id.to_string(),
+                aggregate.message().aggregate().data().slot,
+                received_at,
+                completed,
+                wall,
+                pq_validation_outcome(verified.as_ref().err(), reprocess_allowance),
+            );
+        }
+        let result = match verified {
+            Ok(verified_aggregate) => {
+                let (indexed_attestation, pq_statement) = verified_aggregate.into_verified_parts();
+                Ok(VerifiedAggregate {
+                    indexed_attestation,
+                    pq_statement,
+                    signed_aggregate: aggregate,
+                })
+            }
             Err(error) => Err(RejectedAggregate {
                 signed_aggregate: aggregate,
                 error,
@@ -524,6 +649,7 @@ impl<T: BeaconChainTypes> NetworkBeaconProcessor<T> {
             peer_id,
             reprocess_allowance,
             seen_timestamp,
+            received_at,
         );
     }
 
@@ -534,10 +660,29 @@ impl<T: BeaconChainTypes> NetworkBeaconProcessor<T> {
     ) {
         let aggregates = packages.iter().map(|package| package.aggregate.as_ref());
 
+        let mut stamps = Vec::new();
+        let mut measurement_scope = None;
         let results = match self
             .chain
-            .batch_verify_aggregated_attestations_for_gossip(aggregates)
-        {
+            .batch_verify_aggregated_attestations_for_gossip_observed(
+                aggregates,
+                |index, starting| {
+                    if let Some(package) = packages.get(index) {
+                        if pq_measurement::global().is_some() {
+                            let id = format!("0x{}", hex::encode(&package.message_id.0));
+                            if starting {
+                                measurement_scope = pq_measurement::gossip::started(&id);
+                            } else {
+                                pq_measurement::gossip::finished(&id);
+                                measurement_scope.take();
+                            }
+                        }
+                    }
+                    if !starting {
+                        stamps.push((index, validation_stamp()));
+                    }
+                },
+            ) {
             Ok(results) => results,
             Err(e) => {
                 error!(
@@ -559,18 +704,40 @@ impl<T: BeaconChainTypes> NetworkBeaconProcessor<T> {
             );
         }
 
+        for ((index, (completed, wall)), (result, package)) in
+            stamps.into_iter().zip(results.iter().zip(&packages))
+        {
+            debug_assert!(index < packages.len());
+            if matches!(package.aggregate.as_ref(), SignedAggregateAndProof::Pq(_)) {
+                self.chain.record_pq_gossip_validation(
+                    PqGossipKind::Aggregate,
+                    || package.message_id.to_string(),
+                    package.aggregate.message().aggregate().data().slot,
+                    package.received_at,
+                    completed,
+                    wall,
+                    pq_validation_outcome(result.as_ref().err(), reprocess_allowance),
+                );
+            }
+        }
+
         // Map the results into a new `Vec` so that `results` no longer holds a reference to
         // `packages`.
         #[allow(clippy::needless_collect)] // The clippy suggestion fails the borrow checker.
         let results = results
             .into_iter()
-            .map(|result| result.map(|verified| verified.into_indexed_attestation()))
+            .map(|result| {
+                result.map(
+                    attestation_verification::VerifiedAggregatedAttestation::into_verified_parts,
+                )
+            })
             .collect::<Vec<_>>();
 
         for (result, package) in results.into_iter().zip(packages) {
             let result = match result {
-                Ok(indexed_attestation) => Ok(VerifiedAggregate {
+                Ok((indexed_attestation, pq_statement)) => Ok(VerifiedAggregate {
                     indexed_attestation,
+                    pq_statement,
                     signed_aggregate: package.aggregate,
                 }),
                 Err(error) => Err(RejectedAggregate {
@@ -586,6 +753,7 @@ impl<T: BeaconChainTypes> NetworkBeaconProcessor<T> {
                 package.peer_id,
                 reprocess_allowance,
                 package.seen_timestamp,
+                package.received_at,
             );
         }
     }
@@ -598,11 +766,19 @@ impl<T: BeaconChainTypes> NetworkBeaconProcessor<T> {
         peer_id: PeerId,
         reprocess_allowance: ReprocessAllowance,
         seen_timestamp: Duration,
+        received_at: Option<Instant>,
     ) {
+        let measurement_id =
+            pq_measurement::global().map(|_| format!("0x{}", hex::encode(&message_id.0)));
         match result {
             Ok(verified_aggregate) => {
                 let aggregate = &verified_aggregate.signed_aggregate;
                 let indexed_attestation = &verified_aggregate.indexed_attestation;
+
+                let pq_gossip_id = verified_aggregate
+                    .pq_statement
+                    .is_some()
+                    .then(|| message_id.clone());
 
                 // If the attestation is still timely, propagate it.
                 self.propagate_attestation_if_timely(
@@ -651,7 +827,17 @@ impl<T: BeaconChainTypes> NetworkBeaconProcessor<T> {
                     }
                 }
 
-                if let Err(e) = self.chain.add_to_block_inclusion_pool(verified_aggregate) {
+                if let Err(e) =
+                    self.chain
+                        .add_gossip_to_block_inclusion_pool(verified_aggregate, || {
+                            pq_gossip_id
+                                .as_ref()
+                                .map_or_else(String::new, ToString::to_string)
+                        })
+                {
+                    if let Some(id) = &measurement_id {
+                        pq_measurement::gossip::pool_error(id);
+                    }
                     debug!(
                         reason = ?e,
                         %peer_id,
@@ -668,6 +854,18 @@ impl<T: BeaconChainTypes> NetworkBeaconProcessor<T> {
                 signed_aggregate,
                 error,
             }) => {
+                if let Some(id) = &measurement_id {
+                    let disposition = match pq_validation_outcome(Some(&error), reprocess_allowance)
+                    {
+                        PqValidationOutcome::Duplicate => Some(("ignored", "duplicate")),
+                        PqValidationOutcome::Deferred => None,
+                        PqValidationOutcome::Ignored => Some(("ignored", "missing_state")),
+                        _ => Some(("rejected", "invalid")),
+                    };
+                    if let Some((outcome, reason)) = disposition {
+                        pq_measurement::gossip::validation_failed(id, outcome, reason);
+                    }
+                }
                 // Report the failure to gossipsub
                 self.handle_attestation_verification_failure(
                     peer_id,
@@ -675,6 +873,7 @@ impl<T: BeaconChainTypes> NetworkBeaconProcessor<T> {
                     FailedAtt::Aggregate {
                         attestation: signed_aggregate,
                         seen_timestamp,
+                        received_at,
                     },
                     reprocess_allowance,
                     error,
@@ -1610,11 +1809,45 @@ impl<T: BeaconChainTypes> NetworkBeaconProcessor<T> {
             get_block_delay_ms(seen_duration, block.message(), &self.chain.slot_clock);
         // Log metrics to track delay from other nodes on the network.
 
+        let cl_id =
+            pq_measurement::cl_global().map(|_| format!("0x{}", hex::encode(&message_id.0)));
+        if let Some(id) = &cl_id {
+            pq_measurement::cl::validation_started(id);
+        }
         let verification_result = self
             .chain
             .clone()
             .verify_block_for_gossip(block.clone())
             .await;
+        if let Some(id) = &cl_id {
+            pq_measurement::cl::validation_finished(id);
+            let (outcome, reason) = match &verification_result {
+                Ok(verified) => {
+                    pq_measurement::cl::block_root(id, format!("{:#x}", verified.block_root));
+                    ("accepted", "none")
+                }
+                Err(error) => {
+                    if let Some(root) = error.block_root {
+                        pq_measurement::cl::block_root(id, format!("{root:#x}"));
+                    }
+                    match error.error.as_ref() {
+                        BlockError::ParentUnknown { .. } => ("deferred", "unknown_parent"),
+                        BlockError::DuplicateFullyImported(_)
+                        | BlockError::DuplicateImportStatusUnknown(..) => ("ignored", "duplicate"),
+                        BlockError::BeaconChainError(_) => ("error", "other"),
+                        BlockError::FutureSlot { .. } | BlockError::Slashable => {
+                            ("ignored", "other")
+                        }
+                        _ => ("rejected", "invalid"),
+                    }
+                }
+            };
+            if outcome == "deferred" {
+                pq_measurement::cl::finish(id, outcome, reason);
+            } else {
+                pq_measurement::cl::verifier_result(id, outcome, reason);
+            }
+        }
 
         let block_root = match &verification_result {
             Ok(verified_block) => {
@@ -2130,11 +2363,37 @@ impl<T: BeaconChainTypes> NetworkBeaconProcessor<T> {
         metrics::inc_counter(&metrics::BEACON_PROCESSOR_EXIT_IMPORTED_TOTAL);
     }
 
+    pub fn process_gossip_pq_proposer_slashing(
+        &self,
+        message_id: MessageId,
+        peer_id: PeerId,
+        slashing: types::ProposerSlashingPq,
+    ) {
+        let verdict = match self.chain.verify_and_import_pq_proposer_slashing(slashing) {
+            Ok(true) => {
+                metrics::inc_counter(&metrics::BEACON_PROCESSOR_PROPOSER_SLASHING_VERIFIED_TOTAL);
+                metrics::inc_counter(&metrics::BEACON_PROCESSOR_PROPOSER_SLASHING_IMPORTED_TOTAL);
+                MessageAcceptance::Accept
+            }
+            Ok(false) => MessageAcceptance::Ignore,
+            Err(error) => {
+                debug!(?error, %peer_id, "PQ proposer slashing failed gossip validation");
+                match error {
+                    BeaconChainError::ProposerSlashingValidationError(_) => {
+                        MessageAcceptance::Reject
+                    }
+                    _ => MessageAcceptance::Ignore,
+                }
+            }
+        };
+        self.propagate_validation_result(message_id, peer_id, verdict);
+    }
+
     pub fn process_gossip_proposer_slashing(
         self: &Arc<Self>,
         message_id: MessageId,
         peer_id: PeerId,
-        proposer_slashing: ProposerSlashing,
+        proposer_slashing: ProposerSlashingBase,
     ) -> MessageAcceptance {
         let validator_index = proposer_slashing.signed_header_1.message.proposer_index;
 
@@ -2914,13 +3173,21 @@ impl<T: BeaconChainTypes> NetworkBeaconProcessor<T> {
                         FailedAtt::Aggregate {
                             attestation,
                             seen_timestamp,
+                            received_at,
                         } => {
                             metrics::inc_counter(
                                 &metrics::BEACON_PROCESSOR_AGGREGATED_ATTESTATION_REQUEUED_TOTAL,
                             );
                             let processor = self.clone();
+                            let measurement = pq_measurement::global().and_then(|_| {
+                                pq_measurement::gossip::Deferred::new(format!(
+                                    "0x{}",
+                                    hex::encode(&message_id.0)
+                                ))
+                            });
                             ReprocessQueueMessage::UnknownBlockAggregate(QueuedAggregate {
                                 beacon_block_root: *beacon_block_root,
+                                measurement,
                                 process_fn: Box::new(move || {
                                     processor.process_gossip_aggregate(
                                         message_id,
@@ -2928,6 +3195,7 @@ impl<T: BeaconChainTypes> NetworkBeaconProcessor<T> {
                                         attestation,
                                         reprocess_allowance.next_requeue(),
                                         seen_timestamp,
+                                        received_at,
                                     )
                                 }),
                             })
@@ -2937,6 +3205,7 @@ impl<T: BeaconChainTypes> NetworkBeaconProcessor<T> {
                             subnet_id,
                             should_import,
                             seen_timestamp,
+                            received_at,
                         } => {
                             metrics::inc_counter(
                                 &metrics::BEACON_PROCESSOR_UNAGGREGATED_ATTESTATION_REQUEUED_TOTAL,
@@ -2953,20 +3222,14 @@ impl<T: BeaconChainTypes> NetworkBeaconProcessor<T> {
                                         should_import,
                                         reprocess_allowance.next_requeue(),
                                         seen_timestamp,
+                                        received_at,
                                     )
                                 }),
                             })
                         }
                     };
 
-                    if self
-                        .beacon_processor_send
-                        .try_send(WorkEvent {
-                            drop_during_sync: false,
-                            work: Work::Reprocess(msg),
-                        })
-                        .is_err()
-                    {
+                    if !self.submit_reprocess(msg) {
                         error!("Failed to send attestation for re-processing")
                     }
                 } else {
@@ -3011,13 +3274,21 @@ impl<T: BeaconChainTypes> NetworkBeaconProcessor<T> {
                         FailedAtt::Aggregate {
                             attestation,
                             seen_timestamp,
+                            received_at,
                         } => {
                             metrics::inc_counter(
                                 &metrics::BEACON_PROCESSOR_AGGREGATED_ATTESTATION_REQUEUED_TOTAL,
                             );
                             let processor = self.clone();
+                            let measurement = pq_measurement::global().and_then(|_| {
+                                pq_measurement::gossip::Deferred::new(format!(
+                                    "0x{}",
+                                    hex::encode(&message_id.0)
+                                ))
+                            });
                             ReprocessQueueMessage::UnknownPayloadAggregate(QueuedAggregate {
                                 beacon_block_root: *beacon_block_root,
+                                measurement,
                                 process_fn: Box::new(move || {
                                     processor.process_gossip_aggregate(
                                         message_id,
@@ -3025,6 +3296,7 @@ impl<T: BeaconChainTypes> NetworkBeaconProcessor<T> {
                                         attestation,
                                         reprocess_allowance.next_requeue(),
                                         seen_timestamp,
+                                        received_at,
                                     )
                                 }),
                             })
@@ -3034,6 +3306,7 @@ impl<T: BeaconChainTypes> NetworkBeaconProcessor<T> {
                             subnet_id,
                             should_import,
                             seen_timestamp,
+                            received_at,
                         } => {
                             metrics::inc_counter(
                                 &metrics::BEACON_PROCESSOR_UNAGGREGATED_ATTESTATION_REQUEUED_TOTAL,
@@ -3050,20 +3323,14 @@ impl<T: BeaconChainTypes> NetworkBeaconProcessor<T> {
                                         should_import,
                                         reprocess_allowance.next_requeue(),
                                         seen_timestamp,
+                                        received_at,
                                     )
                                 }),
                             })
                         }
                     };
 
-                    if self
-                        .beacon_processor_send
-                        .try_send(WorkEvent {
-                            drop_during_sync: false,
-                            work: Work::Reprocess(msg),
-                        })
-                        .is_err()
-                    {
+                    if !self.submit_reprocess(msg) {
                         error!("Failed to send attestation for re-processing")
                     }
                 } else {
@@ -3825,8 +4092,9 @@ impl<T: BeaconChainTypes> NetworkBeaconProcessor<T> {
         self: Arc<Self>,
         message_id: MessageId,
         peer_id: PeerId,
-        envelope: Arc<SignedExecutionPayloadEnvelope<T::EthSpec>>,
+        envelope: Arc<SignedExecutionPayloadEnvelopeGloas<T::EthSpec>>,
         seen_timestamp: Duration,
+        cl_guard: Option<pq_measurement::cl::Attempt>,
     ) {
         if let Some(gossip_verified_envelope) = self
             .process_gossip_unverified_execution_payload_envelope(
@@ -3834,6 +4102,7 @@ impl<T: BeaconChainTypes> NetworkBeaconProcessor<T> {
                 peer_id,
                 envelope.clone(),
                 seen_timestamp,
+                cl_guard,
             )
             .await
         {
@@ -3853,21 +4122,157 @@ impl<T: BeaconChainTypes> NetworkBeaconProcessor<T> {
         }
     }
 
+    pub async fn process_gossip_execution_payload_pq(
+        self: Arc<Self>,
+        message_id: MessageId,
+        peer_id: PeerId,
+        envelope: Arc<types::SignedExecutionPayloadEnvelopePq<T::EthSpec>>,
+        cl_guard: Option<pq_measurement::cl::Attempt>,
+    ) {
+        let cl_id =
+            pq_measurement::cl_global().map(|_| format!("0x{}", hex::encode(&message_id.0)));
+        if let Some(id) = &cl_id {
+            pq_measurement::cl::validation_started(id);
+        }
+        let verification_result = self
+            .chain
+            .verify_pq_envelope_for_gossip(envelope.clone())
+            .await;
+        cl_envelope_result(
+            cl_id.as_deref(),
+            verification_result.as_ref().map(|_| ()),
+            true,
+        );
+        match verification_result {
+            Ok(verified) => {
+                self.propagate_validation_result(message_id, peer_id, MessageAcceptance::Accept);
+                if let Err(error) = self.chain.process_verified_pq_envelope(verified).await {
+                    debug!(?error, "Unable to import PQ execution payload");
+                }
+            }
+            Err(EnvelopeError::BlockRootUnknown { block_root }) => {
+                self.send_validation_result(message_id.clone(), peer_id, MessageAcceptance::Ignore);
+                let slot = envelope.message.payload.slot_number;
+                let processor = Arc::clone(&self);
+                let measurement = cl_guard.and_then(|attempt| attempt.defer(cl_id.as_deref()?));
+                let process_fn = Box::pin(async move {
+                    if let Some(id) = &cl_id {
+                        pq_measurement::cl::validation_started(id);
+                    }
+                    let result = processor
+                        .chain
+                        .verify_pq_envelope_for_gossip(envelope)
+                        .await;
+                    cl_envelope_result(cl_id.as_deref(), result.as_ref().map(|_| ()), false);
+                    if let Ok(verified) = result {
+                        processor.propagate_envelope_if_timely(slot, message_id, peer_id);
+                        if let Err(error) =
+                            processor.chain.process_verified_pq_envelope(verified).await
+                        {
+                            debug!(?error, "Unable to import deferred PQ execution payload");
+                        }
+                    }
+                });
+                if !self.submit_reprocess(ReprocessQueueMessage::UnknownBlockForEnvelope(
+                    QueuedGossipEnvelope {
+                        beacon_block_slot: slot,
+                        beacon_block_root: block_root,
+                        process_fn,
+                        measurement,
+                    },
+                )) {
+                    debug!(?block_root, "Unable to defer PQ execution payload");
+                }
+            }
+            Err(error) => {
+                let verdict = match error {
+                    EnvelopeError::EnvelopeAlreadySeen { .. }
+                    | EnvelopeError::PriorToFinalization { .. }
+                    | EnvelopeError::BeaconChainError(_) => MessageAcceptance::Ignore,
+                    _ => MessageAcceptance::Reject,
+                };
+                self.propagate_validation_result(message_id, peer_id, verdict);
+                debug!(?error, "PQ execution payload failed gossip validation");
+            }
+        }
+    }
+
+    pub fn process_gossip_payload_attestation_pq(
+        &self,
+        message_id: MessageId,
+        peer_id: PeerId,
+        message: &types::PayloadAttestationMessagePq,
+    ) {
+        let verdict = match self.chain.verify_pq_payload_attestation(message) {
+            Ok((indexed, ptc)) => {
+                if let Err(error) = self
+                    .chain
+                    .apply_payload_attestation_to_fork_choice(&indexed, &ptc)
+                {
+                    debug!(
+                        ?error,
+                        "Unable to apply PQ payload attestation to fork choice"
+                    );
+                }
+                MessageAcceptance::Accept
+            }
+            Err(
+                PayloadAttestationError::InvalidSignature
+                | PayloadAttestationError::NotInPTC { .. }
+                | PayloadAttestationError::UnknownValidatorIndex(_),
+            ) => MessageAcceptance::Reject,
+            Err(_) => MessageAcceptance::Ignore,
+        };
+        self.propagate_validation_result(message_id, peer_id, verdict);
+    }
+
+    pub fn process_gossip_proposer_preferences_pq(
+        &self,
+        message_id: MessageId,
+        peer_id: PeerId,
+        preferences: Arc<types::SignedProposerPreferencesPq>,
+    ) {
+        let verdict = match self
+            .chain
+            .verify_pq_proposer_preferences_for_gossip(preferences)
+        {
+            Ok(()) => MessageAcceptance::Accept,
+            Err(
+                ProposerPreferencesError::BadSignature
+                | ProposerPreferencesError::InvalidProposalSlot { .. }
+                | ProposerPreferencesError::DependentRootTooRecent { .. },
+            ) => MessageAcceptance::Reject,
+            Err(_) => MessageAcceptance::Ignore,
+        };
+        self.propagate_validation_result(message_id, peer_id, verdict);
+    }
+
     async fn process_gossip_unverified_execution_payload_envelope(
         self: &Arc<Self>,
         message_id: MessageId,
         peer_id: PeerId,
-        envelope: Arc<SignedExecutionPayloadEnvelope<T::EthSpec>>,
+        envelope: Arc<SignedExecutionPayloadEnvelopeGloas<T::EthSpec>>,
         seen_duration: Duration,
+        cl_guard: Option<pq_measurement::cl::Attempt>,
     ) -> Option<GossipVerifiedEnvelope<T>> {
         let envelope_delay =
             get_slot_delay_ms(seen_duration, envelope.slot(), &self.chain.slot_clock);
 
+        let cl_id =
+            pq_measurement::cl_global().map(|_| format!("0x{}", hex::encode(&message_id.0)));
+        if let Some(id) = &cl_id {
+            pq_measurement::cl::validation_started(id);
+        }
         let verification_result = self
             .chain
             .clone()
             .verify_envelope_for_gossip(envelope.clone(), EnvelopeSource::Gossip)
             .await;
+        cl_envelope_result(
+            cl_id.as_deref(),
+            verification_result.as_ref().map(|_| ()),
+            true,
+        );
 
         let verified_envelope = match verification_result {
             Ok(verified_envelope) => {
@@ -3915,6 +4320,7 @@ impl<T: BeaconChainTypes> NetworkBeaconProcessor<T> {
                     | EnvelopeError::UnknownValidator { .. }
                     | EnvelopeError::IncorrectBlockProposer { .. }
                     | EnvelopeError::ExecutionPayloadError(_)
+                    | EnvelopeError::InvalidPqExecutionRequests(_)
                     | EnvelopeError::OperationListTooLong { .. }
                     | EnvelopeError::EnvelopeProcessingError(_) => {
                         self.propagate_validation_result(
@@ -3938,7 +4344,7 @@ impl<T: BeaconChainTypes> NetworkBeaconProcessor<T> {
                             "Envelope references unknown block, deferring to reprocess queue"
                         );
 
-                        self.propagate_validation_result(
+                        self.send_validation_result(
                             message_id.clone(),
                             peer_id,
                             MessageAcceptance::Ignore,
@@ -3946,11 +4352,17 @@ impl<T: BeaconChainTypes> NetworkBeaconProcessor<T> {
 
                         let inner_self = self.clone();
                         let chain = self.chain.clone();
+                        let measurement = cl_guard.and_then(|attempt| attempt.defer(cl_id.as_deref()?));
                         let process_fn = Box::pin(async move {
-                            match chain
+                            if let Some(id) = &cl_id {
+                                pq_measurement::cl::validation_started(id);
+                            }
+                            let result = chain
                                 .verify_envelope_for_gossip(envelope, EnvelopeSource::Gossip)
-                                .await
-                            {
+                                .await;
+                            cl_envelope_result(cl_id.as_deref(), result.as_ref().map(|_| ()), false);
+
+                            match result {
                                 Ok(verified_envelope) => {
                                     let envelope_slot = verified_envelope.signed_envelope.slot();
                                     inner_self.propagate_envelope_if_timely(
@@ -3974,22 +4386,14 @@ impl<T: BeaconChainTypes> NetworkBeaconProcessor<T> {
                             }
                         });
 
-                        if self
-                            .beacon_processor_send
-                            .try_send(WorkEvent {
-                                drop_during_sync: false,
-                                work: Work::Reprocess(
-                                    ReprocessQueueMessage::UnknownBlockForEnvelope(
-                                        QueuedGossipEnvelope {
-                                            beacon_block_slot: envelope_slot,
-                                            beacon_block_root: block_root,
-                                            process_fn,
-                                        },
-                                    ),
-                                ),
-                            })
-                            .is_err()
-                        {
+                        if !self.submit_reprocess(ReprocessQueueMessage::UnknownBlockForEnvelope(
+                            QueuedGossipEnvelope {
+                                beacon_block_slot: envelope_slot,
+                                beacon_block_root: block_root,
+                                process_fn,
+                                measurement,
+                            },
+                        )) {
                             error!(
                                 %envelope_slot,
                                 ?block_root,
@@ -4066,6 +4470,7 @@ impl<T: BeaconChainTypes> NetworkBeaconProcessor<T> {
                                 beacon_block_slot: envelope_slot,
                                 beacon_block_root,
                                 process_fn,
+                                measurement: None,
                             },
                         )),
                     })
@@ -4403,7 +4808,7 @@ impl<T: BeaconChainTypes> NetworkBeaconProcessor<T> {
         self: &Arc<Self>,
         message_id: MessageId,
         peer_id: PeerId,
-        proposer_preferences: Arc<SignedProposerPreferences>,
+        proposer_preferences: Arc<SignedProposerPreferencesGloas>,
     ) {
         let verification_result = self
             .chain
@@ -4521,7 +4926,7 @@ impl<T: BeaconChainTypes> NetworkBeaconProcessor<T> {
         self: &Arc<Self>,
         message_id: MessageId,
         peer_id: PeerId,
-        payload_attestation_message: Box<PayloadAttestationMessage>,
+        payload_attestation_message: Box<PayloadAttestationMessageGloas>,
         reprocess_allowance: ReprocessAllowance,
     ) {
         // Clone the message for verification, retaining the original so that it can be
@@ -4544,7 +4949,7 @@ impl<T: BeaconChainTypes> NetworkBeaconProcessor<T> {
         result: Result<VerifiedPayloadAttestationMessage<T>, PayloadAttestationError>,
         message_id: MessageId,
         peer_id: PeerId,
-        payload_attestation_message: Box<PayloadAttestationMessage>,
+        payload_attestation_message: Box<PayloadAttestationMessageGloas>,
         reprocess_allowance: ReprocessAllowance,
     ) {
         match result {
@@ -4598,7 +5003,7 @@ impl<T: BeaconChainTypes> NetworkBeaconProcessor<T> {
         peer_id: PeerId,
         message_id: MessageId,
         error: PayloadAttestationError,
-        payload_attestation_message: Box<PayloadAttestationMessage>,
+        payload_attestation_message: Box<PayloadAttestationMessageGloas>,
         reprocess_allowance: ReprocessAllowance,
     ) {
         let message_slot = payload_attestation_message.data.slot;
@@ -4711,6 +5116,26 @@ impl<T: BeaconChainTypes> NetworkBeaconProcessor<T> {
             }
         }
     }
+}
+
+/// The public chain verifier is the CL validation boundary; import/EL work is separate.
+fn cl_envelope_result(id: Option<&str>, result: Result<(), &EnvelopeError>, can_defer: bool) {
+    let Some(id) = id else { return };
+    pq_measurement::cl::validation_finished(id);
+    let (outcome, reason) = match result {
+        Ok(()) => ("accepted", "none"),
+        Err(EnvelopeError::BlockRootUnknown { .. }) if can_defer => return,
+        Err(EnvelopeError::BlockRootUnknown { .. }) => ("ignored", "unknown_parent"),
+        Err(EnvelopeError::EnvelopeAlreadySeen { .. }) => ("ignored", "duplicate"),
+        Err(EnvelopeError::PriorToFinalization { .. }) => ("ignored", "other"),
+        Err(
+            EnvelopeError::BeaconChainError(_)
+            | EnvelopeError::BeaconStateError(_)
+            | EnvelopeError::InternalError(_),
+        ) => ("error", "other"),
+        Err(_) => ("rejected", "invalid"),
+    };
+    pq_measurement::cl::verifier_result(id, outcome, reason);
 }
 
 #[cfg(test)]

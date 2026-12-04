@@ -1,0 +1,26 @@
+[package]
+name = "pq_measurement"
+version = "0.1.0"
+edition = { workspace = true }
+
+[dependencies]
+metrics = { workspace = true }
+opentelemetry = { workspace = true }
+opentelemetry-proto = { version = "0.30", default-features = false, features = ["gen-tonic", "logs"] }
+opentelemetry-otlp = { workspace = true }
+opentelemetry_sdk = { workspace = true }
+prost = "0.13"
+reqwest = { workspace = true, features = ["gzip"] }
+serde = { workspace = true, features = ["derive"] }
+serde_json = { workspace = true }
+sha2 = { workspace = true }
+tokio = { workspace = true, features = ["time", "net"] }
+tonic = { version = "0.13", features = ["gzip", "tls-native-roots", "transport"] }
+tracing = { workspace = true }
+url = { workspace = true }
+uuid = { workspace = true }
+
+[dev-dependencies]
+opentelemetry_sdk = { workspace = true, features = ["testing"] }
+flate2 = { workspace = true }
+tokio-stream = { workspace = true, features = ["net"] }

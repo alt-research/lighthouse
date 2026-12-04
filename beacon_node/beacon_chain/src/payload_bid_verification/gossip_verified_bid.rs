@@ -17,13 +17,13 @@ use slot_clock::SlotClock;
 use state_processing::{
     AllCaches,
     builder_deposits_cache::OnboardBuildersCache,
-    signature_sets::{execution_payload_bid_signature_set, get_builder_pubkey_from_state},
+    signature_sets::{execution_payload_bid_signature_set, get_bls_builder_pubkey_from_state},
     state_advance::complete_state_advance,
 };
 use tracing::debug;
 use types::{
     BeaconState, Builder, ChainSpec, EthSpec, ExecutionPayloadBidHeze, ExecutionPayloadBidRef,
-    ExecutionRequestsGloas, SignedExecutionPayloadBid, SignedProposerPreferences, Slot,
+    ExecutionRequestsGloas, SignedExecutionPayloadBid, SignedProposerPreferencesGloas, Slot,
     consts::gloas::PAYLOAD_BUILDER_VERSION,
 };
 
@@ -128,7 +128,7 @@ fn verify_bid_blobs<E: EthSpec>(
 pub(crate) fn verify_direct_bid_consistency<E: EthSpec>(
     bid: ExecutionPayloadBidRef<E>,
     current_slot: Slot,
-    proposer_preferences: &SignedProposerPreferences,
+    proposer_preferences: &SignedProposerPreferencesGloas,
     head_state: &BeaconState<E>,
     spec: &ChainSpec,
 ) -> Result<(), PayloadBidError> {
@@ -223,7 +223,8 @@ pub(crate) fn builder_exit_requested<E: EthSpec>(
     execution_requests: &ExecutionRequestsGloas<E>,
 ) -> bool {
     execution_requests.builder_exits.iter().any(|request| {
-        request.pubkey == builder.pubkey && request.source_address == builder.execution_address
+        types::compute_deposit_pubkey(&request.pubkey) == builder.pubkey
+            && request.source_address == builder.execution_address
     })
 }
 
@@ -504,7 +505,7 @@ impl<E: EthSpec> GossipVerifiedPayloadBid<E> {
 
         execution_payload_bid_signature_set(
             proposal_state,
-            |i| get_builder_pubkey_from_state(proposal_state, i),
+            |i| get_bls_builder_pubkey_from_state(proposal_state, i),
             signed_bid.to_ref(),
             ctx.spec,
         )

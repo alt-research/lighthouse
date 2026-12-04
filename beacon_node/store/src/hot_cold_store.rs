@@ -8,8 +8,8 @@ use crate::memory_store::MemoryStore;
 use crate::metadata::{
     ANCHOR_INFO_KEY, ANCHOR_UNINITIALIZED, AnchorInfo, COMPACTION_TIMESTAMP_KEY, CONFIG_KEY,
     CURRENT_SCHEMA_VERSION, CompactionTimestamp, DATA_COLUMN_CUSTODY_INFO_KEY, DATA_INFO_KEY,
-    DataColumnCustodyInfo, DataInfo, SCHEMA_VERSION_KEY, SPLIT_KEY, STATE_UPPER_LIMIT_NO_RETAIN,
-    SchemaVersion,
+    DataColumnCustodyInfo, DataInfo, SCHEMA_VERSION_KEY, SPLIT_KEY, SPLIT_PQ_BLOCK_STATE_KEY,
+    STATE_UPPER_LIMIT_NO_RETAIN, SchemaVersion,
 };
 use crate::state_cache::{PutStateOutcome, StateCache};
 use crate::{
@@ -688,7 +688,7 @@ impl<E: EthSpec, Hot: ItemStore, Cold: ItemStore> HotColdDB<E, Hot, Cold> {
     pub fn get_signed_payload_envelope(
         &self,
         block_root: &Hash256,
-    ) -> Result<Option<SignedExecutionPayloadEnvelope<E>>, Error> {
+    ) -> Result<Option<SignedExecutionPayloadEnvelopeGloas<E>>, Error> {
         let Some(summary) = self.get_payload_envelope_summary(block_root)? else {
             return Ok(None);
         };
@@ -697,6 +697,19 @@ impl<E: EthSpec, Hot: ItemStore, Cold: ItemStore> HotColdDB<E, Hot, Cold> {
         };
 
         Ok(Some(summary.into_envelope(payload_body)))
+    }
+
+    pub fn get_pq_payload_envelope_auth(
+        &self,
+        block_root: &Hash256,
+    ) -> Result<Option<(ExecutionRequestsPq<E>, XmssSignature)>, Error> {
+        self.hot_db
+            .get_bytes(DBColumn::PqPayloadAuth, block_root.as_slice())?
+            .map(|auth| {
+                <(ExecutionRequestsPq<E>, XmssSignature)>::from_ssz_bytes(&auth)
+                    .map_err(Error::from)
+            })
+            .transpose()
     }
 
     /// Load the persistent portion of a signed execution payload envelope.
@@ -1046,7 +1059,7 @@ impl<E: EthSpec, Hot: ItemStore, Cold: ItemStore> HotColdDB<E, Hot, Cold> {
     pub fn payload_envelope_as_kv_store_ops(
         &self,
         key: &Hash256,
-        envelope: &SignedExecutionPayloadEnvelope<E>,
+        envelope: &SignedExecutionPayloadEnvelopeGloas<E>,
         ops: &mut Vec<KeyValueStoreOp>,
     ) {
         let payload = &envelope.message.payload;
@@ -1069,7 +1082,7 @@ impl<E: EthSpec, Hot: ItemStore, Cold: ItemStore> HotColdDB<E, Hot, Cold> {
     pub fn payload_envelope_summary_as_kv_store_op(
         &self,
         key: &Hash256,
-        envelope: &SignedExecutionPayloadEnvelope<E>,
+        envelope: &SignedExecutionPayloadEnvelopeGloas<E>,
         ops: &mut Vec<KeyValueStoreOp>,
     ) {
         let summary = SignedExecutionPayloadEnvelopeSummary::from(envelope);
@@ -1084,7 +1097,7 @@ impl<E: EthSpec, Hot: ItemStore, Cold: ItemStore> HotColdDB<E, Hot, Cold> {
     pub fn put_payload_envelope(
         &self,
         block_root: &Hash256,
-        payload_envelope: &SignedExecutionPayloadEnvelope<E>,
+        payload_envelope: &SignedExecutionPayloadEnvelopeGloas<E>,
     ) -> Result<(), Error> {
         let mut ops = vec![];
         self.payload_envelope_as_kv_store_ops(block_root, payload_envelope, &mut ops);
@@ -1384,6 +1397,10 @@ impl<E: EthSpec, Hot: ItemStore, Cold: ItemStore> HotColdDB<E, Hot, Cold> {
                 StoreOp::DeletePayloadWithSummary(block_root) => {
                     key_value_batch.push(KeyValueStoreOp::DeleteKey(
                         DBColumn::PayloadSummary,
+                        block_root.as_slice().to_vec(),
+                    ));
+                    key_value_batch.push(KeyValueStoreOp::DeleteKey(
+                        DBColumn::PqPayloadAuth,
                         block_root.as_slice().to_vec(),
                     ));
 
@@ -2722,6 +2739,56 @@ impl<E: EthSpec, Hot: ItemStore, Cold: ItemStore> HotColdDB<E, Hot, Cold> {
         *self.split.read_recursive()
     }
 
+    /// Return the retained exact post-state of a skipped PQ checkpoint's block. A split state
+    /// advanced through skipped slots cannot verify that block's own envelope.
+    pub fn load_split_pq_block_state(
+        &self,
+        block_root: Hash256,
+        state_root: Hash256,
+    ) -> Result<Option<BeaconState<E>>, Error> {
+        let split = self.get_split_info();
+        if split.block_root != block_root {
+            return Ok(None);
+        }
+        let Some(SignedBeaconBlock::Pq(block)) = self.get_blinded_block(&block_root)? else {
+            return Ok(None);
+        };
+        let block_slot = block.message.slot;
+        if block_slot >= split.slot || block.message.state_root != state_root {
+            return Ok(None);
+        }
+        let snapshot: Option<SplitPqBlockState> = self.hot_db.get(&SPLIT_PQ_BLOCK_STATE_KEY)?;
+        if let Some(snapshot) = snapshot
+            && snapshot.state_root == state_root
+        {
+            return BeaconState::from_ssz_bytes(&snapshot.state, &self.spec)
+                .map(Some)
+                .map_err(Into::into);
+        }
+
+        // Before this snapshot was retained, a non-archive node could prune the exact state.
+        // Only reconstruct the current split block, and only when the genesis chain is present.
+        let genesis_slot = self.spec.genesis_slot;
+        if self.get_oldest_block_slot() != genesis_slot {
+            return Ok(None);
+        }
+        let base_state = self.load_cold_state_by_slot(genesis_slot)?;
+        let blocks = self.load_cold_blocks(genesis_slot.saturating_add(1_u64), block_slot)?;
+        let mut state =
+            self.replay_blocks(base_state, blocks, block_slot, no_state_root_iter(), None)?;
+        if state.canonical_root()? != state_root {
+            return Ok(None);
+        }
+        let current_split = self.split.read_recursive();
+        if *current_split == split {
+            self.hot_db.put_sync(
+                &SPLIT_PQ_BLOCK_STATE_KEY,
+                &SplitPqBlockState::new(state_root, &state),
+            )?;
+        }
+        Ok(Some(state))
+    }
+
     pub fn set_split(&self, slot: Slot, state_root: Hash256, block_root: Hash256) {
         *self.split.write() = Split {
             slot,
@@ -3620,6 +3687,26 @@ pub fn migrate_database<E: EthSpec, Hot: ItemStore, Cold: ItemStore>(
     // in the worst case we will restart with the old split and re-run the migration.
     store.cold_db.do_atomically(cold_db_block_ops)?;
     store.cold_db.sync()?;
+
+    // The non-archive freezer may have skipped the post-block state entirely. Keep at most the
+    // current split block's exact state when its checkpoint falls on a later, skipped slot.
+    let header = finalized_state.latest_block_header();
+    let retain_pq_block_state = header.slot < finalized_state.slot()
+        && header.slot < anchor_info.state_upper_limit
+        && store.spec.fork_name_at_slot::<E>(header.slot) == ForkName::Pq;
+    let retained_state = if retain_pq_block_state {
+        let state_root = header.state_root;
+        if let Some(state) = store.get_hot_state(&state_root, false)? {
+            Some(SplitPqBlockState::new(state_root, &state))
+        } else {
+            // The finalized block can stay the same across more than one skipped checkpoint.
+            let existing: Option<SplitPqBlockState> =
+                store.hot_db.get(&SPLIT_PQ_BLOCK_STATE_KEY)?;
+            existing.filter(|state| state.state_root == state_root)
+        }
+    } else {
+        None
+    };
     let new_split = {
         let mut split_guard = store.split.write();
         let latest_split = *split_guard;
@@ -3647,7 +3734,19 @@ pub fn migrate_database<E: EthSpec, Hot: ItemStore, Cold: ItemStore>(
             state_root: finalized_state_root,
             block_root: finalized_block_root,
         };
-        store.hot_db.put_sync(&SPLIT_KEY, &new_split)?;
+        let snapshot_op = retained_state.map_or_else(
+            || {
+                KeyValueStoreOp::DeleteKey(
+                    DBColumn::BeaconMeta,
+                    SPLIT_PQ_BLOCK_STATE_KEY.as_slice().to_vec(),
+                )
+            },
+            |state| state.as_kv_store_op(SPLIT_PQ_BLOCK_STATE_KEY),
+        );
+        store
+            .hot_db
+            .do_atomically(vec![new_split.as_kv_store_op(SPLIT_KEY), snapshot_op])?;
+        store.hot_db.sync()?;
 
         // Split point is now persisted in the hot database on disk. The in-memory split point
         // hasn't been modified elsewhere since we keep a write lock on it. It's safe to update
@@ -3678,6 +3777,35 @@ pub fn migrate_database<E: EthSpec, Hot: ItemStore, Cold: ItemStore>(
 pub struct SplitChange {
     pub previous: Split,
     pub new: Split,
+}
+
+#[derive(Encode, Decode)]
+struct SplitPqBlockState {
+    state_root: Hash256,
+    state: Vec<u8>,
+}
+
+impl SplitPqBlockState {
+    fn new<E: EthSpec>(state_root: Hash256, state: &BeaconState<E>) -> Self {
+        Self {
+            state_root,
+            state: state.as_ssz_bytes(),
+        }
+    }
+}
+
+impl StoreItem for SplitPqBlockState {
+    fn db_column() -> DBColumn {
+        DBColumn::BeaconMeta
+    }
+
+    fn as_store_bytes(&self) -> Vec<u8> {
+        self.as_ssz_bytes()
+    }
+
+    fn from_store_bytes(bytes: &[u8]) -> Result<Self, Error> {
+        Self::from_ssz_bytes(bytes).map_err(Into::into)
+    }
 }
 
 /// Struct for storing the split slot and state root in the database.
@@ -4070,6 +4198,69 @@ mod tests {
     use bls::Signature;
 
     #[test]
+    fn pq_genesis_snapshot_matches_ethpandaops() {
+        use crate::KeyValueStore;
+        use tree_hash::TreeHash;
+
+        type E = MinimalEthSpec;
+        let spec = Arc::new(ForkName::Pq.make_genesis_spec(E::default_spec()));
+
+        // eth-beacon-genesis #114 at 284025a0 with the padded Keccak VRF patch.
+        // The minimal preset includes eight validators and one builder.
+        let compressed = include_bytes!(
+            "../../../consensus/types/tests/fixtures/pq/minimal.ethpandaops-genesis.ssz.gz",
+        );
+        let mut bytes = Vec::new();
+        flate2::read::GzDecoder::new(compressed.as_slice())
+            .read_to_end(&mut bytes)
+            .unwrap();
+        let mut state = BeaconState::<E>::from_ssz_bytes(&bytes, &spec).unwrap();
+        let first_pubkey = state.get_validator(0).unwrap().pubkey;
+        assert_eq!(state.find_validator_index(&first_pubkey).unwrap(), Some(0));
+        state.build_caches(&spec).unwrap();
+        assert_eq!(state.get_validator_index(&first_pubkey).unwrap(), Some(0));
+
+        let state_root = "0xeee62eb510545152fb6cd9775c6dce4b2a1e79a95f4b34de52dca4011d1e1b68"
+            .parse()
+            .unwrap();
+        let validators_root: Hash256 =
+            "0xafd7c5478815aed33e97d14bfe195cee5cf0375aef69660b113ad7a968bdfdb8"
+                .parse()
+                .unwrap();
+
+        assert_eq!(state.validators().len(), 8);
+        assert_eq!(state.builders().unwrap().len(), 1);
+        assert_eq!(
+            state.validators_progressive().unwrap().tree_hash_root(),
+            validators_root
+        );
+        assert_eq!(state.genesis_validators_root(), validators_root);
+        assert_eq!(state.canonical_root().unwrap(), state_root);
+        assert_eq!(state.as_ssz_bytes(), bytes);
+        assert_eq!(
+            state_processing::genesis::genesis_block(&state, &spec)
+                .unwrap()
+                .body_root(),
+            state.latest_block_header().body_root
+        );
+
+        let store =
+            HotColdDB::<E, MemoryStore, MemoryStore>::open_ephemeral(StoreConfig::default(), spec)
+                .unwrap();
+        let anchor = store
+            .init_anchor_info(Hash256::ZERO, Slot::new(0), Slot::new(0), false)
+            .unwrap();
+        store.hot_db.do_atomically(vec![anchor]).unwrap();
+        store.put_state(&state_root, &state).unwrap();
+        let mut restored = store
+            .load_hot_state_as_snapshot(state_root)
+            .unwrap()
+            .unwrap();
+        assert_eq!(restored.as_ssz_bytes(), bytes);
+        assert_eq!(restored.canonical_root().unwrap(), state_root);
+    }
+
+    #[test]
     fn payload_pruning_fast_path_skips_withheld_gloas_blocks() {
         type E = Spec;
 
@@ -4084,8 +4275,8 @@ mod tests {
         let split_block_root = Hash256::repeat_byte(0x11);
         let withheld_block_root = Hash256::repeat_byte(0x22);
         let full_block_root = Hash256::repeat_byte(0x33);
-        let envelope = SignedExecutionPayloadEnvelope {
-            message: ExecutionPayloadEnvelope {
+        let envelope = SignedExecutionPayloadEnvelopeGloas {
+            message: ExecutionPayloadEnvelopeGloas {
                 payload: ExecutionPayloadGloas {
                     slot_number: Slot::new(2),
                     ..Default::default()

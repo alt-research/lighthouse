@@ -1,4 +1,5 @@
 use crate::duties_service::DutiesService;
+use crate::pq_duty::PqDuty;
 use beacon_node_fallback::BeaconNodeFallback;
 use bls::PublicKeyBytes;
 use eth2::types::ProposerData;
@@ -10,7 +11,7 @@ use task_executor::TaskExecutor;
 use tokio::time::sleep;
 use tracing::{debug, error, info, warn};
 use types::{ChainSpec, Epoch, EthSpec, ForkName, Hash256, ProposerPreferences, Slot};
-use validator_store::{ProposalData, ValidatorStore};
+use validator_store::{DutyValidity, ProposalData, ValidatorStore};
 
 /// `(validator_index, proposal_slot)` duties already published, keyed by epoch and dependent
 /// root. Sets for stale roots persist until their epoch is pruned, so a dependent root that
@@ -176,6 +177,69 @@ impl<S: ValidatorStore + 'static, T: SlotClock + 'static> ProposerPreferencesSer
         fork_name: ForkName,
         preferences_to_sign: Vec<(PublicKeyBytes, ProposerPreferences)>,
     ) -> Vec<(u64, Slot)> {
+        if fork_name == ForkName::Pq {
+            let mut signed = Vec::new();
+            for (pubkey, preferences) in preferences_to_sign {
+                // Preferences intentionally target future slots; only an already-passed slot expires.
+                let freshness = PqDuty::new(
+                    true,
+                    DutyValidity::ThroughSlot(preferences.proposal_slot),
+                    &self.slot_clock,
+                    "preferences",
+                );
+                if let Err(error) = freshness.check(&self.slot_clock) {
+                    debug!(?pubkey, ?error, "Skipping obsolete PQ proposer preferences");
+                    continue;
+                }
+                match freshness
+                    .wait(
+                        &self.slot_clock,
+                        self.validator_store
+                            .sign_pq_proposer_preferences(pubkey, preferences),
+                    )
+                    .await
+                {
+                    Ok(Ok(preferences)) => signed.push((preferences, freshness)),
+                    result => debug!(
+                        ?pubkey,
+                        ?result,
+                        "Unable to sign current PQ proposer preferences"
+                    ),
+                }
+            }
+            if signed.is_empty() {
+                return Vec::new();
+            }
+            let signed = &signed;
+            return match self
+                .beacon_nodes
+                .first_success(|node| async move {
+                    // A batch can span many proposal slots. Drop only expired entries at each retry.
+                    let preferences = signed
+                        .iter()
+                        .filter(|(_, freshness)| freshness.check(&self.slot_clock).is_ok())
+                        .map(|(preferences, _)| preferences.clone())
+                        .collect::<Vec<_>>();
+                    if preferences.is_empty() {
+                        return Err("No current PQ proposer preferences remain".to_string());
+                    }
+                    node.post_validator_proposer_preferences_pq(&preferences)
+                        .await
+                        .map_err(|error| format!("{error:?}"))?;
+                    Ok(preferences
+                        .iter()
+                        .map(|entry| (entry.message.validator_index, entry.message.proposal_slot))
+                        .collect())
+                })
+                .await
+            {
+                Ok(published) => published,
+                Err(error) => {
+                    debug!(error = %error, "Unable to publish PQ proposer preferences");
+                    Vec::new()
+                }
+            };
+        }
         debug!(
             %epoch,
             count = preferences_to_sign.len(),
@@ -328,9 +392,7 @@ mod tests {
     use futures::FutureExt;
     use slot_clock::ManualSlotClock;
     use std::time::Duration;
-    use types::{
-        Address, ForkName, GasLimitSchedule, GasLimitScheduleEntry, Hash256, MainnetEthSpec, Slot,
-    };
+    use types::{Address, ForkName, GasLimitSchedule, GasLimitScheduleEntry, Hash256, Slot, Spec};
     use validator_test_rig::validator_client_harness::{
         S, ValidatorClientHarness, ValidatorStoreConfig,
     };
@@ -398,7 +460,7 @@ mod tests {
 
     impl TestHarness {
         async fn new_with_validators(num_validators: usize) -> Self {
-            let mut spec = MainnetEthSpec::default_spec();
+            let mut spec = Spec::default_spec();
             spec.gloas_fork_epoch = Some(Epoch::new(0));
             Self::new_with_spec(num_validators, spec).await
         }
@@ -458,7 +520,7 @@ mod tests {
                 .map(|(i, pubkey)| ProposerData {
                     pubkey: *pubkey,
                     validator_index: i as u64,
-                    slot: epoch.start_slot(MainnetEthSpec::slots_per_epoch()),
+                    slot: epoch.start_slot(Spec::slots_per_epoch()),
                 })
                 .collect();
             self.service
@@ -757,7 +819,7 @@ mod tests {
     async fn preferences_use_the_gas_limit_scheduled_for_the_proposal_epoch() {
         let scheduled_gas_limit = 70_000_000;
         let next_epoch = Epoch::new(1);
-        let mut spec = MainnetEthSpec::default_spec();
+        let mut spec = Spec::default_spec();
         spec.gloas_fork_epoch = Some(Epoch::new(0));
         spec.gas_limit_schedule = GasLimitSchedule::new(vec![GasLimitScheduleEntry {
             epoch: next_epoch,
@@ -784,7 +846,7 @@ mod tests {
         let scheduled_gas_limit = 60_000_000;
         let configured_gas_limit = 70_000_000;
         let current_epoch = Epoch::new(0);
-        let mut spec = MainnetEthSpec::default_spec();
+        let mut spec = Spec::default_spec();
         spec.gloas_fork_epoch = Some(current_epoch);
         spec.gas_limit_schedule = GasLimitSchedule::new(vec![GasLimitScheduleEntry {
             epoch: current_epoch,
@@ -902,5 +964,70 @@ mod tests {
 
         // The mock BN should be called once for each poll_and_publish_preferences call
         mock_ssz.expect(2).assert();
+    }
+    #[tokio::test]
+    async fn pq_preferences_keep_future_slots_after_earlier_signing_expires() {
+        let mut harness = ValidatorClientHarness::new(1).await;
+        harness.slot_clock.set_slot(1);
+        let clock = harness.slot_clock.clone();
+        let store = Arc::new(
+            validator_test_rig::mock_validator_store::MockValidatorStore::with_pq_preferences(
+                move |_, message| {
+                    let clock = clock.clone();
+                    async move {
+                        if message.proposal_slot == Slot::new(1) {
+                            clock.advance_slot();
+                        }
+                        Ok(types::SignedProposerPreferencesPq {
+                            message,
+                            signature: types::XmssSignature::empty(),
+                        })
+                    }
+                },
+            ),
+        );
+        let duties_service = Arc::new(
+            DutiesServiceBuilder::new()
+                .validator_store(store.clone())
+                .slot_clock(harness.slot_clock.clone())
+                .beacon_nodes(harness.beacon_nodes.clone())
+                .executor(harness.test_runtime.task_executor.clone())
+                .spec(harness.spec.clone())
+                .build()
+                .unwrap(),
+        );
+        let service = ProposerPreferencesService::new(
+            duties_service,
+            store,
+            harness.slot_clock.clone(),
+            harness.beacon_nodes.clone(),
+            harness.test_runtime.task_executor.clone(),
+            harness.spec.clone(),
+        );
+        let published = harness.mock_beacon_node_1.mock_pq_endpoint(
+            "POST",
+            "/eth/v1/validator/proposer_preferences",
+            200,
+        );
+        let preferences = [0, 1, 3]
+            .into_iter()
+            .map(|slot| {
+                (
+                    harness.pubkeys[0],
+                    ProposerPreferences {
+                        dependent_root: Hash256::ZERO,
+                        proposal_slot: Slot::new(slot),
+                        validator_index: 0,
+                        fee_recipient: FEE_RECIPIENT,
+                        target_gas_limit: GAS_LIMIT,
+                    },
+                )
+            })
+            .collect();
+        let result = service
+            .publish_proposer_preferences(Epoch::new(0), ForkName::Pq, preferences)
+            .await;
+        assert_eq!(result, vec![(0, Slot::new(3))]);
+        published.expect(1).assert();
     }
 }

@@ -1,6 +1,5 @@
-use super::methods::*;
+use super::{bandwidth::CountingStream, methods::*};
 use crate::rpc::codec::SSZSnappyInboundCodec;
-use bls::Signature;
 use futures::future::BoxFuture;
 use futures::prelude::{AsyncRead, AsyncWrite};
 use futures::{FutureExt, StreamExt};
@@ -22,35 +21,31 @@ use types::{
     LightClientBootstrap, LightClientBootstrapAltair, LightClientFinalityUpdate,
     LightClientFinalityUpdateAltair, LightClientOptimisticUpdate,
     LightClientOptimisticUpdateAltair, LightClientUpdate, MainnetEthSpec, MinimalEthSpec,
-    SignedBeaconBlock, SignedExecutionPayloadEnvelope,
+    SignedBeaconBlock, SignedExecutionPayloadEnvelopeGloas, SignedExecutionPayloadEnvelopePq,
 };
 
 // Note: Hardcoding the `EthSpec` type for `SignedBeaconBlock` as min/max values is
 // same across different `EthSpec` implementations.
-pub static SIGNED_BEACON_BLOCK_BASE_MIN: LazyLock<usize> = LazyLock::new(|| {
-    SignedBeaconBlock::<MainnetEthSpec>::from_block(
-        BeaconBlock::Base(BeaconBlockBase::<MainnetEthSpec>::empty(
-            &MainnetEthSpec::default_spec(),
-        )),
-        Signature::empty(),
-    )
-    .as_ssz_bytes()
-    .len()
-});
+pub static SIGNED_BEACON_BLOCK_BASE_MIN: LazyLock<usize> =
+    LazyLock::new(|| {
+        SignedBeaconBlock::<MainnetEthSpec>::with_empty_signature(BeaconBlock::Base(
+            BeaconBlockBase::<MainnetEthSpec>::empty(&MainnetEthSpec::default_spec()),
+        ))
+        .as_ssz_bytes()
+        .len()
+    });
 pub static SIGNED_BEACON_BLOCK_BASE_MAX: LazyLock<usize> = LazyLock::new(|| {
-    SignedBeaconBlock::<MainnetEthSpec>::from_block(
-        BeaconBlock::Base(BeaconBlockBase::full(&MainnetEthSpec::default_spec())),
-        Signature::empty(),
-    )
+    SignedBeaconBlock::<MainnetEthSpec>::with_empty_signature(BeaconBlock::Base(
+        BeaconBlockBase::full(&MainnetEthSpec::default_spec()),
+    ))
     .as_ssz_bytes()
     .len()
 });
 
 pub static SIGNED_BEACON_BLOCK_ALTAIR_MAX: LazyLock<usize> = LazyLock::new(|| {
-    SignedBeaconBlock::<MainnetEthSpec>::from_block(
-        BeaconBlock::Altair(BeaconBlockAltair::full(&MainnetEthSpec::default_spec())),
-        Signature::empty(),
-    )
+    SignedBeaconBlock::<MainnetEthSpec>::with_empty_signature(BeaconBlock::Altair(
+        BeaconBlockAltair::full(&MainnetEthSpec::default_spec()),
+    ))
     .as_ssz_bytes()
     .len()
 });
@@ -66,10 +61,13 @@ pub static SIGNED_BEACON_BLOCK_BELLATRIX_MAX: LazyLock<usize> =
     + ssz::BYTES_PER_LENGTH_OFFSET); // Adding the additional ssz offset for the `ExecutionPayload` field
 
 pub static SIGNED_EXECUTION_PAYLOAD_ENVELOPE_MIN: LazyLock<usize> =
-    LazyLock::new(SignedExecutionPayloadEnvelope::<MainnetEthSpec>::min_size);
+    LazyLock::new(SignedExecutionPayloadEnvelopeGloas::<MainnetEthSpec>::min_size);
 
 pub static SIGNED_EXECUTION_PAYLOAD_ENVELOPE_MAX: LazyLock<usize> =
-    LazyLock::new(SignedExecutionPayloadEnvelope::<MainnetEthSpec>::max_size);
+    LazyLock::new(SignedExecutionPayloadEnvelopeGloas::<MainnetEthSpec>::max_size);
+
+static SIGNED_PQ_EXECUTION_PAYLOAD_ENVELOPE_MIN: LazyLock<usize> =
+    LazyLock::new(SignedExecutionPayloadEnvelopePq::<MainnetEthSpec>::min_size);
 
 pub static BLOB_SIDECAR_SIZE: LazyLock<usize> =
     LazyLock::new(BlobSidecar::<MainnetEthSpec>::max_size);
@@ -156,6 +154,7 @@ pub fn rpc_block_limits_by_fork(current_fork: ForkName) -> RpcLimits {
         | ForkName::Electra
         | ForkName::Fulu
         | ForkName::Gloas
+        | ForkName::Pq
         | ForkName::Heze => RpcLimits::new(
             *SIGNED_BEACON_BLOCK_BASE_MIN,
             *SIGNED_BEACON_BLOCK_BELLATRIX_MAX,
@@ -164,7 +163,14 @@ pub fn rpc_block_limits_by_fork(current_fork: ForkName) -> RpcLimits {
 }
 
 /// Returns the rpc limits for payload_envelope_by_range and payload_envelope_by_root responses.
-pub fn rpc_payload_limits() -> RpcLimits {
+fn rpc_payload_limits(response_fork: Option<ForkName>, spec: &ChainSpec) -> RpcLimits {
+    if response_fork == Some(ForkName::Pq) {
+        // PQ has progressive request lists. The network packet limit bounds the entire response.
+        return RpcLimits::new(
+            *SIGNED_PQ_EXECUTION_PAYLOAD_ENVELOPE_MIN,
+            usize::try_from(spec.max_payload_size).unwrap_or(usize::MAX),
+        );
+    }
     RpcLimits::new(
         *SIGNED_EXECUTION_PAYLOAD_ENVELOPE_MIN,
         *SIGNED_EXECUTION_PAYLOAD_ENVELOPE_MAX,
@@ -185,7 +191,7 @@ fn rpc_light_client_updates_by_range_limits_by_fork(current_fork: ForkName) -> R
         ForkName::Deneb => {
             RpcLimits::new(altair_fixed_len, *LIGHT_CLIENT_UPDATES_BY_RANGE_DENEB_MAX)
         }
-        ForkName::Electra | ForkName::Fulu | ForkName::Gloas | ForkName::Heze => {
+        ForkName::Electra | ForkName::Fulu | ForkName::Gloas | ForkName::Pq | ForkName::Heze => {
             RpcLimits::new(altair_fixed_len, *LIGHT_CLIENT_UPDATES_BY_RANGE_ELECTRA_MAX)
         }
     }
@@ -205,7 +211,7 @@ fn rpc_light_client_finality_update_limits_by_fork(current_fork: ForkName) -> Rp
         ForkName::Deneb => {
             RpcLimits::new(altair_fixed_len, *LIGHT_CLIENT_FINALITY_UPDATE_DENEB_MAX)
         }
-        ForkName::Electra | ForkName::Fulu | ForkName::Gloas | ForkName::Heze => {
+        ForkName::Electra | ForkName::Fulu | ForkName::Gloas | ForkName::Pq | ForkName::Heze => {
             RpcLimits::new(altair_fixed_len, *LIGHT_CLIENT_FINALITY_UPDATE_ELECTRA_MAX)
         }
     }
@@ -226,10 +232,12 @@ fn rpc_light_client_optimistic_update_limits_by_fork(current_fork: ForkName) -> 
         ForkName::Deneb => {
             RpcLimits::new(altair_fixed_len, *LIGHT_CLIENT_OPTIMISTIC_UPDATE_DENEB_MAX)
         }
-        ForkName::Electra | ForkName::Fulu | ForkName::Gloas | ForkName::Heze => RpcLimits::new(
-            altair_fixed_len,
-            *LIGHT_CLIENT_OPTIMISTIC_UPDATE_ELECTRA_MAX,
-        ),
+        ForkName::Electra | ForkName::Fulu | ForkName::Gloas | ForkName::Pq | ForkName::Heze => {
+            RpcLimits::new(
+                altair_fixed_len,
+                *LIGHT_CLIENT_OPTIMISTIC_UPDATE_ELECTRA_MAX,
+            )
+        }
     }
 }
 
@@ -243,14 +251,16 @@ fn rpc_light_client_bootstrap_limits_by_fork(current_fork: ForkName) -> RpcLimit
         }
         ForkName::Capella => RpcLimits::new(altair_fixed_len, *LIGHT_CLIENT_BOOTSTRAP_CAPELLA_MAX),
         ForkName::Deneb => RpcLimits::new(altair_fixed_len, *LIGHT_CLIENT_BOOTSTRAP_DENEB_MAX),
-        ForkName::Electra | ForkName::Fulu | ForkName::Gloas | ForkName::Heze => {
+        ForkName::Electra | ForkName::Fulu | ForkName::Gloas | ForkName::Pq | ForkName::Heze => {
             RpcLimits::new(altair_fixed_len, *LIGHT_CLIENT_BOOTSTRAP_ELECTRA_MAX)
         }
     }
 }
 
 /// Protocol names to be used.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, EnumString, AsRefStr, Display)]
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, Hash, EnumString, AsRefStr, Display, EnumIter, IntoStaticStr,
+)]
 #[strum(serialize_all = "snake_case")]
 pub enum Protocol {
     /// The Status protocol name.
@@ -462,7 +472,7 @@ impl SupportedProtocol {
                 ProtocolId::new(SupportedProtocol::DataColumnsByRangeV1, Encoding::SSZSnappy),
             ]);
         }
-        if fork_context.fork_exists(ForkName::Gloas) {
+        if fork_context.fork_exists(ForkName::Gloas) || fork_context.fork_exists(ForkName::Pq) {
             supported.extend_from_slice(&[
                 ProtocolId::new(
                     SupportedProtocol::PayloadEnvelopesByRangeV1,
@@ -505,6 +515,7 @@ pub struct RPCProtocol<E: EthSpec> {
     pub fork_context: Arc<ForkContext>,
     pub max_rpc_size: usize,
     pub enable_light_client_server: bool,
+    pub(super) bandwidth: Option<pq_measurement::bandwidth::RpcIo>,
     pub phantom: PhantomData<E>,
 }
 
@@ -637,7 +648,11 @@ impl ProtocolId {
     }
 
     /// Returns min and max size for messages of given protocol id responses.
-    pub fn rpc_response_limits<E: EthSpec>(&self, fork_context: &ForkContext) -> RpcLimits {
+    pub fn rpc_response_limits<E: EthSpec>(
+        &self,
+        fork_context: &ForkContext,
+        response_fork: Option<ForkName>,
+    ) -> RpcLimits {
         match self.versioned_protocol.protocol() {
             Protocol::Status => RpcLimits::new(
                 <StatusMessageV1 as Encode>::ssz_fixed_len(),
@@ -647,8 +662,9 @@ impl ProtocolId {
             Protocol::BlocksByRange => rpc_block_limits_by_fork(fork_context.current_fork_name()),
             Protocol::BlocksByRoot => rpc_block_limits_by_fork(fork_context.current_fork_name()),
             Protocol::BlocksByHead => rpc_block_limits_by_fork(fork_context.current_fork_name()),
-            Protocol::PayloadEnvelopesByRange => rpc_payload_limits(),
-            Protocol::PayloadEnvelopesByRoot => rpc_payload_limits(),
+            Protocol::PayloadEnvelopesByRoot | Protocol::PayloadEnvelopesByRange => {
+                rpc_payload_limits(response_fork, &fork_context.spec)
+            }
             Protocol::InclusionListsByIndices => RpcLimits::new(152, 41_112),
             Protocol::BlobsByRange => rpc_blob_limits::<E>(),
             Protocol::BlobsByRoot => rpc_blob_limits::<E>(),
@@ -779,7 +795,7 @@ pub fn rpc_data_column_limits<E: EthSpec>(
 
 pub type InboundOutput<TSocket, E> = (RequestType<E>, InboundFramed<TSocket, E>);
 pub type InboundFramed<TSocket, E> =
-    Framed<std::pin::Pin<Box<Compat<TSocket>>>, SSZSnappyInboundCodec<E>>;
+    Framed<std::pin::Pin<Box<Compat<CountingStream<TSocket>>>>, SSZSnappyInboundCodec<E>>;
 
 impl<TSocket, E> InboundUpgrade<TSocket> for RPCProtocol<E>
 where
@@ -794,7 +810,12 @@ where
         async move {
             let versioned_protocol = protocol.versioned_protocol;
             // convert the socket to tokio compatible socket
-            let socket = socket.compat();
+            let socket = CountingStream::new(
+                socket,
+                self.bandwidth.as_ref(),
+                versioned_protocol.protocol(),
+            )
+            .compat();
             let codec = match protocol.encoding {
                 Encoding::SSZSnappy => SSZSnappyInboundCodec::new(
                     protocol,
@@ -1240,7 +1261,7 @@ mod tests {
             }
 
             PayloadEnvelopesByRangeV1 | PayloadEnvelopesByRootV1 => {
-                fork_context.fork_exists(ForkName::Gloas)
+                fork_context.fork_exists(ForkName::Gloas) || fork_context.fork_exists(ForkName::Pq)
             }
 
             InclusionListsByIndicesV1 => fork_context.fork_exists(ForkName::Heze),
@@ -1287,6 +1308,7 @@ mod tests {
                 fork_context: fork_context.clone(),
                 max_rpc_size: spec.max_payload_size as usize,
                 enable_light_client_server: true,
+                bandwidth: None,
                 phantom: PhantomData,
             };
             let protocol_info: HashSet<SupportedProtocol> = rpc_protocol

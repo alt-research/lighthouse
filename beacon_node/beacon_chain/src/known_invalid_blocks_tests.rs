@@ -17,7 +17,7 @@ fn raw(bytes: &[u8]) -> Vec<u8> {
 fn harness() -> (
     BeaconChainHarness<EphemeralHarnessType<E>>,
     SignedBeaconBlock<E>,
-    SignedExecutionPayloadEnvelope<E>,
+    SignedExecutionPayloadEnvelopeGloas<E>,
 ) {
     let config: Config = yaml_serde::from_slice(include_bytes!(
         "../tests/testdata/gloas-consensus-failed/config.yaml"
@@ -45,7 +45,7 @@ fn harness() -> (
         &spec,
     )
     .unwrap();
-    let envelope = SignedExecutionPayloadEnvelope::<E>::from_ssz_bytes(&raw(include_bytes!(
+    let envelope = SignedExecutionPayloadEnvelopeGloas::<E>::from_ssz_bytes(&raw(include_bytes!(
         "../tests/testdata/gloas-consensus-failed/envelope.ssz"
     )))
     .unwrap();
@@ -67,7 +67,7 @@ async fn known_invalid_consensus_root_rejects_dependents_without_signature_poiso
     let (h, failed, envelope) = harness();
     let root = failed.canonical_root();
     let mut unauthenticated = failed.clone();
-    *unauthenticated.signature_mut() = Signature::empty();
+    *unauthenticated.signature_mut().unwrap() = Signature::empty();
     assert!(
         h.chain
             .process_block(
@@ -136,7 +136,7 @@ async fn known_invalid_consensus_root_rejects_dependents_without_signature_poiso
             .await,
         Err(GossipDataColumnError::BlockFailedConsensus { .. })
     ));
-    let message = PayloadAttestationMessage {
+    let message = PayloadAttestationMessageGloas {
         validator_index: 0,
         data: PayloadAttestationData {
             beacon_block_root: root,
@@ -275,7 +275,7 @@ async fn finalized_ancestor_remains_a_valid_preferences_dependency() {
         )
         .unwrap(),
     ];
-    let preferences = SignedProposerPreferences::from_ssz_bytes(include_bytes!(
+    let preferences = SignedProposerPreferencesGloas::from_ssz_bytes(include_bytes!(
         "../tests/testdata/gloas-finalized-preferences/preferences.ssz"
     ))
     .unwrap();

@@ -35,6 +35,8 @@ impl TestContext {
 
     fn new_with_heze_fork_epoch(heze_fork_epoch: Epoch) -> Self {
         let mut spec = test_spec::<E>();
+        // Heze takes precedence over Pq at their shared activation epoch.
+        spec.pq_fork_epoch = Some(heze_fork_epoch);
         spec.heze_fork_epoch = Some(heze_fork_epoch);
         let spec = Arc::new(spec);
         let slot_clock = TestingSlotClock::new(

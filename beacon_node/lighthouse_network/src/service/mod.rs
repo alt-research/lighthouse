@@ -21,9 +21,9 @@ use crate::rpc::{
 };
 use crate::service::partial_column_header_tracker::PartialColumnHeaderTracker;
 use crate::types::{
-    GossipEncoding, GossipKind, GossipTopic, OutgoingPartialColumnFulu, OutgoingPartialColumnGloas,
-    PubsubPartialMessage, SnappyTransform, Subnet, SubnetDiscovery, all_topics_at_fork,
-    core_topics_to_subscribe, is_fork_non_core_topic, subnet_from_topic_hash,
+    EnrSyncCommitteeBitfield, GossipEncoding, GossipKind, GossipTopic, OutgoingPartialColumnFulu,
+    OutgoingPartialColumnGloas, PubsubPartialMessage, SnappyTransform, Subnet, SubnetDiscovery,
+    all_topics_at_fork, core_topics_to_subscribe, is_fork_non_core_topic, subnet_from_topic_hash,
 };
 use crate::{Enr, NetworkGlobals, PubsubMessage, TopicHash, decode_partial, metrics};
 use api_types::{Response, SyncRequestId};
@@ -45,18 +45,22 @@ use std::num::NonZeroUsize;
 use std::path::PathBuf;
 use std::pin::Pin;
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, Instant, SystemTime};
 use tracing::{debug, info, trace, warn};
 use types::{
     ChainSpec, DataColumnSubnetId, EnrForkId, EthSpec, ForkContext, ForkName, PartialDataColumn,
     PartialDataColumnRef, Slot, SubnetId, consts::altair::SYNC_COMMITTEE_SUBNET_COUNT,
 };
-use utils::{Context as ServiceContext, build_transport, strip_peer_id};
+use utils::{
+    Context as ServiceContext, build_transport, instrument_stream_transport, strip_peer_id,
+};
 
 pub mod api_types;
 mod gossip_cache;
 pub mod gossipsub_scoring_parameters;
 mod partial_column_header_tracker;
+mod pq_metadata;
+mod pq_traffic;
 pub mod utils;
 
 /// The number of peers we target per subnet for discovery queries.
@@ -108,6 +112,9 @@ pub enum NetworkEvent<E: EthSpec> {
         topic: TopicHash,
         /// The message itself.
         message: PubsubMessage<E>,
+        received_at: Instant,
+        received_wall: SystemTime,
+        decoded_bytes: usize,
     },
     /// A partial data column sidecar received via gossipsub partial protocol.
     PartialDataColumnSidecar {
@@ -180,10 +187,43 @@ pub struct Network<E: EthSpec> {
     score_settings: PeerScoreSettings<E>,
     /// The interval for updating gossipsub scores
     update_gossipsub_scores: tokio::time::Interval,
+    /// Optional complete-copy counters, drained on the same task as the gossip callbacks.
+    pq_traffic: Option<pq_traffic::PqTraffic>,
     gossip_cache: GossipCache,
     partial_column_header_tracker: PartialColumnHeaderTracker,
     /// This node's PeerId.
     pub local_peer_id: PeerId,
+}
+
+/// Telemetry `(outcome, reason)` of one synchronous gossipsub publish return.
+fn publication_outcome<T>(result: &Result<T, PublishError>) -> (&'static str, &'static str) {
+    match result {
+        Ok(_) => ("accepted", "none"),
+        Err(PublishError::Duplicate) => ("duplicate_suppressed", "duplicate"),
+        Err(PublishError::NoPeersSubscribedToTopic) => ("failed", "no_peers"),
+        Err(PublishError::AllQueuesFull(_)) => ("failed", "queue_full"),
+        Err(_) => ("failed", "other"),
+    }
+}
+
+#[cfg(test)]
+#[test]
+fn publication_outcome_uses_typed_gossipsub_results() {
+    for (error, expected) in [
+        (
+            PublishError::Duplicate,
+            ("duplicate_suppressed", "duplicate"),
+        ),
+        (
+            PublishError::NoPeersSubscribedToTopic,
+            ("failed", "no_peers"),
+        ),
+        (PublishError::AllQueuesFull(2), ("failed", "queue_full")),
+        (PublishError::MessageTooLarge, ("failed", "other")),
+    ] {
+        assert_eq!(publication_outcome(&Err::<(), _>(error)), expected);
+    }
+    assert_eq!(publication_outcome(&Ok(())), ("accepted", "none"));
 }
 
 /// Implements the combined behaviour for the libp2p service.
@@ -276,6 +316,9 @@ impl<E: EthSpec> Network<E> {
 
         let local_peer_id = network_globals.local_peer_id();
 
+        let pq_traffic =
+            pq_traffic::PqTraffic::new::<E>(&ctx.chain_spec, &ctx.fork_context, &config)?;
+
         let (gossipsub, update_gossipsub_scores) = {
             let thresholds = lighthouse_gossip_thresholds();
 
@@ -328,10 +371,9 @@ impl<E: EthSpec> Network<E> {
                 .max()
                 .expect("each fork has at least 5 hardcoded core topics");
 
-            let possible_fork_digests = ctx.fork_context.all_fork_digests();
             let filter = gossipsub::MaxCountSubscriptionFilter {
                 filter: utils::create_whitelist_filter(
-                    possible_fork_digests,
+                    &ctx.fork_context,
                     &ctx.chain_spec,
                     SYNC_COMMITTEE_SUBNET_COUNT,
                 ),
@@ -351,6 +393,13 @@ impl<E: EthSpec> Network<E> {
                 snappy_transform,
             )
             .map_err(|e| format!("Could not construct gossipsub: {:?}", e))?;
+
+            if let Some(traffic) = &pq_traffic {
+                gossipsub = gossipsub.with_payload_observer(traffic.observer());
+                if traffic.has_bandwidth() {
+                    gossipsub = gossipsub.with_partial_payload_observer(traffic.partial_observer());
+                }
+            }
 
             // If metrics are enabled for libp2p build the configuration
             if let Some(ref mut registry) = ctx.libp2p_registry {
@@ -389,13 +438,17 @@ impl<E: EthSpec> Network<E> {
             (gossipsub, update_gossipsub_scores)
         };
 
-        let eth2_rpc = RPC::new(
+        let mut eth2_rpc = RPC::new(
             ctx.fork_context.clone(),
             config.enable_light_client_server,
             config.inbound_rate_limiter_config.clone(),
             config.outbound_rate_limiter_config.clone(),
             seq_number,
         );
+        let p2p_io = pq_traffic.as_ref().and_then(|traffic| traffic.p2p());
+        if let Some(io) = p2p_io {
+            eth2_rpc.set_bandwidth(io.rpc.clone());
+        }
 
         let discovery = {
             // Build and start the discovery sub-behaviour
@@ -483,6 +536,11 @@ impl<E: EthSpec> Network<E> {
             config.enable_mplex,
         )
         .map_err(|e| format!("Failed to build transport: {:?}", e))?;
+        let transport = instrument_stream_transport(
+            transport,
+            ctx.libp2p_registry,
+            p2p_io.map(|io| io.stream.clone()),
+        );
 
         // use the executor for libp2p
         struct Executor(task_executor::TaskExecutor);
@@ -501,26 +559,14 @@ impl<E: EthSpec> Network<E> {
                 .with_idle_connection_timeout(Duration::from_secs(10)) // Other clients can timeout
                 .with_smart_dial();
 
-            let builder = SwarmBuilder::with_existing_identity(local_keypair)
+            SwarmBuilder::with_existing_identity(local_keypair)
                 .with_tokio()
                 .with_other_transport(|_key| transport)
-                .expect("infalible");
-
-            // NOTE: adding bandwidth metrics changes the generics of the swarm, so types diverge
-            if let Some(libp2p_registry) = ctx.libp2p_registry {
-                builder
-                    .with_bandwidth_metrics(libp2p_registry)
-                    .with_behaviour(|_| behaviour)
-                    .expect("infalible")
-                    .with_swarm_config(|_| config)
-                    .build()
-            } else {
-                builder
-                    .with_behaviour(|_| behaviour)
-                    .expect("infalible")
-                    .with_swarm_config(|_| config)
-                    .build()
-            }
+                .expect("infalible")
+                .with_behaviour(|_| behaviour)
+                .expect("infalible")
+                .with_swarm_config(|_| config)
+                .build()
         };
 
         let mut network = Network {
@@ -531,6 +577,7 @@ impl<E: EthSpec> Network<E> {
             fork_context: ctx.fork_context,
             score_settings,
             update_gossipsub_scores,
+            pq_traffic,
             gossip_cache,
             partial_column_header_tracker: PartialColumnHeaderTracker::new(),
             local_peer_id,
@@ -805,6 +852,14 @@ impl<E: EthSpec> Network<E> {
     ///
     /// Returns `true` if the subscription was successful and `false` otherwise.
     pub fn subscribe(&mut self, topic: GossipTopic) -> bool {
+        if let Some(subnet) = topic.subnet_id()
+            && let Some(&fork) = self
+                .fork_context
+                .get_fork_from_context_bytes(topic.fork_digest)
+            && !self.subnet_is_active_at_fork(subnet, fork)
+        {
+            return false;
+        }
         // update the network globals
         self.network_globals
             .gossipsub_subscriptions
@@ -842,13 +897,62 @@ impl<E: EthSpec> Network<E> {
 
     /// Publishes a list of messages on the pubsub (gossipsub) behaviour, choosing the encoding.
     pub fn publish(&mut self, messages: Vec<PubsubMessage<E>>) {
-        for message in messages {
+        self.publish_observed(messages.into_iter().map(|message| (message, None)));
+    }
+
+    pub fn publish_observed(
+        &mut self,
+        messages: impl IntoIterator<Item = (PubsubMessage<E>, Option<pq_measurement::cl::Publication>)>,
+    ) {
+        for (message, cl_publication) in messages {
             for topic in message.topics(GossipEncoding::default(), self.enr_fork_id.fork_digest) {
                 let message_data = message.encode(GossipEncoding::default());
-                if let Err(e) = self
+                let payload = message_data.clone();
+                let measurement_start = matches!(
+                    topic.kind(),
+                    GossipKind::BeaconAggregateAndProof
+                        | GossipKind::BeaconBlock
+                        | GossipKind::ExecutionPayload
+                )
+                .then(pq_measurement::gossip::publication_started)
+                .flatten();
+                if let Some(publication) = &cl_publication {
+                    publication.invoked();
+                }
+                let publication_result = self
                     .gossipsub_mut()
-                    .publish(Topic::from(topic.clone()), message_data.clone())
-                {
+                    .publish(Topic::from(topic.clone()), payload);
+                if let Some(requested) = measurement_start {
+                    let returned = pq_measurement::global()
+                        .or_else(pq_measurement::cl_global)
+                        .map(|recorder| recorder.point());
+                    let id = pq_measurement::gossip::publication_id();
+                    let compressed_bytes = pq_measurement::gossip::publication_compressed_bytes();
+                    let (outcome, reason) = publication_outcome(&publication_result);
+                    if let (Some(publication), Some(returned)) = (&cl_publication, &returned) {
+                        publication.finish_at(
+                            Some(&topic.to_string()),
+                            id.as_deref(),
+                            outcome,
+                            reason,
+                            returned.clone(),
+                        );
+                    }
+                    if let Some(returned) = returned {
+                        Self::record_pq_publication(
+                            &message,
+                            &topic,
+                            &requested,
+                            &returned,
+                            id.as_deref(),
+                            outcome,
+                            reason,
+                            message_data.len(),
+                            compressed_bytes,
+                        );
+                    }
+                }
+                if let Err(e) = publication_result {
                     match e {
                         PublishError::Duplicate => {
                             debug!(
@@ -898,6 +1002,61 @@ impl<E: EthSpec> Network<E> {
                     if let PublishError::NoPeersSubscribedToTopic = e {
                         self.gossip_cache.insert(topic, message_data);
                     }
+                }
+            }
+        }
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn record_pq_publication(
+        message: &PubsubMessage<E>,
+        topic: &GossipTopic,
+        requested: &pq_measurement::Point,
+        returned: &pq_measurement::Point,
+        id: Option<&str>,
+        outcome: &str,
+        reason: &str,
+        ssz_bytes: usize,
+        compressed_bytes: Option<usize>,
+    ) {
+        let accepted = outcome == "accepted";
+        if let PubsubMessage::BeaconBlock(block) = message {
+            if matches!(block.as_ref(), types::SignedBeaconBlock::Pq(_)) {
+                pq_measurement::duty::proposal_published(
+                    block.slot().as_u64(),
+                    requested,
+                    returned,
+                    accepted,
+                );
+            }
+        }
+        if let PubsubMessage::AggregateAndProofAttestation(signed) = message {
+            if let types::SignedAggregateAndProof::Pq(signed) = signed.as_ref() {
+                let slot = signed.message.aggregate.data.slot.as_u64();
+                let validator = Some(signed.message.aggregator_index);
+                let proof = signed.message.proof.as_ref();
+                let metadata = pq_measurement::duty::publication_metadata(slot, validator, proof);
+                let mut aggregate_metadata = pq_metadata::decoded(signed, ssz_bytes);
+                aggregate_metadata.compressed_bytes(compressed_bytes);
+                if let Some(publication) = pq_measurement::gossip::published(
+                    &topic.to_string(),
+                    id,
+                    requested,
+                    returned,
+                    outcome,
+                    reason,
+                    aggregate_metadata,
+                    metadata,
+                ) {
+                    pq_measurement::duty::published(
+                        slot,
+                        validator,
+                        proof,
+                        &publication,
+                        requested,
+                        returned,
+                        accepted,
+                    );
                 }
             }
         }
@@ -1166,10 +1325,69 @@ impl<E: EthSpec> Network<E> {
     ///
     /// The `value` is `true` if a subnet is being added and false otherwise.
     pub fn update_enr_subnet(&mut self, subnet_id: Subnet, value: bool) {
+        // An event queued before the fork may refer to a subnet PQ has removed.
+        if value && !self.subnet_is_active_at_fork(subnet_id, self.fork_context.current_fork_name())
+        {
+            return;
+        }
         if let Err(e) = self.discovery_mut().update_enr_bitfield(subnet_id, value) {
             crit!(error = e, "Could not update ENR bitfield");
         }
         // update the local meta data which informs our peers of the update during PINGS
+        self.update_metadata_bitfields();
+    }
+
+    fn subnet_is_active_at_fork(&self, subnet: Subnet, fork: ForkName) -> bool {
+        if fork != ForkName::Pq {
+            return true;
+        }
+        match subnet {
+            Subnet::Attestation(id) => *id < self.fork_context.spec.attestation_subnet_count_pq,
+            Subnet::SyncCommittee(_) => false,
+            Subnet::DataColumn(_) => true,
+        }
+    }
+
+    /// Advertise the current fork's subnet assignments after subscribing to core topics.
+    pub fn update_core_subnet_advertisement(&mut self) {
+        self.update_subnet_advertisement(self.network_globals.config.subscribe_all_subnets);
+    }
+
+    fn update_subnet_advertisement(&mut self, subscribe_all: bool) {
+        let is_pq = self.fork_context.current_fork_name() == ForkName::Pq;
+        if !is_pq && !subscribe_all {
+            return;
+        }
+
+        let result = (|| {
+            let mut attnets = self.discovery().local_enr().attestation_bitfield::<E>()?;
+            let active_attnets = if is_pq {
+                usize::try_from(self.fork_context.spec.attestation_subnet_count_pq)
+                    .unwrap_or(usize::MAX)
+            } else {
+                attnets.len()
+            };
+            // Keep the fixed SSZ width while clearing bits above the active PQ range.
+            let start = if subscribe_all { 0 } else { active_attnets };
+            for index in start..attnets.len() {
+                attnets
+                    .set(index, index < active_attnets)
+                    .map_err(|_| "Invalid attestation subnet index")?;
+            }
+            let mut syncnets = EnrSyncCommitteeBitfield::<E>::default();
+            if !is_pq {
+                for index in 0..syncnets.len() {
+                    syncnets
+                        .set(index, true)
+                        .map_err(|_| "Invalid sync committee subnet index")?;
+                }
+            }
+            self.discovery_mut()
+                .update_enr_subnet_bitfields(attnets, syncnets)
+        })();
+        if let Err(error) = result {
+            crit!(error, "Could not update subnet advertisement");
+        }
         self.update_metadata_bitfields();
     }
 
@@ -1239,6 +1457,9 @@ impl<E: EthSpec> Network<E> {
 
     /// Updates the local ENR's "eth2" field with the latest EnrForkId.
     pub fn update_fork_version(&mut self, enr_fork_id: EnrForkId) {
+        // The fork context is updated by the caller. Clear old advertisements before
+        // publishing the PQ fork digest, without adding subscriptions at this point.
+        self.update_subnet_advertisement(false);
         self.discovery_mut().update_eth2_enr(enr_fork_id.clone());
 
         // update the local reference
@@ -1269,6 +1490,15 @@ impl<E: EthSpec> Network<E> {
 
         // write lock scope
         let mut meta_data_w = self.network_globals.local_metadata.write();
+
+        if meta_data_w.attnets() == &local_attnets
+            && meta_data_w
+                .syncnets()
+                .ok()
+                .is_none_or(|syncnets| syncnets == &local_syncnets)
+        {
+            return;
+        }
 
         *meta_data_w.seq_number_mut() += 1;
         *meta_data_w.attnets_mut() = local_attnets;
@@ -1387,8 +1617,61 @@ impl<E: EthSpec> Network<E> {
             } => {
                 // Note: We are keeping track here of the peer that sent us the message, not the
                 // peer that originally published the message.
-                match PubsubMessage::decode(&gs_msg.topic, &gs_msg.data, &self.fork_context) {
+                let received_at = Instant::now();
+                let received_wall = SystemTime::now();
+                let cl_received = pq_measurement::cl_global().map(|r| r.point());
+                let cl_attempt = cl_received.and_then(|received| {
+                    let kind = match GossipTopic::decode(gs_msg.topic.as_str()).ok()?.kind() {
+                        GossipKind::BeaconBlock => pq_measurement::cl::Kind::Block,
+                        GossipKind::ExecutionPayload => pq_measurement::cl::Kind::Envelope,
+                        _ => return None,
+                    };
+                    pq_measurement::cl::received_at(
+                        kind,
+                        gs_msg.topic.as_str(),
+                        &format!("0x{}", hex::encode(&id.0)),
+                        received,
+                    )
+                });
+                let measurement_received = pq_measurement::point();
+                let decoded_bytes = gs_msg.data.len();
+                let measurement_id = if pq_measurement::global().is_some()
+                    && GossipTopic::decode(gs_msg.topic.as_str()).is_ok_and(|topic| {
+                        matches!(topic.kind(), GossipKind::BeaconAggregateAndProof)
+                            && self
+                                .fork_context
+                                .get_fork_from_context_bytes(topic.fork_digest)
+                                == Some(&types::ForkName::Pq)
+                    }) {
+                    let id = format!("0x{}", hex::encode(&id.0));
+                    if let Some(received) = measurement_received {
+                        pq_measurement::gossip::received_at(
+                            gs_msg.topic.as_str(),
+                            &id,
+                            decoded_bytes,
+                            received,
+                        );
+                    }
+                    Some(id)
+                } else {
+                    None
+                };
+                if let Some(attempt) = &cl_attempt {
+                    attempt.decode_started();
+                }
+                let decoded =
+                    PubsubMessage::decode(&gs_msg.topic, &gs_msg.data, &self.fork_context);
+                if let Some(attempt) = &cl_attempt {
+                    attempt.decode_finished();
+                }
+                match decoded {
                     Err(e) => {
+                        if let Some(attempt) = &cl_attempt {
+                            pq_measurement::cl::decode_failed(attempt);
+                        }
+                        if let Some(id) = &measurement_id {
+                            pq_measurement::gossip::decode_failed(id);
+                        }
                         debug!(topic = ?gs_msg.topic, error = e, "Could not decode gossipsub message");
                         //reject the message
                         self.gossipsub_mut().report_message_validation_result(
@@ -1398,12 +1681,34 @@ impl<E: EthSpec> Network<E> {
                         );
                     }
                     Ok(msg) => {
+                        if let Some(attempt) = cl_attempt {
+                            if let Some((_, object)) = msg.cl_metadata() {
+                                pq_measurement::cl::decoded(
+                                    &attempt,
+                                    &format!("0x{}", hex::encode(&id.0)),
+                                    object,
+                                );
+                            }
+                            pq_measurement::cl::handoff(attempt);
+                        }
+                        if let Some(id) = &measurement_id
+                            && let PubsubMessage::AggregateAndProofAttestation(signed) = &msg
+                            && let types::SignedAggregateAndProof::Pq(signed) = signed.as_ref()
+                        {
+                            pq_measurement::gossip::annotate(
+                                id,
+                                pq_metadata::decoded(signed, decoded_bytes),
+                            );
+                        }
                         // Notify the network
                         return Some(NetworkEvent::PubsubMessage {
                             id,
                             source: propagation_source,
                             topic: gs_msg.topic,
                             message: msg,
+                            received_at,
+                            received_wall,
+                            decoded_bytes,
                         });
                     }
                 }
@@ -1479,12 +1784,79 @@ impl<E: EthSpec> Network<E> {
                     if let Some(msgs) = self.gossip_cache.retrieve(&topic) {
                         for data in msgs {
                             let topic_str: &str = topic.kind().as_ref();
-                            match self
+                            let decoded = if pq_measurement::global().is_some()
+                                && matches!(
+                                    topic.kind(),
+                                    GossipKind::BeaconAggregateAndProof | GossipKind::BeaconBlock
+                                ) {
+                                PubsubMessage::decode(
+                                    &TopicHash::from(Topic::from(topic.clone())),
+                                    &data,
+                                    &self.fork_context,
+                                )
+                                .ok()
+                            } else {
+                                None
+                            };
+                            let size = data.len();
+                            // Retrying an already encoded cache entry is a new local
+                            // republication. Do not SSZ-decode or hash it just for CL telemetry.
+                            let cl_retry = pq_measurement::cl_global().and_then(|_| {
+                                let kind = match topic.kind() {
+                                    GossipKind::BeaconBlock => pq_measurement::cl::Kind::Block,
+                                    GossipKind::ExecutionPayload => {
+                                        pq_measurement::cl::Kind::Envelope
+                                    }
+                                    _ => return None,
+                                };
+                                pq_measurement::cl::publication(
+                                    kind,
+                                    pq_measurement::cl::missing("not_exposed"),
+                                    false,
+                                )
+                            });
+                            let requested = (decoded.is_some() || cl_retry.is_some())
+                                .then(pq_measurement::gossip::publication_started)
+                                .flatten();
+                            if let Some(publication) = &cl_retry {
+                                publication.invoked();
+                            }
+                            let result = self
                                 .swarm
                                 .behaviour_mut()
                                 .gossipsub
-                                .publish(Topic::from(topic.clone()), data)
+                                .publish(Topic::from(topic.clone()), data);
+                            let cl_returned = pq_measurement::cl_global().map(|r| r.point());
+                            let (outcome, reason) = publication_outcome(&result);
+                            if let (Some(publication), Some(returned)) = (&cl_retry, cl_returned) {
+                                publication.finish_at(
+                                    Some(&topic.to_string()),
+                                    pq_measurement::gossip::publication_id().as_deref(),
+                                    outcome,
+                                    reason,
+                                    returned,
+                                );
+                            }
+                            if let (Some(message), Some(requested), Some(recorder)) =
+                                (decoded, requested, pq_measurement::global())
                             {
+                                let returned = recorder.point();
+                                let id = pq_measurement::gossip::publication_id();
+                                let compressed_bytes =
+                                    pq_measurement::gossip::publication_compressed_bytes();
+                                Self::record_pq_publication(
+                                    &message,
+                                    &topic,
+                                    &requested,
+                                    &returned,
+                                    id.as_deref(),
+                                    outcome,
+                                    reason,
+                                    size,
+                                    compressed_bytes,
+                                );
+                            }
+                            match result {
                                 Ok(_) => {
                                     debug!(topic = topic_str, "Gossip message published on retry");
                                     metrics::inc_counter_vec(
@@ -2077,6 +2449,11 @@ impl<E: EthSpec> Network<E> {
                 _ = self.update_gossipsub_scores.tick() => {
                     let this = self.swarm.behaviour_mut();
                     this.peer_manager.update_gossipsub_scores(&this.gossipsub);
+                }
+                _ = pq_traffic::wait_tick(&mut self.pq_traffic) => {
+                    if let Some(traffic) = &self.pq_traffic {
+                        traffic.flush();
+                    }
                 }
                 // poll the gossipsub cache to clear expired messages
                 Some(result) = self.gossip_cache.next() => {

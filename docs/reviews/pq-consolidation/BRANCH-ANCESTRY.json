@@ -1,0 +1,197 @@
+{
+  "audited_target": "24210fc19c4b4925bb066b1924ae8031a51dc8ce",
+  "branches": [
+    {
+      "branch": "backup/feat-fix-native-aa-20261106",
+      "head": "6552c7124c25f9feca79f4deffcd36375a8a0b40",
+      "retained_as_ancestor": true
+    },
+    {
+      "branch": "codex/current-glamsterdam-spec-vectors",
+      "head": "50c23b97270e16d430b618cab4b769fd8ec2843b",
+      "retained_as_ancestor": true
+    },
+    {
+      "branch": "codex/frame-proof-wire-backport",
+      "head": "fbec81f09a91c18845289b5858d1329d75556117",
+      "retained_as_ancestor": true
+    },
+    {
+      "branch": "codex/gloas-invalid-block-status",
+      "head": "0f24624eed32d8b030ab88e3a57ad1d629b907ce",
+      "retained_as_ancestor": true
+    },
+    {
+      "branch": "codex/gloas-light-client-collection",
+      "head": "3df9f3e17f6de62a3ece471edd8c767dd6370668",
+      "retained_as_ancestor": true
+    },
+    {
+      "branch": "codex/gloas-pending-support-discount",
+      "head": "aba469bd4f3f0c12b38149724e35971531edf30d",
+      "retained_as_ancestor": true
+    },
+    {
+      "branch": "codex/gloas-progressive-cell-bitmaps",
+      "head": "9c62d7c48f11753eb498c89a13feff956a3f3b11",
+      "retained_as_ancestor": true
+    },
+    {
+      "branch": "codex/independent-glamsterdam-peers",
+      "head": "f916aa1087201fd46d91b6685f7d44be66cb68f0",
+      "retained_as_ancestor": true
+    },
+    {
+      "branch": "codex/pq-devnet-2-integration",
+      "head": "a5dbbc769bc2c6374fe4e62ec8fb29d5b5356cc4",
+      "retained_as_ancestor": true
+    },
+    {
+      "branch": "codex/pq-waggle-announce-pull",
+      "head": "b77aefede1f4f795df3b18459816e904b9d07bb6",
+      "retained_as_ancestor": true
+    },
+    {
+      "branch": "codex/pq-waggle-integration",
+      "head": "5c286c6f859ecceb7e0c2f5fd679dfa6f09996de",
+      "retained_as_ancestor": true
+    },
+    {
+      "branch": "eth2030",
+      "head": "836134f7d2ab52f5cc952cbb0ad83a3436983569",
+      "retained_as_ancestor": true
+    },
+    {
+      "branch": "feat/fix-native-aa",
+      "head": "6552c7124c25f9feca79f4deffcd36375a8a0b40",
+      "retained_as_ancestor": true
+    },
+    {
+      "branch": "fix/ef-qualification-reporting",
+      "head": "c8f1f3860367965550c0541ff364180c0438b77c",
+      "retained_as_ancestor": true
+    },
+    {
+      "branch": "fix/fcr-durable-announcements",
+      "head": "274100659f310772e68c11c684eed2ce4b407a62",
+      "retained_as_ancestor": true
+    },
+    {
+      "branch": "fix/forkchoice-snapshot-downgrade",
+      "head": "a46dbc2961ff5a9088b7e2adc64648548fe18fca",
+      "retained_as_ancestor": true
+    },
+    {
+      "branch": "fix/glamsterdam-builder-onboarding",
+      "head": "b57d54d45ec45b47d940a6689a2f2f8fb39b8f8a",
+      "retained_as_ancestor": true
+    },
+    {
+      "branch": "fix/glamsterdam-first-slot",
+      "head": "9b27d866c2c747abb28b760a8c52c0602c8d0d1f",
+      "retained_as_ancestor": true
+    },
+    {
+      "branch": "fix/gloas-available-bid-budget",
+      "head": "3d6ea012c44d5318524c5875aa3d80a17e4c3a17",
+      "retained_as_ancestor": true
+    },
+    {
+      "branch": "fix/gloas-committee-equivocation-weight",
+      "head": "c07689f4fd81e5e0c5645f19b6bef270e7c3ef9c",
+      "retained_as_ancestor": true
+    },
+    {
+      "branch": "fix/gloas-envelope-publication-recovery",
+      "head": "57d2c2c87a829268f35703df3073483213b4c9e1",
+      "retained_as_ancestor": true
+    },
+    {
+      "branch": "fix/gloas-ptc-provider-fallback",
+      "head": "476789481f02d69800db0fa8258d2d6f03a5961d",
+      "retained_as_ancestor": true
+    },
+    {
+      "branch": "fix/gloas-runtime-stall",
+      "head": "1da38247c0a673c956639052a249b052ef8cbb04",
+      "retained_as_ancestor": true
+    },
+    {
+      "branch": "fix/gloas-vector-source-alignment",
+      "head": "7210741372e113bf0745420d381fa5db2dbe552a",
+      "retained_as_ancestor": true
+    },
+    {
+      "branch": "fix/heze-checkpoint-history",
+      "head": "29d66c23805f01cd8441825f7e803b394db50244",
+      "retained_as_ancestor": true
+    },
+    {
+      "branch": "fix/libz-audit-patch",
+      "head": "40e5d609233a8b4b0a869484e287db1f59b2acd2",
+      "retained_as_ancestor": true
+    },
+    {
+      "branch": "fix/merged-ci-payload-preparation",
+      "head": "ed3ac16fea3c440bf507b6b4b7627da82c45eeb8",
+      "retained_as_ancestor": true
+    },
+    {
+      "branch": "fix/merged-ci-url-audit",
+      "head": "6b03a6e043fdf8dc3aa6bccb05b9894d52cca356",
+      "retained_as_ancestor": true
+    },
+    {
+      "branch": "fix/mock-el-validated-payload-lifecycle",
+      "head": "54e1884460caf56889e35f8e887ba3ce8f74da5d",
+      "retained_as_ancestor": true
+    },
+    {
+      "branch": "fix/simulator-sync-timing-profile",
+      "head": "215525de9d9290e5498fedad47d97c2eb41cebb9",
+      "retained_as_ancestor": true
+    },
+    {
+      "branch": "integrate/eth2030-upstream-1bcdcbfa",
+      "head": "413541ba9c0aa88f372777ede19acf961dc7ba1f",
+      "retained_as_ancestor": true
+    },
+    {
+      "branch": "integrate/unstable-202611",
+      "head": "2c468be9c9801514f8f5d17178b96f8b68adbbc8",
+      "retained_as_ancestor": true
+    },
+    {
+      "branch": "integration/glamsterdam-fork-fixes",
+      "head": "4432411764d89be3fad6af98b42cdd4e995d8a82",
+      "retained_as_ancestor": true
+    },
+    {
+      "branch": "pr/eth2030-merged-20261123-572fe1ff",
+      "head": "34cecfc4fc3bd743c14c38a742167064a95dbc25",
+      "retained_as_ancestor": true
+    },
+    {
+      "branch": "pr/glamsterdam-qualified-20261122",
+      "head": "69392d84582420b66c1699822f274a4d83448354",
+      "retained_as_ancestor": true
+    },
+    {
+      "branch": "stable",
+      "head": "3deab9b0410233c1d57bddfaa9903cc6fbdaa958",
+      "retained_as_ancestor": true
+    },
+    {
+      "branch": "test/glamsterdam-builder-request-wire",
+      "head": "cb72ff1530715c2323aae17b03ceca2710a4cf66",
+      "retained_as_ancestor": true
+    },
+    {
+      "branch": "unstable",
+      "head": "8104a2467c59487e69aa95b6acedbaeea4a534a1",
+      "retained_as_ancestor": true
+    }
+  ],
+  "branch_heads": 38,
+  "scope": "All observed fork branch heads are retained as ancestors. Archived pre-PQ authority is not reactivated; see ARCHIVE-PRESERVATION.md."
+}

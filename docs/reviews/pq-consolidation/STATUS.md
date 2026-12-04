@@ -97,3 +97,17 @@ clock regression fails on the old immediate return and verifies normal deadline
 waiting resumes after genesis. All 25 payload-attestation service tests pass.
 The fix changes no signing domain, leaf, fork schedule or publication validity.
 New source artifacts and post-fix network receipts are tracked independently.
+
+All 38 observed fork branch heads have now been retained in target ancestry.
+The historical qualified branch contributes documents only. The pre-PQ native
+AA branch is explicitly archived as implementation history; production source
+remains byte-identical to the tested 836134f revision. See
+ARCHIVE-PRESERVATION.md and BRANCH-ANCESTRY.json for the distinction between
+retained history and executable profile compatibility.
+
+Hosted b2ec66a73 test-suite failures have been inspected: old fixtures fail with
+BlsRegistryKeysUnavailable or boolean-255 state decoding. Lockbud selects Rust
+1.95 nightly while the client requires 1.99.1. The x86 portable network target
+also fails to link selected SDK CPU-tier symbols under Rust 1.100.1. This is a
+separate unresolved build gate, not a passing transport test. No capture/root,
+analyzer allowlist, SDK revision or test exclusion was changed to hide these.

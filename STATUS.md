@@ -128,3 +128,17 @@ source, deletes the original repository/cache and rejects missing pinned Git
 objects. `make vendor` runs both checks; detailed provenance is retained in
 docs/reviews/pq-devnet-2/SOURCE_PACKAGING.json. Hosted Linux validation remains
 pending and does not waive existing legacy-state or Lockbud failures.
+
+
+## PROOF validation PR target synchronization
+
+PR #25 is synchronized with eth2030 a8fce1fe9 after #24 merged. The integrated
+PROOF/PQ parser and full dependency lockfile are preserved unchanged. The
+remaining diff retains historical independent-backport validation records;
+their old-state and hosted CI results apply to 59dfb2c03, not the new PQ
+baseline. The duplicate exporter is consolidated at the target's existing
+scripts/local_testnet/pq-devnet-2/export-frame-vectors.go. Current inherited
+PQ compatibility and statement/analyzer gates remain explicit in the review.
+Locked workspace/all-target compilation, 48 EL unit tests, formatting,
+dependency policy and canonical fixture regeneration pass at 740712d58.
+GitHub reports that merge source conflict-free; fresh hosted CI is separate.

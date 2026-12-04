@@ -142,3 +142,52 @@ PQ compatibility and statement/analyzer gates remain explicit in the review.
 Locked workspace/all-target compilation, 48 EL unit tests, formatting,
 dependency policy and canonical fixture regeneration pass at 740712d58.
 GitHub reports that merge source conflict-free; fresh hosted CI is separate.
+
+## 2026-12-04 WOOF transport integration
+
+The yq-derived candidate now merges the selected Waggle transport, with a single
+retained libp2p source and patched Noise dependencies. Independent codec vectors,
+64 actor/topic/peer cases, actual encrypted aggregate delivery with real XMSS
+admission, and both optimized lint presets pass. A pending-header state-bound
+regression closes a root-rotation queue amplification found during EIP review.
+[Transport review](docs/reviews/pq-waggle/STATUS.md) retains the remaining
+profile/build, legacy and independent-client gates.
+
+The final EIP-8529 d8b7046d update requires retaining the first eligible sender
+AggregateID through its tracking window, rather than only bounding pending
+verification. The WOOF candidate implements that rule with reconnect/deletion/
+expiry controls; 64 transport cases, three independent vector cases, four PQ
+node regressions, 21 validator-store cases, all-target check and both lint
+presets pass. The previous in-progress artifact was stopped on the spec update.
+
+WOOF draft PR #26 is published with a clean source-pinned 45032f0 release,
+separate checked-source/log hashes and explicit proof/backend boundaries.
+The encoding macro now selects existing Syn 2 within its supported range;
+Cargo deny policy and all 64 transport regressions pass without exceptions.
+
+The WOOF message cap now includes its unsigned-varint framing, as required by
+EIP-8529. Both boundary tests, all 145 network units, 64 transport cases and
+actual encrypted admission pass, with current compile/lint/policy checks. A
+focused workflow covers both stacked WOOF profiles and rejects zero-test runs.
+
+The final WOOF standalone release is fixed at clean 3416d3c9e, reports that
+revision and executes BN/VC help. Its full framing fix and source/log identities
+are recorded in the transport review. The announce/pull profile follows it
+as a separate stacked branch with the same verification rules.
+
+## 2026-12-04 WOOF announce/pull profile
+
+The separate 0/0ms profile follows selected upstream 8b92b895 on #26. Source
+comparison confirms the same production validation body apart from the two
+dissemination values/comments. All 64 actor/peer cases, 145 network units,
+three independent vector cases, real encrypted XMSS/Reference admission and
+compile/lint/policy checks pass. Four inherited nonzero-delay expectations
+were replaced with actual immediate-request/announcement behavior checks.
+[Profile qualification](docs/reviews/pq-announce-pull/STATUS.md) retains the
+release/public/legacy/SDK boundaries and exact campaign identities.
+
+The announce/pull candidate is published as draft PR #27. Its clean release
+at 737397bf8 reports the exact revision and executes BN/VC help; the source,
+retained executable, hash and build log are recorded in the profile review.
+Both WOOF parameter sets now have separate executed tests and fixed-revision
+artifacts, with public/independent-client/legacy/SDK gates still explicit.

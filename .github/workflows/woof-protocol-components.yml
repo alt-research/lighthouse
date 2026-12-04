@@ -1,0 +1,73 @@
+name: WOOF protocol components
+
+on:
+  pull_request:
+    branches:
+      - eth2030
+      - codex/pq-devnet-2-integration
+      - codex/pq-waggle-integration
+    paths:
+      - 'beacon_node/beacon_chain/**'
+      - 'beacon_node/lighthouse_network/**'
+      - 'beacon_node/network/**'
+      - 'consensus/types/**'
+      - 'validator_client/lighthouse_validator_store/**'
+      - 'scripts/local_testnet/pq-devnet-2/**'
+      - 'Cargo.toml'
+      - 'Cargo.lock'
+      - '.github/workflows/woof-protocol-components.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  transport-and-admission:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      CARGO_BUILD_JOBS: 2
+      CARGO_INCREMENTAL: 0
+      RUST_MIN_STACK: 8388608
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install native build prerequisites
+        run: sudo apt-get update && sudo apt-get install -y cmake libclang-dev clang ripgrep
+      - uses: moonrepo/setup-rust@v1
+        with:
+          channel: stable
+          cache: false
+      - name: Check locked network targets
+        run: cargo check --locked -p network -p lighthouse_network --tests --features spec-minimal
+      - name: Check independent Python codec and commitment vectors
+        run: |
+          mkdir -p woof-test-results
+          cargo test --locked -p types --test types_tests woof_vectors 2>&1 | tee woof-test-results/vectors.log
+          rg -q 'test woof_vectors::mainnet_matches_independent_python ... ok' woof-test-results/vectors.log
+          rg -q 'test woof_vectors::minimal_matches_independent_python ... ok' woof-test-results/vectors.log
+      - name: Check complete network units including framed size boundaries
+        run: |
+          cargo test --locked -p lighthouse_network --lib 2>&1 | tee woof-test-results/network-units.log
+          rg -q 'test service::waggle_frame_tests::mainnet_frame_limit_includes_the_prefix ... ok' woof-test-results/network-units.log
+          rg -q 'test service::waggle_frame_tests::minimal_frame_limit_includes_the_prefix ... ok' woof-test-results/network-units.log
+      - name: Check actor guards and encrypted independent-vector exchange
+        run: |
+          cargo test --locked -p network --lib waggle_handlers -- --test-threads=2 2>&1 | tee woof-test-results/transport.log
+          rg -q 'test result: ok. [1-9][0-9]* passed; 0 failed; 0 ignored;' woof-test-results/transport.log
+      - name: Admit actual encrypted delivery with real XMSS and Reference proofs
+        run: |
+          cargo test --locked --release -p network --lib --features spec-minimal pq_waggle_aggregates_reach_proposal_pool -- --nocapture --test-threads=1 2>&1 | tee woof-test-results/admission.log
+          rg -q 'test result: ok. 1 passed; 0 failed; 0 ignored;' woof-test-results/admission.log
+      - name: Check native PQ nodes and validator key/cache behavior
+        run: |
+          cargo test --locked --release -p beacon_chain --test pq --features spec-minimal 2>&1 | tee woof-test-results/nodes.log
+          rg -q 'test result: ok. [1-9][0-9]* passed; 0 failed; 0 ignored;' woof-test-results/nodes.log
+          cargo test --locked --release -p lighthouse_validator_store --lib 2>&1 | tee woof-test-results/validator-store.log
+          rg -q 'test result: ok. [1-9][0-9]* passed; 0 failed; 0 ignored;' woof-test-results/validator-store.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: woof-components-${{ github.sha }}
+          path: woof-test-results/
+          if-no-files-found: warn
+          retention-days: 30

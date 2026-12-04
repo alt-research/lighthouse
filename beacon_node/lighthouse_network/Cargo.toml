@@ -11,6 +11,7 @@ spec-minimal = ["types/spec-minimal"]
 [dependencies]
 alloy-primitives = { workspace = true }
 alloy-rlp = { workspace = true }
+async-channel = { workspace = true }
 bls = { workspace = true }
 bytes = { workspace = true }
 delay_map = { workspace = true }
@@ -57,11 +58,14 @@ tree_hash = { workspace = true }
 typenum = { workspace = true }
 types = { workspace = true }
 unsigned-varint = { version = "0.8", features = ["codec"] }
+waggle = { workspace = true }
 
 [dev-dependencies]
 async-channel = { workspace = true }
+asynchronous-codec = "0.7"
 logging = { workspace = true }
 proptest = { workspace = true }
+prost-codec = { git = "https://github.com/fyInALT/rust-libp2p", rev = "3bf763f9978627d96ef45f9902cd1fcaec103879" }
 serde_json = { workspace = true }
 tempfile = { workspace = true }
 tokio = { workspace = true, features = ["io-util", "process"] }

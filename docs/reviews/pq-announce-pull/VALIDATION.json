@@ -1,0 +1,46 @@
+{
+  "authority": "EIP-8529 d8b7046df4a344907247bcc3c0c5fd82834cbf41",
+  "upstream_profile": "8b92b895b17b2a9f7054a95ce77bb8800692b677",
+  "base_qualified_release_source": "3416d3c9ec7e884e04f872982d32f78bfdaf7480",
+  "dissemination_ms": {
+    "push_phase": 0,
+    "request_delay": 0
+  },
+  "scope_report": "SCOPE.json",
+  "tests": {
+    "transport_actor_topic_peer": 64,
+    "network_units": 145,
+    "framed_boundaries_included_in_network_units": 2,
+    "independent_vectors": 3,
+    "actual_encrypted_xmss_reference_proof_admission": 1,
+    "ignored_in_current_targets": 0,
+    "initial_policy_expectations": {
+      "passed": 60,
+      "failed": 4
+    }
+  },
+  "checks": {
+    "workspace_all_targets": "passed",
+    "lint_full": "passed",
+    "lint_minimal": "passed",
+    "cargo_sort": "passed",
+    "deny_bans_sources": "passed without exceptions",
+    "audit": "passed with existing policy only"
+  },
+  "aggregate_proof_backend_in_node_test": "Reference; real XMSS, not a STARK finality claim",
+  "logs_sha256": {
+    "/tmp/lighthouse-announce-pull-first-tests.log": "a85be5714188284540147ebab475d4cf3a126dec6523753a6124feaca91d7608",
+    "/tmp/lighthouse-announce-pull-actors.log": "755aff3cc68105a2772c424bf8a4511e7718dd278683c9152b60b72363ba72ce",
+    "/tmp/lighthouse-announce-pull-network-units.log": "a9acc7dfa6187411f8a3b908d2e4e77ca675164d7892135d29dfcdfc6c648548",
+    "/tmp/lighthouse-announce-pull-vectors.log": "663152f0eaf11a995dc790475ee293870db4a938af2bd2b5a1e8458325adbdce",
+    "/tmp/lighthouse-announce-pull-check.log": "0faacc0c1d52a9f8f05f50834d5de274eb29ceaa5e171d92da15eac7b4641cf7",
+    "/tmp/lighthouse-announce-pull-lint-full.log": "6b4e47cdef18aebf41d07cff6eb8d1ed1e1ba0af870294f39da901c252180533",
+    "/tmp/lighthouse-announce-pull-lint-minimal.log": "ea9285dd57669b9fa96dac570913a36f44f5937349bd6f7bc36286d91f91f2fb",
+    "/tmp/lighthouse-announce-pull-sort.log": "8131f99dbe8dda386a2b255795426695bc18053e67af89e25be5442b6ff2e270",
+    "/tmp/lighthouse-announce-pull-deny.log": "fe85ed12c3432a369f4e5788d4c5f3177b6cd5232b096f440d8628b4ee3a403f",
+    "/tmp/lighthouse-announce-pull-audit.log": "9c7604c3a7511d8726979423705460bec8b6a1b61d689d668c12192e5c9c2e6d",
+    "/tmp/lighthouse-announce-pull-admission.log": "bd893e575727c71ebc85ff96743cfc11669b51c7d5dd5b9a3fd6d93c8e883233"
+  },
+  "changed_transport_source_sha256": "bc490b355f1adee6c6968ede64a72e269da9d6bc42d2f6bfc0f6872a1f0e999a",
+  "public_network_or_legacy_upgrade_qualified": false
+}

@@ -50,10 +50,7 @@ const PUSH_PEERS: usize = 2;
 ///
 /// Pushes are what gets an aggregate to its first chunks everywhere, and what peers that withhold
 /// chunks can't stop. Later, most of what is pushed arrives where it was requested already.
-///
-/// This diverges from the value EIP-8529 recommends, which is no push phase: only the aggregator
-/// then pushes chunks, and every other node announces the chunks it holds.
-const PUSH_PHASE: Duration = Duration::from_millis(250);
+const PUSH_PHASE: Duration = Duration::from_millis(0);
 
 /// How many times its share of our pushes of an aggregate a peer may get at most, where its share
 /// is what it would get if the pushes were spread evenly over our peers, see
@@ -66,10 +63,7 @@ const MAX_PUSH_SHARE: usize = 2;
 /// How long to wait after starting to track an aggregate before requesting the chunks we lack.
 /// Chunks are still being pushed to us in the meantime, and requesting them would waste the
 /// bandwidth of our peers.
-///
-/// This diverges from the value EIP-8529 recommends, which is no delay, as it recommends no push
-/// phase either.
-const REQUEST_DELAY: Duration = Duration::from_millis(100);
+const REQUEST_DELAY: Duration = Duration::from_millis(0);
 
 /// How long to wait for a requested chunk before requesting it again, possibly from another peer,
 /// not counting the time it takes to send the chunk, see `REQUEST_TIMEOUT_PER_BYTE`.
@@ -3067,7 +3061,7 @@ mod tests {
     }
 
     #[test]
-    fn chunks_are_pushed_during_the_push_phase_only() {
+    fn only_the_publisher_pushes_chunks_in_announce_pull() {
         let mut aggregate = TestAggregate::default().held(&[0, 1, 2]);
         let mut peers = TopicPeers::new();
         let (_, receiver) = add_peer(&mut peers);
@@ -3076,11 +3070,11 @@ mod tests {
         aggregate.push_chunk(0, &peers);
         assert_eq!(sent_chunks(&receiver), vec![0]);
 
-        // An aggregate we receive is pushed for a while after its first chunk arrived.
+        // A relay never pushes a received chunk, including at its arrival instant.
         let now = Instant::now();
         aggregate.first_chunk_at = Some(now);
         aggregate.push_chunk(1, &peers);
-        assert_eq!(sent_chunks(&receiver), vec![1]);
+        assert!(sent_chunks(&receiver).is_empty());
 
         // Afterwards, its chunks are left for the peers to request.
         aggregate.first_chunk_at = now.checked_sub(PUSH_PHASE);
@@ -3201,7 +3195,7 @@ mod tests {
     }
 
     #[test]
-    fn chunks_are_requested_from_the_peers_that_announced_them() {
+    fn announced_missing_chunks_are_requested_immediately() {
         let mut aggregate = TestAggregate::default().held(&[0]);
         let mut peers = TopicPeers::new();
         let (announcer, announcer_receiver) = add_peer(&mut peers);
@@ -3209,10 +3203,7 @@ mod tests {
         announced(&mut aggregate, announcer, &[0, 3]);
         let now = aggregate.tracked_since + REQUEST_DELAY;
 
-        // Nothing is requested while chunks are still being pushed to us.
-        aggregate.request_missing_chunks(&mut peers, now - Duration::from_millis(1));
-        assert!(announcer_receiver.try_recv().is_err());
-
+        // The first request needs no timer or elapsed dissemination phase.
         aggregate.request_missing_chunks(&mut peers, now);
         // The chunk we lack is requested from the peer that has it, with what we have.
         let messages = sent(&announcer_receiver);
@@ -3222,6 +3213,8 @@ mod tests {
         assert_eq!(indices(&metadata.have), vec![0]);
         assert_eq!(indices(&metadata.request), vec![3]);
         assert!(other_receiver.try_recv().is_err());
+        aggregate.request_missing_chunks(&mut peers, now);
+        assert!(announcer_receiver.try_recv().is_err());
 
         // The request is outstanding until it times out.
         let timeout_at = now + aggregate.request_timeout();
@@ -3354,9 +3347,9 @@ mod tests {
         let (peer_id, _receiver) = add_peer(&mut peers);
         let now = aggregate.tracked_since + REQUEST_DELAY;
 
-        // Once the request delay passed.
-        assert_eq!(aggregate.next_wake(aggregate.tracked_since), Some(now));
-        // From then on, no chunk becomes requestable unless a peer tells us more.
+        // With zero delay there is no artificial timer, nor an immediate busy loop.
+        // Metadata makes chunks requestable; an outstanding request needs a timeout.
+        assert_eq!(aggregate.next_wake(aggregate.tracked_since), None);
         assert_eq!(aggregate.next_wake(now), None);
 
         // Once a request timed out.
@@ -3737,32 +3730,28 @@ mod tests {
         assert_eq!(rig.aggregate(id).peers[&other].has, Some(bitmap(&[5])));
         assert!(rig.reports().is_empty());
 
-        // The chunks are pushed on to the other peer as they become valid, the first one with
-        // the header, each with what we have by then.
+        // Relays announce their verified chunks without pushing them. Deferred
+        // metadata from the other peer receives one coalesced announcement.
         let messages = sent(&other_receiver);
-        assert_eq!(messages.len(), 2);
-        for (message, index) in messages.iter().zip([3, 4]) {
-            let piece = message.piece.as_ref().unwrap();
-            assert_eq!(piece.chunk.index, index);
-            assert_eq!(piece.signed_header.is_some(), index == 3);
-            assert!(message.metadata.as_ref().unwrap().request.is_zero());
-        }
+        assert_eq!(messages.len(), 1);
+        assert!(messages[0].piece.is_none());
+        assert!(messages[0].metadata.as_ref().unwrap().request.is_zero());
         assert_eq!(
-            indices(&messages[1].metadata.as_ref().unwrap().have),
+            indices(&messages[0].metadata.as_ref().unwrap().have),
             vec![3, 4]
         );
 
-        // Once the request delay passed, the other peer is asked for the chunk it has.
+        // Request the other peer's missing chunk immediately, without advancing time.
         rig.service.request_missing_chunks(false);
-        assert!(other_receiver.try_recv().is_err());
-        tokio::time::advance(REQUEST_DELAY).await;
-        rig.service.request_missing_chunks(true);
         let messages = sent(&other_receiver);
         assert_eq!(messages.len(), 1);
         assert!(messages[0].piece.is_none());
         let request = messages[0].metadata.as_ref().unwrap();
         assert_eq!(indices(&request.have), vec![3, 4]);
         assert_eq!(indices(&request.request), vec![5]);
+        tokio::time::advance(Duration::ZERO).await;
+        rig.service.request_missing_chunks(true);
+        assert!(other_receiver.try_recv().is_err());
 
         // From now on, a header that comes with a chunk is ignored without checking it, even if
         // it is not the header of the aggregate.

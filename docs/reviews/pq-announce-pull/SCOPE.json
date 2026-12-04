@@ -1,0 +1,13 @@
+{
+  "base": "7737c138cd8f023a5a74ed6ccc871f7964bc388a",
+  "production_changes": "only PUSH_PHASE and REQUEST_DELAY values; comments and policy-specific test expectations differ",
+  "unchanged_production_body_sha256": "5e13390b6d10efda3f7c381ff137440ebce0e41b58f1bb6290f84fa694195fad",
+  "unchanged_validation_paths_sha256": {
+    "Cargo.lock": "636284446a348f1e6e021cf1b5e11cf7e173d8914b2617d91dd5a86e87b73a94",
+    "beacon_node/beacon_chain/src/attestation_verification/pq.rs": "9dac8fa6db18795f8b46a89e9124b7880eaf4219edbe1d36ac80e4a13a8c8c7a",
+    "beacon_node/lighthouse_network/src/service/mod.rs": "e09347c7fa107f36a33bbfd585af905d2e9481fe89f1d923d60fb4dfe52e551b",
+    "consensus/types/src/pq/aggregate_header.rs": "c1e6aa6348957e2421f64373e411bbb406f4ee3888308fe2aceb2d459c9e0d79",
+    "consensus/types/src/pq/proof_chunk.rs": "72248a973d87be77bac6717a0cfb3f699df7fbd2f475c0871edc16aa53012fb9",
+    "validator_client/lighthouse_validator_store/src/pq.rs": "a4cca06274e60a71a3114deb0c59bfcb756694ebba148b69aee9da5497a63d89"
+  }
+}

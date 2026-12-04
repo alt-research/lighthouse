@@ -10,7 +10,7 @@ EIP-8529 draft: kamilsa/EIPs@d8b7046df4a344907247bcc3c0c5fd82834cbf41.
 - [x] Unify Waggle and retained libp2p sources; resolve all compiler conflicts.
 - [x] Independently verify chunk/SSZ/signature roots and malformed-input limits.
 - [x] Exercise actual encrypted peers, tracking/quotas, timeout, metadata and proof admission.
-- [ ] Validate both selected push/request parameter profiles.
+- [x] Validate both selected push/request parameter profiles.
 - [x] Run full/all-target checks, optimized lint presets, focused node/crypto tests.
 - [ ] Build exact clean revisions and submit English stacked PRs.
 - [ ] Record public-network/independent-client/legacy/leaf-binding gates separately.

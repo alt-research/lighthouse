@@ -13,3 +13,11 @@ Authority: EIP-8141 PROOF c7dc1a493dac3aa607ef9aea36e7bd38aff7c49a.
 - [x] Execute pinned independent encrypted peer and actual delivered-byte KZG validation.
 
 - [x] Resolve the hosted Syn 1 dependency ban with an already supported parser; rerun the actual encrypted peer and delivered-byte KZG consumer.
+
+## Target branch synchronization after PQ integration
+
+- [x] Identify the advanced eth2030 target a8fce1fe9, which merged #24 and already contains the PROOF parser with PQ handling.
+- [ ] Merge the target while preserving its parser, PQ support and complete dependency lockfile.
+- [ ] Verify the resulting runtime tree against the target and rerun locked compilation/parser tests.
+- [ ] Separate historical legacy-state/CI evidence from the current PQ baseline and update the English PR scope.
+- [ ] Push and verify GitHub reports the PR conflict-free against the latest eth2030 target.

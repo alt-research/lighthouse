@@ -1,0 +1,45 @@
+{
+  "target": "a8fce1fe9478820bd0cb97b8b007f01fdeab350a",
+  "validated_merge_head": "740712d5813fed1c7e5863ebd751b7bd2ba706cb",
+  "historical_pre_pq_head": "59dfb2c0305013c8f671df361daf84a2504ef4a1",
+  "reason": "Target merged PQ integration #24 and already contains the current PROOF bridge. Preserve its runtime and retain historical validation documentation only.",
+  "changed_paths_at_validation": [
+    "STATUS.md",
+    "docs/reviews/frame-proof-backport/CHECK.md",
+    "docs/reviews/frame-proof-backport/STATUS.md",
+    "docs/reviews/frame-proof-backport/VALIDATION.json"
+  ],
+  "all_runtime_source_dependencies_and_fixtures_identical_to_target": true,
+  "historical_report_byte_identical": true,
+  "duplicate_exporter_consolidated_to_target_script": true,
+  "workspace_all_targets_check_locked": "passed",
+  "execution_layer_unit_tests": {
+    "passed": 48,
+    "failed": 0,
+    "ignored": 0
+  },
+  "fmt_check": "passed",
+  "dependency_bans_sources": "passed without policy changes",
+  "canonical_go_vector_export": "five cases; byte-identical to CL fixture",
+  "source_sha256": {
+    "Cargo.lock": "84b3b2be4a0593413befe9de10a9c92fab63194a7ee46f62d91fa130901bea92",
+    "beacon_node/execution_layer/src/versioned_hashes.rs": "f34ba896e7033ffe71154d866a0f46603f1c9667f471ab36757ba100395a74ca",
+    "beacon_node/execution_layer/tests/testdata/proof-claims-c7dc1a49.json": "8b1ce0d46fbf3afe74a5589b5fed6de74dcf7b64cfd72e825d17a6b6cbe4f807",
+    "scripts/local_testnet/pq-devnet-2/export-frame-vectors.go": "b6e1f5f4b507fc5ecf4927364ca200ea47deb44fddc7440af25c1e63fd2f16d2",
+    "docs/reviews/frame-proof-backport/VALIDATION.json": "ef04b353e45e1ae339aca25354f377578efd0cac4a14aa2a630e5a9635829a3b"
+  },
+  "log_sha256": {
+    "/tmp/lighthouse-pr25-merge-cargo-check.log": "fcbe4a11c1eef7f9138c5c48c04ff2b9065db110730e0b403ef8fed4d4da3e89",
+    "/tmp/lighthouse-pr25-merge-el-tests.log": "a40dc560a54d66c7f4067816da0f8fb36e8b8e247a7862cf143b410c1dba2b90",
+    "/tmp/lighthouse-pr25-merge-fmt.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "/tmp/lighthouse-pr25-merge-deny.log": "8480f9321970b7616e82a9f3886ea6b24d6b44d7670101d9ba149976aa305923",
+    "/tmp/lighthouse-pr25-merge-vector-export.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "github_mergeability_receipt": {
+    "baseRefOid": "a8fce1fe9478820bd0cb97b8b007f01fdeab350a",
+    "headRefOid": "740712d5813fed1c7e5863ebd751b7bd2ba706cb",
+    "mergeStateStatus": "UNSTABLE",
+    "mergeable": "MERGEABLE"
+  },
+  "qualification_boundary": "Fresh hosted CI is separate. Historical legacy-state and 38 hosted successes apply only to the pre-PQ head; inherited PQ state/analyzer/SDK/finality gates remain open."
+}

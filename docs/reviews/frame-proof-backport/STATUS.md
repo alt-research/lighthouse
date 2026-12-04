@@ -20,6 +20,15 @@ Lockbud/compiler, SDK statement-binding and deployed-finality gates remain
 open as recorded in `../pq-devnet-2/STATUS.md`. The historical validation
 report remains unchanged so its exact sources, inputs and logs stay auditable.
 
+Current validation at merge source 740712d58 passes: locked workspace/all-targets
+compilation, all 48 execution-layer unit tests (zero failed/ignored), formatting,
+unchanged dependency bans/sources policy and byte-identical regeneration of all
+five wire/trie fixture cases through the canonical exporter. Full tree comparison
+confirms that only tracking/review documents differ from target a8fce1fe9.
+GitHub reports this source MERGEABLE; its UNSTABLE check state is separate from
+merge conflicts. MERGE_VALIDATION.json retains the exact source/log hashes and
+hosted mergeability receipt. No old-state or deployed-network pass is claimed.
+
 ## Historical independent pre-PQ backport
 
 ### Original native PROOF compatibility scope

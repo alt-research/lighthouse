@@ -50,10 +50,7 @@ const PUSH_PEERS: usize = 2;
 ///
 /// Pushes are what gets an aggregate to its first chunks everywhere, and what peers that withhold
 /// chunks can't stop. Later, most of what is pushed arrives where it was requested already.
-///
-/// This diverges from the value EIP-8529 recommends, which is no push phase: only the aggregator
-/// then pushes chunks, and every other node announces the chunks it holds.
-const PUSH_PHASE: Duration = Duration::from_millis(250);
+const PUSH_PHASE: Duration = Duration::from_millis(0);
 
 /// How many times its share of our pushes of an aggregate a peer may get at most, where its share
 /// is what it would get if the pushes were spread evenly over our peers, see
@@ -66,10 +63,7 @@ const MAX_PUSH_SHARE: usize = 2;
 /// How long to wait after starting to track an aggregate before requesting the chunks we lack.
 /// Chunks are still being pushed to us in the meantime, and requesting them would waste the
 /// bandwidth of our peers.
-///
-/// This diverges from the value EIP-8529 recommends, which is no delay, as it recommends no push
-/// phase either.
-const REQUEST_DELAY: Duration = Duration::from_millis(100);
+const REQUEST_DELAY: Duration = Duration::from_millis(0);
 
 /// How long to wait for a requested chunk before requesting it again, possibly from another peer,
 /// not counting the time it takes to send the chunk, see `REQUEST_TIMEOUT_PER_BYTE`.

@@ -116,6 +116,11 @@ optimized PQ node regressions. The clean 5f17dae release reports its exact
 commit; artifact identity is recorded in the integration review. WOOF's latest
 EIP-8529 sender-ID requirement is tracked separately from this gossipsub branch.
 
+The baseline's encoding-macro parser is unified at existing Syn 2, with no
+dependency-policy exception. Locked workspace/policy checks and the final
+clean c66b064d6 native release pass; RELEASE.json preserves the exact artifact
+and retained executable path. WOOF remains the separate stacked PR #26.
+
 ## 2026-12-04 WOOF transport integration
 
 The yq-derived candidate now merges the selected Waggle transport, with a single

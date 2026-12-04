@@ -16,6 +16,12 @@ pub fn cli_app() -> Command {
                     exit immediately.",
                 )
                 .arg(
+                    Arg::new("pq")
+                        .long("pq")
+                        .action(ArgAction::SetTrue)
+                        .help("Run the PQ-from-genesis checks with in-process leanVM."),
+                )
+                .arg(
                     Arg::new("nodes")
                         .short('n')
                         .long("nodes")

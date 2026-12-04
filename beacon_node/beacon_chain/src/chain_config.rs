@@ -1,5 +1,6 @@
 use crate::custody_context::NodeCustodyType;
 use serde::{Deserialize, Serialize};
+use std::path::PathBuf;
 use std::str::FromStr;
 use std::{collections::HashSet, sync::LazyLock, time::Duration};
 use types::{Checkpoint, Hash256};
@@ -22,7 +23,35 @@ pub static INVALID_HOLESKY_BLOCK_ROOT: LazyLock<Hash256> = LazyLock::new(|| {
 });
 
 #[derive(Debug, PartialEq, Eq, Clone, Deserialize, Serialize)]
+pub enum PqProverConfig {
+    InProcess {
+        threads: usize,
+    },
+    #[serde(skip)]
+    Reference,
+}
+
+#[derive(Debug, PartialEq, Eq, Clone, Deserialize, Serialize)]
 pub struct ChainConfig {
+    /// In-process PQ prover. Reference is reserved for consensus tests.
+    #[serde(default)]
+    pub pq_prover: Option<PqProverConfig>,
+    /// Keep raw PQ signatures even without a local VC aggregation subscription.
+    #[serde(default)]
+    pub pq_aggregate_all: bool,
+    /// Run synthetic PQ duties on a receiving beacon node.
+    #[serde(default)]
+    pub pq_measurement: bool,
+    /// Optional root for versioned local PQ timing runs.
+    #[serde(default)]
+    pub pq_timing_output: Option<PathBuf>,
+    /// Explicitly enable the PQ event family; OTLP environment alone does not enable collection.
+    #[serde(default)]
+    pub telemetry_events: bool,
+    /// Independently enable consensus-object timing.
+    #[serde(default)]
+    pub telemetry_cl: bool,
+    pub telemetry_bandwidth: bool,
     /// Maximum number of slots to skip when importing an attestation.
     ///
     /// If `None`, there is no limit.
@@ -148,6 +177,13 @@ impl FastConfirmationMode {
 impl Default for ChainConfig {
     fn default() -> Self {
         Self {
+            pq_prover: None,
+            pq_aggregate_all: false,
+            pq_measurement: false,
+            pq_timing_output: None,
+            telemetry_events: false,
+            telemetry_cl: false,
+            telemetry_bandwidth: false,
             import_max_skip_slots: None,
             weak_subjectivity_checkpoint: None,
             archive: false,

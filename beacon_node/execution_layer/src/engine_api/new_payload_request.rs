@@ -55,7 +55,9 @@ pub struct NewPayloadRequest<'block, E: EthSpec> {
         partial_getter(rename = "execution_requests_electra")
     )]
     pub execution_requests: &'block ExecutionRequestsElectra<E>,
-    #[superstruct(only(Gloas, Heze), partial_getter(rename = "execution_requests_gloas"))]
+    #[superstruct(only(Gloas), partial_getter(rename = "execution_requests_gloas"))]
+    pub execution_requests: ExecutionRequestsRef<'block, E>,
+    #[superstruct(only(Heze), partial_getter(rename = "execution_requests_heze"))]
     pub execution_requests: &'block ExecutionRequestsGloas<E>,
     #[superstruct(only(Heze))]
     pub inclusion_list_transactions: ProgressiveTransactions,
@@ -112,7 +114,7 @@ impl<'block, E: EthSpec> NewPayloadRequest<'block, E> {
             Self::Bellatrix(_) | Self::Capella(_) | Self::Deneb(_) => None,
             Self::Electra(r) => Some(ExecutionRequestsRef::Electra(r.execution_requests)),
             Self::Fulu(r) => Some(ExecutionRequestsRef::Electra(r.execution_requests)),
-            Self::Gloas(r) => Some(ExecutionRequestsRef::Gloas(r.execution_requests)),
+            Self::Gloas(r) => Some(r.execution_requests),
             Self::Heze(r) => Some(ExecutionRequestsRef::Gloas(r.execution_requests)),
         }
     }
@@ -215,7 +217,9 @@ impl<'a, E: EthSpec> TryFrom<BeaconBlockRef<'a, E>> for NewPayloadRequest<'a, E>
                 parent_beacon_block_root: block_ref.parent_root,
                 execution_requests: &block_ref.body.execution_requests,
             })),
-            BeaconBlockRef::Gloas(_) => Err(Self::Error::IncorrectStateVariant),
+            BeaconBlockRef::Gloas(_) | BeaconBlockRef::Pq(_) => {
+                Err(Self::Error::IncorrectStateVariant)
+            }
             BeaconBlockRef::Heze(_) => Err(Self::Error::IncorrectStateVariant),
         }
     }
@@ -248,12 +252,12 @@ impl<'a, E: EthSpec> TryFrom<ExecutionPayloadRef<'a, E>> for NewPayloadRequest<'
 // impl<'a, E: EthSpec> TryFrom<ExecutionEnvelopeRef<'a, E>> for NewPayloadRequest<E> {
 
 // The test block is a real mainnet block.
-#[cfg(all(test, not(feature = "spec-minimal")))]
+#[cfg(test)]
 mod test {
     use crate::versioned_hashes::Error as VersionedHashError;
     use crate::{Error, NewPayloadRequest};
     use state_processing::per_block_processing::deneb::kzg_commitment_to_versioned_hash;
-    use types::{BeaconBlock, ExecPayload, ExecutionBlockHash, Hash256, Spec};
+    use types::{BeaconBlock, ExecPayload, ExecutionBlockHash, Hash256, MainnetEthSpec};
 
     #[test]
     fn test_optimistic_sync_verifications_valid_block() {
@@ -348,7 +352,7 @@ mod test {
         assert!(got_expected_result, "should return expected error");
     }
 
-    fn get_valid_beacon_block() -> BeaconBlock<Spec> {
+    fn get_valid_beacon_block() -> BeaconBlock<MainnetEthSpec> {
         BeaconBlock::Deneb(serde_json::from_str(r#"{
           "slot": "88160",
           "proposer_index": "583",

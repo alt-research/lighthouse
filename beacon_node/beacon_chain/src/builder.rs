@@ -23,7 +23,6 @@ use crate::validator_pubkey_cache::ValidatorPubkeyCache;
 use crate::{
     BeaconChain, BeaconChainTypes, BeaconForkChoiceStore, BeaconSnapshot, ServerSentEventHandler,
 };
-use bls::Signature;
 use builder_client::Builders;
 use execution_layer::ExecutionLayer;
 use fixed_bytes::FixedBytesExtended;
@@ -266,6 +265,7 @@ where
             .map_err(|e| descriptive_db_error("genesis state", &e))?
             .ok_or("Genesis state not found in store")?;
 
+        state_processing::genesis::validate_pq_rotation_genesis(&genesis_state, &self.spec)?;
         self.genesis_time = Some(genesis_state.genesis_time());
 
         self.op_pool = Some(
@@ -308,6 +308,7 @@ where
             .clone()
             .ok_or("set_genesis_state requires a store")?;
 
+        state_processing::genesis::validate_pq_rotation_genesis(&beacon_state, &self.spec)?;
         let beacon_block = make_genesis_block(&mut beacon_state, &self.spec)?;
 
         beacon_state
@@ -1000,9 +1001,55 @@ where
         let circuit_breaker =
             CircuitBreaker::new::<E>(CircuitBreakerConfig::from_chain_config(&self.chain_config));
 
+        let pq_provers = self
+            .chain_config
+            .pq_prover
+            .as_ref()
+            .map(crate::pq::Provers::connect)
+            .transpose()?;
+        let pq_measurement = crate::pq::measurement::Measurement::new(
+            &self.chain_config,
+            genesis_time,
+            genesis_validators_root,
+            self.spec.config_name.as_deref(),
+            canonical_head.cached_head(),
+            &self.spec,
+        )?;
+        if self.chain_config.telemetry_events
+            || self.chain_config.telemetry_cl
+            || self.chain_config.telemetry_bandwidth
+        {
+            let prover = self
+                .chain_config
+                .pq_prover
+                .as_ref()
+                .and_then(|config| match config {
+                    crate::chain_config::PqProverConfig::InProcess { threads } => {
+                        Some((pq_prover::LEANVM_REV, (*threads > 0).then_some(*threads)))
+                    }
+                    crate::chain_config::PqProverConfig::Reference => None,
+                });
+            pq_measurement::client::start_families(
+                "bn",
+                self.spec.config_name.as_deref().unwrap_or("custom"),
+                format!("{genesis_validators_root:#x}"),
+                genesis_time,
+                self.spec.get_slot_duration(),
+                lighthouse_version::COMMIT,
+                prover,
+                self.chain_config.telemetry_events,
+                self.chain_config.telemetry_cl,
+                self.chain_config.telemetry_bandwidth,
+                self.execution_layer.is_some(),
+            )?;
+        }
         let beacon_chain = BeaconChain {
             spec: self.spec.clone(),
             config: self.chain_config,
+            pq_provers,
+            pq_measurement,
+            pq_signatures: <_>::default(),
+            pq_proposer_preferences: <_>::default(),
             store: store.clone(),
             task_executor: self
                 .task_executor
@@ -1476,12 +1523,8 @@ fn make_genesis_block<E: EthSpec>(
         .update_tree_hash_cache()
         .map_err(|e| format!("Error hashing genesis state: {:?}", e))?;
 
-    Ok(SignedBeaconBlock::from_block(
-        block,
-        // Empty signature, which should NEVER be read. This isn't to-spec, but makes the genesis
-        // block consistent with every other block.
-        Signature::empty(),
-    ))
+    // The empty signature keeps the genesis block in the same format as other blocks.
+    Ok(SignedBeaconBlock::with_empty_signature(block))
 }
 
 // Helper function to return more useful errors when reading from the database.
@@ -1544,7 +1587,9 @@ fn build_data_columns_from_blobs<E: EthSpec>(
             build_data_column_sidecars_fulu(
                 kzg_commitments,
                 kzg_commitments_inclusion_proof,
-                block.signed_block_header(),
+                block
+                    .signed_block_header_bls()
+                    .map_err(|e| format!("Failed to build signed block header: {e:?}"))?,
                 blob_cells_and_proofs_vec,
                 spec,
             )

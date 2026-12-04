@@ -1,3 +1,7 @@
+[build]
+# Preserve leanVM CPU-tier compilation when CI replaces the workspace config.
+rustc-wrapper = "scripts/leanvm-tier-rustc"
+
 # Custom Cargo config to be used for the udeps CI job
 [http]
 multiplexing = false

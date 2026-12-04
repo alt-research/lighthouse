@@ -48,7 +48,9 @@ pub fn extract_versioned_hashes_from_transactions<E: EthSpec>(
     let mut versioned_hashes = Vec::new();
 
     for tx in transactions.iter() {
-        if fork.heze_enabled()
+        // PQ paired with the experimental EL can carry the latest PROOF envelope.
+        // Parsing its blob commitments does not activate Frame execution in the EL.
+        if (fork.heze_enabled() || fork == ForkName::Pq)
             && let Some(frame) = tx.strip_prefix(&[FRAME_TX_TYPE])
         {
             extract_frame_blob_hashes(frame, &mut versioned_hashes)
@@ -83,11 +85,17 @@ fn extract_frame_blob_hashes(
     u64::decode(&mut fields)?; // nonce
     Address::decode(&mut fields)?; // sender
     Header::decode_bytes(&mut fields, true)?; // frames
-    Header::decode_bytes(&mut fields, true)?; // signatures
-    let mut fees = Header::decode_bytes(&mut fields, true)?;
+    // The c7dc1a49 PROOF draft has six fields and no signature list. Keep the
+    // historical seven-field envelope: the EL validates its selected profile.
+    let first_list = Header::decode_bytes(&mut fields, true)?;
+    let second_list = Header::decode_bytes(&mut fields, true)?;
+    let (mut fees, mut versioned_hashes) = if fields.is_empty() {
+        (first_list, second_list)
+    } else {
+        (second_list, Header::decode_bytes(&mut fields, true)?)
+    };
     U256::decode(&mut fees)?;
     U256::decode(&mut fees)?;
-    let mut versioned_hashes = Header::decode_bytes(&mut fields, true)?;
     if !(transaction.is_empty() && fields.is_empty() && fees.is_empty()) {
         return Err(alloy_rlp::Error::Custom("extra frame transaction fields"));
     }
@@ -124,6 +132,62 @@ mod test {
     // EIP-8141 typed RLP fixtures from the pinned seven-field draft.
     const FRAME_WITHOUT_BLOBS: &str = "06eb0180941111111111111111111111111111111111111111cbca010380c4822710808080c0c5830f424001c0";
     const FRAME_WITH_BLOBS: &str = "06f86e0180941111111111111111111111111111111111111111cbca010380c4822710808080c0c5830f424001f842a00102020202020202020202020202020202020202020202020202020202020202a00103030303030303030303030303030303030303030303030303030303030303";
+
+    #[derive(serde::Deserialize)]
+    struct ProofVectors {
+        revision: String,
+        cases: Vec<ProofVector>,
+    }
+
+    #[derive(serde::Deserialize)]
+    struct ProofVector {
+        name: String,
+        raw_transaction: String,
+        blob_versioned_hashes: Vec<Hash256>,
+        transaction_trie_root: Hash256,
+    }
+
+    fn proof_vectors() -> ProofVectors {
+        serde_json::from_str(include_str!("../tests/testdata/proof-claims-c7dc1a49.json")).unwrap()
+    }
+
+    #[test]
+    fn latest_proof_blob_hashes_and_raw_trie_roots_match_el() {
+        let vectors = proof_vectors();
+        assert_eq!(vectors.revision, "c7dc1a493dac3aa607ef9aea36e7bd38aff7c49a");
+        assert_eq!(vectors.cases.len(), 5);
+        for vector in vectors.cases {
+            let transaction = hex::decode(vector.raw_transaction.trim_start_matches("0x")).unwrap();
+            let payload = types::ExecutionPayloadGloas::<E> {
+                transactions: types::ProgressiveTransactions::new(vec![
+                    transaction.try_into().unwrap(),
+                ])
+                .unwrap(),
+                ..Default::default()
+            };
+            let payload = ExecutionPayloadRef::Gloas(&payload);
+            for fork in [ForkName::Heze, ForkName::Pq] {
+                verify_versioned_hashes(payload, &vector.blob_versioned_hashes, fork)
+                    .unwrap_or_else(|error| panic!("{}: {error:?}", vector.name));
+            }
+            assert!(matches!(
+                verify_versioned_hashes(payload, &vector.blob_versioned_hashes, ForkName::Gloas),
+                Err(Error::DecodingTransaction(_))
+            ));
+            if let Some(first) = vector.blob_versioned_hashes.first() {
+                let mut wrong = vector.blob_versioned_hashes.clone();
+                wrong[0] = Hash256::repeat_byte(first[0] ^ 1);
+                assert!(matches!(
+                    verify_versioned_hashes(payload, &wrong, ForkName::Pq),
+                    Err(Error::VersionHashMismatch { .. })
+                ));
+            }
+            // EL identifying hashes differ from raw transaction hashes in c7.
+            // The transaction trie must still commit to the original wire bytes.
+            let (_, root) = crate::calculate_execution_block_hash::<E>(payload, None, None);
+            assert_eq!(root, vector.transaction_trie_root, "{}", vector.name);
+        }
+    }
 
     #[test]
     fn test_decode_static_transaction() {
@@ -209,19 +273,31 @@ mod test {
 
     #[test]
     fn frame_hash_extraction_rejects_malformed_wire_bytes() {
-        let valid = hex::decode(FRAME_WITH_BLOBS).unwrap();
-        let mut extra = valid.clone();
-        extra.push(0);
-        let mut wrong_version = valid.clone();
-        let final_hash_start = wrong_version.len() - 32;
-        wrong_version[final_hash_start] = 0;
-        for raw in [&valid[..valid.len() - 1], &extra, &wrong_version] {
-            let txs = types::ProgressiveTransactions::new(vec![raw.to_vec().try_into().unwrap()])
-                .unwrap();
-            assert!(matches!(
-                extract_versioned_hashes_from_transactions::<E>((&txs).into(), ForkName::Heze),
-                Err(Error::DecodingTransaction(_))
-            ));
+        let current = proof_vectors()
+            .cases
+            .into_iter()
+            .find(|vector| vector.name == "mixed")
+            .unwrap();
+        for valid in [
+            hex::decode(FRAME_WITH_BLOBS).unwrap(),
+            hex::decode(current.raw_transaction.trim_start_matches("0x")).unwrap(),
+        ] {
+            let mut extra = valid.clone();
+            extra.push(0);
+            let mut wrong_version = valid.clone();
+            let final_hash_start = wrong_version.len() - 32;
+            wrong_version[final_hash_start] = 0;
+            for raw in [&valid[..valid.len() - 1], &extra, &wrong_version] {
+                let txs =
+                    types::ProgressiveTransactions::new(vec![raw.to_vec().try_into().unwrap()])
+                        .unwrap();
+                for fork in [ForkName::Heze, ForkName::Pq] {
+                    assert!(matches!(
+                        extract_versioned_hashes_from_transactions::<E>((&txs).into(), fork),
+                        Err(Error::DecodingTransaction(_))
+                    ));
+                }
+            }
         }
     }
 }

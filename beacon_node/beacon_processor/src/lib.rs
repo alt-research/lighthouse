@@ -248,6 +248,7 @@ impl<E: EthSpec> From<ReadyWork> for WorkEvent<E> {
                 beacon_block_slot,
                 beacon_block_root,
                 process_fn,
+                measurement: _,
             }) => Self {
                 drop_during_sync: false,
                 work: Work::DelayedImportEnvelope {
@@ -284,6 +285,7 @@ impl<E: EthSpec> From<ReadyWork> for WorkEvent<E> {
             ReadyWork::Aggregate(QueuedAggregate {
                 process_fn,
                 beacon_block_root: _,
+                measurement: _,
             }) => Self {
                 drop_during_sync: true,
                 work: Work::UnknownBlockAggregate { process_fn },
@@ -323,6 +325,25 @@ impl<E: EthSpec> From<ReadyWork> for WorkEvent<E> {
     }
 }
 
+/// Reports an observed PQ message skipped by the processor's sync gate.
+pub struct GossipSyncDrop(Box<dyn Fn() + Send + Sync>);
+
+impl GossipSyncDrop {
+    pub fn new(report: impl Fn() + Send + Sync + 'static) -> Self {
+        Self(Box::new(report))
+    }
+
+    fn report(&self) {
+        (self.0)();
+    }
+}
+
+impl std::fmt::Debug for GossipSyncDrop {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str("GossipSyncDrop")
+    }
+}
+
 /// Items required to verify a batch of unaggregated gossip attestations.
 #[derive(Debug)]
 pub struct GossipAttestationPackage<T> {
@@ -332,6 +353,27 @@ pub struct GossipAttestationPackage<T> {
     pub subnet_id: SubnetId,
     pub should_import: bool,
     pub seen_timestamp: Duration,
+    pub received_at: Option<Instant>,
+    pub on_sync_drop: Option<GossipSyncDrop>,
+}
+
+/// Observes a package discarded by a bounded queue or during shutdown. The callback also runs
+/// after normal processing, where its completed-attempt check makes it a no-op.
+pub struct GossipDiscard(Box<dyn Fn() + Send + Sync>);
+impl GossipDiscard {
+    pub fn new(report: impl Fn() + Send + Sync + 'static) -> Self {
+        Self(Box::new(report))
+    }
+}
+impl Drop for GossipDiscard {
+    fn drop(&mut self) {
+        (self.0)();
+    }
+}
+impl std::fmt::Debug for GossipDiscard {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str("GossipDiscard")
+    }
 }
 
 /// Items required to verify a batch of aggregated gossip attestations.
@@ -342,6 +384,9 @@ pub struct GossipAggregatePackage<E: EthSpec> {
     pub aggregate: Box<SignedAggregateAndProof<E>>,
     pub beacon_block_root: Hash256,
     pub seen_timestamp: Duration,
+    pub received_at: Option<Instant>,
+    pub on_sync_drop: Option<GossipSyncDrop>,
+    pub on_discard: Option<GossipDiscard>,
 }
 
 #[derive(Clone)]
@@ -643,7 +688,13 @@ fn send_to_reprocess_queue(
         if debounce.elapsed() {
             error!(error = ?e, "Failed to reprocess work event");
         }
-        if let ReprocessQueueMessage::RpcBlock(block) = e.into_inner() {
+        let disposition = match &e {
+            mpsc::error::TrySendError::Full(_) => pq_measurement::DeferralOutcome::Full,
+            mpsc::error::TrySendError::Closed(_) => pq_measurement::DeferralOutcome::Closed,
+        };
+        let mut message = e.into_inner();
+        message.rejected(disposition);
+        if let ReprocessQueueMessage::RpcBlock(block) = message {
             (block.ignore_fn)();
         }
     }
@@ -1236,6 +1287,18 @@ impl<E: EthSpec> BeaconProcessor<E> {
                         if self.network_globals.sync_state.read().is_syncing()
                             && drop_during_sync =>
                     {
+                        let on_sync_drop = match &work_event.work {
+                            Work::GossipAttestation { attestation, .. } => {
+                                attestation.on_sync_drop.as_ref()
+                            }
+                            Work::GossipAggregate { aggregate, .. } => {
+                                aggregate.on_sync_drop.as_ref()
+                            }
+                            _ => None,
+                        };
+                        if let Some(report) = on_sync_drop {
+                            report.report();
+                        }
                         let work_id = work_event.work.str_id();
                         metrics::inc_counter_vec(
                             &metrics::BEACON_PROCESSOR_WORK_EVENTS_IGNORED_COUNT,

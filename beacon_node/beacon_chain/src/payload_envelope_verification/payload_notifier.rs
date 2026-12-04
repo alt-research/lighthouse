@@ -4,7 +4,7 @@ use execution_layer::{NewPayloadRequest, NewPayloadRequestGloas, NewPayloadReque
 use fork_choice::PayloadVerificationStatus;
 use state_processing::per_block_processing::deneb::kzg_commitment_to_versioned_hash;
 use tracing::warn;
-use types::{ProgressiveTransactions, SignedBeaconBlock, SignedExecutionPayloadEnvelope};
+use types::{ProgressiveTransactions, SignedBeaconBlock, SignedExecutionPayloadEnvelopeGloas};
 
 use crate::{
     BeaconChain, BeaconChainError, BeaconChainTypes, NotifyExecutionLayer,
@@ -15,7 +15,7 @@ use crate::{
 /// Used to await the result of executing payload with a remote EE.
 pub struct PayloadNotifier<T: BeaconChainTypes> {
     pub chain: Arc<BeaconChain<T>>,
-    envelope: Arc<SignedExecutionPayloadEnvelope<T::EthSpec>>,
+    envelope: Arc<SignedExecutionPayloadEnvelopeGloas<T::EthSpec>>,
     block: Arc<SignedBeaconBlock<T::EthSpec>>,
     payload_verification_status: Option<PayloadVerificationStatus>,
 }
@@ -23,7 +23,7 @@ pub struct PayloadNotifier<T: BeaconChainTypes> {
 impl<T: BeaconChainTypes> PayloadNotifier<T> {
     pub fn new(
         chain: Arc<BeaconChain<T>>,
-        envelope: Arc<SignedExecutionPayloadEnvelope<T::EthSpec>>,
+        envelope: Arc<SignedExecutionPayloadEnvelopeGloas<T::EthSpec>>,
         block: Arc<SignedBeaconBlock<T::EthSpec>>,
         notify_execution_layer: NotifyExecutionLayer,
     ) -> Result<Self, EnvelopeError> {
@@ -106,19 +106,40 @@ impl<T: BeaconChainTypes> PayloadNotifier<T> {
                     execution_payload: base.execution_payload,
                     versioned_hashes: base.versioned_hashes,
                     parent_beacon_block_root: base.parent_beacon_block_root,
-                    execution_requests: base.execution_requests,
+                    execution_requests: match base.execution_requests {
+                        types::ExecutionRequestsRef::Gloas(requests) => requests,
+                        _ => {
+                            return Err(BeaconChainError::BeaconStateError(
+                                types::BeaconStateError::IncorrectStateVariant,
+                            )
+                            .into());
+                        }
+                    },
                     inclusion_list_transactions: ProgressiveTransactions::new(list)
                         .map_err(BeaconChainError::from)?,
                 })
             } else {
                 request
             };
-            notify_new_payload(&self.chain, self.envelope.slot(), request).await
+            notify_new_payload(
+                &self.chain,
+                self.envelope.slot(),
+                request,
+                pq_measurement::cl_global().map(|_| {
+                    pq_measurement::cl::envelope_object(
+                        self.envelope.slot().as_u64(),
+                        self.envelope.message.builder_index,
+                        format!("{:#x}", self.envelope.message.beacon_block_root),
+                        format!("{:#x}", self.envelope.message.payload.block_hash.0),
+                    )
+                }),
+            )
+            .await
         }
     }
 
     fn build_new_payload_request<'a>(
-        envelope: &'a SignedExecutionPayloadEnvelope<T::EthSpec>,
+        envelope: &'a SignedExecutionPayloadEnvelopeGloas<T::EthSpec>,
         block: &'a SignedBeaconBlock<T::EthSpec>,
     ) -> Result<NewPayloadRequest<'a, T::EthSpec>, PayloadVerificationError> {
         let bid = block
@@ -138,7 +159,9 @@ impl<T: BeaconChainTypes> PayloadNotifier<T> {
             execution_payload: &envelope.message.payload,
             versioned_hashes,
             parent_beacon_block_root: envelope.message.parent_beacon_block_root,
-            execution_requests: &envelope.message.execution_requests,
+            execution_requests: types::ExecutionRequestsRef::Gloas(
+                &envelope.message.execution_requests,
+            ),
         }))
     }
 }

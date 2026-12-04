@@ -27,6 +27,9 @@ pub const DEFAULT_BEACON_NODE: &str = "http://localhost:5052/";
 /// Stores the core configuration for this validator instance.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Config {
+    /// Explicit event-family enablement, independent of ordinary logs and tracing.
+    #[serde(default)]
+    pub telemetry_events: bool,
     /// Configuration parameters for the validator store.
     #[serde(flatten)]
     pub validator_store: ValidatorStoreConfig,
@@ -117,6 +120,7 @@ impl Default for Config {
                 .expect("beacon_nodes must always be a valid url."),
         ];
         Self {
+            telemetry_events: false,
             validator_store: ValidatorStoreConfig::default(),
             validator_dir,
             secrets_dir,
@@ -160,6 +164,16 @@ impl Config {
         validator_client_config: &ValidatorClient,
     ) -> Result<Config, String> {
         let mut config = Config::default();
+        if let Some(families) = &validator_client_config.telemetry_events {
+            if pq_measurement::client::event_families(families)? != "pq" {
+                return Err(
+                    "cl and bandwidth events are emitted by the beacon node; enable those profiles on the BN"
+                        .into(),
+                );
+            }
+            pq_measurement::Config::validate_env("lighthouse-vc")?;
+            config.telemetry_events = true;
+        }
 
         let default_root_dir = dirs::home_dir()
             .map(|home| home.join(DEFAULT_ROOT_DIR))
@@ -383,6 +397,13 @@ impl Config {
         config.validator_store.prefer_builder_proposals =
             validator_client_config.prefer_builder_proposals;
         config.validator_store.gas_limit = validator_client_config.gas_limit;
+        config.validator_store.xmss_cache_dir = Some(config.validator_dir.join("xmss-cache"));
+        config.validator_store.xmss_cache_url = validator_client_config.xmss_cache_url.clone();
+        config.validator_store.vrf_state_url = validator_client_config.vrf_state_url.clone();
+        if config.validator_store.vrf_state_url.is_some() {
+            config.validator_store.vrf_state_cache_dir =
+                Some(config.validator_dir.join("vrf-state-cache"));
+        }
 
         config.builder_registration_timestamp_override =
             validator_client_config.builder_registration_timestamp_override;
@@ -428,5 +449,18 @@ mod tests {
     // Ensures the default config does not panic.
     fn default_config() {
         Config::default();
+    }
+
+    #[test]
+    fn parses_optional_xmss_cache_url() {
+        use crate::cli::{Parser, ValidatorClient};
+
+        let defaults = ValidatorClient::try_parse_from(["validator_client"]).unwrap();
+        assert!(defaults.xmss_cache_url.is_none());
+        for value in ["https://example.com/devnet0.xmss", "/mnt/devnet0.xmss"] {
+            let option = format!("--xmss-cache-url={value}");
+            let cli = ValidatorClient::try_parse_from(["validator_client", &option]).unwrap();
+            assert_eq!(cli.xmss_cache_url.as_deref(), Some(value));
+        }
     }
 }

@@ -31,7 +31,7 @@ use std::time::Duration;
 use task_executor::TaskExecutor;
 use tokio::{sync::mpsc::Sender, time::sleep};
 use tracing::{debug, error, info, warn};
-use types::{ChainSpec, Epoch, EthSpec, Hash256, SelectionProof, Slot};
+use types::{ChainSpec, Epoch, EthSpec, ForkName, Hash256, SelectionProof, Slot};
 use validator_metrics::{ATTESTATION_DUTY, get_int_gauge, set_int_gauge};
 use validator_store::{DoppelgangerStatus, Error as ValidatorStoreError, ValidatorStore};
 
@@ -232,6 +232,12 @@ async fn make_beacon_committee_selection<S: ValidatorStore, T: SlotClock>(
 }
 
 impl DutyAndProof {
+    pub fn is_aggregator(&self) -> bool {
+        self.duty
+            .is_aggregator
+            .unwrap_or_else(|| self.selection_proof.is_some())
+    }
+
     /// Create a new `DutyAndProof` with the selection proof waiting to be filled in.
     pub fn new_without_selection_proof(duty: AttesterData, current_slot: Slot) -> Self {
         let subscription_slots = SubscriptionSlots::new(duty.slot, current_slot);
@@ -764,7 +770,13 @@ pub fn start_update_service<S: ValidatorStore + 'static, T: SlotClock + 'static>
     core_duties_service.executor.spawn(
         async move {
             loop {
-                if let Err(e) = poll_sync_committee_duties(&duties_service).await {
+                let pq = duties_service
+                    .slot_clock
+                    .now_or_genesis()
+                    .is_some_and(|slot| {
+                        duties_service.spec.fork_name_at_slot::<S::E>(slot) == ForkName::Pq
+                    });
+                if !pq && let Err(e) = poll_sync_committee_duties(&duties_service).await {
                     error!(
                         error = ?e,
                        "Failed to poll sync committee duties"
@@ -908,7 +920,7 @@ pub fn start_update_service<S: ValidatorStore + 'static, T: SlotClock + 'static>
 
 /// Iterate through all the voting pubkeys in the `ValidatorStore` and attempt to learn any unknown
 /// validator indices.
-pub async fn poll_validator_indices<S: ValidatorStore, T: SlotClock + 'static>(
+pub async fn poll_validator_indices<S: ValidatorStore + 'static, T: SlotClock + 'static>(
     duties_service: &DutiesService<S, T>,
 ) {
     let _timer = validator_metrics::start_timer_vec(
@@ -924,6 +936,17 @@ pub async fn poll_validator_indices<S: ValidatorStore, T: SlotClock + 'static>(
         .validator_store
         .voting_pubkeys(DoppelgangerStatus::ignored);
 
+    let pq = duties_service
+        .slot_clock
+        .now_or_genesis()
+        .is_some_and(|slot| duties_service.spec.fork_name_at_slot::<S::E>(slot) == ForkName::Pq);
+    if pq {
+        duties_service
+            .validator_store
+            .load_pq_public_keys(all_pubkeys.clone())
+            .await;
+    }
+
     for pubkey in all_pubkeys {
         // This is on its own line to avoid some weirdness with locks and if statements.
         let is_known = duties_service
@@ -931,7 +954,12 @@ pub async fn poll_validator_indices<S: ValidatorStore, T: SlotClock + 'static>(
             .validator_index(&pubkey)
             .is_some();
 
-        if !is_known {
+        if !is_known
+            || (pq
+                && !duties_service
+                    .validator_store
+                    .has_registered_pq_vrf_root(&pubkey))
+        {
             let current_slot_opt = duties_service.slot_clock.now_or_genesis();
 
             if let Some(current_slot) = current_slot_opt {
@@ -951,19 +979,54 @@ pub async fn poll_validator_indices<S: ValidatorStore, T: SlotClock + 'static>(
             }
 
             // Query the remote BN to resolve a pubkey to a validator index.
+            let validator_id = if pq {
+                let Some(xmss_pubkey) = duties_service.validator_store.pq_public_key(&pubkey)
+                else {
+                    continue;
+                };
+                ValidatorId::PublicKey(xmss_pubkey)
+            } else {
+                ValidatorId::BlsPublicKey(pubkey)
+            };
+            let expected_genesis = if pq {
+                duties_service.validator_store.pq_genesis_validators_root()
+            } else {
+                None
+            };
             let download_result = duties_service
                 .beacon_nodes
-                .first_success(|beacon_node| async move {
-                    let _timer = validator_metrics::start_timer_vec(
-                        &validator_metrics::DUTIES_SERVICE_TIMES,
-                        &[validator_metrics::VALIDATOR_ID_HTTP_GET],
-                    );
-                    beacon_node
-                        .get_beacon_states_validator_id(
-                            StateId::Head,
-                            &ValidatorId::PublicKey(pubkey),
-                        )
-                        .await
+                .first_success(|beacon_node| {
+                    let validator_id = validator_id.clone();
+                    async move {
+                        let _timer = validator_metrics::start_timer_vec(
+                            &validator_metrics::DUTIES_SERVICE_TIMES,
+                            &[validator_metrics::VALIDATOR_ID_HTTP_GET],
+                        );
+                        if let Some(expected_genesis) = expected_genesis {
+                            let genesis = beacon_node
+                                .get_beacon_genesis()
+                                .await
+                                .map_err(|e| e.to_string())?;
+                            if genesis.data.genesis_validators_root != expected_genesis {
+                                return Err(
+                                    "Beacon node validator data is from a different genesis"
+                                        .to_string(),
+                                );
+                            }
+                        }
+                        let response = beacon_node
+                            .get_beacon_states_validator_id(StateId::Head, &validator_id)
+                            .await
+                            .map_err(|e| e.to_string())?;
+                        if let (ValidatorId::PublicKey(expected_key), Some(response)) =
+                            (&validator_id, &response)
+                            && response.data.validator.pubkey != *expected_key
+                        {
+                            return Err("Beacon node returned a different XMSS validator identity"
+                                .to_string());
+                        }
+                        Ok(response)
+                    }
                 })
                 .await;
 
@@ -978,6 +1041,14 @@ pub async fn poll_validator_indices<S: ValidatorStore, T: SlotClock + 'static>(
                 });
             match download_result {
                 Ok(Some(response)) => {
+                    if expected_genesis.is_some()
+                        && duties_service
+                            .validator_store
+                            .register_pq_vrf_root(pubkey, response.data.validator.vrf_root)
+                    {
+                        // Enqueue metadata only. One owned worker initializes background keys.
+                        duties_service.validator_store.prepare_pq_vrf(pubkey).await;
+                    }
                     info!(
                         ?pubkey,
                         validator_index = response.data.index,
@@ -1125,6 +1196,7 @@ async fn poll_beacon_attesters<S: ValidatorStore + 'static, T: SlotClock + 'stat
         )
         / overallocation_denominator;
     let mut subscriptions = Vec::with_capacity(num_expected_subscriptions);
+    let mut measurement_keys = Vec::new();
     let mut subscription_slots_to_confirm = Vec::with_capacity(num_expected_subscriptions);
 
     // For this epoch and the next epoch, produce any beacon committee subscriptions.
@@ -1145,7 +1217,17 @@ async fn poll_beacon_attesters<S: ValidatorStore + 'static, T: SlotClock + 'stat
             })
             .for_each(|(_, duty_and_proof)| {
                 let duty = &duty_and_proof.duty;
-                let is_aggregator = duty_and_proof.selection_proof.is_some();
+                let is_aggregator = duty_and_proof.is_aggregator();
+                if pq_measurement::global().is_some()
+                    && is_aggregator
+                    && let Some(position) = duty.aggregator_position
+                {
+                    measurement_keys.push(pq_measurement::duty::committee_key(
+                        duty.slot.as_u64(),
+                        duty.committee_index,
+                        position,
+                    ));
+                }
 
                 subscriptions.push(BeaconCommitteeSubscription {
                     validator_index: duty.validator_index,
@@ -1161,6 +1243,8 @@ async fn poll_beacon_attesters<S: ValidatorStore + 'static, T: SlotClock + 'stat
     // If there are any subscriptions, push them out to beacon nodes
     if !subscriptions.is_empty() {
         let subscriptions_ref = &subscriptions;
+        let measurement = pq_measurement::handoff::encode(&measurement_keys);
+        let measurement_ref = measurement.as_deref();
         let subscription_result = duties_service
             .beacon_nodes
             .request(ApiTopic::Subscriptions, |beacon_node| async move {
@@ -1169,7 +1253,10 @@ async fn poll_beacon_attesters<S: ValidatorStore + 'static, T: SlotClock + 'stat
                     &[validator_metrics::SUBSCRIPTIONS_HTTP_POST],
                 );
                 beacon_node
-                    .post_validator_beacon_committee_subscriptions(subscriptions_ref)
+                    .post_validator_beacon_committee_subscriptions_with_measurement(
+                        subscriptions_ref,
+                        measurement_ref,
+                    )
                     .await
             })
             .await;
@@ -1213,6 +1300,12 @@ async fn poll_beacon_attesters<S: ValidatorStore + 'static, T: SlotClock + 'stat
         });
 
     Ok(())
+}
+
+// After publication may have been handed to another process, its outcome is unknown here.
+// Do not emit a second terminal record from a later refresh of a past duty.
+fn measurement_before_cutoff(now: Option<Duration>, cutoff: Option<Duration>) -> bool {
+    now.zip(cutoff).is_some_and(|(now, cutoff)| now < cutoff)
 }
 
 /// For the given `local_indices` and `local_pubkeys`, download the duties for the given `epoch` and
@@ -1313,6 +1406,41 @@ async fn poll_beacon_attesters_for_epoch<S: ValidatorStore + 'static, T: SlotClo
 
     // Update the duties service with the new `DutyAndProof` messages.
     let mut attesters = duties_service.attesters.write();
+    // Reuse this already-required map guard. Measurement work must not acquire another duty
+    // lock. Only close a removed/replaced duty while its publication cutoff is still ahead.
+    let mut superseded_measurement_duties = Vec::new();
+    if pq_measurement::global().is_some()
+        && duties_service.spec.fork_name_at_epoch(epoch) == ForkName::Pq
+    {
+        let replacements = new_duties
+            .iter()
+            .map(|duty| (duty.pubkey, duty))
+            .collect::<HashMap<_, _>>();
+        let now = duties_service.slot_clock.now_duration();
+        for pubkey in &validators_to_update {
+            if let Some((_, prior)) = attesters.get(*pubkey).and_then(|map| map.get(&epoch))
+                && prior.is_aggregator()
+                && replacements
+                    .get(*pubkey)
+                    .is_none_or(|next| **next != prior.duty)
+                && let Some(position) = prior.duty.aggregator_position
+            {
+                let deadline = duties_service
+                    .slot_clock
+                    .start_of(prior.duty.slot)
+                    .map(|start| {
+                        start.saturating_add(duties_service.spec.get_pq_aggregate_due(position))
+                    });
+                if measurement_before_cutoff(now, deadline) {
+                    superseded_measurement_duties.push(pq_measurement::duty::committee_key(
+                        prior.duty.slot.as_u64(),
+                        prior.duty.committee_index,
+                        position,
+                    ));
+                }
+            }
+        }
+    }
     let mut already_warned = Some(());
     let current_slot = duties_service
         .slot_clock
@@ -1363,6 +1491,41 @@ async fn poll_beacon_attesters_for_epoch<S: ValidatorStore + 'static, T: SlotClo
         }
     }
     drop(attesters);
+    for key in superseded_measurement_duties {
+        pq_measurement::duty::complete(&key, "superseded", "reorg", None);
+    }
+
+    if duties_service.spec.fork_name_at_epoch(epoch) == ForkName::Pq {
+        if pq_measurement::global().is_some() {
+            for duty in &new_duties {
+                if duty.is_aggregator != Some(true) {
+                    continue;
+                }
+                if let (Some(position), Some(start)) = (
+                    duty.aggregator_position,
+                    duties_service.slot_clock.start_of(duty.slot),
+                ) {
+                    if position >= types::consts::pq::AGGREGATORS_PER_COMMITTEE {
+                        continue;
+                    }
+                    pq_measurement::duty::schedule(
+                        pq_measurement::duty::committee_key(
+                            duty.slot.as_u64(),
+                            duty.committee_index,
+                            position,
+                        ),
+                        serde_json::json!({"kind":"committee","slot":duty.slot.as_u64(),
+                            "committee_index":duty.committee_index,"committee_members":duty.committee_length,
+                            "committees_per_slot":duty.committees_at_slot,"aggregator_position":position,
+                            "collection_unix_ns":start.saturating_add(duties_service.spec.get_pq_aggregation_cutoff(position)).as_nanos().to_string(),
+                            "scheduled_publish_unix_ns":start.saturating_add(duties_service.spec.get_pq_aggregate_due(position)).as_nanos().to_string()}),
+                        Some(duty.validator_index),
+                    );
+                }
+            }
+        }
+        return Ok(());
+    }
 
     // Spawn the background task to compute selection proofs.
     let subservice = duties_service.clone();
@@ -1450,7 +1613,7 @@ async fn post_validator_duties_attester<S: ValidatorStore, T: SlotClock + 'stati
     epoch: Epoch,
     validator_indices: &[u64],
 ) -> Result<DutiesResponse<Vec<AttesterData>>, Error<S::Error>> {
-    duties_service
+    let mut response = duties_service
         .beacon_nodes
         .first_success(|beacon_node| async move {
             let _timer = validator_metrics::start_timer_vec(
@@ -1462,7 +1625,41 @@ async fn post_validator_duties_attester<S: ValidatorStore, T: SlotClock + 'stati
                 .await
         })
         .await
-        .map_err(|e| Error::FailedToDownloadAttesters(e.to_string()))
+        .map_err(|e| Error::FailedToDownloadAttesters(e.to_string()))?;
+    if duties_service.spec.fork_name_at_epoch(epoch) == ForkName::Pq {
+        let keys = local_pq_duty_keys(duties_service);
+        response
+            .data
+            .retain_mut(|duty| restore_local_pq_key(&keys, &mut duty.pubkey));
+    }
+    Ok(response)
+}
+
+fn local_pq_duty_keys<S: ValidatorStore, T: SlotClock + 'static>(
+    duties_service: &DutiesService<S, T>,
+) -> HashMap<PublicKeyBytes, PublicKeyBytes> {
+    let pubkeys: Vec<_> = duties_service
+        .validator_store
+        .voting_pubkeys(DoppelgangerStatus::ignored);
+    pubkeys
+        .into_iter()
+        .filter_map(|pubkey| {
+            let key = duties_service.validator_store.pq_public_key(&pubkey)?;
+            Some((eth2::types::pq_duty_pubkey(key).ok()?, pubkey))
+        })
+        .collect()
+}
+
+fn restore_local_pq_key(
+    keys: &HashMap<PublicKeyBytes, PublicKeyBytes>,
+    pubkey: &mut PublicKeyBytes,
+) -> bool {
+    if let Some(local) = keys.get(pubkey) {
+        *pubkey = *local;
+        true
+    } else {
+        false
+    }
 }
 
 // Create a helper function here to reduce code duplication for normal and distributed mode
@@ -1539,7 +1736,7 @@ async fn post_validator_duties_ptc<S: ValidatorStore, T: SlotClock + 'static>(
     epoch: Epoch,
     validator_indices: &[u64],
 ) -> Result<DutiesResponse<Vec<PtcDuty>>, Error<S::Error>> {
-    duties_service
+    let mut response = duties_service
         .beacon_nodes
         .first_success(|beacon_node| async move {
             let _timer = validator_metrics::start_timer_vec(
@@ -1551,7 +1748,14 @@ async fn post_validator_duties_ptc<S: ValidatorStore, T: SlotClock + 'static>(
                 .await
         })
         .await
-        .map_err(|e| Error::FailedToDownloadPtc(e.to_string()))
+        .map_err(|e| Error::FailedToDownloadPtc(e.to_string()))?;
+    if duties_service.spec.fork_name_at_epoch(epoch) == ForkName::Pq {
+        let keys = local_pq_duty_keys(duties_service);
+        response
+            .data
+            .retain_mut(|duty| restore_local_pq_key(&keys, &mut duty.pubkey));
+    }
+    Ok(response)
 }
 
 async fn post_validator_il_duties<S: ValidatorStore, T: SlotClock + 'static>(
@@ -1948,8 +2152,15 @@ async fn fetch_and_store_proposer_duties<S: ValidatorStore, T: SlotClock + 'stat
         .await;
 
     match download_result {
-        Ok(response) => {
+        Ok(mut response) => {
             let dependent_root = response.dependent_root;
+
+            if duties_service.spec.fork_name_at_epoch(epoch) == ForkName::Pq {
+                let keys = local_pq_duty_keys(duties_service);
+                response
+                    .data
+                    .retain_mut(|duty| restore_local_pq_key(&keys, &mut duty.pubkey));
+            }
 
             let relevant_duties = response
                 .data
@@ -1957,19 +2168,66 @@ async fn fetch_and_store_proposer_duties<S: ValidatorStore, T: SlotClock + 'stat
                 .filter(|proposer_duty| local_pubkeys.contains(&proposer_duty.pubkey))
                 .collect::<Vec<_>>();
 
+            if duties_service.spec.fork_name_at_epoch(epoch) == ForkName::Pq {
+                duties_service.validator_store.set_pq_proposer_hints(
+                    epoch,
+                    relevant_duties
+                        .iter()
+                        .map(|duty| (duty.slot, duty.pubkey))
+                        .collect(),
+                );
+            }
+
             debug!(
                 %dependent_root,
                 %epoch,
                 num_relevant_duties = relevant_duties.len(),
                 "Downloaded proposer duties"
             );
+            if pq_measurement::global().is_some()
+                && duties_service.spec.fork_name_at_epoch(epoch) == ForkName::Pq
+            {
+                for duty in &relevant_duties {
+                    if let Some(start) = duties_service.slot_clock.start_of(duty.slot) {
+                        pq_measurement::duty::schedule(
+                            pq_measurement::duty::proposal_key(duty.slot.as_u64()),
+                            serde_json::json!({"kind":"proposal","slot":duty.slot.as_u64(),"scheduled_publish_unix_ns":start.as_nanos().to_string()}),
+                            Some(duty.validator_index),
+                        );
+                    }
+                }
+            }
 
-            if let Some((prior_dependent_root, _)) = duties_service
+            let measured_proposal_keys = pq_measurement::global().map(|_| {
+                relevant_duties
+                    .iter()
+                    .map(|duty| (duty.slot, duty.validator_index))
+                    .collect::<HashSet<_>>()
+            });
+            if let Some((prior_dependent_root, prior_duties)) = duties_service
                 .proposers
                 .write()
                 .insert(epoch, (dependent_root, relevant_duties))
                 && dependent_root != prior_dependent_root
             {
+                if let Some(keys) = measured_proposal_keys {
+                    let now = duties_service.slot_clock.now_duration();
+                    for prior in prior_duties {
+                        if !keys.iter().any(|(slot, _)| *slot == prior.slot)
+                            && measurement_before_cutoff(
+                                now,
+                                duties_service.slot_clock.start_of(prior.slot),
+                            )
+                        {
+                            pq_measurement::duty::complete(
+                                &pq_measurement::duty::proposal_key(prior.slot.as_u64()),
+                                "superseded",
+                                "reorg",
+                                None,
+                            );
+                        }
+                    }
+                }
                 warn!(
                     %prior_dependent_root,
                     %dependent_root,
@@ -2209,6 +2467,26 @@ async fn notify_block_production_service<S: ValidatorStore>(
 #[cfg(test)]
 mod test {
     use super::*;
+
+    #[test]
+    fn measurement_supersession_requires_a_known_future_cutoff() {
+        let cutoff = Some(Duration::from_secs(10));
+        assert!(measurement_before_cutoff(
+            Some(Duration::from_secs(9)),
+            cutoff
+        ));
+        assert!(!measurement_before_cutoff(
+            Some(Duration::from_secs(10)),
+            cutoff
+        ));
+        assert!(!measurement_before_cutoff(
+            Some(Duration::from_secs(11)),
+            cutoff
+        ));
+        assert!(!measurement_before_cutoff(None, cutoff));
+        assert!(!measurement_before_cutoff(Some(Duration::ZERO), None));
+    }
+
     use std::future::{Ready, ready};
     use types::test_utils::generate_deterministic_keypair;
 

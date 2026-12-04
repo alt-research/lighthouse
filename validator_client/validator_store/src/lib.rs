@@ -7,12 +7,15 @@ use std::fmt::Debug;
 use std::future::Future;
 use std::sync::Arc;
 use types::{
-    Address, Attestation, AttestationData, BlindedBeaconBlock, Epoch, EthSpec,
-    ExecutionPayloadEnvelope, Graffiti, Hash256, PayloadAttestationData, PayloadAttestationMessage,
+    Address, Attestation, AttestationData, AttestationProof, BlindedBeaconBlock, Epoch, EthSpec,
+    ExecutionPayloadEnvelopeGloas, ExecutionPayloadEnvelopePq, Graffiti, Hash256,
+    PayloadAttestationData, PayloadAttestationMessageGloas, PayloadAttestationMessagePq,
     ProposerPreferences, SelectionProof, SignedAggregateAndProof, SignedBlindedBeaconBlock,
-    SignedContributionAndProof, SignedExecutionPayloadEnvelope, SignedProposerPreferences,
+    SignedContributionAndProof, SignedExecutionPayloadEnvelopeGloas,
+    SignedExecutionPayloadEnvelopePq, SignedProposerPreferencesGloas, SignedProposerPreferencesPq,
     SignedValidatorRegistrationData, SingleAttestation, Slot, SyncCommitteeContribution,
-    SyncCommitteeMessage, SyncSelectionProof, SyncSubnetId, ValidatorRegistrationData,
+    SyncCommitteeMessage, SyncSelectionProof, SyncSubnetId, ValidatorRegistrationData, VrfProof,
+    XmssPublicKey,
 };
 
 #[derive(Debug, PartialEq, Clone)]
@@ -25,12 +28,60 @@ pub enum Error<T> {
     GreaterThanCurrentSlot { slot: Slot, current_slot: Slot },
     SpecificError(T),
     ExecutorError,
+    ExpiredDuty { slot: Slot, current_slot: Slot },
     Middleware(String),
 }
 
 impl<T> From<T> for Error<T> {
     fn from(e: T) -> Self {
         Error::SpecificError(e)
+    }
+}
+
+/// Local VC admission/publication policy, independent of consensus inclusion eligibility.
+#[derive(Clone, Copy, Debug)]
+pub enum DutyValidity {
+    CurrentSlot(Slot),
+    /// Proposer preferences may be signed ahead of their target slot.
+    ThroughSlot(Slot),
+}
+
+impl DutyValidity {
+    pub fn slot(self) -> Slot {
+        match self {
+            Self::CurrentSlot(slot) | Self::ThroughSlot(slot) => slot,
+        }
+    }
+
+    pub fn check<E>(self, clock: &impl slot_clock::SlotClock) -> Result<(), Error<E>> {
+        let current_slot = clock
+            .now()
+            .ok_or_else(|| Error::Middleware("Unable to read slot clock".into()))?;
+        let slot = self.slot();
+        if current_slot > slot {
+            return Err(Error::ExpiredDuty { slot, current_slot });
+        }
+        if matches!(self, Self::CurrentSlot(_)) && current_slot < slot {
+            return Err(Error::GreaterThanCurrentSlot { slot, current_slot });
+        }
+        Ok(())
+    }
+
+    /// Bound an async wait, then recheck the wall clock at the work boundary.
+    pub fn remaining<E>(
+        self,
+        clock: &impl slot_clock::SlotClock,
+    ) -> Result<std::time::Duration, Error<E>> {
+        self.check(clock)?;
+        let next = self
+            .slot()
+            .as_u64()
+            .checked_add(1)
+            .map(Slot::new)
+            .ok_or_else(|| Error::Middleware("Duty deadline overflow".into()))?;
+        clock
+            .duration_to_slot(next)
+            .ok_or_else(|| Error::Middleware("Unable to read duty deadline".into()))
     }
 }
 
@@ -47,7 +98,12 @@ pub struct AggregateToSign<E: EthSpec> {
     pub pubkey: PublicKeyBytes,
     pub aggregator_index: u64,
     pub aggregate: Attestation<E>,
-    pub selection_proof: SelectionProof,
+    pub authorization: AggregateAuthorization<E>,
+}
+
+pub enum AggregateAuthorization<E: EthSpec> {
+    Bls(SelectionProof),
+    Pq(AttestationProof<E>),
 }
 
 /// Input for batch sync committee message signing
@@ -105,6 +161,49 @@ pub trait ValidatorStore: Send + Sync {
     fn doppelganger_protection_allows_signing(&self, validator_pubkey: PublicKeyBytes) -> bool;
 
     fn num_voting_validators(&self) -> usize;
+
+    /// Derive the PQ identities of local keystores before requesting validator indices.
+    fn load_pq_public_keys(
+        &self,
+        _pubkeys: Vec<PublicKeyBytes>,
+    ) -> impl Future<Output = ()> + Send {
+        std::future::ready(())
+    }
+
+    fn pq_public_key(&self, _pubkey: &PublicKeyBytes) -> Option<XmssPublicKey> {
+        None
+    }
+
+    fn pq_genesis_validators_root(&self) -> Option<Hash256> {
+        None
+    }
+
+    fn has_registered_pq_vrf_root(&self, _pubkey: &PublicKeyBytes) -> bool {
+        true
+    }
+
+    fn register_pq_vrf_root(&self, _pubkey: PublicKeyBytes, _root: Hash256) -> bool {
+        false
+    }
+
+    /// Replace preparation hints without blocking duty discovery on key preparation.
+    fn is_pq_proposer(&self, _pubkey: &PublicKeyBytes, _slot: Slot) -> Option<bool> {
+        None
+    }
+
+    fn set_pq_proposer_hints(&self, _epoch: Epoch, _duties: Vec<(Slot, PublicKeyBytes)>) {}
+
+    fn prepare_pq_vrf(&self, _pubkey: PublicKeyBytes) -> impl Future<Output = ()> + Send {
+        std::future::ready(())
+    }
+
+    fn randao_vrf_proof(
+        &self,
+        _validator_pubkey: PublicKeyBytes,
+        _slot: Slot,
+    ) -> impl Future<Output = Result<VrfProof, Error<Self::Error>>> + Send {
+        std::future::ready(Err(Error::Middleware("PQ VRF signer unavailable".into())))
+    }
     fn graffiti(&self, validator_pubkey: &PublicKeyBytes) -> Option<Graffiti>;
 
     /// Returns the fee recipient for the given public key. The priority order for fetching
@@ -199,19 +298,40 @@ pub trait ValidatorStore: Send + Sync {
     /// runs.
     fn prune_slashing_protection_db(&self, current_epoch: Epoch, first_run: bool);
 
-    /// Sign an `ExecutionPayloadEnvelope` for Gloas.
+    /// Sign an `ExecutionPayloadEnvelopeGloas` for Gloas.
     fn sign_execution_payload_envelope(
         &self,
         validator_pubkey: PublicKeyBytes,
-        envelope: ExecutionPayloadEnvelope<Self::E>,
-    ) -> impl Future<Output = Result<SignedExecutionPayloadEnvelope<Self::E>, Error<Self::Error>>> + Send;
+        envelope: ExecutionPayloadEnvelopeGloas<Self::E>,
+    ) -> impl Future<
+        Output = Result<SignedExecutionPayloadEnvelopeGloas<Self::E>, Error<Self::Error>>,
+    > + Send;
+
+    fn sign_pq_execution_payload_envelope(
+        &self,
+        _validator_pubkey: PublicKeyBytes,
+        _envelope: ExecutionPayloadEnvelopePq<Self::E>,
+    ) -> impl Future<Output = Result<SignedExecutionPayloadEnvelopePq<Self::E>, Error<Self::Error>>> + Send
+    {
+        std::future::ready(Err(Error::Middleware(
+            "PQ envelope signer unavailable".into(),
+        )))
+    }
 
     /// Sign a `PayloadAttestationData` for the PTC.
     fn sign_payload_attestation(
         &self,
         validator_pubkey: PublicKeyBytes,
         data: PayloadAttestationData,
-    ) -> impl Future<Output = Result<PayloadAttestationMessage, Error<Self::Error>>> + Send;
+    ) -> impl Future<Output = Result<PayloadAttestationMessageGloas, Error<Self::Error>>> + Send;
+
+    fn sign_pq_payload_attestation(
+        &self,
+        _validator_pubkey: PublicKeyBytes,
+        _data: PayloadAttestationData,
+    ) -> impl Future<Output = Result<PayloadAttestationMessagePq, Error<Self::Error>>> + Send {
+        std::future::ready(Err(Error::Middleware("PQ PTC signer unavailable".into())))
+    }
 
     /// Sign an assigned Heze inclusion list.
     fn sign_inclusion_list(
@@ -225,7 +345,17 @@ pub trait ValidatorStore: Send + Sync {
         &self,
         validator_pubkey: PublicKeyBytes,
         preferences: ProposerPreferences,
-    ) -> impl Future<Output = Result<SignedProposerPreferences, Error<Self::Error>>> + Send;
+    ) -> impl Future<Output = Result<SignedProposerPreferencesGloas, Error<Self::Error>>> + Send;
+
+    fn sign_pq_proposer_preferences(
+        &self,
+        _validator_pubkey: PublicKeyBytes,
+        _preferences: ProposerPreferences,
+    ) -> impl Future<Output = Result<SignedProposerPreferencesPq, Error<Self::Error>>> + Send {
+        std::future::ready(Err(Error::Middleware(
+            "PQ proposer preferences signer unavailable".into(),
+        )))
+    }
 
     fn sign_request_auth_v1(
         &self,
@@ -328,5 +458,47 @@ impl DoppelgangerStatus {
             DoppelgangerStatus::SigningDisabled(pubkey) => Some(pubkey),
             DoppelgangerStatus::UnknownToDoppelganger(pubkey) => Some(pubkey),
         }
+    }
+}
+
+#[cfg(test)]
+mod pq_validity_tests {
+    use super::*;
+    use slot_clock::{ManualSlotClock, SlotClock};
+    use std::time::Duration;
+
+    #[test]
+    fn expiry_is_slot_end_not_the_normal_attestation_trigger() {
+        let clock = ManualSlotClock::new(Slot::new(0), Duration::ZERO, Duration::from_secs(12));
+        let duty = DutyValidity::CurrentSlot(Slot::new(10));
+        clock.set_current_time(Duration::from_millis(120_005));
+        assert!(duty.check::<()>(&clock).is_ok());
+        clock.set_current_time(Duration::from_millis(131_999));
+        assert!(duty.check::<()>(&clock).is_ok());
+        clock.set_slot(11);
+        assert!(matches!(
+            duty.check::<()>(&clock),
+            Err(Error::ExpiredDuty { .. })
+        ));
+    }
+
+    #[test]
+    fn future_preferences_are_allowed_but_future_attestations_are_not() {
+        let clock = ManualSlotClock::new(Slot::new(0), Duration::ZERO, Duration::from_secs(12));
+        clock.set_slot(10);
+        assert!(
+            DutyValidity::ThroughSlot(Slot::new(12))
+                .check::<()>(&clock)
+                .is_ok()
+        );
+        assert!(matches!(
+            DutyValidity::CurrentSlot(Slot::new(12)).check::<()>(&clock),
+            Err(Error::GreaterThanCurrentSlot { .. })
+        ));
+        clock.set_slot(13);
+        assert!(matches!(
+            DutyValidity::ThroughSlot(Slot::new(12)).check::<()>(&clock),
+            Err(Error::ExpiredDuty { .. })
+        ));
     }
 }

@@ -965,6 +965,8 @@ async fn prepare_payload_around_heze_boundary(prepare_slot: Slot, heze_fork_epoc
         return;
     }
     spec.gloas_fork_epoch = Some(Epoch::new(0));
+    // Heze takes precedence over Pq at their shared activation epoch.
+    spec.pq_fork_epoch = Some(heze_fork_epoch);
     spec.heze_fork_epoch = Some(heze_fork_epoch);
     let spec = Arc::new(spec);
 
@@ -1127,6 +1129,8 @@ async fn prepare_payload_inclusion_lists_around_heze_boundary(
     if !spec.fork_name_at_slot::<E>(Slot::new(0)).gloas_enabled() {
         return;
     }
+    // Heze takes precedence over Pq at their shared activation epoch.
+    spec.pq_fork_epoch = Some(heze_fork_epoch);
     spec.heze_fork_epoch = Some(heze_fork_epoch);
     let spec = Arc::new(spec);
     assert!(spec.fork_name_at_slot::<E>(prepare_slot).heze_enabled());
@@ -1230,6 +1234,8 @@ async fn prepare_payload_inclusion_lists_used_in_block_production() {
         return;
     }
     let heze_fork_epoch = Epoch::new(1);
+    // Heze takes precedence over Pq at their shared activation epoch.
+    spec.pq_fork_epoch = Some(heze_fork_epoch);
     spec.heze_fork_epoch = Some(heze_fork_epoch);
     let spec = Arc::new(spec);
 
@@ -1311,6 +1317,8 @@ async fn prepare_payload_inclusion_lists_late_list_reaches_block_production() {
         return;
     }
     let heze_fork_epoch = Epoch::new(1);
+    // Heze takes precedence over Pq at their shared activation epoch.
+    spec.pq_fork_epoch = Some(heze_fork_epoch);
     spec.heze_fork_epoch = Some(heze_fork_epoch);
     let spec = Arc::new(spec);
 
@@ -1423,6 +1431,8 @@ async fn prepare_payload_inclusion_lists_late_list_reaches_proposer_preparation(
         return;
     }
     let heze_fork_epoch = Epoch::new(1);
+    // Heze takes precedence over Pq at their shared activation epoch.
+    spec.pq_fork_epoch = Some(heze_fork_epoch);
     spec.heze_fork_epoch = Some(heze_fork_epoch);
     let spec = Arc::new(spec);
 
@@ -1526,6 +1536,8 @@ async fn prepare_payload_inclusion_lists_late_list_reaches_empty_build_parent() 
         return;
     }
     let heze_fork_epoch = Epoch::new(1);
+    // Heze takes precedence over Pq at their shared activation epoch.
+    spec.pq_fork_epoch = Some(heze_fork_epoch);
     spec.heze_fork_epoch = Some(heze_fork_epoch);
     let spec = Arc::new(spec);
 
@@ -1879,7 +1891,7 @@ fn insert_proposer_preferences(
         .chain
         .gossip_verified_proposer_preferences_cache
         .insert_preferences(GossipVerifiedProposerPreferences {
-            signed_preferences: Arc::new(SignedProposerPreferences {
+            signed_preferences: Arc::new(SignedProposerPreferencesGloas {
                 message: ProposerPreferences {
                     dependent_root,
                     proposal_slot,
@@ -2150,7 +2162,7 @@ async fn bid_stream_generic(negative_ptc: bool, direct_bids: bool) {
     let proposer_index = advanced_state
         .get_beacon_proposer_index(prepare_slot, &spec)
         .unwrap();
-    let proposer_pubkey = advanced_state.get_validator(proposer_index).unwrap().pubkey;
+    let proposer_pubkey = harness.validator_keypairs[proposer_index].pk.compress();
 
     let fee_recipient = Address::repeat_byte(42);
     let el = harness.chain.execution_layer.as_ref().unwrap();

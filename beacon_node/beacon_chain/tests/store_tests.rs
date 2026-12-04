@@ -261,7 +261,7 @@ fn make_light_client_update<E: EthSpec>(
             update.signature_slot = marker_slot;
             LightClientUpdate::Fulu(update)
         }
-        ForkName::Gloas | ForkName::Heze => {
+        ForkName::Gloas | ForkName::Pq | ForkName::Heze => {
             let mut update = test_arbitrary_instance::<LightClientUpdateGloas<E>>();
             update.signature_slot = marker_slot;
             LightClientUpdate::Gloas(update)
@@ -402,8 +402,11 @@ async fn light_client_finality_update_across_next_fork() {
         return;
     };
     // The harness cannot produce the merge transition block, and light client does not support
-    // Heze yet.
-    if matches!(next_fork_name, ForkName::Bellatrix | ForkName::Heze) {
+    // Pq or Heze yet.
+    if matches!(
+        next_fork_name,
+        ForkName::Bellatrix | ForkName::Pq | ForkName::Heze
+    ) {
         return;
     }
     // The first update of a sync committee period is the best update for that period, so start
@@ -476,6 +479,7 @@ fn set_fork_epoch(spec: &mut ChainSpec, fork_name: ForkName, epoch: Epoch) {
         ForkName::Electra => spec.electra_fork_epoch = Some(epoch),
         ForkName::Fulu => spec.fulu_fork_epoch = Some(epoch),
         ForkName::Gloas => spec.gloas_fork_epoch = Some(epoch),
+        ForkName::Pq => spec.pq_fork_epoch = Some(epoch),
         ForkName::Heze => spec.heze_fork_epoch = Some(epoch),
     }
 }
@@ -915,7 +919,7 @@ async fn epoch_boundary_state_attestation_processing() {
 
     for (attestation, subnet_id) in late_attestations.into_iter().flatten() {
         // load_epoch_boundary_state is idempotent!
-        let block_root = attestation.data.beacon_block_root;
+        let block_root = attestation.data().beacon_block_root;
         let block = store
             .get_blinded_block(&block_root)
             .unwrap()
@@ -942,7 +946,7 @@ async fn epoch_boundary_state_attestation_processing() {
             .verify_unaggregated_attestation_for_gossip(&attestation, Some(subnet_id));
 
         let current_slot = harness.chain.slot().expect("should get slot");
-        let expected_attestation_slot = attestation.data.slot;
+        let expected_attestation_slot = attestation.data().slot;
         // Extra -1 to handle gossip clock disparity.
         let expected_earliest_permissible_slot = current_slot - E::slots_per_epoch() - 1;
 
@@ -1776,12 +1780,14 @@ async fn proposer_shuffling_changing_with_lookahead() {
         .unwrap()
         .clone();
 
+    let validator_pubkey = types::encode_deposit_pubkey(validator_to_topup.pubkey).unwrap();
+
     // Craft a block with a deposit request and consolidation.
     // XXX: This is a really nasty way to do this, but we need better test facilities in
     // MockExecutionLayer to address this.
     let deposit_request: DepositRequest = DepositRequest {
         index: pre_deposit_state.eth1_deposit_index(),
-        pubkey: validator_to_topup.pubkey,
+        pubkey: validator_pubkey,
         withdrawal_credentials: validator_to_topup.withdrawal_credentials,
         amount: 63_000_000_000,
         signature: SignatureBytes::empty(),
@@ -1791,8 +1797,8 @@ async fn proposer_shuffling_changing_with_lookahead() {
         source_address: validator_to_topup
             .get_execution_withdrawal_address(spec)
             .unwrap(),
-        source_pubkey: validator_to_topup.pubkey,
-        target_pubkey: validator_to_topup.pubkey,
+        source_pubkey: validator_pubkey,
+        target_pubkey: validator_pubkey,
     };
 
     let execution_requests = ExecutionRequestsElectra::<E> {
@@ -2159,6 +2165,8 @@ async fn heze_block_production_across_boundary() {
     let heze_fork_epoch = Epoch::new(2);
     let mut spec = ForkName::Fulu.make_genesis_spec(E::default_spec());
     spec.gloas_fork_epoch = Some(gloas_fork_epoch);
+    // Heze takes precedence over Pq at their shared activation epoch.
+    spec.pq_fork_epoch = Some(heze_fork_epoch);
     spec.heze_fork_epoch = Some(heze_fork_epoch);
 
     let db_path = tempdir().unwrap();
@@ -4099,12 +4107,16 @@ async fn garbage_collect_temp_states_from_failed_block_on_finalization() {
     // Mutate the block to make it invalid, and re-sign it.
     *block.state_root_mut() = Hash256::repeat_byte(0xff);
     let proposer_index = block.proposer_index() as usize;
-    let block = Arc::new(block.sign(
-        &harness.validator_keypairs[proposer_index].sk,
-        &state.fork(),
-        state.genesis_validators_root(),
-        &harness.spec,
-    ));
+    let block = Arc::new(
+        block
+            .sign(
+                &harness.validator_keypairs[proposer_index].sk,
+                &state.fork(),
+                state.genesis_validators_root(),
+                &harness.spec,
+            )
+            .unwrap(),
+    );
 
     // The block should be rejected, but should store a bunch of temporary states.
     harness.set_current_slot(block_slot);
@@ -4848,7 +4860,7 @@ async fn weak_subjectivity_sync_test(
             RangeSyncBlock::Base(first_block) => {
                 let (block_root, block, data) = first_block.deconstruct();
                 let mut corrupt_block = (*block).clone();
-                *corrupt_block.signature_mut() = Signature::empty();
+                *corrupt_block.signature_mut().unwrap() = Signature::empty();
                 RangeSyncBlock::Base(
                     AvailableBlock::new(
                         block_root,
@@ -4865,7 +4877,7 @@ async fn weak_subjectivity_sync_test(
                 envelope,
             } => {
                 let mut corrupt_block = (*block).clone();
-                *corrupt_block.signature_mut() = Signature::empty();
+                *corrupt_block.signature_mut().unwrap() = Signature::empty();
                 RangeSyncBlock::Gloas {
                     block_root,
                     block: Arc::new(corrupt_block),
@@ -6133,8 +6145,8 @@ async fn payload_envelope_storage_body_encoding() {
             ..Default::default()
         },
     ] {
-        let envelope = SignedExecutionPayloadEnvelope {
-            message: ExecutionPayloadEnvelope {
+        let envelope = SignedExecutionPayloadEnvelopeGloas {
+            message: ExecutionPayloadEnvelopeGloas {
                 payload,
                 execution_requests: Default::default(),
                 builder_index: 42,
@@ -6163,8 +6175,8 @@ async fn payload_envelope_schema_v31_migration() {
     let db_path = tempdir().unwrap();
     let store = get_store_generic(&db_path, StoreConfig::default(), test_spec::<E>());
     let block_root = Hash256::repeat_byte(0x11);
-    let envelope = SignedExecutionPayloadEnvelope {
-        message: ExecutionPayloadEnvelope {
+    let envelope = SignedExecutionPayloadEnvelopeGloas {
+        message: ExecutionPayloadEnvelopeGloas {
             payload: ExecutionPayloadGloas {
                 block_hash: ExecutionBlockHash::repeat_byte(0x22),
                 ..Default::default()
@@ -6345,8 +6357,8 @@ fn check_payload_envelope_schema_v31_migration_pruning(prune_payloads: bool) {
     let split_slot = Slot::new(8);
     store.set_split(split_slot, Hash256::zero(), Hash256::zero());
 
-    let envelopes = [0, 7, 8, 9].map(|slot| SignedExecutionPayloadEnvelope {
-        message: ExecutionPayloadEnvelope {
+    let envelopes = [0, 7, 8, 9].map(|slot| SignedExecutionPayloadEnvelopeGloas {
+        message: ExecutionPayloadEnvelopeGloas {
             payload: ExecutionPayloadGloas {
                 slot_number: Slot::new(slot),
                 block_hash: ExecutionBlockHash::from_root(Hash256::from_low_u64_be(slot + 1)),

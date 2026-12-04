@@ -1,7 +1,7 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use bls::{Keypair, PublicKeyBytes, Signature};
+use bls::{Keypair, Signature};
 use ethereum_hashing::hash;
 use fork_choice::ForkChoice;
 use genesis::{generate_deterministic_keypairs, interop_genesis_state};
@@ -14,10 +14,11 @@ use store::{HotColdDB, StoreConfig, StoreOp};
 use types::{
     Address, BuilderExitRequest, ChainSpec, Checkpoint, Domain, Epoch, EthSpec, ExecutionBlockHash,
     ExecutionPayloadBidGloas, ExecutionPayloadBidHeze, ExecutionPayloadBidRef,
-    ExecutionPayloadEnvelope, ExecutionPayloadHeader, ExecutionPayloadHeaderFulu, ForkName,
+    ExecutionPayloadEnvelopeGloas, ExecutionPayloadHeader, ExecutionPayloadHeaderFulu, ForkName,
     Hash256, ProposerPreferences, SignedBeaconBlock, SignedExecutionPayloadBid,
-    SignedExecutionPayloadBidGloas, SignedExecutionPayloadBidHeze, SignedExecutionPayloadEnvelope,
-    SignedProposerPreferences, SignedRoot, Slot, Spec, consts::gloas::PAYLOAD_BUILDER_VERSION,
+    SignedExecutionPayloadBidGloas, SignedExecutionPayloadBidHeze, SignedExecutionPayloadBidPq,
+    SignedExecutionPayloadEnvelopeGloas, SignedProposerPreferencesGloas, SignedRoot, Slot, Spec,
+    consts::gloas::PAYLOAD_BUILDER_VERSION,
 };
 
 use proto_array::{Block as ProtoBlock, ExecutionStatus};
@@ -127,7 +128,7 @@ impl TestContext {
             let creds = builder_withdrawal_credentials(&keypair.pk, &spec);
             state
                 .add_builder_to_registry(
-                    PublicKeyBytes::from(keypair.pk.clone()),
+                    types::compute_deposit_pubkey(&keypair.pk.compress()),
                     PAYLOAD_BUILDER_VERSION,
                     creds,
                     BUILDER_BALANCE,
@@ -148,7 +149,7 @@ impl TestContext {
         let inactive_creds = builder_withdrawal_credentials(&inactive_keypair.pk, &spec);
         let inactive_builder_index = state
             .add_builder_to_registry(
-                PublicKeyBytes::from(inactive_keypair.pk.clone()),
+                types::compute_deposit_pubkey(&inactive_keypair.pk.compress()),
                 PAYLOAD_BUILDER_VERSION,
                 inactive_creds,
                 BUILDER_BALANCE,
@@ -165,7 +166,7 @@ impl TestContext {
         *block.state_root_mut() = state
             .update_tree_hash_cache()
             .expect("should hash genesis state");
-        let signed_block = SignedBeaconBlock::from_block(block, Signature::empty());
+        let signed_block = SignedBeaconBlock::with_empty_signature(block);
         let block_root = signed_block.canonical_root();
 
         let snapshot = BeaconSnapshot::new(
@@ -237,12 +238,24 @@ impl TestContext {
         );
         let message = ExecutionPayloadBidRef::Gloas(&bid).signing_root(domain);
         let signature = self.keypairs[bid.builder_index as usize].sk.sign(message);
-        Arc::new(SignedExecutionPayloadBid::Gloas(
-            SignedExecutionPayloadBidGloas {
-                message: bid,
-                signature,
-            },
-        ))
+        Arc::new(self.wrap_bid(bid, signature))
+    }
+
+    /// Wrap `message` in the signed container variant for the fork at its slot. Pq reuses the
+    /// Gloas inner bid; only the signed container has a Pq variant.
+    fn wrap_bid(
+        &self,
+        message: ExecutionPayloadBidGloas<E>,
+        signature: Signature,
+    ) -> SignedExecutionPayloadBid<E> {
+        if self.spec.fork_name_at_slot::<E>(message.slot) == ForkName::Pq {
+            SignedExecutionPayloadBid::Pq(SignedExecutionPayloadBidPq {
+                message,
+                signature: types::XmssSignature::empty(),
+            })
+        } else {
+            SignedExecutionPayloadBid::Gloas(SignedExecutionPayloadBidGloas { message, signature })
+        }
     }
 
     fn gossip_ctx(&self) -> GossipVerificationContext<'_, T> {
@@ -251,6 +264,7 @@ impl TestContext {
             observed_execution_payloads: &self.observed_execution_payloads,
             gossip_verified_payload_bid_cache: &self.bid_cache,
             gossip_verified_proposer_preferences_cache: &self.preferences_cache,
+            pq_proposer_preferences: None,
             slot_clock: &self.slot_clock,
             spec: &self.spec,
             store: &self.store,
@@ -287,21 +301,19 @@ impl TestContext {
         value: u64,
         parent_block_root: Hash256,
     ) -> Arc<SignedExecutionPayloadBid<E>> {
-        Arc::new(SignedExecutionPayloadBid::Gloas(
-            SignedExecutionPayloadBidGloas {
-                message: ExecutionPayloadBidGloas {
-                    slot,
-                    builder_index,
-                    fee_recipient,
-                    gas_limit,
-                    value,
-                    parent_block_root,
-                    parent_block_hash: self.execution_parent_hash(),
-                    prev_randao: self.expected_prev_randao(),
-                    ..ExecutionPayloadBidGloas::default()
-                },
-                signature: Signature::empty(),
+        Arc::new(self.wrap_bid(
+            ExecutionPayloadBidGloas {
+                slot,
+                builder_index,
+                fee_recipient,
+                gas_limit,
+                value,
+                parent_block_root,
+                parent_block_hash: self.execution_parent_hash(),
+                prev_randao: self.expected_prev_randao(),
+                ..ExecutionPayloadBidGloas::default()
             },
+            Signature::empty(),
         ))
     }
 
@@ -360,7 +372,7 @@ impl TestContext {
         block_root: Hash256,
         builder_exit: BuilderExitRequest,
     ) {
-        let mut envelope = ExecutionPayloadEnvelope::<E>::empty();
+        let mut envelope = ExecutionPayloadEnvelopeGloas::<E>::empty();
         envelope
             .execution_requests
             .builder_exits
@@ -369,7 +381,7 @@ impl TestContext {
         self.store
             .put_payload_envelope(
                 &block_root,
-                &SignedExecutionPayloadEnvelope {
+                &SignedExecutionPayloadEnvelopeGloas {
                     message: envelope,
                     signature: Signature::empty(),
                 },
@@ -384,8 +396,8 @@ fn make_signed_preferences(
     fee_recipient: Address,
     target_gas_limit: u64,
     dependent_root: Hash256,
-) -> Arc<SignedProposerPreferences> {
-    Arc::new(SignedProposerPreferences {
+) -> Arc<SignedProposerPreferencesGloas> {
+    Arc::new(SignedProposerPreferencesGloas {
         message: ProposerPreferences {
             dependent_root,
             proposal_slot,
@@ -587,6 +599,7 @@ fn inconsistent_fork_at_heze_boundary() {
     }
     let mut ctx = TestContext::new();
     let heze_fork_epoch = Epoch::new(1);
+    ctx.spec.pq_fork_epoch = Some(heze_fork_epoch);
     ctx.spec.heze_fork_epoch = Some(heze_fork_epoch);
     let gossip = ctx.gossip_ctx();
 
@@ -692,19 +705,17 @@ fn block_hash_equals_parent_block_hash() {
     seed_preferences(&ctx, slot, Address::ZERO, 30_000_000);
 
     let parent_block_hash = ctx.execution_parent_hash();
-    let bid = Arc::new(SignedExecutionPayloadBid::Gloas(
-        SignedExecutionPayloadBidGloas {
-            message: ExecutionPayloadBidGloas {
-                slot,
-                gas_limit: 30_000_000,
-                parent_block_root: ctx.genesis_block_root,
-                parent_block_hash,
-                block_hash: parent_block_hash,
-                prev_randao: ctx.expected_prev_randao(),
-                ..ExecutionPayloadBidGloas::default()
-            },
-            signature: Signature::empty(),
+    let bid = Arc::new(ctx.wrap_bid(
+        ExecutionPayloadBidGloas {
+            slot,
+            gas_limit: 30_000_000,
+            parent_block_root: ctx.genesis_block_root,
+            parent_block_hash,
+            block_hash: parent_block_hash,
+            prev_randao: ctx.expected_prev_randao(),
+            ..ExecutionPayloadBidGloas::default()
         },
+        Signature::empty(),
     ));
     let result = GossipVerifiedPayloadBid::new(bid, &gossip);
     assert!(matches!(
@@ -745,7 +756,7 @@ fn parent_payload_exits_builder_on_matching_exit_request() {
         exit_test_parent_root(),
         BuilderExitRequest {
             source_address: builder.execution_address,
-            pubkey: builder.pubkey,
+            pubkey: types::encode_deposit_pubkey(builder.pubkey).unwrap(),
         },
     );
 
@@ -774,7 +785,7 @@ fn parent_payload_exit_from_other_address_does_not_exit_builder() {
         exit_test_parent_root(),
         BuilderExitRequest {
             source_address: Address::repeat_byte(0xee),
-            pubkey: builder.pubkey,
+            pubkey: types::encode_deposit_pubkey(builder.pubkey).unwrap(),
         },
     );
 
@@ -824,7 +835,7 @@ fn parent_payload_exit_check_uses_summary_after_body_pruning() {
         exit_test_parent_root(),
         BuilderExitRequest {
             source_address: builder.execution_address,
-            pubkey: builder.pubkey,
+            pubkey: types::encode_deposit_pubkey(builder.pubkey).unwrap(),
         },
     );
     ctx.store
@@ -880,19 +891,17 @@ fn execution_payment_nonzero() {
     let slot = Slot::new(1);
     seed_preferences(&ctx, slot, Address::ZERO, 30_000_000);
 
-    let bid = Arc::new(SignedExecutionPayloadBid::Gloas(
-        SignedExecutionPayloadBidGloas {
-            message: ExecutionPayloadBidGloas {
-                slot,
-                gas_limit: 30_000_000,
-                execution_payment: 42,
-                parent_block_root: ctx.genesis_block_root,
-                parent_block_hash: ctx.execution_parent_hash(),
-                prev_randao: ctx.expected_prev_randao(),
-                ..ExecutionPayloadBidGloas::default()
-            },
-            signature: Signature::empty(),
+    let bid = Arc::new(ctx.wrap_bid(
+        ExecutionPayloadBidGloas {
+            slot,
+            gas_limit: 30_000_000,
+            execution_payment: 42,
+            parent_block_root: ctx.genesis_block_root,
+            parent_block_hash: ctx.execution_parent_hash(),
+            prev_randao: ctx.expected_prev_randao(),
+            ..ExecutionPayloadBidGloas::default()
         },
+        Signature::empty(),
     ));
     let result = GossipVerifiedPayloadBid::new(bid, &gossip);
     assert!(matches!(
@@ -1053,7 +1062,7 @@ fn bid_state_conditions_reject_wrong_version_before_coverage() {
     let keypair = &ctx.keypairs[NUM_BUILDERS + 1];
     let builder_index = state
         .add_builder_to_registry(
-            PublicKeyBytes::from(keypair.pk.clone()),
+            types::compute_deposit_pubkey(&keypair.pk.compress()),
             PAYLOAD_BUILDER_VERSION + 1,
             builder_withdrawal_credentials(&keypair.pk, &ctx.spec),
             BUILDER_BALANCE,
@@ -1169,22 +1178,20 @@ fn invalid_blob_kzg_commitments() {
         .map(|_| KzgCommitment::empty_for_testing())
         .collect();
 
-    let bid = Arc::new(SignedExecutionPayloadBid::Gloas(
-        SignedExecutionPayloadBidGloas {
-            message: ExecutionPayloadBidGloas {
-                slot,
-                builder_index: 0,
-                fee_recipient: Address::ZERO,
-                gas_limit: 30_000_000,
-                value: 0,
-                parent_block_root: ctx.genesis_block_root,
-                parent_block_hash: ctx.execution_parent_hash(),
-                prev_randao: ctx.expected_prev_randao(),
-                blob_kzg_commitments: ProgressiveVariableList::new(commitments).unwrap(),
-                ..ExecutionPayloadBidGloas::default()
-            },
-            signature: Signature::empty(),
+    let bid = Arc::new(ctx.wrap_bid(
+        ExecutionPayloadBidGloas {
+            slot,
+            builder_index: 0,
+            fee_recipient: Address::ZERO,
+            gas_limit: 30_000_000,
+            value: 0,
+            parent_block_root: ctx.genesis_block_root,
+            parent_block_hash: ctx.execution_parent_hash(),
+            prev_randao: ctx.expected_prev_randao(),
+            blob_kzg_commitments: ProgressiveVariableList::new(commitments).unwrap(),
+            ..ExecutionPayloadBidGloas::default()
         },
+        Signature::empty(),
     ));
     let result = GossipVerifiedPayloadBid::new(bid, &gossip);
     assert!(matches!(
@@ -1555,7 +1562,8 @@ fn gloas_parent_bid_uses_parent_state_not_head_balance() {
     *head_block.slot_mut() = Slot::new(1);
     *head_block.parent_root_mut() = ctx.genesis_block_root;
     *head_block.state_root_mut() = head_state_root;
-    let signed_head = SignedBeaconBlock::from_block(head_block, Signature::empty());
+    let signed_head = SignedBeaconBlock::from_block(head_block, Signature::empty())
+        .expect("Gloas block accepts a BLS signature");
     let head_root = signed_head.canonical_root();
     let anchor = BeaconForkChoiceStore::get_forkchoice_store(
         ctx.store.clone(),

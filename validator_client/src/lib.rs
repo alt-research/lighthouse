@@ -12,6 +12,7 @@ use sensitive_url::SensitiveUrl;
 use slashing_protection::{SLASHING_PROTECTION_FILENAME, SlashingDatabase};
 use tokio::sync::Mutex;
 
+use account_utils::pq_validator_definitions::PqValidatorDefinitions;
 use account_utils::validator_definitions::ValidatorDefinitions;
 use beacon_node_fallback::{
     BeaconNodeFallback, CandidateBeaconNode,
@@ -204,7 +205,7 @@ impl<E: EthSpec> ProductionValidatorClient<E> {
         // Check for all validators' fee recipient
         validator_defs.check_all_fee_recipients(config.validator_store.fee_recipient)?;
 
-        let validators = InitializedValidators::from_definitions(
+        let mut validators = InitializedValidators::from_definitions(
             validator_defs,
             config.validator_dir.clone(),
             config.initialized_validators.clone(),
@@ -220,6 +221,46 @@ impl<E: EthSpec> ProductionValidatorClient<E> {
                         format!("Unable to initialize validators: {:?}", err)}
                 }
             })?;
+
+        // Validators defined by ERC-8519 keystores have no BLS key and their own definitions
+        // file. The same directory search finds them, by keystore version.
+        let mut pq_validator_defs = PqValidatorDefinitions::open_or_default(&config.validator_dir)
+            .map_err(|e| format!("Unable to open PQ validator definitions: {:?}", e))?;
+        if !config.disable_auto_discover {
+            let new_pq_validators = pq_validator_defs
+                .discover_local_keystores(&config.validator_dir, &config.secrets_dir)
+                .map_err(|e| format!("Unable to discover local PQ validator keystores: {:?}", e))?;
+            if new_pq_validators > 0 {
+                pq_validator_defs
+                    .save(&config.validator_dir)
+                    .map_err(|e| format!("Unable to save PQ validator definitions: {:?}", e))?;
+            }
+            info!(new_pq_validators, "Completed PQ validator discovery");
+        }
+        if !pq_validator_defs.is_empty() {
+            if !context.eth2_config.spec.is_pq_scheduled() {
+                return Err(
+                    "ERC-8519 keystores were found, but this network does not schedule the PQ fork"
+                        .to_string(),
+                );
+            }
+            let missing = pq_validator_defs.missing_fee_recipients();
+            if config.validator_store.fee_recipient.is_none() && !missing.is_empty() {
+                return Err(format!(
+                    "{} PQ validator(s) are missing a `suggested_fee_recipient`, the first is {}. \
+                     Add one in `pq_validator_definitions.yml` or supply \
+                     --suggested-fee-recipient.",
+                    missing.len(),
+                    missing.first().map(ToString::to_string).unwrap_or_default(),
+                ));
+            }
+            validators
+                .add_pq_validators(&pq_validator_defs)
+                .await
+                .map_err(|e| format!("Unable to initialize PQ validators: {:?}", e))?;
+            // A keystore derived for another network or role must never reach a duty.
+            validators.check_pq_network(context.eth2_config.spec.deposit_chain_id)?;
+        }
 
         let voting_pubkeys: Vec<_> = validators.iter_voting_pubkeys().collect();
 
@@ -402,6 +443,23 @@ impl<E: EthSpec> ProductionValidatorClient<E> {
                 }
             };
 
+        if config.telemetry_events {
+            pq_measurement::client::start(
+                "vc",
+                context
+                    .eth2_config
+                    .spec
+                    .config_name
+                    .as_deref()
+                    .unwrap_or("custom"),
+                format!("{genesis_validators_root:#x}"),
+                genesis_time,
+                context.eth2_config.spec.get_slot_duration(),
+                lighthouse_version::COMMIT,
+                None,
+            )?;
+        }
+
         // Update the metrics server.
         if let Some(ctx) = &validator_metrics_ctx {
             ctx.shared.write().genesis_time = Some(genesis_time);
@@ -460,6 +518,27 @@ impl<E: EthSpec> ProductionValidatorClient<E> {
             &config.validator_store,
             context.executor.clone(),
         ));
+
+        if config.validator_store.xmss_cache_url.is_some()
+            && context.eth2_config.spec.is_pq_scheduled()
+        {
+            let result = async {
+                let network = context
+                    .eth2_network_config
+                    .as_ref()
+                    .filter(|network| network.genesis_state_bytes.is_some())
+                    .ok_or("no local genesis state")?;
+                let state = network
+                    .genesis_state::<E>(None, Duration::from_secs(5))
+                    .await?
+                    .ok_or("no local genesis state")?;
+                validator_store.set_pq_cache_registry(state)
+            }
+            .await;
+            if let Err(error) = result {
+                warn!(%error, "Unable to authenticate distributed PQ XMSS caches from local genesis");
+            }
+        }
 
         // Ensure all validators are registered in doppelganger protection.
         validator_store.register_all_in_doppelganger_protection_if_enabled()?;
@@ -697,6 +776,9 @@ impl<E: EthSpec> ProductionValidatorClient<E> {
             info!("HTTP API server is disabled");
             None
         };
+
+        self.validator_store.start_pq_xmss_preparation();
+        self.validator_store.start_pq_vrf_preparation();
 
         // Wait until genesis has occurred.
         tokio::select! {

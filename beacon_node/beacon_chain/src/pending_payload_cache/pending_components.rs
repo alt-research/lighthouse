@@ -9,6 +9,7 @@ use crate::payload_envelope_verification::AvailabilityPendingExecutedEnvelope;
 use crate::payload_envelope_verification::AvailableEnvelope;
 use crate::payload_envelope_verification::AvailableExecutedEnvelope;
 use crate::pending_payload_cache::pending_column::PendingColumn;
+use fork_choice::PayloadVerificationStatus;
 use std::cmp::Ordering;
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -36,6 +37,8 @@ pub struct PendingComponents<E: EthSpec> {
     /// returned anything. Until then, republished partials request no cells, because the EL
     /// may supply them for free.
     pub local_fetch_settled: bool,
+    /// Observation-only latch: repeated reads of cached availability are not new transitions.
+    pub(crate) cl_availability_observed: std::sync::atomic::AtomicBool,
     pub(crate) span: Span,
 }
 
@@ -204,7 +207,17 @@ impl<E: EthSpec> PendingComponents<E> {
         &mut self,
         envelope: AvailabilityPendingExecutedEnvelope<E>,
     ) {
-        self.envelope = Some(envelope);
+        if let Some(pending) = &mut self.envelope {
+            if envelope
+                .payload_verification_outcome
+                .payload_verification_status
+                == PayloadVerificationStatus::Verified
+            {
+                pending.payload_verification_outcome = envelope.payload_verification_outcome;
+            }
+        } else {
+            self.envelope = Some(envelope);
+        }
     }
 
     /// Returns the number of columns that have all cells present.
@@ -240,6 +253,7 @@ impl<E: EthSpec> PendingComponents<E> {
 
         let AvailabilityPendingExecutedEnvelope {
             envelope,
+            pq_auth,
             block_root,
             payload_verification_outcome,
         } = envelope;
@@ -278,12 +292,13 @@ impl<E: EthSpec> PendingComponents<E> {
             }
         };
 
-        let available_envelope = AvailableEnvelope::new(
+        let mut available_envelope = AvailableEnvelope::new(
             envelope.clone(),
             columns,
             self.bid.to_ref(),
             custody_context,
         )?;
+        available_envelope.pq_auth.clone_from(pq_auth);
 
         Ok(Some(AvailableExecutedEnvelope {
             envelope: available_envelope,
@@ -304,6 +319,7 @@ impl<E: EthSpec> PendingComponents<E> {
             verified_data_columns: HashMap::new(),
             reconstruction_started: false,
             local_fetch_settled: false,
+            cl_availability_observed: std::sync::atomic::AtomicBool::new(false),
             span,
         }
     }

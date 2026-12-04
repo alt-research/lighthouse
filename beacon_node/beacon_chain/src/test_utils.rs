@@ -65,6 +65,9 @@ use state_processing::per_block_processing::{
     per_block_processing,
 };
 use state_processing::state_advance::complete_state_advance;
+
+mod pq;
+use pq::{PqGenesisKeys, pq_genesis_keys};
 use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
 use std::fmt;
@@ -273,6 +276,7 @@ pub struct Builder<T: BeaconChainTypes> {
     eth_spec_instance: T::EthSpec,
     spec: Option<Arc<ChainSpec>>,
     validator_keypairs: Option<Vec<Keypair>>,
+    pq_keys: Option<Arc<Vec<PqGenesisKeys>>>,
     withdrawal_keypairs: Vec<Option<Keypair>>,
     chain_config: Option<ChainConfig>,
     store_config: Option<StoreConfig>,
@@ -311,24 +315,40 @@ impl<E: EthSpec> Builder<EphemeralHarnessType<E>> {
             InteropGenesisBuilder::default().set_alternating_eth1_withdrawal_credentials()
         });
         let genesis_builders = std::mem::take(&mut self.genesis_builders);
+        self.pq_keys = pq_genesis_keys::<E>(&validator_keypairs, spec);
+        let pq_keys = self.pq_keys.clone();
 
         let mutator = move |builder: BeaconChainBuilder<_>| {
             let spec = builder.get_spec();
             let header = generate_genesis_header::<E>(spec);
-            let mut genesis_state = genesis_state_builder
-                .set_opt_execution_payload_header(header.clone())
-                .build_genesis_state(
+            let builder_with_header =
+                genesis_state_builder.set_opt_execution_payload_header(header.clone());
+            let eth1_block_hash = Hash256::from_slice(DEFAULT_ETH1_BLOCK_HASH);
+            let mut genesis_state = if let Some(keys) = &pq_keys {
+                builder_with_header.build_pq_genesis_state(
                     &validator_keypairs,
+                    keys,
                     HARNESS_GENESIS_TIME,
-                    Hash256::from_slice(DEFAULT_ETH1_BLOCK_HASH),
+                    eth1_block_hash,
                     spec,
                 )
-                .expect("should generate interop state");
+            } else {
+                builder_with_header.build_genesis_state(
+                    &validator_keypairs,
+                    HARNESS_GENESIS_TIME,
+                    eth1_block_hash,
+                    spec,
+                )
+            }
+            .expect("should generate interop state");
             for (validator_index, balance) in genesis_builders {
                 let keypair = &validator_keypairs[validator_index];
                 genesis_state
                     .add_builder_to_registry(
-                        PublicKeyBytes::from(&keypair.pk),
+                        pq_keys.as_ref().map_or_else(
+                            || types::compute_deposit_pubkey(&keypair.pk.compress()),
+                            |keys| keys[validator_index].xmss.public_key(),
+                        ),
                         PAYLOAD_BUILDER_VERSION,
                         builder_withdrawal_credentials(&keypair.pk, spec),
                         balance,
@@ -470,6 +490,7 @@ where
             eth_spec_instance,
             spec: None,
             validator_keypairs: None,
+            pq_keys: None,
             withdrawal_keypairs: vec![],
             chain_config: None,
             store_config: None,
@@ -509,6 +530,7 @@ where
 
     pub fn keypairs(mut self, validator_keypairs: Vec<Keypair>) -> Self {
         self.validator_keypairs = Some(validator_keypairs);
+        self.pq_keys = None;
         self
     }
 
@@ -717,6 +739,9 @@ where
             // RLP block hash recompute. Tests that want the recompute pass an explicit config.
             ChainConfig {
                 verify_envelope_payload_hash_on_cl: false,
+                pq_prover: spec
+                    .is_pq_scheduled()
+                    .then_some(crate::chain_config::PqProverConfig::Reference),
                 ..ChainConfig::default()
             }
         });
@@ -765,8 +790,12 @@ where
 
         let chain = builder.build().expect("should build");
 
+        let pq_keys = self
+            .pq_keys
+            .or_else(|| pq_genesis_keys::<E>(&validator_keypairs, &chain.spec));
         BeaconChainHarness {
             spec: chain.spec.clone(),
+            pq_keys,
             chain: Arc::new(chain),
             validator_keypairs,
             withdrawal_keypairs: self.withdrawal_keypairs,
@@ -830,6 +859,7 @@ pub fn mock_execution_layer_from_parts<E: EthSpec>(
 /// Used for testing.
 pub struct BeaconChainHarness<T: BeaconChainTypes> {
     pub validator_keypairs: Vec<Keypair>,
+    pq_keys: Option<Arc<Vec<PqGenesisKeys>>>,
     /// Optional BLS withdrawal keys for each validator.
     ///
     /// If a validator index is missing from this vec or their entry is `None` then either
@@ -853,7 +883,7 @@ pub type CommitteeAttestations<E> = Vec<(Attestation<E>, SubnetId)>;
 /// A produced Gloas block, its (locally built) payload envelope if any, and the post-block state.
 pub type GloasBlockAndEnvelope<E> = (
     SignedBlockContentsTuple<E>,
-    Option<SignedExecutionPayloadEnvelope<E>>,
+    Option<SignedExecutionPayloadEnvelopeGloas<E>>,
     BeaconState<E>,
 );
 pub type HarnessAttestations<E> =
@@ -864,7 +894,7 @@ pub type HarnessSingleAttestations<E> = Vec<(
     Option<SignedAggregateAndProof<E>>,
 )>;
 
-pub type HarnessPayloadAttestationMessages = Vec<PayloadAttestationMessage>;
+pub type HarnessPayloadAttestationMessages = Vec<PayloadAttestationMessageGloas>;
 
 pub type HarnessSyncContributions<E> = Vec<(
     Vec<(SyncCommitteeMessage, usize)>,
@@ -969,10 +999,11 @@ where
             .get_execution_withdrawal_address(&self.spec)
             .expect("validator should have execution withdrawal address");
 
+        let pubkey = types::encode_deposit_pubkey(validator.pubkey).expect("valid deposit key");
         ConsolidationRequest {
             source_address,
-            source_pubkey: validator.pubkey,
-            target_pubkey: validator.pubkey,
+            source_pubkey: pubkey,
+            target_pubkey: pubkey,
         }
     }
 
@@ -1201,12 +1232,14 @@ where
                 .get_beacon_proposer_index(slot, &self.spec)
                 .unwrap();
             // Re-sign after modification.
-            let signed_blinded = blinded_block.sign(
-                &self.validator_keypairs[proposer_index].sk,
-                &pending_state.fork(),
-                pending_state.genesis_validators_root(),
-                &self.spec,
-            );
+            let signed_blinded = blinded_block
+                .sign(
+                    &self.validator_keypairs[proposer_index].sk,
+                    &pending_state.fork(),
+                    pending_state.genesis_validators_root(),
+                    &self.spec,
+                )
+                .unwrap();
             return (signed_blinded, pending_state);
         }
 
@@ -1250,12 +1283,14 @@ where
         let mut block = block_response.block;
         block_modifier(&mut block);
 
-        let signed_block = block.sign(
-            &self.validator_keypairs[proposer_index].sk,
-            &block_response.state.fork(),
-            block_response.state.genesis_validators_root(),
-            &self.spec,
-        );
+        let signed_block = block
+            .sign(
+                &self.validator_keypairs[proposer_index].sk,
+                &block_response.state.fork(),
+                block_response.state.genesis_validators_root(),
+                &self.spec,
+            )
+            .unwrap();
 
         (signed_block, block_response.state)
     }
@@ -1310,12 +1345,17 @@ where
             panic!("Should always be a full payload response");
         };
 
-        let signed_block = Arc::new(block_response.block.sign(
-            &self.validator_keypairs[proposer_index].sk,
-            &block_response.state.fork(),
-            block_response.state.genesis_validators_root(),
-            &self.spec,
-        ));
+        let signed_block = Arc::new(
+            block_response
+                .block
+                .sign(
+                    &self.validator_keypairs[proposer_index].sk,
+                    &block_response.state.fork(),
+                    block_response.state.genesis_validators_root(),
+                    &self.spec,
+                )
+                .unwrap(),
+        );
 
         let block_contents: SignedBlockContentsTuple<E> =
             if signed_block.fork_name_unchecked().deneb_enabled() {
@@ -1362,6 +1402,11 @@ where
             &self.rng.lock().random::<[u8; 32]>(),
         ));
 
+        assert!(
+            !matches!(state, BeaconState::Pq(_)),
+            "Pq bid signing is not implemented"
+        );
+
         let bid = match &state {
             BeaconState::Heze(_) => ExecutionPayloadBid::Heze(ExecutionPayloadBidHeze {
                 parent_block_hash,
@@ -1402,7 +1447,7 @@ where
         let keypair = self
             .validator_keypairs
             .iter()
-            .find(|keypair| PublicKeyBytes::from(&keypair.pk) == builder_pubkey)
+            .find(|keypair| types::compute_deposit_pubkey(&keypair.pk.compress()) == builder_pubkey)
             .expect("builder keypair should belong to a harness validator");
         let epoch = slot.epoch(E::slots_per_epoch());
         let domain = self.spec.get_domain(
@@ -1436,7 +1481,7 @@ where
         &self,
         block: &SignedBeaconBlock<E>,
         post_state: &BeaconState<E>,
-    ) -> SignedExecutionPayloadEnvelope<E> {
+    ) -> SignedExecutionPayloadEnvelopeGloas<E> {
         let bid = post_state
             .latest_execution_payload_bid()
             .expect("envelopes require a Gloas state");
@@ -1462,7 +1507,7 @@ where
             slot_number: post_state.slot(),
             ..Default::default()
         };
-        let envelope = ExecutionPayloadEnvelope {
+        let envelope = ExecutionPayloadEnvelopeGloas {
             payload,
             execution_requests: ExecutionRequestsGloas::default(),
             builder_index: bid.builder_index(),
@@ -1477,7 +1522,7 @@ where
         let keypair = self
             .validator_keypairs
             .iter()
-            .find(|keypair| PublicKeyBytes::from(&keypair.pk) == builder_pubkey)
+            .find(|keypair| types::compute_deposit_pubkey(&keypair.pk.compress()) == builder_pubkey)
             .expect("builder keypair should belong to a harness validator");
         let epoch = post_state.slot().epoch(E::slots_per_epoch());
         let domain = self.spec.get_domain(
@@ -1487,7 +1532,7 @@ where
             post_state.genesis_validators_root(),
         );
         let signature = keypair.sk.sign(envelope.signing_root(domain));
-        SignedExecutionPayloadEnvelope {
+        SignedExecutionPayloadEnvelopeGloas {
             message: envelope,
             signature,
         }
@@ -1543,7 +1588,7 @@ where
         slot: Slot,
     ) -> (
         SignedBlockContentsTuple<E>,
-        Option<SignedExecutionPayloadEnvelope<E>>,
+        Option<SignedExecutionPayloadEnvelopeGloas<E>>,
         BeaconState<E>,
     ) {
         let parent_payload_status = self
@@ -1567,12 +1612,16 @@ where
         parent_payload_status: PayloadStatus,
     ) -> (
         SignedBlockContentsTuple<E>,
-        Option<SignedExecutionPayloadEnvelope<E>>,
+        Option<SignedExecutionPayloadEnvelopeGloas<E>>,
         BeaconState<E>,
     ) {
         assert_ne!(slot, 0, "can't produce a block at slot 0");
         assert!(slot >= state.slot());
 
+        if self.spec.fork_name_at_slot::<E>(slot) == ForkName::Pq {
+            let (contents, state) = self.make_pq_block(state, slot, &[]).await;
+            return (contents, None, state);
+        }
         if state.fork_name_unchecked().gloas_enabled()
             || self.spec.fork_name_at_slot::<E>(slot).gloas_enabled()
         {
@@ -1644,12 +1693,16 @@ where
             )
             .await?;
 
-        let signed_block = Arc::new(block.sign(
-            &self.validator_keypairs[proposer_index].sk,
-            &post_block_state.fork(),
-            post_block_state.genesis_validators_root(),
-            &self.spec,
-        ));
+        let signed_block = Arc::new(
+            block
+                .sign(
+                    &self.validator_keypairs[proposer_index].sk,
+                    &post_block_state.fork(),
+                    post_block_state.genesis_validators_root(),
+                    &self.spec,
+                )
+                .unwrap(),
+        );
 
         // Retrieve the cached envelope produced during block production and sign it.
         let signed_envelope = self
@@ -1667,7 +1720,7 @@ where
                 );
                 let message = envelope.signing_root(domain);
                 let signature = self.validator_keypairs[proposer_index].sk.sign(message);
-                SignedExecutionPayloadEnvelope {
+                SignedExecutionPayloadEnvelopeGloas {
                     message: Arc::unwrap_or_clone(envelope),
                     signature,
                 }
@@ -1738,12 +1791,17 @@ where
             panic!("Should always be a full payload response");
         };
 
-        let signed_block = Arc::new(block_response.block.sign(
-            &self.validator_keypairs[proposer_index].sk,
-            &block_response.state.fork(),
-            block_response.state.genesis_validators_root(),
-            &self.spec,
-        ));
+        let signed_block = Arc::new(
+            block_response
+                .block
+                .sign(
+                    &self.validator_keypairs[proposer_index].sk,
+                    &block_response.state.fork(),
+                    block_response.state.genesis_validators_root(),
+                    &self.spec,
+                )
+                .unwrap(),
+        );
 
         let block_contents: SignedBlockContentsTuple<E> =
             if signed_block.fork_name_unchecked().deneb_enabled() {
@@ -1779,6 +1837,10 @@ where
         bid: ExecutionPayloadBidGloas<E>,
         state: &BeaconState<E>,
     ) -> Arc<SignedExecutionPayloadBid<E>> {
+        assert!(
+            !matches!(state, BeaconState::Pq(_)),
+            "Pq bid signing is not implemented"
+        );
         let domain = self.spec.get_domain(
             bid.slot.epoch(E::slots_per_epoch()),
             Domain::BeaconBuilder,
@@ -1804,12 +1866,14 @@ where
         state: &BeaconState<E>,
     ) -> SignedBeaconBlock<E> {
         let proposer_index = block.proposer_index() as usize;
-        block.sign(
-            &self.validator_keypairs[proposer_index].sk,
-            &state.fork(),
-            state.genesis_validators_root(),
-            &self.spec,
-        )
+        block
+            .sign(
+                &self.validator_keypairs[proposer_index].sk,
+                &state.fork(),
+                state.genesis_validators_root(),
+                &self.spec,
+            )
+            .unwrap()
     }
 
     /// Build a Bellatrix block with the given execution payload, compute the
@@ -1859,12 +1923,15 @@ where
         });
 
         // Run per_block_processing on a clone to compute the post-state root.
-        let signed_tmp = block.clone().sign(
-            &self.validator_keypairs[proposer_index].sk,
-            &state.fork(),
-            state.genesis_validators_root(),
-            &self.spec,
-        );
+        let signed_tmp = block
+            .clone()
+            .sign(
+                &self.validator_keypairs[proposer_index].sk,
+                &state.fork(),
+                state.genesis_validators_root(),
+                &self.spec,
+            )
+            .unwrap();
         let mut ctxt = ConsensusContext::new(slot).set_proposer_index(proposer_index as u64);
         let mut post_state = state.clone();
         per_block_processing(
@@ -1960,6 +2027,12 @@ where
                     .unwrap();
                 Attestation::Gloas(attn)
             }
+            Attestation::Pq(mut attn) => {
+                attn.aggregation_bits
+                    .set(aggregation_bit_index, true)
+                    .unwrap();
+                Attestation::Pq(attn)
+            }
             Attestation::Base(mut attn) => {
                 attn.aggregation_bits
                     .set(aggregation_bit_index, true)
@@ -1999,10 +2072,10 @@ where
                 .unwrap();
 
         assert_eq!(
-            single_attestation.committee_index,
+            single_attestation.committee_index(),
             attestation.committee_index().unwrap()
         );
-        assert_eq!(single_attestation.attester_index, validator_index as u64);
+        assert_eq!(single_attestation.attester_index(), validator_index as u64);
         Ok(single_attestation)
     }
 
@@ -2196,15 +2269,15 @@ where
                             )
                             .unwrap();
 
-                        attestation.signature = {
+                        *attestation.signature_mut().unwrap() = {
                             let domain = self.spec.get_domain(
-                                attestation.data.target.epoch,
+                                attestation.data().target.epoch,
                                 Domain::BeaconAttester,
                                 &fork,
                                 state.genesis_validators_root(),
                             );
 
-                            let message = attestation.data.signing_root(domain);
+                            let message = attestation.data().signing_root(domain);
 
                             let mut agg_sig = AggregateSignature::infinity();
 
@@ -2294,7 +2367,7 @@ where
 
                         attestation.set_aggregation_bit(i, true).unwrap();
 
-                        *attestation.signature_mut() = {
+                        *attestation.signature_mut().unwrap() = {
                             let domain = self.spec.get_domain(
                                 attestation.data().target.epoch,
                                 Domain::BeaconAttester,
@@ -2373,7 +2446,7 @@ where
                     .map(|(subcommittee_position, pubkey)| {
                         let validator_index = self
                             .chain
-                            .validator_index(pubkey)
+                            .validator_index(&types::compute_deposit_pubkey(pubkey))
                             .expect("should find validator index")
                             .expect("pubkey should exist in the beacon chain");
 
@@ -2582,7 +2655,8 @@ where
                             &fork,
                             state.genesis_validators_root(),
                             &self.spec,
-                        );
+                        )
+                        .unwrap();
 
                         Some(signed_aggregate)
                     } else {
@@ -2605,7 +2679,7 @@ where
         validator_index: usize,
         data: PayloadAttestationData,
         fork: &Fork,
-    ) -> PayloadAttestationMessage {
+    ) -> PayloadAttestationMessageGloas {
         let epoch = data.slot.epoch(E::slots_per_epoch());
         let domain = self.spec.get_domain(
             epoch,
@@ -2618,7 +2692,7 @@ where
             .sk
             .sign(signing_root);
 
-        PayloadAttestationMessage {
+        PayloadAttestationMessageGloas {
             validator_index: validator_index as u64,
             data,
             signature,
@@ -2731,7 +2805,7 @@ where
 
     pub fn import_payload_attestation_message(
         &self,
-        message: PayloadAttestationMessage,
+        message: PayloadAttestationMessageGloas,
     ) -> Result<(), PayloadAttestationImportError> {
         let verified = self
             .chain
@@ -2754,7 +2828,7 @@ where
 
     pub fn import_payload_attestation_messages(
         &self,
-        messages: impl IntoIterator<Item = PayloadAttestationMessage>,
+        messages: impl IntoIterator<Item = PayloadAttestationMessageGloas>,
     ) -> Result<(), PayloadAttestationImportError> {
         for message in messages {
             self.import_payload_attestation_message(message)?;
@@ -2803,7 +2877,7 @@ where
                         .find_map(|pubkey| {
                             let validator_index = self
                                 .chain
-                                .validator_index(pubkey)
+                                .validator_index(&types::compute_deposit_pubkey(pubkey))
                                 .expect("should find validator index")
                                 .expect("pubkey should exist in the beacon chain");
 
@@ -2928,7 +3002,10 @@ where
 
             for i in attestation.attesting_indices_to_vec() {
                 let sk = &self.validator_keypairs[i as usize].sk;
-                attestation.signature_mut().add_assign(&sk.sign(message));
+                attestation
+                    .signature_mut()
+                    .unwrap()
+                    .add_assign(&sk.sign(message));
             }
         }
 
@@ -3038,7 +3115,10 @@ where
 
             for i in attestation.attesting_indices_to_vec() {
                 let sk = &self.validator_keypairs[i as usize].sk;
-                attestation.signature_mut().add_assign(&sk.sign(message));
+                attestation
+                    .signature_mut()
+                    .unwrap()
+                    .add_assign(&sk.sign(message));
             }
         }
 
@@ -3060,7 +3140,7 @@ where
         }
     }
 
-    pub fn make_proposer_slashing(&self, validator_index: u64) -> ProposerSlashing {
+    pub fn make_proposer_slashing(&self, validator_index: u64) -> ProposerSlashingBase {
         self.make_proposer_slashing_at_slot(validator_index, None)
     }
 
@@ -3068,7 +3148,7 @@ where
         &self,
         validator_index: u64,
         slot_override: Option<Slot>,
-    ) -> ProposerSlashing {
+    ) -> ProposerSlashingBase {
         let mut block_header_1 = self.chain.head_beacon_block().message().block_header();
         block_header_1.proposer_index = validator_index;
         if let Some(slot) = slot_override {
@@ -3089,7 +3169,7 @@ where
             })
             .collect::<Vec<_>>();
 
-        ProposerSlashing {
+        ProposerSlashingBase {
             signed_header_2: signed_block_headers.remove(1),
             signed_header_1: signed_block_headers.remove(0),
         }
@@ -3224,12 +3304,14 @@ where
 
         let proposer_index = state.get_beacon_proposer_index(slot, &self.spec).unwrap();
 
-        let signed_block = block.sign(
-            &self.validator_keypairs[proposer_index].sk,
-            &state.fork(),
-            state.genesis_validators_root(),
-            &self.spec,
-        );
+        let signed_block = block
+            .sign(
+                &self.validator_keypairs[proposer_index].sk,
+                &state.fork(),
+                state.genesis_validators_root(),
+                &self.spec,
+            )
+            .unwrap();
         ((Arc::new(signed_block), blobs), state)
     }
 
@@ -3250,12 +3332,14 @@ where
 
         let proposer_index = state.get_beacon_proposer_index(slot, &self.spec).unwrap();
 
-        let signed_block = block.sign(
-            &self.validator_keypairs[proposer_index].sk,
-            &state.fork(),
-            state.genesis_validators_root(),
-            &self.spec,
-        );
+        let signed_block = block
+            .sign(
+                &self.validator_keypairs[proposer_index].sk,
+                &state.fork(),
+                state.genesis_validators_root(),
+                &self.spec,
+            )
+            .unwrap();
         ((Arc::new(signed_block), blobs), state)
     }
 
@@ -3439,7 +3523,7 @@ where
     pub async fn process_envelope(
         &self,
         block_root: Hash256,
-        signed_envelope: SignedExecutionPayloadEnvelope<E>,
+        signed_envelope: SignedExecutionPayloadEnvelopeGloas<E>,
         state: &BeaconState<E>,
         block_state_root: Hash256,
     ) {
@@ -3483,7 +3567,9 @@ where
             execution_payload: &signed_envelope.message.payload,
             versioned_hashes,
             parent_beacon_block_root: block.message().parent_root(),
-            execution_requests: &signed_envelope.message.execution_requests,
+            execution_requests: types::ExecutionRequestsRef::Gloas(
+                &signed_envelope.message.execution_requests,
+            ),
         });
 
         self.chain
@@ -3853,6 +3939,14 @@ where
         validators: &[usize],
         sync_committee_strategy: SyncCommitteeStrategy,
     ) -> Result<(SignedBeaconBlockHash, BeaconState<E>), BlockError> {
+        if self.spec.fork_name_at_slot::<E>(slot) == ForkName::Pq {
+            self.set_current_slot(slot);
+            let (block, post_state) = self.make_pq_block(state, slot, validators).await;
+            let block_hash = self
+                .process_block(slot, block.0.canonical_root(), block)
+                .await?;
+            return Ok((block_hash, post_state));
+        }
         let (block_hash, block, mut new_state) = self.add_block_at_slot(slot, state).await?;
         let new_state_root = new_state.canonical_root().unwrap();
         self.attest_block(&new_state, new_state_root, block_hash, &block.0, validators);
@@ -3928,7 +4022,7 @@ where
         block_root: Hash256,
     ) {
         let fork_name = state.fork_name(&self.spec).unwrap();
-        if !fork_name.altair_enabled() {
+        if !fork_name.altair_enabled() || fork_name == ForkName::Pq {
             return;
         }
 
@@ -4499,7 +4593,7 @@ pub fn generate_rand_block_and_blobs<E: EthSpec>(
 ) -> arbitrary::Result<(SignedBeaconBlock<E, FullPayload<E>>, Vec<BlobSidecar<E>>)> {
     let inner = map_fork_name!(fork_name, BeaconBlock, <_>::arbitrary(&mut *u)?);
 
-    let mut block = SignedBeaconBlock::from_block(inner, Signature::arbitrary(&mut *u)?);
+    let mut block = SignedBeaconBlock::from_block(inner, Signature::arbitrary(&mut *u)?).unwrap();
     let mut blob_sidecars = vec![];
 
     let bundle = match block {
@@ -4533,6 +4627,27 @@ pub fn generate_rand_block_and_blobs<E: EthSpec>(
                 .map_err(|_| arbitrary::Error::IncorrectFormat)?;
             return Ok((block, blob_sidecars));
         }
+        SignedBeaconBlock::Pq(SignedBeaconBlockPq {
+            ref mut message, ..
+        }) => {
+            // As for Gloas, commitments are in the bid, not directly in the body.
+            // BlobSidecars cannot be created for Pq because there's no merkle proof
+            // from the block body to the commitments. Return early with empty blob_sidecars.
+            let num_blobs = match num_blobs {
+                NumBlobs::Random => u.int_in_range(DEFAULT_MIN_BLOBS..=DEFAULT_MAX_BLOBS)?,
+                NumBlobs::Number(n) => n,
+                NumBlobs::None => 0,
+            };
+            let (bundle, _transactions) =
+                execution_layer::test_utils::generate_blobs::<E>(num_blobs, fork_name).unwrap();
+            message
+                .body
+                .signed_execution_payload_bid
+                .message
+                .blob_kzg_commitments = ProgressiveVariableList::new(bundle.commitments.to_vec())
+                .map_err(|_| arbitrary::Error::IncorrectFormat)?;
+            return Ok((block, blob_sidecars));
+        }
         _ => return Ok((block, blob_sidecars)),
     };
 
@@ -4550,7 +4665,7 @@ pub fn generate_rand_block_and_blobs<E: EthSpec>(
             blob: blob.clone(),
             kzg_commitment,
             kzg_proof,
-            signed_block_header: block.signed_block_header(),
+            signed_block_header: block.signed_block_header_bls().unwrap(),
             kzg_commitment_inclusion_proof: block
                 .message()
                 .body()
@@ -4596,7 +4711,7 @@ pub fn generate_data_column_sidecars_from_block<E: EthSpec>(
             return vec![];
         }
         let num_blobs = kzg_commitments.len();
-        let signed_block_header = block.signed_block_header();
+        let signed_block_header = block.signed_block_header_bls().unwrap();
         let template_data_columns =
             RuntimeVariableList::<DataColumnSidecarGloas<E>>::from_ssz_bytes(
                 TEST_DATA_COLUMN_SIDECARS_GLOAS_SSZ,
@@ -4639,7 +4754,7 @@ pub fn generate_data_column_sidecars_from_block<E: EthSpec>(
             .body()
             .kzg_commitments_merkle_proof()
             .unwrap();
-        let signed_block_header = block.signed_block_header();
+        let signed_block_header = block.signed_block_header_bls().unwrap();
 
         // load the precomputed column sidecar to avoid computing them for every block in the tests.
         let template_data_columns =

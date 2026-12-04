@@ -1,6 +1,5 @@
 pub mod interface;
 mod lmdb_impl;
-mod mdbx_impl;
 mod redb_impl;
 
 use crate::{
@@ -23,8 +22,8 @@ use tracing::info;
 use tree_hash::TreeHash;
 use types::{
     AttestationData, ChainSpec, Epoch, EthSpec, Hash256, IndexedAttestation,
-    IndexedAttestationBase, IndexedAttestationElectra, IndexedAttestationGloas, ProposerSlashing,
-    SignedBeaconBlockHeader, Slot,
+    IndexedAttestationBase, IndexedAttestationElectra, IndexedAttestationGloas,
+    ProposerSlashingBase, SignedBeaconBlockHeaderBase, Slot,
 };
 
 /// Current database schema version, to check compatibility of on-disk DB with software.
@@ -51,10 +50,10 @@ const MAX_TARGETS_DB: &str = "max_targets";
 ///
 /// Used to implement wrap-around semantics for the min and max target arrays.
 const CURRENT_EPOCHS_DB: &str = "current_epochs";
-/// Map from `(slot, validator_index)` to `SignedBeaconBlockHeader`.
+/// Map from `(slot, validator_index)` to `SignedBeaconBlockHeaderBase`.
 const PROPOSERS_DB: &str = "proposers";
 
-/// The number of DBs for MDBX to use (equal to the number of DBs defined above).
+/// The number of DBs to use (equal to the number of DBs defined above).
 const MAX_NUM_DBS: usize = 9;
 
 /// Constant key under which the schema version is stored in the `metadata_db`.
@@ -261,7 +260,12 @@ impl IndexedAttestationOnDisk {
         spec: &ChainSpec,
     ) -> Result<IndexedAttestation<E>, Error> {
         let fork_at_target_epoch = spec.fork_name_at_epoch(self.data.target.epoch);
-        if fork_at_target_epoch.gloas_enabled() {
+        // Match `Pq` exactly: `Heze` orders after `Pq` but uses the Gloas (BLS) variant.
+        if fork_at_target_epoch == types::ForkName::Pq {
+            Err(Error::AttestationError(
+                types::AttestationError::PqUnsupported("loading a Pq attestation from the slasher"),
+            ))
+        } else if fork_at_target_epoch.gloas_enabled() {
             let attesting_indices = ProgressiveVariableList::new(self.attesting_indices)?;
             Ok(IndexedAttestation::Gloas(IndexedAttestationGloas {
                 attesting_indices,
@@ -521,6 +525,14 @@ impl<E: EthSpec> SlasherDB<E> {
         };
 
         let attestation_key = IndexedAttestationId::new(indexed_att_id);
+        // The on-disk format holds a BLS signature. A Pq indexed attestation carries a proof
+        // instead, which this database cannot store.
+        if matches!(indexed_attestation, IndexedAttestation::Pq(_)) {
+            return Err(Error::AttestationError(
+                types::AttestationError::PqUnsupported("storing a Pq attestation in the slasher"),
+            ));
+        }
+
         // IndexedAttestationOnDisk and IndexedAttestation have compatible encodings.
         let data = indexed_attestation.as_ssz_bytes();
 
@@ -692,7 +704,7 @@ impl<E: EthSpec> SlasherDB<E> {
         txn: &mut RwTransaction<'_>,
         proposer_index: u64,
         slot: Slot,
-    ) -> Result<Option<SignedBeaconBlockHeader>, Error> {
+    ) -> Result<Option<SignedBeaconBlockHeaderBase>, Error> {
         let proposer_key = ProposerKey::new(proposer_index, slot);
         txn.get(&self.databases.proposers_db, proposer_key.as_ref())?
             .map(ssz_decode)
@@ -702,7 +714,7 @@ impl<E: EthSpec> SlasherDB<E> {
     pub fn check_or_insert_block_proposal(
         &self,
         txn: &mut RwTransaction<'_>,
-        block_header: SignedBeaconBlockHeader,
+        block_header: SignedBeaconBlockHeaderBase,
     ) -> Result<ProposerSlashingStatus, Error> {
         let proposer_index = block_header.message.proposer_index;
         let slot = block_header.message.slot;
@@ -712,7 +724,7 @@ impl<E: EthSpec> SlasherDB<E> {
                 Ok(ProposerSlashingStatus::NotSlashable)
             } else {
                 Ok(ProposerSlashingStatus::DoubleVote(Box::new(
-                    ProposerSlashing {
+                    ProposerSlashingBase {
                         signed_header_1: existing_block,
                         signed_header_2: block_header,
                     },
@@ -867,9 +879,9 @@ impl<E: EthSpec> SlasherDB<E> {
 mod test {
     use super::*;
     use typenum::Unsigned;
-    use types::{Checkpoint, ForkName, MainnetEthSpec};
+    use types::{Checkpoint, ForkName, Spec};
 
-    type E = MainnetEthSpec;
+    type E = Spec;
 
     fn indexed_attestation_on_disk_roundtrip_test(
         spec: &ChainSpec,

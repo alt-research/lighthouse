@@ -5,7 +5,6 @@ use beacon_chain::chain_config::{
 };
 use beacon_chain::custody_context::NodeCustodyType;
 use beacon_chain::graffiti_calculator::GraffitiOrigin;
-use bls::PublicKeyBytes;
 use clap::{ArgMatches, Id, parser::ValueSource};
 use clap_utils::flags::DISABLE_MALLOC_TUNING_FLAG;
 use clap_utils::{parse_flag, parse_optional, parse_required};
@@ -27,6 +26,7 @@ use std::path::{Path, PathBuf};
 use std::str::FromStr;
 use std::time::Duration;
 use tracing::{info, warn};
+use types::XmssPublicKey;
 use types::graffiti::GraffitiString;
 use types::{Checkpoint, Epoch, EthSpec, Hash256};
 
@@ -736,7 +736,7 @@ pub fn get_config<E: EthSpec>(
     if let Some(pubkeys) = cli_args.get_one::<String>("validator-monitor-pubkeys") {
         let pubkeys = pubkeys
             .split(',')
-            .map(PublicKeyBytes::from_str)
+            .map(XmssPublicKey::from_str)
             .collect::<Result<Vec<_>, _>>()
             .map_err(|e| format!("Invalid --validator-monitor-pubkeys value: {:?}", e))?;
         client_config
@@ -755,7 +755,7 @@ pub fn get_config<E: EthSpec>(
         let pubkeys = string
             .trim_end() // Remove trailing white space
             .split(',')
-            .map(PublicKeyBytes::from_str)
+            .map(XmssPublicKey::from_str)
             .collect::<Result<Vec<_>, _>>()
             .map_err(|e| format!("Invalid --validator-monitor-file contents: {:?}", e))?;
         client_config
@@ -816,6 +816,38 @@ pub fn get_config<E: EthSpec>(
     client_config.chain.paranoid_block_proposal = cli_args.get_flag("paranoid-block-proposal");
 
     client_config.chain.ignore_ws_check = cli_args.get_flag("ignore-ws-check");
+    client_config.chain.pq_prover =
+        spec.is_pq_scheduled()
+            .then_some(beacon_chain::chain_config::PqProverConfig::InProcess {
+                threads: *cli_args
+                    .get_one::<usize>("pq-prover-threads")
+                    .ok_or("Missing PQ prover threads")?,
+            });
+    client_config.chain.pq_aggregate_all = cli_args.get_flag("pq-aggregate-all");
+    client_config.chain.pq_measurement = cli_args.get_flag("pq-measurement");
+    if let Some(families) = cli_args.get_one::<String>("telemetry-events") {
+        let selected = pq_measurement::client::event_families(families)?;
+        pq_measurement::Config::validate_env("lighthouse-bn")?;
+        client_config.chain.telemetry_bandwidth = selected.split(',').any(|v| v == "bandwidth");
+        client_config.chain.telemetry_events = selected.split(',').any(|v| v == "pq");
+        client_config.chain.telemetry_cl = selected.split(',').any(|v| v == "cl");
+    }
+    client_config.chain.pq_timing_output =
+        clap_utils::parse_optional(cli_args, "pq-timing-output")?;
+    if client_config.chain.pq_measurement {
+        client_config.network.subscribe_all_subnets = true;
+        client_config
+            .chain
+            .pq_timing_output
+            .get_or_insert_with(|| data_dir_ref.join("pq-timing"));
+    }
+    if client_config.chain.pq_timing_output.is_some() && !spec.is_pq_scheduled() {
+        return Err("PQ timing requires a scheduled PQ fork".into());
+    }
+    if spec.fork_name_at_slot::<E>(spec.genesis_slot) == types::ForkName::Pq {
+        client_config.chain.enable_light_client_server = false;
+        client_config.network.enable_light_client_server = false;
+    }
 
     /*
      * Builder fallback configs.

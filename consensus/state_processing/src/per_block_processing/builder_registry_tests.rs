@@ -104,7 +104,12 @@ fn activate(state: &mut BeaconState<E>) {
 fn exit(state: &mut BeaconState<E>, harness: &Harness, index: usize) {
     let builder = state.get_builder(index as u64).unwrap();
     let request = BuilderExitRequest {
-        pubkey: builder.pubkey,
+        pubkey: harness
+            .validator_keypairs
+            .iter()
+            .map(|keypair| bls::PublicKeyBytes::from(&keypair.pk))
+            .find(|pubkey| types::compute_deposit_pubkey(pubkey) == builder.pubkey)
+            .expect("builder fixture retains its original BLS deposit identity"),
         source_address: builder.execution_address,
     };
     assert!(
@@ -178,7 +183,10 @@ async fn exited_topups_sweep_once_and_reused_index_requires_new_registration() {
     .unwrap();
     assert_eq!(state.builders().unwrap().len(), 1);
     let builder = state.get_builder(0).unwrap();
-    assert_eq!(builder.pubkey, replacement.pubkey);
+    assert_eq!(
+        builder.pubkey,
+        types::compute_deposit_pubkey(&replacement.pubkey)
+    );
     assert_eq!(builder.execution_address, Address::repeat_byte(0x66));
     assert_eq!(builder.balance, AMOUNT);
     assert_eq!(builder.deposit_epoch, reset_due);
@@ -201,10 +209,13 @@ async fn exited_topups_sweep_once_and_reused_index_requires_new_registration() {
     );
     process_builder_deposit_requests(&mut state, &[old], &harness.spec).unwrap();
     assert_eq!(state.builders().unwrap().len(), 2);
-    assert_eq!(state.get_builder(0).unwrap().pubkey, replacement.pubkey);
+    assert_eq!(
+        state.get_builder(0).unwrap().pubkey,
+        types::compute_deposit_pubkey(&replacement.pubkey)
+    );
     assert_eq!(
         state.get_builder(1).unwrap().pubkey,
-        (&harness.validator_keypairs[0].pk).into()
+        types::compute_deposit_pubkey(&(&harness.validator_keypairs[0].pk).into())
     );
     assert_eq!(state.get_builder(1).unwrap().balance, AMOUNT);
     assert_eq!(state.get_builder(1).unwrap().deposit_epoch, reset_due);
@@ -270,7 +281,7 @@ async fn registry_reuses_first_eligible_zero_balance_index_after_actual_sweep() 
             .unwrap();
         assert_eq!(
             state.get_builder(expected_index).unwrap().pubkey,
-            deposit.pubkey
+            types::compute_deposit_pubkey(&deposit.pubkey)
         );
         assert_eq!(state.builders().unwrap().len(), 3);
         recover(&mut state, &harness.spec);
@@ -295,7 +306,10 @@ async fn registry_reuses_first_eligible_zero_balance_index_after_actual_sweep() 
     )
     .unwrap();
     assert_eq!(state.builders().unwrap().len(), 3);
-    assert_eq!(state.get_builder(0).unwrap().pubkey, replacement.pubkey);
+    assert_eq!(
+        state.get_builder(0).unwrap().pubkey,
+        types::compute_deposit_pubkey(&replacement.pubkey)
+    );
     assert_eq!(
         state.get_builder(0).unwrap().execution_address,
         Address::repeat_byte(0x88)

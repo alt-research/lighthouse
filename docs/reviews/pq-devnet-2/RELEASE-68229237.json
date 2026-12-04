@@ -1,0 +1,22 @@
+{
+  "source_revision": "68229237ed2c705f3686d5c643096ff29743e7eb",
+  "worktree_clean_before_and_after": true,
+  "rustc": "rustc 1.100.1 (20ddd0171 2026-11-25)",
+  "version": [
+    "Lighthouse v8.4.0-rc.0-6822923",
+    "BLS library: blst",
+    "BLS hardware acceleration: true",
+    "SHA256 hardware acceleration: false",
+    "Allocator: jemalloc (16K)",
+    "Profile: build",
+    "Specs: mainnet (true), minimal (true), gnosis (false)"
+  ],
+  "sha256": "0d89f6fd54605c45de12c89b93604adea9c06d258e1ed87e0281ffa8de2696e9",
+  "build_log_sha256": "4ce9c782ca71a68b610d547ed519f15ddcbbd30632c69dd9b5a6b978aec7b807",
+  "build": "cargo +stable build --locked --release -p lighthouse --features spec-minimal",
+  "cli_help_checks": [
+    "beacon_node",
+    "validator_client"
+  ],
+  "network_run": false
+}

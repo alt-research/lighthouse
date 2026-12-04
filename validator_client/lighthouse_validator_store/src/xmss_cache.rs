@@ -63,6 +63,8 @@ pub(super) struct CacheLoader {
 }
 
 impl CacheLoader {
+    // Return the owned miss/work item for retry without an extra heap allocation.
+    #[allow(clippy::result_large_err)]
     pub(super) fn open(
         seed: &[u8; XMSS_SECRET_KEY_BYTES_LEN],
         pubkey: PublicKeyBytes,

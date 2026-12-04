@@ -1119,7 +1119,8 @@ impl ChainSpec {
             self.get_slot_duration()
                 .as_millis()
                 .saturating_mul(u128::from(bps))
-                / u128::from(BASIS_POINTS)
+                .checked_div(u128::from(BASIS_POINTS))
+                .unwrap_or_default()
         };
         let millis = component(base).saturating_add(
             component(self.aggregator_delay_bps).saturating_mul(u128::from(position)),

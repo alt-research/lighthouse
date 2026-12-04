@@ -11,6 +11,9 @@ mod skip_slots;
 mod state_root;
 mod transition_blocks;
 
+// Link the selected allocator implementation even when no utilities are called.
+use malloc_utils as _;
+
 use clap::{Arg, ArgAction, ArgMatches, Command};
 use clap_utils::{FLAG_HEADER, parse_optional};
 use environment::{EnvironmentBuilder, LoggerConfig};

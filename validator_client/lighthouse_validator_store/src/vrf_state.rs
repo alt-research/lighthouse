@@ -33,8 +33,10 @@ impl Record {
             ));
         }
         let branch = branch
-            .chunks_exact(32)
-            .map(Hash256::from_slice)
+            .as_chunks::<32>()
+            .0
+            .iter()
+            .map(|chunk| Hash256::from_slice(chunk))
             .collect::<Vec<_>>()
             .try_into()
             .map_err(|_| "invalid VRF branch length")?;
@@ -174,11 +176,14 @@ pub(crate) struct Artifact {
 
 impl Artifact {
     fn new(bytes: Vec<u8>) -> Result<Self, String> {
-        if bytes.is_empty() || bytes.len() > MAX_DOWNLOAD || bytes.len() % RECORD_SIZE != 0 {
+        if bytes.is_empty()
+            || bytes.len() > MAX_DOWNLOAD
+            || !bytes.len().is_multiple_of(RECORD_SIZE)
+        {
             return Err("VRF artifact has incomplete records or exceeds the download limit".into());
         }
         let mut roots = HashMap::with_capacity(bytes.len() / RECORD_SIZE);
-        for (index, record) in bytes.chunks_exact(RECORD_SIZE).enumerate() {
+        for (index, record) in bytes.as_chunks::<RECORD_SIZE>().0.iter().enumerate() {
             let root = Hash256::from_slice(&record[..32]);
             roots
                 .entry(root)

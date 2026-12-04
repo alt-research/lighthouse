@@ -2860,28 +2860,24 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
                     .op_pool
                     .insert_pq_attestation_with_outcome(epoch, Arc::clone(&entry));
                 let changed = insertion.changed;
-                if pq_measurement::global().is_some() {
-                    if let Some(gossip_id) = gossip_id {
-                        let id = format!("0x{}", gossip_id());
-                        pq_measurement::gossip::pool_result(
-                            &id,
-                            match insertion.outcome {
-                                operation_pool::PqAttestationInsertOutcome::Inserted => "inserted",
-                                operation_pool::PqAttestationInsertOutcome::Covered => "covered",
-                                operation_pool::PqAttestationInsertOutcome::Expired => "expired",
-                                operation_pool::PqAttestationInsertOutcome::Capacity => "capacity",
-                                operation_pool::PqAttestationInsertOutcome::Invalid => "invalid",
-                            },
-                        );
-                        if insertion.outcome == operation_pool::PqAttestationInsertOutcome::Inserted
-                        {
-                            if let Some(message) = pq_measurement::gossip::message(&id) {
-                                pq_measurement::duty::remember_message(
-                                    entry.proof.as_ref(),
-                                    message,
-                                );
-                            }
-                        }
+                if pq_measurement::global().is_some()
+                    && let Some(gossip_id) = gossip_id
+                {
+                    let id = format!("0x{}", gossip_id());
+                    pq_measurement::gossip::pool_result(
+                        &id,
+                        match insertion.outcome {
+                            operation_pool::PqAttestationInsertOutcome::Inserted => "inserted",
+                            operation_pool::PqAttestationInsertOutcome::Covered => "covered",
+                            operation_pool::PqAttestationInsertOutcome::Expired => "expired",
+                            operation_pool::PqAttestationInsertOutcome::Capacity => "capacity",
+                            operation_pool::PqAttestationInsertOutcome::Invalid => "invalid",
+                        },
+                    );
+                    if insertion.outcome == operation_pool::PqAttestationInsertOutcome::Inserted
+                        && let Some(message) = pq_measurement::gossip::message(&id)
+                    {
+                        pq_measurement::duty::remember_message(entry.proof.as_ref(), message);
                     }
                 }
                 let from_network = gossip_id.is_some_and(|id| {

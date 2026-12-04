@@ -22,6 +22,13 @@ use types::{
 
 const RETAIN_SLOTS: u64 = 3;
 
+type PreparedCommittee<E> = (
+    AttestationPq<E>,
+    Vec<u64>,
+    pq_prover::Statement,
+    Vec<XmssSignature>,
+);
+
 type Key = (Slot, Hash256, u64);
 
 #[derive(Clone)]
@@ -324,7 +331,7 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
                 committee,
                 position,
                 input.committee_len,
-                state.get_committee_count_at_slot(slot).ok()? as u64,
+                state.get_committee_count_at_slot(slot).ok()?,
                 signatures.len(),
             )
         });
@@ -457,7 +464,7 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
 }
 
 impl CommitteeInputs {
-    #[cfg(test)]
+    #[cfg(all(test, feature = "spec-minimal", not(debug_assertions)))]
     pub(super) fn signature_count(&self) -> usize {
         self.signatures.len()
     }
@@ -466,15 +473,7 @@ impl CommitteeInputs {
         &self,
         state: &BeaconState<E>,
         spec: &ChainSpec,
-    ) -> Result<
-        (
-            AttestationPq<E>,
-            Vec<u64>,
-            pq_prover::Statement,
-            Vec<XmssSignature>,
-        ),
-        BeaconChainError,
-    > {
+    ) -> Result<PreparedCommittee<E>, BeaconChainError> {
         let committee = state.get_beacon_committee(self.data.slot, self.committee_index)?;
         if committee.committee.len() != self.committee_len {
             return Err(types::BeaconStateError::InvalidBitfield.into());

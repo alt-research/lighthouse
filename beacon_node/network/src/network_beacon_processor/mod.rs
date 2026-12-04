@@ -161,6 +161,8 @@ impl<T: BeaconChainTypes> NetworkBeaconProcessor<T> {
     }
 
     /// Create a new `Work` event for some unaggregated attestation.
+    // Preserve the explicit gossip/measurement context at this dispatch boundary.
+    #[allow(clippy::too_many_arguments)]
     pub fn send_unaggregated_attestation(
         self: &Arc<Self>,
         message_id: MessageId,

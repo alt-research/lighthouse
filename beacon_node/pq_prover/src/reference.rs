@@ -73,10 +73,8 @@ impl ProverBackend for ReferenceBackend {
             })?;
         let mut witnesses = BTreeMap::new();
         for (statements, proof) in children {
-            let chunks = proof.as_bytes().chunks_exact(XMSS_SIGNATURE_BYTES_LEN);
-            if !chunks.remainder().is_empty()
-                || chunks.len() != statement_witnesses(statements).count()
-            {
+            let (chunks, remainder) = proof.as_bytes().as_chunks::<XMSS_SIGNATURE_BYTES_LEN>();
+            if !remainder.is_empty() || chunks.len() != statement_witnesses(statements).count() {
                 return Err(Error::InvalidInput(
                     "invalid packed reference child length".into(),
                 ));
@@ -90,7 +88,7 @@ impl ProverBackend for ReferenceBackend {
             let witness = witnesses
                 .get(&key)
                 .ok_or_else(|| Error::InvalidInput("missing reference witness".into()))?;
-            packed.extend_from_slice(witness);
+            packed.extend_from_slice(witness.as_slice());
         }
         Ok(Proof::from_bytes(packed))
     }

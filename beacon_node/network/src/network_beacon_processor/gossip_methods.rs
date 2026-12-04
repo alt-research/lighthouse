@@ -667,15 +667,15 @@ impl<T: BeaconChainTypes> NetworkBeaconProcessor<T> {
             .batch_verify_aggregated_attestations_for_gossip_observed(
                 aggregates,
                 |index, starting| {
-                    if let Some(package) = packages.get(index) {
-                        if pq_measurement::global().is_some() {
-                            let id = format!("0x{}", hex::encode(&package.message_id.0));
-                            if starting {
-                                measurement_scope = pq_measurement::gossip::started(&id);
-                            } else {
-                                pq_measurement::gossip::finished(&id);
-                                measurement_scope.take();
-                            }
+                    if let Some(package) = packages.get(index)
+                        && pq_measurement::global().is_some()
+                    {
+                        let id = format!("0x{}", hex::encode(&package.message_id.0));
+                        if starting {
+                            measurement_scope = pq_measurement::gossip::started(&id);
+                        } else {
+                            pq_measurement::gossip::finished(&id);
+                            measurement_scope.take();
                         }
                     }
                     if !starting {
@@ -758,6 +758,8 @@ impl<T: BeaconChainTypes> NetworkBeaconProcessor<T> {
         }
     }
 
+    // Preserve the explicit gossip/measurement context at this dispatch boundary.
+    #[allow(clippy::too_many_arguments)]
     fn process_gossip_aggregate_result(
         self: &Arc<Self>,
         result: Result<VerifiedAggregate<T>, RejectedAggregate<T::EthSpec>>,

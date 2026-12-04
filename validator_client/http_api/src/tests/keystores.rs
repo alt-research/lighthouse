@@ -1113,9 +1113,18 @@ async fn generic_migration_test(
             let safe_attestations = stream.next().await.unwrap().unwrap();
             assert_eq!(safe_attestations.len(), 1);
             // Compare data only, ignoring signatures which are added during signing.
-            assert_eq!(safe_attestations[0].data, attestation_data);
+            assert_eq!(
+                safe_attestations[0].as_electra().unwrap().data,
+                attestation_data
+            );
             // Check that the signature is non-zero.
-            assert!(!safe_attestations[0].signature.is_infinity());
+            assert!(
+                !safe_attestations[0]
+                    .as_electra()
+                    .unwrap()
+                    .signature
+                    .is_infinity()
+            );
         }
 
         // Delete the selected keys from VC1.
@@ -1204,9 +1213,18 @@ async fn generic_migration_test(
                     if should_succeed {
                         // Compare data only, ignoring signatures which are added during signing.
                         assert_eq!(safe_attestations.len(), 1);
-                        assert_eq!(safe_attestations[0].data, attestation_data);
+                        assert_eq!(
+                            safe_attestations[0].as_electra().unwrap().data,
+                            attestation_data
+                        );
                         // Check that the signature is non-zero.
-                        assert!(!safe_attestations[0].signature.is_infinity());
+                        assert!(
+                            !safe_attestations[0]
+                                .as_electra()
+                                .unwrap()
+                                .signature
+                                .is_infinity()
+                        );
                     } else {
                         assert!(safe_attestations.is_empty());
                     }

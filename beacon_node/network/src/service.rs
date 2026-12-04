@@ -1585,6 +1585,8 @@ impl<T: BeaconChainTypes> NetworkService<T> {
     /// Note: `should_process` is currently only useful for the `Attestation` variant.
     /// if `should_process` is `false`, we only propagate the message on successful verification,
     /// else, we propagate **and** import into the beacon chain.
+    // Preserve the explicit gossip/measurement context at this dispatch boundary.
+    #[allow(clippy::too_many_arguments)]
     fn handle_gossip(
         &mut self,
         message_id: MessageId,

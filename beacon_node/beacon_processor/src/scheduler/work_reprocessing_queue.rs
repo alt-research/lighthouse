@@ -667,6 +667,8 @@ impl<S: SlotClock> ReprocessQueue<S> {
         }
     }
 
+    // Return the owned miss/work item for retry without an extra heap allocation.
+    #[allow(clippy::result_large_err)]
     fn send_ready(&self, work: ReadyWork) -> Result<(), TrySendError<ReadyWork>> {
         let (work, observation) = work.with_submission();
         let result = self.ready_work_tx.try_send(work);

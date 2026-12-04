@@ -9,6 +9,8 @@ use types::{
     SignedExecutionPayloadEnvelopeSummary, Slot, XmssSignature,
 };
 
+type PqEnvelopeAuth<E> = (ExecutionRequestsPq<E>, XmssSignature);
+
 use super::Error;
 use crate::{BeaconChain, BeaconChainError, BeaconChainTypes};
 
@@ -38,7 +40,7 @@ impl<T: BeaconChainTypes> EnvelopeStreamerBeaconAdapter<T> {
     pub(crate) fn get_pq_payload_envelope_auth(
         &self,
         root: &Hash256,
-    ) -> Result<Option<(ExecutionRequestsPq<T::EthSpec>, XmssSignature)>, store::Error> {
+    ) -> Result<Option<PqEnvelopeAuth<T::EthSpec>>, store::Error> {
         self.chain.store.get_pq_payload_envelope_auth(root)
     }
 

@@ -6,8 +6,8 @@ edition = { workspace = true }
 [dependencies]
 metrics = { workspace = true }
 opentelemetry = { workspace = true }
-opentelemetry-proto = { version = "0.30", default-features = false, features = ["gen-tonic", "logs"] }
 opentelemetry-otlp = { workspace = true }
+opentelemetry-proto = { version = "0.30", default-features = false, features = ["gen-tonic", "logs"] }
 opentelemetry_sdk = { workspace = true }
 prost = "0.13"
 reqwest = { workspace = true, features = ["gzip"] }
@@ -21,6 +21,6 @@ url = { workspace = true }
 uuid = { workspace = true }
 
 [dev-dependencies]
-opentelemetry_sdk = { workspace = true, features = ["testing"] }
 flate2 = { workspace = true }
+opentelemetry_sdk = { workspace = true, features = ["testing"] }
 tokio-stream = { workspace = true, features = ["net"] }

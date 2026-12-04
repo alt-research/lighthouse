@@ -16,9 +16,8 @@ use tracing::info;
 use types::{
     ChainSpec, ConfigAndPreset, Epoch, EthSpec, ExecutionPayloadEnvelopeGloas, ForkName, Hash256,
     PayloadAttestationData, PayloadAttestationMessageGloas, SignedBlindedBeaconBlock,
-    SignedContributionAndProof, SignedExecutionPayloadEnvelope,
-    SignedExecutionPayloadEnvelopeGloas, Slot, SyncCommitteeContribution, SyncCommitteeMessage,
-    SyncDuty,
+    SignedContributionAndProof, SignedExecutionPayloadEnvelopeGloas, Slot,
+    SyncCommitteeContribution, SyncCommitteeMessage, SyncDuty,
 };
 
 pub struct MockBeaconNode<E: EthSpec> {

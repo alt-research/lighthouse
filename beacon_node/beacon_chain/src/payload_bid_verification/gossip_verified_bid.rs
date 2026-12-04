@@ -317,6 +317,8 @@ pub(crate) fn is_bid_compatible_with_head<T: BeaconChainTypes>(
     Ok(builds_on_parent_payload)
 }
 
+pub type PqPreferenceCache = Mutex<HashMap<(Slot, Hash256), Arc<SignedProposerPreferencesPq>>>;
+
 type InclusionListBitsCheck<'a, E> =
     dyn Fn(&ExecutionPayloadBidHeze<E>) -> Result<bool, PayloadBidError> + 'a;
 
@@ -325,8 +327,7 @@ pub struct GossipVerificationContext<'a, T: BeaconChainTypes> {
     pub observed_execution_payloads: &'a ObservedExecutionPayloads,
     pub gossip_verified_payload_bid_cache: &'a GossipVerifiedPayloadBidCache<T::EthSpec>,
     pub gossip_verified_proposer_preferences_cache: &'a GossipVerifiedProposerPreferenceCache,
-    pub pq_proposer_preferences:
-        Option<&'a Mutex<HashMap<(Slot, Hash256), Arc<SignedProposerPreferencesPq>>>>,
+    pub pq_proposer_preferences: Option<&'a PqPreferenceCache>,
     pub slot_clock: &'a T::SlotClock,
     pub spec: &'a ChainSpec,
     pub store: &'a BeaconStore<T>,

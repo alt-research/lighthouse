@@ -19,6 +19,15 @@ use tokio::sync::Notify;
 use tracing::{debug, error, warn};
 use types::{EthSpec, Slot};
 
+type PreparedSnapshot<E> = (Duration, Option<Arc<PreparedAttestations<E>>>);
+type MeasurementSnapshot<E> = (
+    Option<Arc<PreparedAttestations<E>>>,
+    u64,
+    u64,
+    u64,
+    Option<(u64, Option<u64>)>,
+);
+
 const PROVER_LOST: ShutdownReason =
     ShutdownReason::Failure("PQ prover became unavailable while serving local validators");
 
@@ -161,7 +170,7 @@ pub(super) type ProposalDuties = BTreeMap<Slot, (Window, Duration, u64)>;
 struct Schedule<E: EthSpec> {
     committees: BTreeMap<(Slot, u64, u64), Committee>,
     proposals: BTreeMap<Slot, Proposal<E>>,
-    snapshots: BTreeMap<Slot, (Duration, Option<Arc<PreparedAttestations<E>>>)>,
+    snapshots: BTreeMap<Slot, PreparedSnapshot<E>>,
     fallbacks: BTreeMap<Slot, Duration>,
     active: Option<Work>,
     active_job: Option<(u64, Option<u64>)>,
@@ -851,13 +860,7 @@ impl<E: EthSpec> ProverScheduler<E> {
         slot: Slot,
         id: u64,
         now: Duration,
-    ) -> (
-        Option<Arc<PreparedAttestations<E>>>,
-        u64,
-        u64,
-        u64,
-        Option<(u64, Option<u64>)>,
-    ) {
+    ) -> MeasurementSnapshot<E> {
         let mut schedule = self.schedule.lock();
         let active = schedule.active_job;
         if !schedule
@@ -1070,7 +1073,7 @@ pub(crate) struct Active<E: EthSpec> {
 }
 
 impl<E: EthSpec> Active<E> {
-    #[cfg(test)]
+    #[cfg(all(test, feature = "spec-minimal", not(debug_assertions)))]
     pub(crate) fn run(
         self,
         backend: impl FnOnce() -> Result<pq_prover::Proof, Error>,

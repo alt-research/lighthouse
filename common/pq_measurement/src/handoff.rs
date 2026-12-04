@@ -149,41 +149,6 @@ pub fn import(header: &str, allowed: impl Fn(&Entry) -> bool) {
         }
     }
 }
-#[cfg(test)]
-mod tests {
-    use super::*;
-    #[test]
-    fn rejects_malformed_or_unbounded_handoff() {
-        let mut entry = Entry {
-            duty: Reference {
-                process_id: "11111111-1111-4111-8111-111111111111".into(),
-                id: "1".into(),
-            },
-            revision: 0,
-            validator_index: Some(1),
-            schedule: serde_json::json!({"kind":"committee","slot":5,"committee_index":0,"aggregator_position":0,"committee_members":128,"committees_per_slot":16,"collection_unix_ns":"100","scheduled_publish_unix_ns":"200"}),
-        };
-        assert!(entry.valid());
-        // Old VC carriers must not turn old field names into a supposedly valid current schedule.
-        let mut legacy = entry.clone();
-        let target = legacy
-            .schedule
-            .as_object_mut()
-            .unwrap()
-            .remove("scheduled_publish_unix_ns")
-            .unwrap();
-        legacy.schedule["broadcast_unix_ns"] = target;
-        assert!(!legacy.valid());
-        legacy.schedule = serde_json::json!({"kind":"proposal","slot":5,"proposal_unix_ns":"200"});
-        assert!(!legacy.valid());
-        entry.schedule["committee_members"] = serde_json::json!(0);
-        assert!(!entry.valid());
-        entry.schedule["committee_members"] = serde_json::json!(128);
-        entry.schedule["unknown"] = serde_json::json!(1);
-        assert!(!entry.valid());
-    }
-}
-
 /// Exercise real carrier serialization and registry transfer in the single-global integration
 /// harness. This models separate process registries; it is not a live two-process HTTP test.
 #[cfg(test)]
@@ -280,4 +245,39 @@ pub(crate) fn exercise_test_ownership() -> (Reference, Reference) {
     );
     assert!(duty::get(&key).is_none());
     (owner.0, operation)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn rejects_malformed_or_unbounded_handoff() {
+        let mut entry = Entry {
+            duty: Reference {
+                process_id: "11111111-1111-4111-8111-111111111111".into(),
+                id: "1".into(),
+            },
+            revision: 0,
+            validator_index: Some(1),
+            schedule: serde_json::json!({"kind":"committee","slot":5,"committee_index":0,"aggregator_position":0,"committee_members":128,"committees_per_slot":16,"collection_unix_ns":"100","scheduled_publish_unix_ns":"200"}),
+        };
+        assert!(entry.valid());
+        // Old VC carriers must not turn old field names into a supposedly valid current schedule.
+        let mut legacy = entry.clone();
+        let target = legacy
+            .schedule
+            .as_object_mut()
+            .unwrap()
+            .remove("scheduled_publish_unix_ns")
+            .unwrap();
+        legacy.schedule["broadcast_unix_ns"] = target;
+        assert!(!legacy.valid());
+        legacy.schedule = serde_json::json!({"kind":"proposal","slot":5,"proposal_unix_ns":"200"});
+        assert!(!legacy.valid());
+        entry.schedule["committee_members"] = serde_json::json!(0);
+        assert!(!entry.valid());
+        entry.schedule["committee_members"] = serde_json::json!(128);
+        entry.schedule["unknown"] = serde_json::json!(1);
+        assert!(!entry.valid());
+    }
 }

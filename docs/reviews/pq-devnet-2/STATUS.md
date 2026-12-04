@@ -97,3 +97,36 @@ epoch 3 and root a205283b0e1090556c959d7001433d1d9bfd24405d6025074b2e78640feebec
 The test now pins that verified root. This block-only sequence has no envelope
 execution or independent-client network finality claim. Reproducer and input
 hashes are retained alongside the review evidence.
+
+The full final real-crypto state/network run records 1,082 passes, zero case
+assertion failures, 15 legacy pre-state load errors, 176 crypto-mode skips and
+20 known skips. All 36 network groups pass; the state target fails only its 15
+legacy upgrade inputs. The four native node regressions pass, including atomic
+gossip observation, wrong-leaf rejection, concurrent RPC import and finalization.
+
+Hosted PR #24 exposed an inherited false MSRV (1.91.0 cannot compile selected
+keccak256 cfg_select intrinsics) and unsorted merged manifests. The candidate
+now declares Rust 1.99.1, aligned with its selected Docker builder, and preserves
+the leanVM CPU-tier wrapper when the udeps job replaces Cargo config. Test-only
+helper gates match their actual release/minimal callers; unused imports and the
+unused LCLI BeaconChain dependency are removed. Full validation is being refreshed.
+
+The native release build succeeds and runs as Lighthouse v8.4.0-rc.0-11ee7f5;
+its SHA-256 is 4a2ea92a71e0ec250895cef81665ddd86b40e45398aeec352eb55ace51560272.
+This artifact predates the following lint/metadata cleanup and is not labeled as
+the final PR-head binary. Rust 1.99.1 locally checks pq_prover/xmss/leanVM.
+The preserved captured Gloas state test actually fails its unchanged SSZ input
+with Out-of-range for boolean: 255, confirming the legacy compatibility gate.
+
+CI/compiler checks expose additional upstream optimized-only test adapters and
+style issues. Concrete Electra signing assertions are retained in keystore and
+fork-choice tests. Safe committee-rotation arithmetic and duration division
+preserve the selected formulas; existing PQ rotation/timing tests are rerun.
+Clippy's mechanical conditional rewrites, named tuple/cache aliases and scoped
+arity/ownership annotations do not select different consensus behavior. VRF
+fixed-chunk parsing retains the existing full-length validation.
+The pinned Lockbud analyzer's own upstream still requires nightly-2026-02-07;
+that compiler cannot compile the selected keccak256 cfg_select dependency.
+This analyzer gate remains failed, without a skipped check or widened finding
+allowlist. A separate current-PROOF backport is being validated on the unchanged
+legacy fork so its wire fix can be reviewed independently of PQ registry layouts.

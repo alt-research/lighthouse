@@ -19,6 +19,8 @@ use std::sync::Arc;
 use tracing::debug;
 use types::{AttestationPq, AttestationProof, BeaconState, EthSpec, ExecutionRequestsPq, Slot};
 
+type ProposalState<E> = (BeaconState<E>, Option<ExecutionRequestsPq<E>>);
+
 pub(crate) struct PreparedAttestations<E: EthSpec> {
     pub(crate) attestations: Vec<AttestationPq<E>>,
     pub(crate) statements: Vec<Statement>,
@@ -70,13 +72,7 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
     fn speculative_pq_state(
         &self,
         slot: Slot,
-    ) -> Result<
-        Option<(
-            BeaconState<T::EthSpec>,
-            Option<ExecutionRequestsPq<T::EthSpec>>,
-        )>,
-        BeaconChainError,
-    > {
+    ) -> Result<Option<ProposalState<T::EthSpec>>, BeaconChainError> {
         let head = self.canonical_head.cached_head();
         self.speculative_pq_state_from_head(slot, &head)
     }
@@ -85,13 +81,7 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
         &self,
         slot: Slot,
         head: &crate::canonical_head::CachedHead<T::EthSpec>,
-    ) -> Result<
-        Option<(
-            BeaconState<T::EthSpec>,
-            Option<ExecutionRequestsPq<T::EthSpec>>,
-        )>,
-        BeaconChainError,
-    > {
+    ) -> Result<Option<ProposalState<T::EthSpec>>, BeaconChainError> {
         let parent = head.head_block_root();
         let parent_state_root = head.head_state_root();
         let parent_status = head.head_payload_status();
@@ -133,7 +123,7 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
         Ok(Some((state, requests)))
     }
 
-    #[cfg(test)]
+    #[cfg(all(test, feature = "spec-minimal", not(debug_assertions)))]
     pub(super) fn prepare_pq_attestations(
         &self,
         job: Attempt,

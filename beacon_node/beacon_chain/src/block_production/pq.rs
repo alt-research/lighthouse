@@ -282,6 +282,8 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
             .map_err(BlockProductionError::TokioJoin)?
     }
 
+    // A cache miss transfers the owned state into the fallback; it is not an error allocation.
+    #[allow(clippy::result_large_err)]
     async fn pq_proposal_attestations(
         self: &Arc<Self>,
         state: Arc<BeaconState<T::EthSpec>>,

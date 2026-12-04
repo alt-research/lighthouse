@@ -884,19 +884,19 @@ impl<S: ValidatorStore + 'static, T: SlotClock + 'static> AttestationService<S, 
 
                 if !duty.match_attestation_data::<S::E>(attestation_data, &self.chain_spec) {
                     crit!("Inconsistent validator duties during signing");
-                    if pq_measurement::global().is_some() {
-                        if let Some(position) = duty.aggregator_position {
-                            pq_measurement::duty::complete(
-                                &pq_measurement::duty::committee_key(
-                                    duty.slot.as_u64(),
-                                    duty.committee_index,
-                                    position,
-                                ),
-                                "cancelled",
-                                "reorg",
-                                None,
-                            );
-                        }
+                    if pq_measurement::global().is_some()
+                        && let Some(position) = duty.aggregator_position
+                    {
+                        pq_measurement::duty::complete(
+                            &pq_measurement::duty::committee_key(
+                                duty.slot.as_u64(),
+                                duty.committee_index,
+                                position,
+                            ),
+                            "cancelled",
+                            "reorg",
+                            None,
+                        );
                     }
                     return None;
                 }
@@ -981,16 +981,15 @@ impl<S: ValidatorStore + 'static, T: SlotClock + 'static> AttestationService<S, 
                             for signed in signed_aggregate_and_proofs {
                                 if let Some(duty) = validator_duties.iter().find(|duty| {
                                     duty.duty.validator_index == signed.message().aggregator_index()
-                                }) {
-                                    if let Some(position) = duty.duty.aggregator_position {
-                                        pq_measurement::duty::submitted(
-                                            &pq_measurement::duty::committee_key(
-                                                attestation_data.slot.as_u64(),
-                                                committee_index,
-                                                position,
-                                            ),
-                                        );
-                                    }
+                                }) && let Some(position) = duty.duty.aggregator_position
+                                {
+                                    pq_measurement::duty::submitted(
+                                        &pq_measurement::duty::committee_key(
+                                            attestation_data.slot.as_u64(),
+                                            committee_index,
+                                            position,
+                                        ),
+                                    );
                                 }
                             }
                             let _timer = validator_metrics::start_timer_vec(

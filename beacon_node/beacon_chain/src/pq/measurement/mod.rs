@@ -31,6 +31,11 @@ use std::{
 };
 use types::{AttestationData, ChainSpec, EthSpec, Hash256, SingleAttestationPq, Slot};
 
+type ProposalInputs<E> = (
+    Vec<Arc<CompactIndexedAttestationPq<E>>>,
+    Option<FrozenInputs<E>>,
+);
+
 pub(crate) const STRIDE: u64 = 3;
 const MAX_PINS: usize = 2;
 
@@ -450,10 +455,7 @@ impl<E: EthSpec> Measurement<E> {
         job: Attempt,
         latest: Slot,
         now: Duration,
-    ) -> Option<(
-        Vec<Arc<CompactIndexedAttestationPq<E>>>,
-        Option<FrozenInputs<E>>,
-    )> {
+    ) -> Option<ProposalInputs<E>> {
         let mut inputs = self.inputs.as_ref()?.lock();
         inputs.freeze_due(now);
         let pin = inputs.proposals.get(&job.work().slot())?;
@@ -591,6 +593,8 @@ impl<E: EthSpec> Job<E> {
 }
 
 impl<T: BeaconChainTypes> BeaconChain<T> {
+    // Keep the measured wire-event fields explicit at the observer boundary.
+    #[allow(clippy::too_many_arguments)]
     pub fn record_pq_gossip_receive(
         &self,
         kind: GossipKind,
@@ -622,6 +626,8 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
             });
     }
 
+    // Keep the measured wire-event fields explicit at the observer boundary.
+    #[allow(clippy::too_many_arguments)]
     pub fn record_pq_gossip_validation(
         &self,
         kind: GossipKind,

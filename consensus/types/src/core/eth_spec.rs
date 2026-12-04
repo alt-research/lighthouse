@@ -240,7 +240,10 @@ pub trait EthSpec: 'static + Default + Sync + Send + Clone + Debug + PartialEq +
         spec: &ChainSpec,
     ) -> Result<usize, ArithError> {
         if !spec.x_committee_counts.is_empty() {
-            let stage = (epoch.as_u64() / 8) % spec.x_committee_counts.len() as u64;
+            let stage = epoch
+                .as_u64()
+                .safe_div(8)?
+                .safe_rem(spec.x_committee_counts.len() as u64)?;
             // Setup validation bounds counts by the preset. Never fall back to ordinary
             // geometry when rotation is enabled, including if the active set later changes.
             return spec

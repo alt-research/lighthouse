@@ -1020,44 +1020,44 @@ impl<E: EthSpec> Network<E> {
         compressed_bytes: Option<usize>,
     ) {
         let accepted = outcome == "accepted";
-        if let PubsubMessage::BeaconBlock(block) = message {
-            if matches!(block.as_ref(), types::SignedBeaconBlock::Pq(_)) {
-                pq_measurement::duty::proposal_published(
-                    block.slot().as_u64(),
+        if let PubsubMessage::BeaconBlock(block) = message
+            && matches!(block.as_ref(), types::SignedBeaconBlock::Pq(_))
+        {
+            pq_measurement::duty::proposal_published(
+                block.slot().as_u64(),
+                requested,
+                returned,
+                accepted,
+            );
+        }
+        if let PubsubMessage::AggregateAndProofAttestation(signed) = message
+            && let types::SignedAggregateAndProof::Pq(signed) = signed.as_ref()
+        {
+            let slot = signed.message.aggregate.data.slot.as_u64();
+            let validator = Some(signed.message.aggregator_index);
+            let proof = signed.message.proof.as_ref();
+            let metadata = pq_measurement::duty::publication_metadata(slot, validator, proof);
+            let mut aggregate_metadata = pq_metadata::decoded(signed, ssz_bytes);
+            aggregate_metadata.compressed_bytes(compressed_bytes);
+            if let Some(publication) = pq_measurement::gossip::published(
+                &topic.to_string(),
+                id,
+                requested,
+                returned,
+                outcome,
+                reason,
+                aggregate_metadata,
+                metadata,
+            ) {
+                pq_measurement::duty::published(
+                    slot,
+                    validator,
+                    proof,
+                    &publication,
                     requested,
                     returned,
                     accepted,
                 );
-            }
-        }
-        if let PubsubMessage::AggregateAndProofAttestation(signed) = message {
-            if let types::SignedAggregateAndProof::Pq(signed) = signed.as_ref() {
-                let slot = signed.message.aggregate.data.slot.as_u64();
-                let validator = Some(signed.message.aggregator_index);
-                let proof = signed.message.proof.as_ref();
-                let metadata = pq_measurement::duty::publication_metadata(slot, validator, proof);
-                let mut aggregate_metadata = pq_metadata::decoded(signed, ssz_bytes);
-                aggregate_metadata.compressed_bytes(compressed_bytes);
-                if let Some(publication) = pq_measurement::gossip::published(
-                    &topic.to_string(),
-                    id,
-                    requested,
-                    returned,
-                    outcome,
-                    reason,
-                    aggregate_metadata,
-                    metadata,
-                ) {
-                    pq_measurement::duty::published(
-                        slot,
-                        validator,
-                        proof,
-                        &publication,
-                        requested,
-                        returned,
-                        accepted,
-                    );
-                }
             }
         }
     }

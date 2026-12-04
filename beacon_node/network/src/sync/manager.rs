@@ -961,20 +961,18 @@ impl<T: BeaconChainTypes> SyncManager<T> {
                 if let Some(block) = parent
                     && !block.payload_received
                     && let Some(hash) = block.execution_payload_block_hash
-                {
-                    if self
+                    && self
                         .network_globals()
                         .peers
                         .read()
                         .is_connected(&child_peer)
-                    {
-                        let _ = self.block_lookups.search_payload_envelope(
-                            parent_root,
-                            hash,
-                            &[child_peer],
-                            &mut self.network,
-                        );
-                    }
+                {
+                    let _ = self.block_lookups.search_payload_envelope(
+                        parent_root,
+                        hash,
+                        &[child_peer],
+                        &mut self.network,
+                    );
                 }
             }
             SyncMessage::Disconnect(peer_id) => {

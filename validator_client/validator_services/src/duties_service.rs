@@ -1218,14 +1218,15 @@ async fn poll_beacon_attesters<S: ValidatorStore + 'static, T: SlotClock + 'stat
             .for_each(|(_, duty_and_proof)| {
                 let duty = &duty_and_proof.duty;
                 let is_aggregator = duty_and_proof.is_aggregator();
-                if pq_measurement::global().is_some() && is_aggregator {
-                    if let Some(position) = duty.aggregator_position {
-                        measurement_keys.push(pq_measurement::duty::committee_key(
-                            duty.slot.as_u64(),
-                            duty.committee_index,
-                            position,
-                        ));
-                    }
+                if pq_measurement::global().is_some()
+                    && is_aggregator
+                    && let Some(position) = duty.aggregator_position
+                {
+                    measurement_keys.push(pq_measurement::duty::committee_key(
+                        duty.slot.as_u64(),
+                        duty.committee_index,
+                        position,
+                    ));
                 }
 
                 subscriptions.push(BeaconCommitteeSubscription {
@@ -1417,32 +1418,25 @@ async fn poll_beacon_attesters_for_epoch<S: ValidatorStore + 'static, T: SlotClo
             .collect::<HashMap<_, _>>();
         let now = duties_service.slot_clock.now_duration();
         for pubkey in &validators_to_update {
-            if let Some((_, prior)) = attesters.get(*pubkey).and_then(|map| map.get(&epoch)) {
-                if prior.is_aggregator()
-                    && replacements
-                        .get(*pubkey)
-                        .is_none_or(|next| **next != prior.duty)
-                {
-                    if let Some(position) = prior.duty.aggregator_position {
-                        let deadline =
-                            duties_service
-                                .slot_clock
-                                .start_of(prior.duty.slot)
-                                .map(|start| {
-                                    start.saturating_add(
-                                        duties_service.spec.get_pq_aggregate_due(position),
-                                    )
-                                });
-                        if measurement_before_cutoff(now, deadline) {
-                            superseded_measurement_duties.push(
-                                pq_measurement::duty::committee_key(
-                                    prior.duty.slot.as_u64(),
-                                    prior.duty.committee_index,
-                                    position,
-                                ),
-                            );
-                        }
-                    }
+            if let Some((_, prior)) = attesters.get(*pubkey).and_then(|map| map.get(&epoch))
+                && prior.is_aggregator()
+                && replacements
+                    .get(*pubkey)
+                    .is_none_or(|next| **next != prior.duty)
+                && let Some(position) = prior.duty.aggregator_position
+            {
+                let deadline = duties_service
+                    .slot_clock
+                    .start_of(prior.duty.slot)
+                    .map(|start| {
+                        start.saturating_add(duties_service.spec.get_pq_aggregate_due(position))
+                    });
+                if measurement_before_cutoff(now, deadline) {
+                    superseded_measurement_duties.push(pq_measurement::duty::committee_key(
+                        prior.duty.slot.as_u64(),
+                        prior.duty.committee_index,
+                        position,
+                    ));
                 }
             }
         }

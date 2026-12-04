@@ -25,6 +25,8 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
         }
     }
 
+    // Preserve the explicit gossip/measurement context at this dispatch boundary.
+    #[allow(clippy::too_many_arguments)]
     pub(super) fn common_committee_plan(
         &self,
         job: Attempt,

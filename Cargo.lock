@@ -6233,7 +6233,6 @@ name = "lcli"
 version = "8.4.0-rc.0"
 dependencies = [
  "account_utils",
- "beacon_chain",
  "bls",
  "clap",
  "clap_utils",
@@ -6258,7 +6257,6 @@ dependencies = [
  "serde_json",
  "snap",
  "state_processing",
- "store",
  "tracing",
  "tracing-subscriber",
  "tree_hash",

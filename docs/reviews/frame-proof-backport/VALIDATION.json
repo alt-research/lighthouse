@@ -15,7 +15,35 @@
   "log_sha256": {
     "/tmp/lighthouse-frame-isolated-check.log": "880d89d70676f088643cad54ebc20bf93b03be285da61f8872004b201f4184d6",
     "/tmp/lighthouse-frame-isolated-el-tests.log": "07808e9e16461bd82accb48e2d67fde10e29529dcd5c571d7a269b12df4f4231",
-    "/tmp/lighthouse-frame-isolated-legacy.log": "637d3bc094f9d17ead972e20d642be797e641cf728eb34fdec7cf4bba26c059f"
+    "/tmp/lighthouse-frame-isolated-legacy.log": "637d3bc094f9d17ead972e20d642be797e641cf728eb34fdec7cf4bba26c059f",
+    "/tmp/lighthouse-frame-audit-fixed.log": "c9b989613850cbf7431361c665000d181ee21c77fc984b84d2c48396946a4536",
+    "/tmp/lighthouse-frame-security-el-final.log": "4872f68449b92ef082ef1af945fc84812631a3de3136f623beb65ecf2bbe2035",
+    "/tmp/lighthouse-frame-security-capture-final.log": "1cba66e83043f99e9008f0075a1bfebe2f6adebd17d6d706c1e4c9b8f84ace14",
+    "/tmp/lighthouse-frame-security-check-final.log": "dd39b3e591aba15b3d1e9eb70b8389d6acb339c2f3d4489c7ac9a34d023dfae9",
+    "/tmp/lighthouse-frame-security-network-release.log": "2ee7e9a8b4c744d85adde808202160ad997b2698ff1ae36eb47015a0a4bb4f44",
+    "/tmp/lighthouse-frame-security-network-serial.log": "db879d16d351003d675fe07704b9fde830dbb3f21e8b44ad581e216889fb145f",
+    "/tmp/lighthouse-frame-security-independent-peers.log": "88e6d78db4149c70e46d752550a5e26fff42e5f0b23c94898ed336fc9e53d38e",
+    "/tmp/lighthouse-frame-security-consumer-v2.log": "6926df346d1efc90e4763bf4890f9fe8582dbb0c322cfd0a1bbac81b9cd6e75c"
   },
-  "release_binary_and_network": "not_executed_for_this_backport"
+  "release_binary_and_network": "release test binaries and actual encrypted peer exchange executed; standalone node release not built for this backport",
+  "dependency_security": {
+    "curve25519_dalek": "5.1.0",
+    "snow": "0.10.2",
+    "audit": "passed with existing RUSTSEC-2026-0387 policy only",
+    "new_advisory_ignores": 0,
+    "lock_sha256": "ee25abc17bb7725775e299a20902cb3fcfa603eb65bd9a89c1ba9198d2619c90"
+  },
+  "post_security_validation": {
+    "el_unit_passed": 47,
+    "legacy_capture_passed": 1,
+    "workspace_all_targets": "passed",
+    "network_release": {
+      "passed": 24,
+      "ignored": 1
+    },
+    "independent_lodestar_noise_peer_passed": 1,
+    "actual_delivered_bytes_real_kzg_passed": 1,
+    "debug_parallel_first_attempt": "21 passed, 3 timeouts, 1 ignored; single cases and full serial rerun passed",
+    "consumer_first_attempt": "wrong artifact directory; rerun with retained peer output passed"
+  }
 }

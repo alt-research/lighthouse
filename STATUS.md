@@ -105,3 +105,8 @@ retaining the historical seven-field profile. It imports no PQ registry/state
 changes. All 47 EL unit tests, the unchanged captured Gloas state/proofs and
 workspace/all-targets compilation pass with an independent build directory.
 [Scope and evidence](docs/reviews/frame-proof-backport/STATUS.md).
+
+The current-PROOF backport also updates Noise/curve dependencies for the hosted
+audit findings. Post-update release network, pinned Lodestar encrypted peer,
+and real KZG consumer checks pass; detailed evidence distinguishes initial
+parallel timeouts and an incorrect artifact-directory invocation.

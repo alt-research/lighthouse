@@ -29,3 +29,23 @@ has not yet recovered. Native release/network qualification is not claimed.
 
 Published for review: https://github.com/jiayaoqijia/lighthouse/pull/25 .
 Hosted checks are tracked separately from the local results above.
+
+## Dependency security and encrypted interoperability
+
+The hosted audit exposed RUSTSEC-2026-0620 and RUSTSEC-2026-0626. Pin
+curve25519-dalek 5.1.0 and snow 0.10.2 within their existing dependency
+constraints; the obsolete second curve version disappears. Cargo audit passes
+with the existing Makefile ignore only, with no new advisory exceptions.
+
+Post-update checks pass: 47 EL tests, the original Gloas capture, all-targets
+workspace check, 24 release network tests (one separately executed optional
+peer test), an actual pinned Lodestar TCP/Noise/Yamux exchange with reconnect
+and malformed-message scoring, and real KZG validation of the exact delivered
+bytes in both directions. The first debug parallel campaign timed out in three
+cases; each targeted rerun and the full serial campaign pass. The first KZG
+consumer invocation used an empty output directory; the invocation against
+the retained peer artifacts passes. These setup/time-budget failures are kept
+in the evidence rather than counted as successful tests.
+
+This is existing Gloas partial-data interoperability, not a WOOF/PQ independent
+client finality claim. Standalone node deployment is not exercised.

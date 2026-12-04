@@ -59,6 +59,7 @@ type_name_generic!(BeaconBlockBodyDeneb, "BeaconBlockBody");
 type_name_generic!(BeaconBlockBodyElectra, "BeaconBlockBody");
 type_name_generic!(BeaconBlockBodyFulu, "BeaconBlockBody");
 type_name_generic!(BeaconBlockBodyGloas, "BeaconBlockBody");
+type_name_generic!(BeaconBlockBodyPq, "BeaconBlockBody");
 type_name_generic!(BeaconBlockBodyHeze, "BeaconBlockBody");
 type_name!(BeaconBlockHeader);
 type_name_generic!(BeaconState);
@@ -102,11 +103,15 @@ type_name_generic!(ExecutionPayloadBidGloas, "ExecutionPayloadBid");
 type_name_generic!(ExecutionPayloadBidHeze, "ExecutionPayloadBid");
 type_name_generic!(SignedExecutionPayloadBid);
 type_name_generic!(SignedExecutionPayloadBidGloas, "SignedExecutionPayloadBid");
+type_name_generic!(SignedExecutionPayloadBidPq, "SignedExecutionPayloadBid");
 type_name_generic!(SignedExecutionPayloadBidHeze, "SignedExecutionPayloadBid");
 type_name_generic!(ExecutionRequestsElectra, "ExecutionRequests");
 type_name_generic!(ExecutionRequestsGloas, "ExecutionRequests");
-type_name_generic!(ExecutionPayloadEnvelope);
-type_name_generic!(SignedExecutionPayloadEnvelope);
+type_name_generic!(ExecutionPayloadEnvelopeGloas, "ExecutionPayloadEnvelope");
+type_name_generic!(
+    SignedExecutionPayloadEnvelopeGloas,
+    "SignedExecutionPayloadEnvelope"
+);
 type_name_generic!(BlindedPayload, "ExecutionPayloadHeader");
 type_name!(Fork);
 type_name!(ForkData);
@@ -178,23 +183,23 @@ type_name_generic!(LightClientUpdateGloas, "LightClientUpdate");
 type_name_generic!(PendingAttestation);
 type_name_generic!(PayloadAttestation);
 type_name!(PayloadAttestationData);
-type_name!(PayloadAttestationMessage);
+type_name!(PayloadAttestationMessageGloas, "PayloadAttestationMessage");
 type_name!(PendingConsolidation);
 type_name!(PendingPartialWithdrawal);
 type_name!(PendingDeposit);
-type_name!(ProposerSlashing);
+type_name!(ProposerSlashingBase, "ProposerSlashing");
 type_name!(ProposerPreferences);
-type_name!(SignedProposerPreferences);
+type_name!(SignedProposerPreferencesGloas, "SignedProposerPreferences");
 type_name_generic!(SignedAggregateAndProof);
 type_name_generic!(SignedAggregateAndProofBase, "SignedAggregateAndProof");
 type_name_generic!(SignedAggregateAndProofElectra, "SignedAggregateAndProof");
 type_name_generic!(SignedAggregateAndProofGloas, "SignedAggregateAndProof");
 type_name_generic!(SignedBeaconBlock);
-type_name!(SignedBeaconBlockHeader);
+type_name!(SignedBeaconBlockHeaderBase, "SignedBeaconBlockHeader");
 type_name_generic!(SignedContributionAndProof);
 type_name!(SignedVoluntaryExit);
 type_name!(SigningData);
-type_name!(SingleAttestation);
+type_name!(SingleAttestationElectra, "SingleAttestation");
 type_name_generic!(SyncCommitteeContribution);
 type_name!(SyncCommitteeMessage);
 type_name!(SyncAggregatorSelectionData);
@@ -207,4 +212,33 @@ type_name!(BlsToExecutionChange, "BLSToExecutionChange");
 type_name!(SignedBlsToExecutionChange, "SignedBLSToExecutionChange");
 type_name!(HistoricalSummary);
 
-type_name_generic!(NewPayloadRequest);
+// PQ-only reference artifact containers.
+type_name_generic!(AggregateAndProofPq, "AggregateAndProof");
+type_name_generic!(AttestationPq, "Attestation");
+type_name_generic!(AttesterSlashingPq, "AttesterSlashing");
+type_name!(BuilderPreregistration, "BuilderPreregistration");
+type_name!(
+    BuilderPreregistrationRequest,
+    "BuilderPreregistrationRequest"
+);
+type_name_generic!(ExecutionPayloadEnvelopePq, "ExecutionPayloadEnvelope");
+type_name_generic!(ExecutionRequestsPq, "ExecutionRequests");
+type_name_generic!(IndexedAttestationPq, "IndexedAttestation");
+type_name_generic!(NewPayloadRequest, "NewPayloadRequest");
+type_name_generic!(NewPayloadRequestPq, "NewPayloadRequest");
+type_name!(PayloadAttestationMessagePq, "PayloadAttestationMessage");
+type_name!(ProposerSlashingPq, "ProposerSlashing");
+type_name_generic!(SignedAggregateAndProofPq, "SignedAggregateAndProof");
+type_name!(SignedBeaconBlockHeaderPq, "SignedBeaconBlockHeader");
+type_name_generic!(
+    SignedExecutionPayloadEnvelopePq,
+    "SignedExecutionPayloadEnvelope"
+);
+type_name!(SignedProposerPreferencesPq, "SignedProposerPreferences");
+type_name!(SingleAttestationPq, "SingleAttestation");
+type_name!(ValidatorPreregistration, "ValidatorPreregistration");
+type_name!(
+    ValidatorPreregistrationRequest,
+    "ValidatorPreregistrationRequest"
+);
+type_name!(VoluntaryExitRequest, "VoluntaryExitRequest");

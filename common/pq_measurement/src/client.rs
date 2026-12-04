@@ -1,0 +1,244 @@
+//! Shared BN/VC configuration. Deployment identity is independent of process identity.
+use crate::{Config, ExportSettings, Recorder, install_global};
+use serde_json::{Value, json};
+use std::time::Duration;
+
+/// Validate the common family selector without reading environment or enabling any signal.
+/// Duplicate selectors within one list are idempotent; empty/unknown selectors are errors.
+pub fn event_families(value: &str) -> Result<String, String> {
+    if value
+        .split(',')
+        .all(|family| matches!(family, "pq" | "cl" | "bandwidth"))
+    {
+        Ok(["pq", "cl", "bandwidth"]
+            .into_iter()
+            .filter(|family| value.split(',').any(|v| v == *family))
+            .collect::<Vec<_>>()
+            .join(","))
+    } else {
+        Err("--telemetry-events accepts pq,cl,bandwidth (comma-separated, case-sensitive, no whitespace or empty selectors)".into())
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+pub fn start(
+    role: &str,
+    network: &str,
+    genesis_root: String,
+    genesis_time: u64,
+    slot_duration: Duration,
+    client_commit: &str,
+    prover: Option<(&str, Option<usize>)>,
+) -> Result<(), String> {
+    start_families(
+        role,
+        network,
+        genesis_root,
+        genesis_time,
+        slot_duration,
+        client_commit,
+        prover,
+        true,
+        false,
+        false,
+        false,
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+pub fn start_families(
+    role: &str,
+    network: &str,
+    genesis_root: String,
+    genesis_time: u64,
+    slot_duration: Duration,
+    client_commit: &str,
+    prover: Option<(&str, Option<usize>)>,
+    pq_enabled: bool,
+    cl_enabled: bool,
+    bandwidth_enabled: bool,
+    execution_enabled: bool,
+) -> Result<(), String> {
+    let bn = role == "bn";
+    let settings = ExportSettings::from_env(&format!("lighthouse-{role}"))?;
+    if settings.ignored_instance_id {
+        tracing::warn!(
+            "Ignoring configured service.instance.id for telemetry events; a fresh process UUID is required"
+        );
+    }
+    if bandwidth_enabled {
+        for key in ["eth.deployment.ref", "eth.subscription_config.ref"] {
+            if let Some(value) = settings.resources.get(key)
+                && (value.is_empty() || value.len() > 256)
+            {
+                return Err(format!(
+                    "{key} must contain 1..256 bytes for bandwidth telemetry"
+                ));
+            }
+        }
+    }
+    let node_id = &settings.node_id;
+    let mut data = json!({
+        "network":network,"genesis_root":genesis_root,"genesis_unix_ns":Duration::from_secs(genesis_time).as_nanos().to_string(),
+        "slot_ns":slot_duration.as_nanos().to_string(),"client_commit":if client_commit.is_empty(){"unavailable"}else{client_commit},
+        "hardware_ref":std::env::var("PQ_MEASUREMENT_HARDWARE_REF").unwrap_or_else(|_|"unavailable:CPU model, allocation, quota, affinity, memory limit and execution environment; deployment must supply host metadata".into()),
+        "metrics_node_ref":format!("deployment:{node_id}"),"schedule_ref":"per-duty collection/broadcast/proposal timestamps",
+        "gossip_id_algorithm":"ethereum-altair:sha256(domain4||topic_len_le_u64||topic||uncompressed_ssz)[0..20]",
+        "instrumentation_revision":"lighthouse-eth.telemetry/0.5 (spec efdd060, registry 0.10.0); aggregate submissions use the beacon-processor ingress or the scheduler ready-work send, whose refusal is a rejected admission at its return while acceptance time is not exposed; dependency holds are reported at retention or discard; summaries close resolved at the deciding hook and are never emitted pending or unknown (evicted attempts stay counted loss); nominal publication targets and actual abandonment cutoffs; bounded original decoded vote/bitlist metadata; actual committee length when verifier consults it; exact committee state root not exposed by cloned/advanced states; received compressed payload size not exposed, publication size measured from existing compression; traffic nominal UTC boundaries use fixed observer-start paired anchor; no wall-step reanchor",
+        "hooks":{
+            "receipt":{"code_location":if bn{"lighthouse_network::service::inject_gs_event before SSZ decode"}else{"not_exposed: validator client has no gossip stack"},"decompression":"before","deduplication":"before"},
+            "validation_start":if bn{"network_beacon_processor::process_gossip_aggregate and per-item PQ batch callback; after inline SSZ decode and queue admission; submitted is stamped before send_gossip_aggregate try_send, or at the reprocess scheduler ready-work send for a retry"}else{"not_exposed"},
+            "validation_batching":if bn{"individual"}else{"not_applicable"},
+            "validation_batch":if bn{"attestation_verification::batch_verify_aggregated_attestations_observed detects PQ inputs and loops over VerifiedAggregatedAttestation::verify with per-item start/finish callbacks; single/reprocess gossip and HTTP aggregate submission also verify individually; no inseparable PQ batch invocation"}else{"not_applicable: validator client submits to the beacon node and has no aggregate gossip validation"},
+            "validation_finish":if bn{"single/reprocess: public chain verifier returns including SSE registration; PQ executor batch: per-item lower-level verifier returns before SSE registration; both before fork-choice/proposal-pool insertion; elapsed validation includes state and committee lookup, internal lock waiting, and proof verification"}else{"not_exposed"},
+            "usable":if bn{"BeaconChain::add_to_block_inclusion_pool_with_origin after production op_pool.insert_pq_attestation"}else{"not_exposed"},
+            "publish":if bn{"lighthouse_network::Service::publish immediately around existing libp2p publish invocation; invocation-only coverage: no application handoff or local pre-call disposition is observed, result is the synchronous rust-libp2p gossipsub return: success requires at least one peer queue insertion and exposes an ID, without a recipient count; typed duplicate, no-peers and all-queues-full errors are preserved"}else{"not_exposed: HTTP submission is not network publication"},
+            "backend_start":if bn{"pq_prover::in_process::aggregate immediately before lean_vm::aggregate"}else{"not_exposed: aggregation backend is in BN"},
+            "backend_finish":if bn{"pq_prover::in_process::aggregate immediately after lean_vm::aggregate returns"}else{"not_exposed"},
+            "backend_scope":"one synchronous lean_vm::aggregate call; native internal lock waiting included; child decoding, caller gathering, output serialization and final policy checks excluded; fixed native inputs admitted on existing blocking worker; no additional queue introduced",
+            "caller_scope":if bn{"not_exposed; submission counters unavailable for Tokio blocking executor; aggregate traffic: compressed decoded copies including invalid entries before filtering, TX successful per-peer queue insertion; full scopes in traffic records; no NIC bytes or whole-frame predecode failures"}else{"not_exposed; validator client has no gossip stack"},
+            "proof_verify_scope":"not_exposed"
+        },"unavailable":[]
+    });
+    let mut unavailable = vec![];
+    if let Some((revision, threads)) = prover {
+        data["prover_revision"] = json!(revision);
+        data["proof_parameters"] = json!({"log_inv_rate":2,"backend":"leanvm-in-process"});
+        if let Some(threads) = threads.filter(|n| *n > 0) {
+            data["effective_prover_threads"] = json!(threads);
+        } else {
+            unavailable.push("effective_prover_threads");
+        }
+    } else {
+        unavailable.extend([
+            "prover_revision",
+            "proof_parameters",
+            "effective_prover_threads",
+        ]);
+    }
+    data["unavailable"] = json!(unavailable);
+    let cl_context = cl_enabled.then(|| {
+        crate::cl::context(
+            &genesis_root,
+            genesis_time,
+            slot_duration,
+            client_commit,
+            node_id,
+            execution_enabled,
+        )
+    });
+    let producer = settings.resources.get("eth.cl.producer.ref").cloned();
+    let mut config = Config::from_settings(settings, format!("lighthouse-{role}"), data)?;
+    config.pq_enabled = pq_enabled;
+    config.cl_context_data = cl_context;
+    config.bandwidth_context_data = bandwidth_enabled.then(|| {
+        let resource = |key: &str| {
+            config
+                .settings
+                .resources
+                .get(key)
+                .map_or("unknown", String::as_str)
+        };
+        bandwidth_context(
+            network,
+            &genesis_root,
+            genesis_time,
+            slot_duration,
+            client_commit,
+            resource("eth.deployment.ref"),
+            resource("eth.subscription_config.ref"),
+        )
+    });
+    let recorder = Recorder::start(config)?;
+    install_global(recorder)
+        .map_err(|_| "measurement recorder already initialized in this process".to_owned())?;
+    if cl_enabled {
+        crate::cl::start(slot_duration, producer);
+    }
+    Ok(())
+}
+
+/// The traffic-context body before the gossip observer adds its series descriptors.
+pub(crate) fn bandwidth_context(
+    network: &str,
+    genesis_root: &str,
+    genesis_time: u64,
+    slot_duration: Duration,
+    client_commit: &str,
+    deployment_ref: &str,
+    subscription_config_ref: &str,
+) -> Value {
+    json!({
+        "network":network, "genesis_validators_root":genesis_root,
+        "genesis_time_unix_ns":Duration::from_secs(genesis_time).as_nanos().to_string(),
+        "slot_duration_ns":slot_duration.as_nanos().to_string(), "client_version":if client_commit.is_empty(){"unknown"}else{client_commit},
+        "network_library_revision":"aa5941408ea7a96d5b0beb2f9051cd53a2397746", "instrumentation_revision":"lighthouse bandwidth metrics registry 0.11.0 (spec d1dad19)",
+        "deployment_ref":deployment_ref,"subscription_config_ref":subscription_config_ref
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::event_families;
+
+    #[test]
+    fn cl_context_does_not_claim_execution_without_an_el() {
+        for execution_enabled in [false, true] {
+            let context = crate::cl::context(
+                &format!("0x{:064x}", 1),
+                0,
+                std::time::Duration::from_secs(12),
+                "test",
+                "node",
+                execution_enabled,
+            );
+            let coverage = context["coverage"].as_array().unwrap();
+            assert_eq!(
+                coverage[0]["hooks"]["execution_validation"]["status"],
+                "not_applicable"
+            );
+            assert_eq!(
+                coverage[1]["hooks"]["execution_validation"]["status"],
+                if execution_enabled {
+                    "available"
+                } else {
+                    "not_applicable"
+                }
+            );
+            assert_eq!(
+                coverage[1]["hooks"]["payload_available"]["status"],
+                "available"
+            );
+        }
+    }
+
+    #[test]
+    fn event_family_selection_is_explicit_and_bounded() {
+        assert_eq!(
+            event_families("bandwidth,pq,cl,bandwidth").unwrap(),
+            "pq,cl,bandwidth"
+        );
+        assert_eq!(event_families("bandwidth").unwrap(), "bandwidth");
+        assert_eq!(event_families("pq").unwrap(), "pq");
+        assert_eq!(event_families("pq,pq").unwrap(), "pq");
+        assert_eq!(event_families("cl").unwrap(), "cl");
+        assert_eq!(event_families("cl,pq,cl").unwrap(), "pq,cl");
+        for value in [
+            "",
+            "pq,",
+            ",pq",
+            "pq,,pq",
+            "PQ",
+            " pq",
+            "pq ",
+            "*",
+            "pq.*",
+            "eth.cl",
+            "pq,eth.cl",
+            "cl-readiness",
+            "pq,cl-readiness",
+        ] {
+            assert!(event_families(value).is_err(), "{value}");
+        }
+    }
+}

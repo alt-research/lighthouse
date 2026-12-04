@@ -4,11 +4,11 @@ use crate::payload_bid_verification::{
 };
 use eth2::types::BuilderPubkeys;
 use state_processing::signature_sets::{
-    execution_payload_bid_signature_set, get_builder_pubkey_from_state,
+    execution_payload_bid_signature_set, get_bls_builder_pubkey_from_state,
 };
 use types::{
     BeaconState, ChainSpec, EthSpec, ExecutionBlockHash, Hash256, SignedExecutionPayloadBid,
-    SignedProposerPreferences, Slot,
+    SignedProposerPreferencesGloas, Slot,
 };
 
 /// Fully validate a bid fetched directly from a builder, for inclusion in a block being produced.
@@ -41,7 +41,7 @@ pub fn verify_direct_bid<E: EthSpec>(
     parent_block_root: Hash256,
     executed_ancestor_gas_limit: u64,
     expected_builder_pubkeys: &BuilderPubkeys,
-    proposer_preferences: &SignedProposerPreferences,
+    proposer_preferences: &SignedProposerPreferencesGloas,
     state: &BeaconState<E>,
     spec: &ChainSpec,
 ) -> Result<(), PayloadBidError> {
@@ -101,7 +101,10 @@ pub fn verify_direct_bid<E: EthSpec>(
                 builder_index: bid.builder_index(),
             })?
             .pubkey;
-        if !expected_builder_pubkeys.contains(&actual) {
+        if !expected_builder_pubkeys
+            .iter()
+            .any(|key| types::compute_deposit_pubkey(key) == actual)
+        {
             return Err(PayloadBidError::UnexpectedBuilder {
                 builder_index: bid.builder_index(),
             });
@@ -111,7 +114,7 @@ pub fn verify_direct_bid<E: EthSpec>(
     // Verify the builder's signature.
     execution_payload_bid_signature_set(
         state,
-        |i| get_builder_pubkey_from_state(state, i),
+        |i| get_bls_builder_pubkey_from_state(state, i),
         signed_bid.to_ref(),
         spec,
     )
@@ -130,7 +133,8 @@ mod tests {
     use bls::Signature;
     use types::{
         Address, Epoch, ExecutionPayloadBidGloas, ExecutionPayloadBidHeze, ForkName,
-        ProposerPreferences, SignedExecutionPayloadBidGloas, SignedExecutionPayloadBidHeze, Spec,
+        ProposerPreferences, SignedExecutionPayloadBidGloas, SignedExecutionPayloadBidHeze,
+        SignedExecutionPayloadBidPq, Spec, XmssSignature,
     };
 
     type E = Spec;
@@ -144,8 +148,8 @@ mod tests {
         (state, spec)
     }
 
-    fn preferences() -> SignedProposerPreferences {
-        SignedProposerPreferences {
+    fn preferences() -> SignedProposerPreferencesGloas {
+        SignedProposerPreferencesGloas {
             message: ProposerPreferences {
                 fee_recipient: Address::ZERO,
                 target_gas_limit: 30_000_000,
@@ -392,6 +396,7 @@ mod tests {
     fn rejects_gloas_bid_at_heze_slot() {
         let (state, mut spec) = state_and_spec();
         let heze_fork_epoch = Epoch::new(1);
+        spec.pq_fork_epoch = Some(heze_fork_epoch);
         spec.heze_fork_epoch = Some(heze_fork_epoch);
         let heze_slot = heze_fork_epoch.start_slot(E::slots_per_epoch());
         let bid = signed_bid(
@@ -417,6 +422,7 @@ mod tests {
     #[test]
     fn rejects_heze_bid_at_gloas_slot() {
         let (state, mut spec) = state_and_spec();
+        spec.pq_fork_epoch = Some(Epoch::new(1));
         spec.heze_fork_epoch = Some(Epoch::new(1));
         let bid = SignedExecutionPayloadBid::Heze(SignedExecutionPayloadBidHeze {
             message: ExecutionPayloadBidHeze {
@@ -424,6 +430,61 @@ mod tests {
                 ..ExecutionPayloadBidHeze::default()
             },
             signature: Signature::empty(),
+        });
+        let result = verify_direct_bid(
+            &bid,
+            Slot::new(1),
+            ExecutionBlockHash::zero(),
+            Hash256::ZERO,
+            EXECUTED_ANCESTOR_GAS_LIMIT,
+            &BuilderPubkeys::default(),
+            &preferences(),
+            &state,
+            &spec,
+        );
+        assert!(matches!(result, Err(PayloadBidError::InconsistentFork(_))));
+    }
+
+    // The Pq signed bid wraps the same inner bid as Gloas, so the fork check must be made on the
+    // signed container's variant.
+    #[test]
+    fn rejects_gloas_bid_at_pq_slot() {
+        let (state, mut spec) = state_and_spec();
+        let pq_fork_epoch = Epoch::new(1);
+        spec.pq_fork_epoch = Some(pq_fork_epoch);
+        let pq_slot = pq_fork_epoch.start_slot(E::slots_per_epoch());
+        let bid = signed_bid(
+            pq_slot,
+            ExecutionBlockHash::zero(),
+            Hash256::ZERO,
+            Hash256::ZERO,
+        );
+        let result = verify_direct_bid(
+            &bid,
+            pq_slot,
+            ExecutionBlockHash::zero(),
+            Hash256::ZERO,
+            EXECUTED_ANCESTOR_GAS_LIMIT,
+            &BuilderPubkeys::default(),
+            &preferences(),
+            &state,
+            &spec,
+        );
+        assert!(matches!(result, Err(PayloadBidError::InconsistentFork(_))));
+    }
+
+    #[test]
+    fn rejects_pq_bid_at_gloas_slot() {
+        let (state, mut spec) = state_and_spec();
+        spec.pq_fork_epoch = Some(Epoch::new(1));
+        let bid = SignedExecutionPayloadBid::Pq(SignedExecutionPayloadBidPq {
+            message: bid_message(
+                Slot::new(1),
+                ExecutionBlockHash::zero(),
+                Hash256::ZERO,
+                Hash256::ZERO,
+            ),
+            signature: XmssSignature::empty(),
         });
         let result = verify_direct_bid(
             &bid,

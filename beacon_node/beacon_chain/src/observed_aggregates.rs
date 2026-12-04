@@ -125,15 +125,29 @@ fn progressive_bits_to_bitlist<E: EthSpec>(
 impl<E: EthSpec> SubsetItem for AttestationRef<'_, E> {
     type Item = BitList<E::MaxValidatorsPerSlot>;
     fn is_subset(&self, other: &Self::Item) -> bool {
+        // Gossip suppression requires equal bit lengths. A malformed shorter bitfield must reach
+        // committee-size validation rather than being ignored as an already-seen subset.
         match self {
             Self::Base(att) => {
                 if let Ok(extended_aggregation_bits) = att.extend_aggregation_bits() {
-                    return extended_aggregation_bits.is_subset(other);
+                    return extended_aggregation_bits.len() == other.len()
+                        && extended_aggregation_bits.is_subset(other);
                 }
                 false
             }
-            Self::Electra(att) => att.aggregation_bits.is_subset(other),
+            Self::Electra(att) => {
+                att.aggregation_bits.len() == other.len() && att.aggregation_bits.is_subset(other)
+            }
             Self::Gloas(att) => {
+                if let Ok(aggregation_bits) =
+                    progressive_bits_to_bitlist::<E>(&att.aggregation_bits)
+                {
+                    return aggregation_bits.len() == other.len()
+                        && aggregation_bits.is_subset(other);
+                }
+                false
+            }
+            Self::Pq(att) => {
                 if let Ok(aggregation_bits) =
                     progressive_bits_to_bitlist::<E>(&att.aggregation_bits)
                 {
@@ -149,12 +163,24 @@ impl<E: EthSpec> SubsetItem for AttestationRef<'_, E> {
         match self {
             Self::Base(att) => {
                 if let Ok(extended_aggregation_bits) = att.extend_aggregation_bits() {
-                    return other.is_subset(&extended_aggregation_bits);
+                    return extended_aggregation_bits.len() == other.len()
+                        && other.is_subset(&extended_aggregation_bits);
                 }
                 false
             }
-            Self::Electra(att) => other.is_subset(&att.aggregation_bits),
+            Self::Electra(att) => {
+                att.aggregation_bits.len() == other.len() && other.is_subset(&att.aggregation_bits)
+            }
             Self::Gloas(att) => {
+                if let Ok(aggregation_bits) =
+                    progressive_bits_to_bitlist::<E>(&att.aggregation_bits)
+                {
+                    return aggregation_bits.len() == other.len()
+                        && other.is_subset(&aggregation_bits);
+                }
+                false
+            }
+            Self::Pq(att) => {
                 if let Ok(aggregation_bits) =
                     progressive_bits_to_bitlist::<E>(&att.aggregation_bits)
                 {
@@ -174,6 +200,8 @@ impl<E: EthSpec> SubsetItem for AttestationRef<'_, E> {
                 .map_err(|_| Error::GetItemError),
             Self::Electra(att) => Ok(att.aggregation_bits.clone()),
             Self::Gloas(att) => progressive_bits_to_bitlist::<E>(&att.aggregation_bits)
+                .map_err(|_| Error::GetItemError),
+            Self::Pq(att) => progressive_bits_to_bitlist::<E>(&att.aggregation_bits)
                 .map_err(|_| Error::GetItemError),
         }
     }
@@ -745,5 +773,78 @@ mod progressive_length_tests {
         let seen = reference.get_item().unwrap();
         assert!(reference.is_subset(&seen));
         assert!(reference.is_superset(&seen));
+    }
+}
+
+#[cfg(test)]
+mod pq_stagger_tests {
+    use super::*;
+    use types::{AttestationPq, Checkpoint, CommitteeBitsPq, MinimalEthSpec};
+
+    fn aggregate(
+        signers: &[usize],
+        committee: usize,
+        root: Hash256,
+    ) -> Attestation<MinimalEthSpec> {
+        let mut aggregation_bits = ProgressiveBitList::with_capacity(4);
+        for &signer in signers {
+            aggregation_bits.set(signer, true).unwrap();
+        }
+        let mut committee_bits = CommitteeBitsPq::<MinimalEthSpec>::default();
+        committee_bits.set(committee, true).unwrap();
+        Attestation::Pq(AttestationPq {
+            aggregation_bits,
+            committee_bits,
+            data: AttestationData {
+                slot: Slot::new(1),
+                index: 0,
+                beacon_block_root: root,
+                source: Checkpoint::default(),
+                target: Checkpoint::default(),
+            },
+        })
+    }
+
+    #[test]
+    fn different_bit_lengths_are_neither_subsets_nor_supersets() {
+        let known = aggregate(&[0], 0, Hash256::ZERO);
+        let known_bits = known.as_reference().get_item().unwrap();
+        for len in [3, 5] {
+            let mut candidate = aggregate(&[0], 0, Hash256::ZERO);
+            if let Attestation::Pq(attestation) = &mut candidate {
+                attestation.aggregation_bits = ProgressiveBitList::with_capacity(len);
+                attestation.aggregation_bits.set(0, true).unwrap();
+            }
+            assert!(!candidate.as_reference().is_subset(&known_bits));
+            assert!(!candidate.as_reference().is_superset(&known_bits));
+        }
+    }
+
+    #[test]
+    fn only_one_same_committee_same_data_superset_suppresses_publication() {
+        let mut observed = ObservedAggregateAttestations::<MinimalEthSpec>::default();
+        let candidate = aggregate(&[0, 1], 0, Hash256::ZERO);
+        let known = |observed: &mut ObservedAggregateAttestations<MinimalEthSpec>| {
+            observed
+                .is_known_subset(
+                    candidate.as_reference(),
+                    candidate.as_reference().root().unwrap(),
+                )
+                .unwrap()
+        };
+        assert!(!known(&mut observed));
+        for partial in [
+            aggregate(&[0], 0, Hash256::ZERO),
+            aggregate(&[1], 0, Hash256::ZERO),
+            aggregate(&[0, 1, 2], 1, Hash256::ZERO),
+            aggregate(&[0, 1, 2], 0, Hash256::repeat_byte(1)),
+        ] {
+            observed.observe_item(partial.as_reference(), None).unwrap();
+            assert!(!known(&mut observed));
+        }
+        observed
+            .observe_item(candidate.as_reference(), None)
+            .unwrap();
+        assert!(known(&mut observed));
     }
 }

@@ -268,7 +268,9 @@ impl<E: EthSpec> SSZSnappyOutboundCodec<E> {
 
         // Should not attempt to decode rpc chunks with `length > max_packet_size` or not within bounds of
         // packet size for ssz container corresponding to `self.protocol`.
-        let ssz_limits = self.protocol.rpc_response_limits::<E>(&self.fork_context);
+        let ssz_limits = self
+            .protocol
+            .rpc_response_limits::<E>(&self.fork_context, self.fork_name);
         if ssz_limits.is_out_of_bounds(length, self.max_packet_size) {
             return Err(RPCError::InvalidData(format!(
                 "RPC response length is out of bounds, length {}, max {}, min {}",
@@ -292,7 +294,26 @@ impl<E: EthSpec> SSZSnappyOutboundCodec<E> {
                 // Safe to `take` from `self.fork_name` as we have all the bytes we need to
                 // decode an ssz object at this point.
                 let fork_name = self.fork_name.take();
-                handle_rpc_response(self.protocol.versioned_protocol, &decoded_buffer, fork_name)
+                let response = handle_rpc_response(
+                    self.protocol.versioned_protocol,
+                    &decoded_buffer,
+                    fork_name,
+                )?;
+                if let Some(
+                    RpcSuccessResponse::PayloadEnvelopesByRange(envelope)
+                    | RpcSuccessResponse::PayloadEnvelopesByRoot(envelope),
+                ) = &response
+                    && Some(
+                        self.fork_context
+                            .spec
+                            .fork_name_at_slot::<E>(envelope.slot()),
+                    ) != fork_name
+                {
+                    return Err(RPCError::InvalidData(
+                        "Payload envelope fork context does not match its slot".into(),
+                    ));
+                }
+                Ok(response)
             }
             Err(e) => handle_error(e, reader.get_ref().get_ref().position(), max_compressed_len),
         }
@@ -677,27 +698,23 @@ fn handle_rpc_response<E: EthSpec>(
         SupportedProtocol::BlocksByRootV1 => Ok(Some(RpcSuccessResponse::BlocksByRoot(Arc::new(
             SignedBeaconBlock::Base(SignedBeaconBlockBase::from_ssz_bytes(decoded_buffer)?),
         )))),
-        SupportedProtocol::PayloadEnvelopesByRangeV1 => match fork_name {
-            Some(fork_name) => {
-                if fork_name.gloas_enabled() {
-                    Ok(Some(RpcSuccessResponse::PayloadEnvelopesByRange(Arc::new(
-                        SignedExecutionPayloadEnvelope::from_ssz_bytes(decoded_buffer)?,
-                    ))))
-                } else {
-                    Err(RPCError::ErrorResponse(
-                        RpcErrorResponse::InvalidRequest,
-                        "Invalid fork name for payload envelopes by range".to_string(),
-                    ))
+        SupportedProtocol::PayloadEnvelopesByRangeV1
+        | SupportedProtocol::PayloadEnvelopesByRootV1 => {
+            let fork = fork_name.ok_or_else(|| {
+                RPCError::InvalidData("Missing fork context for payload envelope".into())
+            })?;
+            let envelope = Arc::new(SignedExecutionPayloadEnvelope::from_ssz_bytes_by_fork(
+                decoded_buffer,
+                fork,
+            )?);
+            let response = match versioned_protocol {
+                SupportedProtocol::PayloadEnvelopesByRangeV1 => {
+                    RpcSuccessResponse::PayloadEnvelopesByRange(envelope)
                 }
-            }
-            None => Err(RPCError::ErrorResponse(
-                RpcErrorResponse::InvalidRequest,
-                format!(
-                    "No context bytes provided for {:?} response",
-                    versioned_protocol
-                ),
-            )),
-        },
+                _ => RpcSuccessResponse::PayloadEnvelopesByRoot(envelope),
+            };
+            Ok(Some(response))
+        }
         SupportedProtocol::InclusionListsByIndicesV1 => match fork_name {
             Some(ForkName::Heze) => Ok(Some(RpcSuccessResponse::InclusionListsByIndices(
                 Arc::new(types::SignedInclusionList::from_ssz_bytes(decoded_buffer)?),
@@ -705,27 +722,6 @@ fn handle_rpc_response<E: EthSpec>(
             _ => Err(RPCError::ErrorResponse(
                 RpcErrorResponse::InvalidRequest,
                 "inclusion list response needs Heze context".into(),
-            )),
-        },
-        SupportedProtocol::PayloadEnvelopesByRootV1 => match fork_name {
-            Some(fork_name) => {
-                if fork_name.gloas_enabled() {
-                    Ok(Some(RpcSuccessResponse::PayloadEnvelopesByRoot(Arc::new(
-                        SignedExecutionPayloadEnvelope::from_ssz_bytes(decoded_buffer)?,
-                    ))))
-                } else {
-                    Err(RPCError::ErrorResponse(
-                        RpcErrorResponse::InvalidRequest,
-                        "Invalid fork name for payload envelopes by root".to_string(),
-                    ))
-                }
-            }
-            None => Err(RPCError::ErrorResponse(
-                RpcErrorResponse::InvalidRequest,
-                format!(
-                    "No context bytes provided for {:?} response",
-                    versioned_protocol
-                ),
             )),
         },
         SupportedProtocol::BlobsByRangeV1 => match fork_name {
@@ -951,7 +947,7 @@ mod tests {
     use types::{
         BeaconBlock, BeaconBlockAltair, BeaconBlockBase, BeaconBlockBellatrix, BeaconBlockHeader,
         DataColumnsByRootIdentifier, EmptyBlock, Epoch, FullPayload, KzgCommitment, KzgProof,
-        SignedBeaconBlockHeader, Slot, Spec,
+        SignedBeaconBlockHeaderBase, Slot, Spec,
         data::{BlobIdentifier, Cell},
     };
     use types::{BlobSidecar, DataColumnSidecarFulu};
@@ -965,7 +961,8 @@ mod tests {
         chain_spec.electra_fork_epoch = Some(Epoch::new(5));
         chain_spec.fulu_fork_epoch = Some(Epoch::new(6));
         chain_spec.gloas_fork_epoch = Some(Epoch::new(7));
-        chain_spec.heze_fork_epoch = Some(Epoch::new(8));
+        chain_spec.pq_fork_epoch = Some(Epoch::new(8));
+        chain_spec.heze_fork_epoch = Some(Epoch::new(9));
 
         // check that we have all forks covered
         assert!(chain_spec.fork_epoch(ForkName::latest()).is_some());
@@ -982,14 +979,14 @@ mod tests {
     /// min length check conditions.
     fn empty_base_block(spec: &ChainSpec) -> SignedBeaconBlock<Spec> {
         let empty_block = BeaconBlock::Base(BeaconBlockBase::<Spec>::empty(spec));
-        SignedBeaconBlock::from_block(empty_block, Signature::empty())
+        SignedBeaconBlock::with_empty_signature(empty_block)
     }
 
     fn altair_block(spec: &ChainSpec) -> SignedBeaconBlock<Spec> {
         // The context bytes are now derived from the block epoch, so we need to have the slot set
         // here.
         let full_block = BeaconBlock::Altair(BeaconBlockAltair::<Spec>::full(spec));
-        SignedBeaconBlock::from_block(full_block, Signature::empty())
+        SignedBeaconBlock::with_empty_signature(full_block)
     }
 
     fn empty_blob_sidecar(spec: &ChainSpec) -> Arc<BlobSidecar<Spec>> {
@@ -1011,7 +1008,7 @@ mod tests {
             column: VariableList::new(vec![Cell::<Spec>::default()]).unwrap(),
             kzg_commitments: VariableList::new(vec![KzgCommitment::empty_for_testing()]).unwrap(),
             kzg_proofs: VariableList::new(vec![KzgProof::empty()]).unwrap(),
-            signed_block_header: SignedBeaconBlockHeader {
+            signed_block_header: SignedBeaconBlockHeaderBase {
                 message: BeaconBlockHeader {
                     slot: spec
                         .fulu_fork_epoch
@@ -1041,7 +1038,7 @@ mod tests {
 
         let block = BeaconBlock::Bellatrix(block);
         assert!(block.ssz_bytes_len() <= spec.max_payload_size as usize);
-        SignedBeaconBlock::from_block(block, Signature::empty())
+        SignedBeaconBlock::with_empty_signature(block)
     }
 
     /// Bellatrix block with length > MAX_RPC_SIZE.
@@ -1063,7 +1060,7 @@ mod tests {
 
         let block = BeaconBlock::Bellatrix(block);
         assert!(block.ssz_bytes_len() > spec.max_payload_size as usize);
-        SignedBeaconBlock::from_block(block, Signature::empty())
+        SignedBeaconBlock::with_empty_signature(block)
     }
 
     fn status_message_v1() -> StatusMessage {
@@ -1391,6 +1388,93 @@ mod tests {
             ),
             Ok(Some(RpcSuccessResponse::InclusionListsByIndices(list)))
         );
+    }
+
+    #[test]
+    fn native_payload_envelope_rpc_round_trips_and_rejects_bad_fork_context() {
+        use types::{
+            ExecutionPayloadEnvelopeGloas, ExecutionPayloadEnvelopePq,
+            SignedExecutionPayloadEnvelopeGloas, SignedExecutionPayloadEnvelopePq,
+            VoluntaryExitRequest, XmssPublicKey, XmssSignature,
+        };
+
+        let spec = spec_with_all_forks_enabled();
+        let gloas_slot = spec
+            .gloas_fork_epoch
+            .unwrap()
+            .start_slot(Spec::slots_per_epoch());
+        let pq_slot = spec
+            .pq_fork_epoch
+            .unwrap()
+            .start_slot(Spec::slots_per_epoch());
+        let mut gloas_message = ExecutionPayloadEnvelopeGloas::<Spec>::empty();
+        gloas_message.payload.slot_number = gloas_slot;
+        let gloas = SignedExecutionPayloadEnvelopeGloas {
+            message: gloas_message,
+            signature: bls::Signature::empty(),
+        };
+        let mut pq = SignedExecutionPayloadEnvelopePq::<Spec> {
+            message: ExecutionPayloadEnvelopePq {
+                payload: types::ExecutionPayloadGloas::default(),
+                execution_requests: Default::default(),
+                builder_index: 0,
+                beacon_block_root: Hash256::repeat_byte(5),
+                parent_beacon_block_root: Hash256::repeat_byte(6),
+            },
+            signature: XmssSignature::empty(),
+        };
+        pq.message.payload.slot_number = pq_slot;
+        pq.message
+            .execution_requests
+            .voluntary_exits
+            .push(VoluntaryExitRequest {
+                pubkey: XmssPublicKey::from([2; 32]),
+            })
+            .unwrap();
+        let protocols = [
+            SupportedProtocol::PayloadEnvelopesByRangeV1,
+            SupportedProtocol::PayloadEnvelopesByRootV1,
+        ];
+        for protocol in protocols {
+            for (fork, envelope, native_bytes) in [
+                (
+                    ForkName::Gloas,
+                    SignedExecutionPayloadEnvelope::Gloas(gloas.clone()),
+                    gloas.as_ssz_bytes(),
+                ),
+                (
+                    ForkName::Pq,
+                    SignedExecutionPayloadEnvelope::Pq(pq.clone()),
+                    pq.as_ssz_bytes(),
+                ),
+            ] {
+                assert_eq!(envelope.as_ssz_bytes(), native_bytes);
+                let mut bytes = encode_without_length_checks(native_bytes, fork, &spec).unwrap();
+                let result = decode_response(protocol, &mut bytes, ForkName::Pq, &spec)
+                    .unwrap()
+                    .unwrap();
+                match result {
+                    RpcSuccessResponse::PayloadEnvelopesByRange(decoded)
+                    | RpcSuccessResponse::PayloadEnvelopesByRoot(decoded) => {
+                        assert_eq!(*decoded, envelope);
+                    }
+                    other => panic!("unexpected response {other:?}"),
+                }
+            }
+            let mut truncated = pq.as_ssz_bytes();
+            truncated.truncate(SignedExecutionPayloadEnvelopePq::<Spec>::min_size() - 1);
+            let mut frame = encode_without_length_checks(truncated, ForkName::Pq, &spec).unwrap();
+            assert!(decode_response(protocol, &mut frame, ForkName::Pq, &spec).is_err());
+            let mut wrong_slot = pq.clone();
+            wrong_slot.message.payload.slot_number = gloas_slot;
+            let mut frame =
+                encode_without_length_checks(wrong_slot.as_ssz_bytes(), ForkName::Pq, &spec)
+                    .unwrap();
+            assert!(decode_response(protocol, &mut frame, ForkName::Pq, &spec).is_err());
+            let mut wrong_fork =
+                encode_without_length_checks(pq.as_ssz_bytes(), ForkName::Deneb, &spec).unwrap();
+            assert!(decode_response(protocol, &mut wrong_fork, ForkName::Pq, &spec).is_err());
+        }
     }
 
     // Test RPCResponse encoding/decoding for V1 messages
@@ -1907,10 +1991,9 @@ mod tests {
     fn test_block_responses_decode_all_forks() {
         for fork in ForkName::list_all() {
             let chain_spec = fork.make_genesis_spec(Spec::default_spec());
-            let block = Arc::new(SignedBeaconBlock::from_block(
-                BeaconBlock::empty(&chain_spec),
-                Signature::empty(),
-            ));
+            let block = Arc::new(SignedBeaconBlock::with_empty_signature(BeaconBlock::empty(
+                &chain_spec,
+            )));
             for (protocol, response) in [
                 (
                     SupportedProtocol::BlocksByRangeV2,
@@ -2416,7 +2499,7 @@ mod tests {
         let fork_context = Arc::new(fork_context(ForkName::Base, &chain_spec));
 
         let max_rpc_size = chain_spec.max_payload_size as usize;
-        let limit = protocol_id.rpc_response_limits::<Spec>(&fork_context);
+        let limit = protocol_id.rpc_response_limits::<Spec>(&fork_context, None);
         let mut max = encode_len(limit.max + 1);
         let mut codec = SSZSnappyOutboundCodec::<Spec>::new(
             protocol_id.clone(),

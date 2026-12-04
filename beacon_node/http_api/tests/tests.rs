@@ -57,8 +57,8 @@ use types::{
     Address, Builder, Domain, EthSpec, ExecutionBlockHash, ExecutionPayloadBidGloas,
     ExecutionPayloadBidHeze, Hash256, ProposerPreferences, RelativeEpoch, SelectionProof,
     SignedExecutionPayloadBid, SignedExecutionPayloadBidGloas, SignedExecutionPayloadBidHeze,
-    SignedExecutionPayloadEnvelope, SignedProposerPreferences, SignedRoot, SingleAttestation, Slot,
-    Spec,
+    SignedExecutionPayloadBidPq, SignedExecutionPayloadEnvelopeGloas,
+    SignedProposerPreferencesGloas, SignedRoot, SingleAttestation, Slot, Spec,
     attestation::AttestationBase,
     consts::gloas::{BUILDER_INDEX_SELF_BUILD, PAYLOAD_BUILDER_VERSION},
 };
@@ -94,7 +94,7 @@ struct ApiTester {
     single_attestations: Vec<SingleAttestation>,
     contribution_and_proofs: Vec<SignedContributionAndProof<E>>,
     attester_slashing: AttesterSlashing<E>,
-    proposer_slashing: ProposerSlashing,
+    proposer_slashing: ProposerSlashingBase,
     voluntary_exit: SignedVoluntaryExit,
     bls_to_execution_change: SignedBlsToExecutionChange,
     network_rx: NetworkReceivers<E>,
@@ -919,7 +919,7 @@ impl ApiTester {
                         ValidatorId::PublicKey(
                             validators
                                 .get(i as usize)
-                                .map_or(PublicKeyBytes::empty(), |val| val.pubkey),
+                                .map_or(types::XmssPublicKey::empty(), |val| val.pubkey),
                         )
                     })
                     .collect::<Vec<ValidatorId>>();
@@ -1040,7 +1040,7 @@ impl ApiTester {
                         ValidatorId::PublicKey(
                             validators
                                 .get(i as usize)
-                                .map_or(PublicKeyBytes::empty(), |val| val.pubkey),
+                                .map_or(types::XmssPublicKey::empty(), |val| val.pubkey),
                         )
                     })
                     .collect();
@@ -1156,7 +1156,7 @@ impl ApiTester {
                         ValidatorId::PublicKey(
                             validators
                                 .get(i as usize)
-                                .map_or(PublicKeyBytes::empty(), |val| val.pubkey),
+                                .map_or(types::XmssPublicKey::empty(), |val| val.pubkey),
                         )
                     })
                     .collect::<Vec<ValidatorId>>();
@@ -1236,7 +1236,7 @@ impl ApiTester {
                         ValidatorId::PublicKey(
                             validators
                                 .get(i as usize)
-                                .map_or(PublicKeyBytes::empty(), |val| val.pubkey),
+                                .map_or(types::XmssPublicKey::empty(), |val| val.pubkey),
                         )
                     })
                     .collect();
@@ -1328,7 +1328,7 @@ impl ApiTester {
                             ValidatorId::PublicKey(
                                 validators
                                     .get(i as usize)
-                                    .map_or(PublicKeyBytes::empty(), |val| val.pubkey),
+                                    .map_or(types::XmssPublicKey::empty(), |val| val.pubkey),
                             )
                         })
                         .collect::<Vec<ValidatorId>>();
@@ -1433,7 +1433,9 @@ impl ApiTester {
 
         let builder =
             |keypair_index: usize, deposit_epoch: Epoch, withdrawable_epoch: Epoch| Builder {
-                pubkey: self.validator_keypairs()[keypair_index].pk.clone().into(),
+                pubkey: types::compute_deposit_pubkey(
+                    &self.validator_keypairs()[keypair_index].pk.compress(),
+                ),
                 version: PAYLOAD_BUILDER_VERSION,
                 execution_address: Address::repeat_byte(keypair_index as u8 + 1),
                 balance: self.chain.spec.min_deposit_amount,
@@ -2390,10 +2392,7 @@ impl ApiTester {
             let header = BlockHeaderData {
                 root,
                 canonical: true,
-                header: BlockHeaderAndSignature {
-                    message: block.message().block_header(),
-                    signature: block.signature().clone().into(),
-                },
+                header: block.signed_block_header().into(),
             };
             let expected = vec![header];
 
@@ -2484,8 +2483,8 @@ impl ApiTester {
                 block_id
             );
             assert_eq!(
-                result.header.signature,
-                block.signature().clone().into(),
+                result.header,
+                block.signed_block_header().into(),
                 "{:?}",
                 block_id
             );
@@ -3152,7 +3151,7 @@ impl ApiTester {
         let fork_name = self
             .single_attestations
             .first()
-            .map(|att| self.chain.spec.fork_name_at_slot::<E>(att.data.slot))
+            .map(|att| self.chain.spec.fork_name_at_slot::<E>(att.data().slot))
             .unwrap();
 
         self.client
@@ -3279,7 +3278,7 @@ impl ApiTester {
         let mut attestations = Vec::new();
         for attestation in &self.single_attestations {
             let mut invalid_attestation = attestation.clone();
-            invalid_attestation.data.slot += 1;
+            invalid_attestation.data_mut().slot += 1;
 
             // add both to ensure we only fail on invalid attestations
             attestations.push(attestation.clone());
@@ -3564,6 +3563,9 @@ impl ApiTester {
             AttesterSlashing::Gloas(slashing) => {
                 slashing.attestation_1.data.slot += 1;
             }
+            AttesterSlashing::Pq(slashing) => {
+                slashing.attestation_1.data.slot += 1;
+            }
         }
 
         self.client
@@ -3589,6 +3591,9 @@ impl ApiTester {
                 slashing.attestation_1.data.slot += 1;
             }
             AttesterSlashing::Gloas(slashing) => {
+                slashing.attestation_1.data.slot += 1;
+            }
+            AttesterSlashing::Pq(slashing) => {
                 slashing.attestation_1.data.slot += 1;
             }
         }
@@ -3755,7 +3760,7 @@ impl ApiTester {
     fn make_valid_payload_attestation_message(
         &self,
         ptc_offset: usize,
-    ) -> PayloadAttestationMessage {
+    ) -> PayloadAttestationMessageGloas {
         let head = self.chain.head_snapshot();
         let head_slot = head.beacon_block.slot();
         let head_root = head.beacon_block_root;
@@ -3800,7 +3805,7 @@ impl ApiTester {
         let sk = &self.validator_keypairs()[validator_index].sk;
         let signature = sk.sign(signing_root);
 
-        PayloadAttestationMessage {
+        PayloadAttestationMessageGloas {
             validator_index: validator_index as u64,
             data,
             signature,
@@ -3977,7 +3982,7 @@ impl ApiTester {
     fn make_valid_signed_proposer_preferences(
         &self,
         slot_offset: usize,
-    ) -> SignedProposerPreferences {
+    ) -> SignedProposerPreferencesGloas {
         let head = self.chain.head_snapshot();
         let head_slot = head.beacon_block.slot();
         let head_state = &head.beacon_state;
@@ -4027,7 +4032,7 @@ impl ApiTester {
         let sk = &self.validator_keypairs()[validator_index].sk;
         let signature = sk.sign(signing_root);
 
-        SignedProposerPreferences {
+        SignedProposerPreferencesGloas {
             message: preferences,
             signature,
         }
@@ -4198,7 +4203,7 @@ impl ApiTester {
             .unwrap()
             .expect("SSZ response should be present");
 
-        let decoded = Vec::<SignedProposerPreferences>::from_ssz_bytes(&ssz_bytes)
+        let decoded = Vec::<SignedProposerPreferencesGloas>::from_ssz_bytes(&ssz_bytes)
             .expect("should decode SSZ proposer preferences");
         assert_eq!(decoded, vec![signed]);
 
@@ -4232,23 +4237,32 @@ impl ApiTester {
                 signature,
             })
         } else {
-            SignedExecutionPayloadBid::Gloas(SignedExecutionPayloadBidGloas {
-                message: ExecutionPayloadBidGloas {
-                    parent_block_hash: ExecutionBlockHash::zero(),
-                    parent_block_root: head.head_block_root(),
-                    block_hash: ExecutionBlockHash::zero(),
-                    prev_randao: Hash256::zero(),
-                    fee_recipient: Address::zero(),
-                    gas_limit: 30_000_000,
-                    builder_index: 0,
-                    slot,
-                    value: 100,
-                    execution_payment: 0,
-                    blob_kzg_commitments: Default::default(),
-                    execution_requests_root: Hash256::zero(),
-                },
-                signature,
-            })
+            let message = ExecutionPayloadBidGloas {
+                parent_block_hash: ExecutionBlockHash::zero(),
+                parent_block_root: head.head_block_root(),
+                block_hash: ExecutionBlockHash::zero(),
+                prev_randao: Hash256::zero(),
+                fee_recipient: Address::zero(),
+                gas_limit: 30_000_000,
+                builder_index: 0,
+                slot,
+                value: 100,
+                execution_payment: 0,
+                blob_kzg_commitments: Default::default(),
+                execution_requests_root: Hash256::zero(),
+            };
+            // Pq reuses the Gloas inner bid; only the signed container has a Pq variant.
+            if fork_name == ForkName::Pq {
+                SignedExecutionPayloadBid::Pq(SignedExecutionPayloadBidPq {
+                    message,
+                    signature: types::XmssSignature::empty(),
+                })
+            } else {
+                SignedExecutionPayloadBid::Gloas(SignedExecutionPayloadBidGloas {
+                    message,
+                    signature,
+                })
+            }
         };
 
         (signed, fork_name)
@@ -4845,13 +4859,15 @@ impl ApiTester {
                         .unwrap()
                     {
                         let expected = AttesterData {
-                            pubkey: state.validators().get(i as usize).unwrap().pubkey,
+                            pubkey: self.validator_keypairs()[i as usize].pk.compress(),
                             validator_index: i,
                             committees_at_slot: duty.committees_at_slot,
                             committee_index: duty.index,
                             committee_length: duty.committee_len as u64,
                             validator_committee_index: duty.committee_position as u64,
                             slot: duty.slot,
+                            is_aggregator: None,
+                            aggregator_position: None,
                         };
 
                         let result = result_duties
@@ -4954,7 +4970,7 @@ impl ApiTester {
                     let index = state
                         .get_beacon_proposer_index(slot, &self.chain.spec)
                         .unwrap();
-                    let pubkey = state.validators().get(index).unwrap().pubkey;
+                    let pubkey = self.validator_keypairs()[index].pk.compress();
 
                     ProposerData {
                         pubkey,
@@ -5041,7 +5057,7 @@ impl ApiTester {
                     let index = state
                         .get_beacon_proposer_index(slot, &self.chain.spec)
                         .unwrap();
-                    let pubkey = state.validators().get(index).unwrap().pubkey;
+                    let pubkey = self.validator_keypairs()[index].pk.compress();
 
                     ProposerData {
                         pubkey,
@@ -5225,12 +5241,12 @@ impl ApiTester {
                 let expected_duties: Vec<PtcDuty> = indices
                     .iter()
                     .filter_map(|&validator_index| {
-                        let validator = state.validators().get(validator_index as usize)?;
+                        let keypair = self.validator_keypairs().get(validator_index as usize)?;
                         let slot = state
                             .get_ptc_assignment(validator_index as usize, epoch, &self.chain.spec)
                             .unwrap()?;
                         Some(PtcDuty {
-                            pubkey: validator.pubkey,
+                            pubkey: keypair.pk.compress(),
                             validator_index,
                             slot,
                         })
@@ -5298,7 +5314,9 @@ impl ApiTester {
                 .deconstruct()
                 .0;
 
-            let signed_block = block.sign(&sk, &fork, genesis_validators_root, &self.chain.spec);
+            let signed_block = block
+                .sign(&sk, &fork, genesis_validators_root, &self.chain.spec)
+                .unwrap();
             let signed_block_contents =
                 PublishBlockRequest::try_from(Arc::new(signed_block.clone())).unwrap();
 
@@ -5368,8 +5386,9 @@ impl ApiTester {
                 FullBlockContents::<E>::from_ssz_bytes(&block_bytes, &self.chain.spec)
                     .expect("block contents bytes can be decoded");
 
-            let signed_block_contents =
-                block_contents.sign(&sk, &fork, genesis_validators_root, &self.chain.spec);
+            let signed_block_contents = block_contents
+                .sign(&sk, &fork, genesis_validators_root, &self.chain.spec)
+                .unwrap();
 
             self.client
                 .post_beacon_blocks_v2_ssz(&signed_block_contents, None, None)
@@ -5467,8 +5486,9 @@ impl ApiTester {
                         metadata.consensus_version,
                         blinded_block.to_ref().fork_name(&self.chain.spec).unwrap()
                     );
-                    let signed_blinded_block =
-                        blinded_block.sign(&sk, &fork, genesis_validators_root, &self.chain.spec);
+                    let signed_blinded_block = blinded_block
+                        .sign(&sk, &fork, genesis_validators_root, &self.chain.spec)
+                        .unwrap();
 
                     self.client
                         .post_beacon_blinded_blocks_ssz(&signed_blinded_block)
@@ -5490,8 +5510,9 @@ impl ApiTester {
                             .fork_name(&self.chain.spec)
                             .unwrap()
                     );
-                    let signed_block_contents =
-                        block_contents.sign(&sk, &fork, genesis_validators_root, &self.chain.spec);
+                    let signed_block_contents = block_contents
+                        .sign(&sk, &fork, genesis_validators_root, &self.chain.spec)
+                        .unwrap();
 
                     self.client
                         .post_beacon_blocks_v2_ssz(&signed_block_contents, None, None)
@@ -5584,7 +5605,7 @@ impl ApiTester {
     /// Assert envelope fields match the expected block root and slot.
     fn assert_envelope_fields(
         &self,
-        envelope: &ExecutionPayloadEnvelope<E>,
+        envelope: &ExecutionPayloadEnvelopeGloas<E>,
         block_root: Hash256,
         slot: Slot,
     ) {
@@ -5596,12 +5617,12 @@ impl ApiTester {
     /// Sign an execution payload envelope.
     fn sign_envelope(
         &self,
-        envelope: ExecutionPayloadEnvelope<E>,
+        envelope: ExecutionPayloadEnvelopeGloas<E>,
         sk: &SecretKey,
         epoch: Epoch,
         fork: &Fork,
         genesis_validators_root: Hash256,
-    ) -> SignedExecutionPayloadEnvelope<E> {
+    ) -> SignedExecutionPayloadEnvelopeGloas<E> {
         let domain =
             self.chain
                 .spec
@@ -5609,7 +5630,7 @@ impl ApiTester {
         let signing_root = envelope.signing_root(domain);
         let signature = sk.sign(signing_root);
 
-        SignedExecutionPayloadEnvelope {
+        SignedExecutionPayloadEnvelopeGloas {
             message: envelope,
             signature,
         }
@@ -5633,7 +5654,7 @@ impl ApiTester {
         epoch: Epoch,
         fork: &Fork,
         genesis_validators_root: Hash256,
-    ) -> (SecretKey, u64, ExecutionPayloadEnvelope<E>) {
+    ) -> (SecretKey, u64, ExecutionPayloadEnvelopeGloas<E>) {
         let (sk, randao_reveal) = self
             .proposer_setup(slot, epoch, fork, genesis_validators_root)
             .await;
@@ -5655,7 +5676,9 @@ impl ApiTester {
         let block_root = block.tree_hash_root();
         let proposer_index = block.proposer_index();
 
-        let signed_block = block.sign(&sk, fork, genesis_validators_root, &self.chain.spec);
+        let signed_block = block
+            .sign(&sk, fork, genesis_validators_root, &self.chain.spec)
+            .unwrap();
         let signed_block_request = PublishBlockRequest::try_from(Arc::new(signed_block)).unwrap();
         self.client
             .post_beacon_blocks_v2(&signed_block_request, None)
@@ -6389,7 +6412,9 @@ impl ApiTester {
                     .is_err()
             );
 
-            let signed_block = block.sign(&sk, &fork, genesis_validators_root, &self.chain.spec);
+            let signed_block = block
+                .sign(&sk, &fork, genesis_validators_root, &self.chain.spec)
+                .unwrap();
             let signed_block_request =
                 PublishBlockRequest::try_from(Arc::new(signed_block.clone())).unwrap();
             self.client
@@ -6460,7 +6485,9 @@ impl ApiTester {
 
             self.assert_envelope_fields(&envelope, block.tree_hash_root(), slot);
 
-            let signed_block = block.sign(&sk, &fork, genesis_validators_root, &self.chain.spec);
+            let signed_block = block
+                .sign(&sk, &fork, genesis_validators_root, &self.chain.spec)
+                .unwrap();
             let signed_block_request =
                 PublishBlockRequest::try_from(Arc::new(signed_block.clone())).unwrap();
             self.client
@@ -6550,7 +6577,9 @@ impl ApiTester {
                 blobs,
             } = self.unwrap_v4_block_contents(response, &metadata, slot);
 
-            let signed_block = block.sign(&sk, &fork, genesis_validators_root, &self.chain.spec);
+            let signed_block = block
+                .sign(&sk, &fork, genesis_validators_root, &self.chain.spec)
+                .unwrap();
             let signed_block_request =
                 PublishBlockRequest::try_from(Arc::new(signed_block.clone())).unwrap();
             if ssz {
@@ -6768,7 +6797,9 @@ impl ApiTester {
                 .unwrap()
                 .into_data();
 
-            let signed_block = block.sign(&sk, &fork, genesis_validators_root, &self.chain.spec);
+            let signed_block = block
+                .sign(&sk, &fork, genesis_validators_root, &self.chain.spec)
+                .unwrap();
 
             self.client
                 .post_beacon_blinded_blocks(&signed_block)
@@ -6838,8 +6869,9 @@ impl ApiTester {
                 FullBlockContents::<E>::from_ssz_bytes(&block_contents_bytes, &self.chain.spec)
                     .expect("block contents bytes can be decoded");
 
-            let signed_block_contents =
-                block_contents.sign(&sk, &fork, genesis_validators_root, &self.chain.spec);
+            let signed_block_contents = block_contents
+                .sign(&sk, &fork, genesis_validators_root, &self.chain.spec)
+                .unwrap();
 
             self.client
                 .post_beacon_blinded_blocks_ssz(
@@ -7093,7 +7125,9 @@ impl ApiTester {
             let block = response.into_block();
             let block_root = block.tree_hash_root();
 
-            let signed_block = block.sign(&sk, &fork, genesis_validators_root, &self.chain.spec);
+            let signed_block = block
+                .sign(&sk, &fork, genesis_validators_root, &self.chain.spec)
+                .unwrap();
             let signed_block_request =
                 PublishBlockRequest::try_from(Arc::new(signed_block)).unwrap();
             self.client
@@ -7184,7 +7218,9 @@ impl ApiTester {
             let block = response.into_block();
             let block_root = block.tree_hash_root();
 
-            let signed_block = block.sign(&sk, &fork, genesis_validators_root, &self.chain.spec);
+            let signed_block = block
+                .sign(&sk, &fork, genesis_validators_root, &self.chain.spec)
+                .unwrap();
             let signed_block_request =
                 PublishBlockRequest::try_from(Arc::new(signed_block)).unwrap();
             self.client
@@ -7435,6 +7471,7 @@ impl ApiTester {
             genesis_validators_root,
             &self.chain.spec,
         )
+        .unwrap()
     }
 
     pub async fn test_get_validator_aggregate_and_proofs_valid_v1(mut self) -> Self {
@@ -7460,6 +7497,9 @@ impl ApiTester {
                 aggregate.message.aggregate.data.slot += 1;
             }
             SignedAggregateAndProof::Gloas(aggregate) => {
+                aggregate.message.aggregate.data.slot += 1;
+            }
+            SignedAggregateAndProof::Pq(aggregate) => {
                 aggregate.message.aggregate.data.slot += 1;
             }
         }
@@ -7500,6 +7540,9 @@ impl ApiTester {
                 aggregate.message.aggregate.data.slot += 1;
             }
             SignedAggregateAndProof::Gloas(aggregate) => {
+                aggregate.message.aggregate.data.slot += 1;
+            }
+            SignedAggregateAndProof::Pq(aggregate) => {
                 aggregate.message.aggregate.data.slot += 1;
             }
         }
@@ -7787,7 +7830,7 @@ impl ApiTester {
         let fork_name = self
             .chain
             .spec
-            .fork_name_at_slot::<E>(attestations.first().unwrap().data.slot);
+            .fork_name_at_slot::<E>(attestations.first().unwrap().data().slot);
 
         // Attest to the current slot
         self.client
@@ -9646,7 +9689,7 @@ impl ApiTester {
         let fork_name = self
             .chain
             .spec
-            .fork_name_at_slot::<E>(attestations.first().unwrap().data.slot);
+            .fork_name_at_slot::<E>(attestations.first().unwrap().data().slot);
 
         // Attest to the current slot
         self.client
@@ -9742,7 +9785,7 @@ impl ApiTester {
         let fork_name = self
             .chain
             .spec
-            .fork_name_at_slot::<E>(attestations.first().unwrap().data.slot);
+            .fork_name_at_slot::<E>(attestations.first().unwrap().data().slot);
 
         self.client
             .post_beacon_pool_attestations_v2::<E>(attestations.clone(), fork_name)
@@ -10203,7 +10246,9 @@ impl ApiTester {
         let expected_builder_index = signed_bid.message().builder_index();
         let expected_block_hash = signed_bid.message().block_hash();
         assert_eq!(expected_builder_index, BUILDER_INDEX_SELF_BUILD);
-        let signed_block = block.sign(&sk, &fork, genesis_validators_root, &self.chain.spec);
+        let signed_block = block
+            .sign(&sk, &fork, genesis_validators_root, &self.chain.spec)
+            .unwrap();
         let block_root = signed_block.canonical_root();
         let state_root = signed_block.state_root();
         let signed_block_request = PublishBlockRequest::try_from(Arc::new(signed_block)).unwrap();
@@ -11382,6 +11427,193 @@ async fn beacon_state_builders_pre_gloas() {
         .await
         .test_beacon_states_builder_pending_pre_gloas()
         .await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn beacon_headers_pq() {
+    let harness = BeaconChainHarness::builder(E::default())
+        .spec(ForkName::Pq.make_genesis_spec(E::default_spec()).into())
+        .deterministic_keypairs(VALIDATOR_COUNT)
+        .fresh_ephemeral_store()
+        .mock_execution_layer()
+        .build();
+    let genesis_state = harness.get_current_state();
+    let genesis_root = harness.head_block_root();
+    let slot = Slot::new(2);
+    let (root, _) = harness
+        .add_attested_block_at_slot(slot, genesis_state.clone(), &[])
+        .await
+        .unwrap();
+    let root = Hash256::from(root);
+    let head = harness.chain.head_snapshot();
+    assert_eq!(head.beacon_block_root, root);
+    let server = create_api_server(harness.chain.clone(), &harness.runtime).await;
+    let server_url = format!("http://{}", server.listening_socket);
+    tokio::spawn(server.server);
+    let client = reqwest::Client::new();
+    let headers_url = format!("{server_url}/eth/v1/beacon/headers");
+    for (suffix, list) in [
+        (String::new(), true),
+        (format!("?slot={slot}"), true),
+        (format!("?parent_root={genesis_root:?}"), true),
+        (format!("?slot={slot}&parent_root={genesis_root:?}"), true),
+        ("/head".into(), false),
+        (format!("/{slot}"), false),
+        (format!("/{root:?}"), false),
+    ] {
+        let response = client
+            .get(format!("{headers_url}{suffix}"))
+            .send()
+            .await
+            .unwrap()
+            .error_for_status()
+            .unwrap();
+        assert_beacon_header_response(response, &head.beacon_block, list, true).await;
+    }
+
+    let eth2 = BeaconNodeHttpClient::new(
+        SensitiveUrl::parse(&server_url).unwrap(),
+        Timeouts::set_all(Duration::from_secs(5)),
+    );
+    let genesis = eth2
+        .get_beacon_headers_block_id(CoreBlockId::Genesis)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(genesis.finalized, Some(true));
+    assert_eq!(genesis.data.root, genesis_root);
+    assert!(genesis.data.canonical);
+
+    for suffix in [
+        "/1".to_string(),
+        "?slot=1".into(),
+        format!("?slot={slot}&parent_root={root:?}"),
+        format!("?parent_root={root:?}"),
+        format!("/{:?}", Hash256::zero()),
+    ] {
+        assert_eq!(
+            client
+                .get(format!("{headers_url}{suffix}"))
+                .send()
+                .await
+                .unwrap()
+                .status(),
+            StatusCode::NOT_FOUND,
+            "{suffix}",
+        );
+    }
+
+    let orphan_slot = Slot::new(3);
+    let (orphan, _) = harness.make_pq_block(genesis_state, orphan_slot, &[]).await;
+    let orphan_root = orphan.0.canonical_root();
+    harness
+        .process_block_without_recomputing_head(orphan_slot, orphan_root, orphan)
+        .await
+        .unwrap();
+    let result = eth2
+        .get_beacon_headers_block_id(CoreBlockId::Root(orphan_root))
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(result.data.root, orphan_root);
+    assert!(!result.data.canonical);
+    assert_eq!(result.finalized, Some(false));
+    assert!(
+        eth2.get_beacon_headers(None, Some(orphan_root))
+            .await
+            .unwrap()
+            .is_none()
+    );
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn beacon_headers_bls() {
+    let harness = BeaconChainHarness::builder(E::default())
+        .spec(ForkName::Base.make_genesis_spec(E::default_spec()).into())
+        .deterministic_keypairs(VALIDATOR_COUNT)
+        .fresh_ephemeral_store()
+        .build();
+    let head = harness.chain.head_snapshot();
+
+    // This branch stores XMSS registry keys even before PQ. Exercise the legacy API over
+    // genesis and a signed block in storage without relying on BLS block production.
+    let (mut block, _) = head.beacon_block.as_ref().clone().deconstruct();
+    let BeaconBlock::Base(message) = &mut block else {
+        panic!("expected a Phase0 block");
+    };
+    message.slot = Slot::new(1);
+    message.parent_root = head.beacon_block_root;
+    let signed = block
+        .sign(
+            &harness.validator_keypairs[0].sk,
+            &head.beacon_state.fork(),
+            head.beacon_state.genesis_validators_root(),
+            &harness.spec,
+        )
+        .unwrap();
+    let root = signed.canonical_root();
+    harness
+        .chain
+        .store
+        .put_block(&root, signed.clone())
+        .unwrap();
+
+    let server = create_api_server(harness.chain.clone(), &harness.runtime).await;
+    let headers_url = format!("http://{}/eth/v1/beacon/headers", server.listening_socket);
+    tokio::spawn(server.server);
+    let client = reqwest::Client::new();
+    for (suffix, block, list, canonical) in [
+        (String::new(), head.beacon_block.as_ref(), true, true),
+        ("/head".into(), head.beacon_block.as_ref(), false, true),
+        (format!("/{root:?}"), &signed, false, false),
+    ] {
+        let response = client
+            .get(format!("{headers_url}{suffix}"))
+            .send()
+            .await
+            .unwrap()
+            .error_for_status()
+            .unwrap();
+        assert_beacon_header_response(response, block, list, canonical).await;
+    }
+}
+
+async fn assert_beacon_header_response(
+    response: Response,
+    block: &SignedBeaconBlock<E>,
+    list: bool,
+    canonical: bool,
+) {
+    assert_eq!(
+        response.headers()[CONSENSUS_VERSION_HEADER]
+            .to_str()
+            .unwrap(),
+        block.fork_name_unchecked().to_string(),
+    );
+    let body: serde_json::Value = response.json().await.unwrap();
+    assert_eq!(body["execution_optimistic"], false);
+    assert_eq!(body["finalized"], false);
+    assert!(body.get("version").is_none());
+    let data = if list {
+        assert_eq!(body["data"].as_array().unwrap().len(), 1);
+        &body["data"][0]
+    } else {
+        &body["data"]
+    };
+    let (signature_len, expected_signature) = match block.signed_block_header() {
+        SignedBeaconBlockHeader::Base(header) => {
+            (96, SignatureBytes::from(header.signature).to_string())
+        }
+        SignedBeaconBlockHeader::Pq(header) => (2404, header.signature.to_string()),
+    };
+    let signature = data["header"]["signature"].as_str().unwrap();
+    assert_eq!(signature.len(), 2 + 2 * signature_len);
+    assert_eq!(signature, expected_signature);
+    let decoded: BlockHeaderData = serde_json::from_value(data.clone()).unwrap();
+    assert_eq!(decoded.root, block.canonical_root());
+    assert_eq!(decoded.header.message.tree_hash_root(), decoded.root);
+    assert_eq!(decoded.canonical, canonical);
+    assert_eq!(decoded.header.message, block.message().block_header());
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -12955,7 +13187,7 @@ async fn get_beacon_proposer_preferences_before_gloas() {
             .fork_name_at_slot::<E>(tester.chain.slot().unwrap()),
         ForkName::Fulu
     );
-    let mut signed = SignedProposerPreferences::empty();
+    let mut signed = SignedProposerPreferencesGloas::empty();
     signed.message.proposal_slot = Epoch::new(6).start_slot(E::slots_per_epoch());
     tester
         .chain

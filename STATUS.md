@@ -97,21 +97,45 @@ The inherited v1.7.0-beta.4 fork vectors conflict with selected consensus refere
 User-authorized Lighthouse-only integration is recorded in docs/qualification/eth2030-merge-20261123. PR4–12 are merged sequentially;1–3 were already contained and their duplicate reviews are closed. Final code head572fe1ff matches the qualified production source, format/all-target checks and500 scoped tests pass. Hosted integrated CI is a distinct pending gate, not a retrospective correction of old failed standalone CI or an original-incident/48h pass.
 
 
-## 2026-12-04 Current native PROOF wire compatibility
+## 2026-12-04 PQ devnet-2 integration candidate
 
-The isolated `codex/frame-proof-wire-backport` branch accepts the current
-six-field EIP-8141 c7 transaction in the existing Heze payload parser while
-retaining the historical seven-field profile. It imports no PQ registry/state
-changes. All 47 EL unit tests, the unchanged captured Gloas state/proofs and
-workspace/all-targets compilation pass with an independent build directory.
-[Scope and evidence](docs/reviews/frame-proof-backport/STATUS.md).
+The user-confirmed target is this fork's `eth2030@e021d1bb`. The isolated
+`codex/pq-devnet-2-integration` branch merges upstream `4c2f2166`, retains the
+fork's recovery and Heze RPC paths, and adds current native PROOF wire support.
+Pinned official gossip cases now record 250 passes and 19 known skips with no
+failures; static SSZ records 7,011 passes and 369 unsupported helper cases.
+The selected 40-block node sequence was independently replayed with real XMSS
+at consensus-specs 66f143ec before updating its expected root. Full evidence,
+compatibility restrictions and outstanding paired-network gates are tracked in
+[the PQ integration review](docs/reviews/pq-devnet-2/STATUS.md). Existing legacy
+datadirs are not qualified for upstream's globally changed registry layouts.
 
-The current-PROOF backport also updates Noise/curve dependencies for the hosted
-audit findings. Post-update release network, pinned Lodestar encrypted peer,
-and real KZG consumer checks pass; detailed evidence distinguishes initial
-parallel timeouts and an incorrect artifact-directory invocation.
+The PQ baseline's patched Noise/curve graph passes audit with the existing
+policy, workspace checks, all 11 real/reference prover tests and all four
+optimized PQ node regressions. The clean 5f17dae release reports its exact
+commit; artifact identity is recorded in the integration review. WOOF's latest
+EIP-8529 sender-ID requirement is tracked separately from this gossipsub branch.
 
-The legacy-compatible PROOF backport also resolves the hosted encoding-macro
-Syn 1 policy failure without changing the ban. Post-change policy/all-target
-checks, 47 EL cases, the old capture, actual Lodestar peer and KZG consumer
-all pass again; the separate review retains exact campaign/source identities.
+The baseline's encoding-macro parser is unified at existing Syn 2, with no
+dependency-policy exception. Locked workspace/policy checks and the final
+clean c66b064d6 native release pass; RELEASE.json preserves the exact artifact
+and retained executable path. WOOF remains the separate stacked PR #26.
+
+Complete pinned leanVM source packaging now passes local offline prover
+compilation before and after relocation with the original lockfile. The
+isolated fixture reproduces ordinary vendor failure, excludes dirty cached
+source, deletes the original repository/cache and rejects missing pinned Git
+objects. `make vendor` runs both checks; detailed provenance is retained in
+docs/reviews/pq-devnet-2/SOURCE_PACKAGING.json. Hosted Linux validation remains
+pending and does not waive existing legacy-state or Lockbud failures.
+
+
+## PROOF validation PR target synchronization
+
+PR #25 is synchronized with eth2030 a8fce1fe9 after #24 merged. The integrated
+PROOF/PQ parser and full dependency lockfile are preserved unchanged. The
+remaining diff retains historical independent-backport validation records;
+their old-state and hosted CI results apply to 59dfb2c03, not the new PQ
+baseline. The duplicate exporter is consolidated at the target's existing
+scripts/local_testnet/pq-devnet-2/export-frame-vectors.go. Current inherited
+PQ compatibility and statement/analyzer gates remain explicit in the review.

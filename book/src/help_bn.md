@@ -322,6 +322,20 @@ Options:
           The TCP/UDP ports to listen on over IPv6 when listening over both IPv4
           and IPv6. Defaults to --port. The Quic UDP port will be set to this
           value + 1.
+      --pq-aggregate-all
+          Prove PQ attestation aggregates for every observed committee.
+      --pq-measurement
+          Run PQ observer timing experiments using live gossip on all
+          attestation subnets.
+      --pq-prover-backend <pq-prover-backend>
+          Proof backend for a PQ network. [default: in-process] [possible
+          values: in-process]
+      --pq-prover-threads <COUNT>
+          Threads in the in-process leanVM prover (0 selects physical cores).
+          [default: 0]
+      --pq-timing-output <DIR>
+          Export local PQ timing events. Observer mode defaults to pq-timing
+          under the beacon data directory.
       --prepare-payload-lookahead <MILLISECONDS>
           The time before the start of a proposal slot at which payload
           attributes should be sent. Low values are useful for execution nodes
@@ -383,7 +397,7 @@ Options:
           Configure how many epochs of history the slasher keeps. Immutable
           after initialization.
       --slasher-max-db-size <GIGABYTES>
-          Maximum size of the MDBX database used by the slasher.
+          Maximum size of the LMDB database used by the slasher.
       --slasher-slot-offset <SECONDS>
           Set the delay from the start of the slot at which the slasher should
           ingest attestations. Only effective if the slasher-update-period is a
@@ -444,6 +458,11 @@ Options:
           verify the node's sync against. The block root should be 0x-prefixed.
           Note that this flag is for verification only, to perform a checkpoint
           sync from a recent state use --checkpoint-sync-url.
+      --telemetry-events <FAMILIES>
+          Enable the selected measurement event families (pq, cl, bandwidth).
+          Configure export with OTEL_EXPORTER_OTLP_LOGS_* and eth.node.id in
+          OTEL_RESOURCE_ATTRIBUTES; does not enable traces, ordinary-log export
+          or observer duties.
   -V, --version
           Print version
 

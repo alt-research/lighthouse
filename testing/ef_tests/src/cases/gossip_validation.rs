@@ -8,7 +8,6 @@ use beacon_chain::payload_envelope_verification::EnvelopeSource;
 use beacon_chain::slot_clock::{SlotClock, TestingSlotClock};
 use beacon_chain::test_utils::{BeaconChainHarness, EphemeralHarnessType};
 use beacon_chain::{BlockError, NotifyExecutionLayer};
-use bls::Signature;
 use execution_layer::{PayloadStatusV1, PayloadStatusV1Status};
 use lighthouse_network::{Client, MessageAcceptance, MessageId, PeerId};
 use network::{NetworkBeaconProcessor, NetworkMessage, ReprocessAllowance};
@@ -20,10 +19,10 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use types::{
     AttesterSlashing, BeaconBlock, BeaconState, BlockImportSource, ChainSpec, Checkpoint, EthSpec,
-    ExecPayload, ForkName, ForkVersionDecode, Hash256, ProposerSlashing, SignedAggregateAndProof,
-    SignedAggregateAndProofElectra, SignedBeaconBlock, SignedBlsToExecutionChange,
-    SignedContributionAndProof, SignedVoluntaryExit, SingleAttestation, Slot, SubnetId,
-    SyncCommitteeMessage, SyncSubnetId,
+    ExecPayload, ForkName, ForkVersionDecode, Hash256, ProposerSlashingBase, ProposerSlashingPq,
+    SignedAggregateAndProof, SignedAggregateAndProofElectra, SignedBeaconBlock,
+    SignedBlsToExecutionChange, SignedContributionAndProof, SignedVoluntaryExit, SingleAttestation,
+    Slot, SubnetId, SyncCommitteeMessage, SyncSubnetId,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
@@ -70,6 +69,8 @@ struct SetupBlock {
     pending: bool,
     #[serde(default)]
     payload_status: Option<PayloadStatus>,
+    #[serde(default)]
+    late: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
@@ -193,8 +194,10 @@ impl<E: EthSpec + TypeName> Case for GossipValidation<E> {
             };
 
             if message_meta.expected != actual {
-                if message_meta.message.starts_with("proposer_preferences_") {
-                    let preferences: types::SignedProposerPreferences = ssz_decode_file(
+                if fork_name != ForkName::Pq
+                    && message_meta.message.starts_with("proposer_preferences_")
+                {
+                    let preferences: types::SignedProposerPreferencesGloas = ssz_decode_file(
                         &self
                             .path
                             .join(format!("{}.ssz_snappy", message_meta.message)),
@@ -235,6 +238,7 @@ struct GossipTester<E: EthSpec> {
     spec: ChainSpec,
     genesis_time: u64,
     current_time_ms: u64,
+    fork_name: ForkName,
 }
 
 impl<E: EthSpec> GossipTester<E> {
@@ -265,6 +269,7 @@ impl<E: EthSpec> GossipTester<E> {
             spec: validation_spec,
             genesis_time,
             current_time_ms,
+            fork_name: case.state.fork_name_unchecked(),
         };
 
         tester.set_time_ms(current_time_ms)?;
@@ -294,10 +299,17 @@ impl<E: EthSpec> GossipTester<E> {
             );
             for message in &case.meta.messages {
                 if message.message.starts_with("execution_payload_bid_") {
-                    let bid: types::SignedExecutionPayloadBidGloas<E> = ssz_decode_file(
-                        &case.path.join(format!("{}.ssz_snappy", message.message)),
-                    )?;
-                    roots.insert(bid.message.parent_block_root);
+                    let path = case.path.join(format!("{}.ssz_snappy", message.message));
+                    let root = if tester.fork_name == ForkName::Pq {
+                        ssz_decode_file::<types::SignedExecutionPayloadBidPq<E>>(&path)?
+                            .message
+                            .parent_block_root
+                    } else {
+                        ssz_decode_file::<types::SignedExecutionPayloadBidGloas<E>>(&path)?
+                            .message
+                            .parent_block_root
+                    };
+                    roots.insert(root);
                 }
             }
             for root in roots {
@@ -363,6 +375,11 @@ impl<E: EthSpec> GossipTester<E> {
                 .spec(spec.clone())
                 .chain_config(beacon_chain::ChainConfig {
                     enable_partial_columns: case.meta.topic == Topic::PartialDataColumnSidecar,
+                    // PQ reference fixtures use the spec proof representation.
+                    // Message payload hashes still undergo ordinary CL validation;
+                    // abstract setup-store RPC payloads have a separate EF-only entry.
+                    pq_prover: (case.state.fork_name_unchecked() == ForkName::Pq)
+                        .then_some(beacon_chain::chain_config::PqProverConfig::Reference),
                     ..Default::default()
                 })
                 .keypairs(vec![])
@@ -416,6 +433,26 @@ impl<E: EthSpec> GossipTester<E> {
         };
 
         Ok((harness, initial_block_index))
+    }
+
+    fn set_setup_timeliness(&self, root: Hash256, timely: bool) -> Result<(), Error> {
+        // Reference arrival-time facts are independent of the message clock.
+        // Production timing rules remain unchanged.
+        let mut fork_choice = self.harness.chain.canonical_head.fork_choice_write_lock();
+        let proto = fork_choice.proto_array_mut().core_proto_array_mut();
+        let index = *proto
+            .indices
+            .get(&root)
+            .ok_or_else(|| Error::InternalError("setup block missing from fork choice".into()))?;
+        let node = proto
+            .nodes
+            .get_mut(index)
+            .ok_or_else(|| Error::InternalError("setup block has no proto node".into()))?;
+        if let Ok(node) = node.as_v29_mut() {
+            node.block_timeliness_attestation_threshold = timely;
+            node.block_timeliness_ptc_threshold = timely;
+        }
+        Ok(())
     }
 
     fn set_finalized_checkpoint(&self, checkpoint: Option<Checkpoint>) {
@@ -494,6 +531,12 @@ impl<E: EthSpec> GossipTester<E> {
                 Error::FailedToParseTest(format!("unknown block file {}", setup_block.block))
             })?;
             self.import_setup_block(block.clone(), setup_block.payload_status)?;
+            // Advanced timing-ignore cases anchor a later state. Their historical
+            // setup block may already be finalized and absent from proto-array.
+            // It cannot supply a timeliness fact for bid/head validation.
+            if !case.is_advanced_timing_ignore() {
+                self.set_setup_timeliness(block.canonical_root(), !setup_block.late)?;
+            }
             self.block_on_dangerous(self.harness.chain.recompute_head_at_current_slot())?;
             if let Some(payload) = &setup_block.payload {
                 self.import_setup_payload(&case.path, payload, setup_block.payload_status)?;
@@ -573,14 +616,15 @@ impl<E: EthSpec> GossipTester<E> {
         // Use the actual native preference validator with its original rule
         // config; record this synthetic component scope separately from normal
         // network admission. Any unexpected native error remains a failure.
-        if self.spec.gloas_fork_epoch != self.harness.spec.gloas_fork_epoch
+        if fork_name != ForkName::Pq
+            && self.spec.gloas_fork_epoch != self.harness.spec.gloas_fork_epoch
             && *topic == Topic::ProposerPreferences
         {
             use beacon_chain::proposer_preferences_verification::{
                 ProposerPreferencesError,
                 gossip_verified_proposer_preferences::testing_verify_preferences_consistency,
             };
-            let preferences: types::SignedProposerPreferences =
+            let preferences: types::SignedProposerPreferencesGloas =
                 ssz_decode_file(&path.join(format!("{}.ssz_snappy", message_meta.message)))?;
             match testing_verify_preferences_consistency::<E>(
                 &preferences.message,
@@ -631,6 +675,17 @@ impl<E: EthSpec> GossipTester<E> {
             topic
         };
         match topic {
+            Topic::ExecutionPayloadBid if fork_name == ForkName::Pq => {
+                let signed: types::SignedExecutionPayloadBidPq<E> =
+                    ssz_decode_file(&path.join(format!("{}.ssz_snappy", message_meta.message)))?;
+                self.set_message_time(message_meta)?;
+                self.network_beacon_processor
+                    .process_gossip_execution_payload_bid(
+                        message_id.clone(),
+                        peer_id,
+                        Arc::new(types::SignedExecutionPayloadBid::Pq(signed)),
+                    );
+            }
             Topic::ExecutionPayloadBid => {
                 let signed: types::SignedExecutionPayloadBidGloas<E> =
                     ssz_decode_file(&path.join(format!("{}.ssz_snappy", message_meta.message)))?;
@@ -642,8 +697,23 @@ impl<E: EthSpec> GossipTester<E> {
                         Arc::new(types::SignedExecutionPayloadBid::Gloas(signed)),
                     );
             }
+            Topic::ExecutionPayload if fork_name == ForkName::Pq => {
+                let signed: types::SignedExecutionPayloadEnvelopePq<E> =
+                    ssz_decode_file(&path.join(format!("{}.ssz_snappy", message_meta.message)))?;
+                self.set_message_time(message_meta)?;
+                self.block_on_dangerous(
+                    self.network_beacon_processor
+                        .clone()
+                        .process_gossip_execution_payload_pq(
+                            message_id.clone(),
+                            peer_id,
+                            Arc::new(signed),
+                            None,
+                        ),
+                )?;
+            }
             Topic::ExecutionPayload => {
-                let signed: types::SignedExecutionPayloadEnvelope<E> =
+                let signed: types::SignedExecutionPayloadEnvelopeGloas<E> =
                     ssz_decode_file(&path.join(format!("{}.ssz_snappy", message_meta.message)))?;
                 let seen = self.set_message_time(message_meta)?;
                 self.block_on_dangerous(
@@ -654,11 +724,23 @@ impl<E: EthSpec> GossipTester<E> {
                             peer_id,
                             Arc::new(signed),
                             seen,
+                            None,
                         ),
                 )?;
             }
+            Topic::ProposerPreferences if fork_name == ForkName::Pq => {
+                let signed: types::SignedProposerPreferencesPq =
+                    ssz_decode_file(&path.join(format!("{}.ssz_snappy", message_meta.message)))?;
+                self.set_message_time(message_meta)?;
+                self.network_beacon_processor
+                    .process_gossip_proposer_preferences_pq(
+                        message_id.clone(),
+                        peer_id,
+                        Arc::new(signed),
+                    );
+            }
             Topic::ProposerPreferences => {
-                let signed: types::SignedProposerPreferences =
+                let signed: types::SignedProposerPreferencesGloas =
                     ssz_decode_file(&path.join(format!("{}.ssz_snappy", message_meta.message)))?;
                 self.set_message_time(message_meta)?;
                 self.network_beacon_processor
@@ -668,8 +750,15 @@ impl<E: EthSpec> GossipTester<E> {
                         Arc::new(signed),
                     );
             }
+            Topic::PayloadAttestationMessage if fork_name == ForkName::Pq => {
+                let signed: types::PayloadAttestationMessagePq =
+                    ssz_decode_file(&path.join(format!("{}.ssz_snappy", message_meta.message)))?;
+                self.set_message_time(message_meta)?;
+                self.network_beacon_processor
+                    .process_gossip_payload_attestation_pq(message_id.clone(), peer_id, &signed);
+            }
             Topic::PayloadAttestationMessage => {
-                let signed: types::PayloadAttestationMessage =
+                let signed: types::PayloadAttestationMessageGloas =
                     ssz_decode_file(&path.join(format!("{}.ssz_snappy", message_meta.message)))?;
                 self.set_message_time(message_meta)?;
                 self.network_beacon_processor
@@ -714,7 +803,20 @@ impl<E: EthSpec> GossipTester<E> {
                 peer_id,
             )?,
             Topic::BeaconBlock => {
-                self.process_beacon_block(path, message_meta, message_id.clone(), peer_id)?
+                if let Err(error) =
+                    self.process_beacon_block(path, message_meta, message_id.clone(), peer_id)
+                {
+                    return match error {
+                        // Wire decoding precedes gossip validation, so an oversized SSZ list is
+                        // rejected before a BeaconBlock can reach the processor.
+                        Error::FailedToParseTest(detail)
+                            if detail.starts_with("Unable to parse SSZ at ") =>
+                        {
+                            Ok(MessageAcceptance::Reject)
+                        }
+                        error => Err(error),
+                    };
+                }
             }
             Topic::VoluntaryExit => {
                 self.process_voluntary_exit(path, message_meta, message_id.clone(), peer_id)?
@@ -766,10 +868,14 @@ impl<E: EthSpec> GossipTester<E> {
         name: &str,
         status: Option<PayloadStatus>,
     ) -> Result<(), Error> {
-        let envelope: types::SignedExecutionPayloadEnvelope<E> =
-            ssz_decode_file(&path.join(format!("{name}.ssz_snappy")))?;
-        let block_root = envelope.message.beacon_block_root;
-        let head_hash = envelope.message.payload.block_hash;
+        let envelope = ssz_decode_file_with(&path.join(format!("{name}.ssz_snappy")), |bytes| {
+            types::SignedExecutionPayloadEnvelope::<E>::from_ssz_bytes_by_fork(
+                bytes,
+                self.fork_name,
+            )
+        })?;
+        let block_root = envelope.beacon_block_root();
+        let head_hash = envelope.payload().block_hash;
         self.set_time_ms(self.current_time_ms)?;
         // Setup payloads arrive via a non-gossip source in the independent
         // reference. Use the same verification/import calls as lookup sync so
@@ -793,6 +899,32 @@ impl<E: EthSpec> GossipTester<E> {
             }
         }
         let result = self.block_on_dangerous(async {
+            let envelope = match envelope {
+                types::SignedExecutionPayloadEnvelope::Gloas(envelope) => envelope,
+                types::SignedExecutionPayloadEnvelope::Pq(envelope) => {
+                    let verified = self
+                        .harness
+                        .chain
+                        .testing_verify_pq_reference_setup_envelope(Arc::new(envelope))
+                        .await
+                        .map_err(|error| {
+                            Error::InternalError(format!(
+                                "PQ setup payload {name} verification: {error:?}"
+                            ))
+                        })?;
+                    return self
+                        .harness
+                        .chain
+                        .process_verified_pq_envelope(verified)
+                        .await
+                        .map(|_| ())
+                        .map_err(|error| {
+                            Error::InternalError(format!(
+                                "PQ setup payload {name} import: {error:?}"
+                            ))
+                        });
+                }
+            };
             let verified = self
                 .harness
                 .chain
@@ -811,6 +943,7 @@ impl<E: EthSpec> GossipTester<E> {
                     || Ok(()),
                 )
                 .await
+                .map(|_| ())
                 .map_err(|e| Error::InternalError(format!("setup payload {name} import: {e:?}")))
         })?;
         self.configure_payload_status_for_default();
@@ -834,7 +967,23 @@ impl<E: EthSpec> GossipTester<E> {
         message_id: MessageId,
         peer_id: PeerId,
     ) -> Result<(), Error> {
-        let slashing: ProposerSlashing =
+        if self
+            .spec
+            .fork_name_at_slot::<E>(
+                self.harness
+                    .chain
+                    .slot()
+                    .map_err(|e| Error::InternalError(format!("slot: {e:?}")))?,
+            )
+            .pq_enabled()
+        {
+            let slashing: ProposerSlashingPq =
+                ssz_decode_file(&path.join(format!("{}.ssz_snappy", message_meta.message)))?;
+            self.network_beacon_processor
+                .process_gossip_pq_proposer_slashing(message_id, peer_id, slashing);
+            return Ok(());
+        }
+        let slashing: ProposerSlashingBase =
             ssz_decode_file(&path.join(format!("{}.ssz_snappy", message_meta.message)))?;
 
         self.network_beacon_processor
@@ -851,7 +1000,9 @@ impl<E: EthSpec> GossipTester<E> {
         peer_id: PeerId,
     ) -> Result<(), Error> {
         let ssz_path = path.join(format!("{}.ssz_snappy", message_meta.message));
-        let slashing: AttesterSlashing<E> = if fork_name.gloas_enabled() {
+        let slashing: AttesterSlashing<E> = if fork_name.pq_enabled() {
+            ssz_decode_file(&ssz_path).map(AttesterSlashing::Pq)?
+        } else if fork_name.gloas_enabled() {
             ssz_decode_file(&ssz_path).map(AttesterSlashing::Gloas)?
         } else if fork_name.electra_enabled() {
             ssz_decode_file(&ssz_path).map(AttesterSlashing::Electra)?
@@ -915,8 +1066,12 @@ impl<E: EthSpec> GossipTester<E> {
         message_id: MessageId,
         peer_id: PeerId,
     ) -> Result<(), Error> {
-        let attestation: SingleAttestation =
-            ssz_decode_file(&path.join(format!("{}.ssz_snappy", message_meta.message)))?;
+        let ssz_path = path.join(format!("{}.ssz_snappy", message_meta.message));
+        let attestation = if self.spec.pq_fork_epoch == Some(types::Epoch::new(0)) {
+            SingleAttestation::Pq(ssz_decode_file(&ssz_path)?)
+        } else {
+            SingleAttestation::Electra(ssz_decode_file(&ssz_path)?)
+        };
         let subnet_id = SubnetId::new(message_meta.subnet_id.ok_or_else(|| {
             Error::FailedToParseTest("missing beacon_attestation subnet_id".into())
         })?);
@@ -932,6 +1087,7 @@ impl<E: EthSpec> GossipTester<E> {
                 true,
                 ReprocessAllowance::None,
                 seen_timestamp,
+                None,
             );
         Ok(())
     }
@@ -944,7 +1100,9 @@ impl<E: EthSpec> GossipTester<E> {
         peer_id: PeerId,
     ) -> Result<(), Error> {
         let ssz_path = path.join(format!("{}.ssz_snappy", message_meta.message));
-        let aggregate = if self
+        let aggregate = if self.spec.pq_fork_epoch == Some(types::Epoch::new(0)) {
+            ssz_decode_file(&ssz_path).map(SignedAggregateAndProof::Pq)?
+        } else if self
             .spec
             .gloas_fork_epoch
             .is_some_and(|epoch| epoch <= self.harness.chain.epoch().unwrap_or_default())
@@ -965,6 +1123,7 @@ impl<E: EthSpec> GossipTester<E> {
                 Box::new(aggregate),
                 ReprocessAllowance::None,
                 seen_timestamp,
+                None,
             );
         Ok(())
     }
@@ -1422,8 +1581,5 @@ fn synthetic_anchor<E: EthSpec>(
         .update_tree_hash_cache()
         .map_err(|error| Error::InternalError(format!("unable to hash anchor state: {error:?}")))?;
 
-    Ok((
-        state,
-        SignedBeaconBlock::from_block(block, Signature::empty()),
-    ))
+    Ok((state, SignedBeaconBlock::with_empty_signature(block)))
 }

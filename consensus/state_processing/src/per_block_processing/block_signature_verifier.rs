@@ -83,7 +83,7 @@ impl From<BlockOperationError<PayloadAttestationInvalid>> for Error {
 pub struct BlockSignatureVerifier<'a, E, F, D>
 where
     E: EthSpec,
-    F: Fn(usize) -> Option<Cow<'a, PublicKey>> + Clone,
+    F: Fn(usize) -> super::signature_sets::Result<Cow<'a, PublicKey>> + Clone,
     D: Fn(&'a PublicKeyBytes) -> Option<Cow<'a, PublicKey>>,
 {
     get_pubkey: F,
@@ -107,7 +107,7 @@ impl<'a> From<Vec<SignatureSet<'a>>> for ParallelSignatureSets<'a> {
 impl<'a, E, F, D> BlockSignatureVerifier<'a, E, F, D>
 where
     E: EthSpec,
-    F: Fn(usize) -> Option<Cow<'a, PublicKey>> + Clone,
+    F: Fn(usize) -> super::signature_sets::Result<Cow<'a, PublicKey>> + Clone,
     D: Fn(&'a PublicKeyBytes) -> Option<Cow<'a, PublicKey>>,
 {
     /// Create a new verifier without any included signatures. See the `include...` functions to
@@ -229,12 +229,12 @@ where
     ) -> Result<()> {
         self.sets
             .sets
-            .reserve(block.message().body().proposer_slashings().len() * 2);
+            .reserve(block.message().body().proposer_slashings_len() * 2);
 
         block
             .message()
             .body()
-            .proposer_slashings()
+            .proposer_slashings()?
             .iter()
             .try_for_each(|proposer_slashing| {
                 let (set_1, set_2) = proposer_slashing_signature_set(
@@ -299,7 +299,9 @@ where
                 self.sets.push(indexed_attestation_signature_set(
                     self.state,
                     self.get_pubkey.clone(),
-                    attestation.signature(),
+                    attestation
+                        .signature()
+                        .map_err(|_| SignatureSetError::PqUnsupported("Attestation"))?,
                     indexed_attestation,
                     self.spec,
                 )?);
@@ -345,23 +347,20 @@ where
         &mut self,
         block: &'a SignedBeaconBlock<E, Payload>,
     ) -> Result<()> {
-        self.sets
-            .sets
-            .reserve(block.message().body().voluntary_exits().len());
+        // A Pq block body has no voluntary exits: they are execution layer requests there.
+        let Ok(voluntary_exits) = block.message().body().voluntary_exits() else {
+            return Ok(());
+        };
 
-        block
-            .message()
-            .body()
-            .voluntary_exits()
-            .iter()
-            .try_for_each(|exit| {
-                let exit =
-                    exit_signature_set(self.state, self.get_pubkey.clone(), exit, self.spec)?;
+        self.sets.sets.reserve(voluntary_exits.len());
 
-                self.sets.push(exit);
+        voluntary_exits.iter().try_for_each(|exit| {
+            let exit = exit_signature_set(self.state, self.get_pubkey.clone(), exit, self.spec)?;
 
-                Ok(())
-            })
+            self.sets.push(exit);
+
+            Ok(())
+        })
     }
 
     /// Include the signature of the block's sync aggregate (if it exists) for verification.
@@ -413,7 +412,7 @@ where
             // TODO(gloas): if we implement a global builder pubkey cache we need to inject it here
             if let Some(signature_set) = execution_payload_bid_signature_set(
                 self.state,
-                |builder_index| get_builder_pubkey_from_state(self.state, builder_index),
+                |builder_index| get_bls_builder_pubkey_from_state(self.state, builder_index),
                 signed_execution_payload_bid,
                 self.spec,
             )? {

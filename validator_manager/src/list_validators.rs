@@ -140,7 +140,10 @@ async fn run<E: EthSpec>(config: ListConfig) -> Result<Vec<SingleKeystoreRespons
             );
 
             let validator_data = beacon_node
-                .get_beacon_states_validator_id(StateId::Head, &ValidatorId::PublicKey(*validator))
+                .get_beacon_states_validator_id(
+                    StateId::Head,
+                    &ValidatorId::BlsPublicKey(*validator),
+                )
                 .await
                 .map_err(|e| format!("Failed to get updated validator details: {:?}", e))?
                 .ok_or_else(|| {
@@ -225,9 +228,9 @@ mod test {
     use crate::{
         common::ValidatorSpecification, import_validators::tests::TestBuilder as ImportTestBuilder,
     };
-    use types::MainnetEthSpec;
+    use types::Spec;
     use validator_http_api::{Config as HttpConfig, test_utils::ApiTester};
-    type E = MainnetEthSpec;
+    type E = Spec;
 
     struct TestBuilder {
         list_config: Option<ListConfig>,

@@ -6,6 +6,7 @@ pub mod inclusion_list_service;
 pub mod latency_service;
 pub mod notifier_service;
 pub mod payload_attestation_service;
+mod pq_duty;
 pub mod preparation_service;
 pub mod proposer_preferences_service;
 pub mod request_auth_cache;

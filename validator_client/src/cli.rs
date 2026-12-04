@@ -23,6 +23,13 @@ use types::Address;
 pub struct ValidatorClient {
     #[clap(
         long,
+        value_name = "FAMILIES",
+        value_parser = pq_measurement::client::event_families,
+        help = "Enable the selected measurement event families (pq). Configure export with OTEL_EXPORTER_OTLP_LOGS_* and eth.node.id in OTEL_RESOURCE_ATTRIBUTES; does not enable traces or ordinary-log export."
+    )]
+    pub telemetry_events: Option<String>,
+    #[clap(
+        long,
         value_name = "NETWORK_ADDRESSES",
         value_delimiter = ',',
         help = "Comma-separated addresses to one or more beacon node HTTP APIs. \
@@ -452,6 +459,20 @@ pub struct ValidatorClient {
 
     #[clap(
         long,
+        value_name = "URL_OR_PATH",
+        help = "Load full-tree PQ VRF state from an HTTP(S) URL or local file. Required for PQ block proposals."
+    )]
+    pub vrf_state_url: Option<String>,
+
+    #[clap(
+        long,
+        value_name = "URL_OR_PATH",
+        help = "Load pregenerated devnet-0 PQ XMSS signing trees from an HTTP(S) URL or local file. Missing or invalid records are built locally."
+    )]
+    pub xmss_cache_url: Option<String>,
+
+    #[clap(
+        long,
         value_name = "UINT64",
         help = "Defines the boost factor, \
                 a percentage multiplier to apply to the builder's payload value \
@@ -554,4 +575,50 @@ pub struct ValidatorClient {
         display_order = 0
     )]
     pub web3_signer_max_idle_connections: Option<usize>,
+}
+
+#[cfg(test)]
+mod pq_measurement_cli_tests {
+    use super::*;
+    use clap::CommandFactory;
+
+    fn parse<const N: usize>(args: [&str; N]) -> Result<ValidatorClient, clap::Error> {
+        let matches = ValidatorClient::command()
+            .arg(clap::Arg::new("datadir").long("datadir"))
+            .try_get_matches_from(args)?;
+        ValidatorClient::from_arg_matches(&matches)
+    }
+
+    #[test]
+    fn events_are_explicit_and_family_scoped() {
+        assert!(
+            parse(["validator_client"])
+                .unwrap()
+                .telemetry_events
+                .is_none()
+        );
+        for family in ["pq", "pq,pq"] {
+            let enabled = parse(["validator_client", "--telemetry-events", family]).unwrap();
+            assert_eq!(enabled.telemetry_events.as_deref(), Some("pq"));
+        }
+        for family in ["", "pq,", "*", "pq.*", "eth.cl", "pq,eth.cl", " pq", "PQ"] {
+            assert!(parse(["validator_client", "--telemetry-events", family]).is_err());
+        }
+        assert!(
+            parse([
+                "validator_client",
+                "--telemetry-events=pq",
+                "--telemetry-events=pq"
+            ])
+            .is_err()
+        );
+        assert!(
+            parse([
+                "validator_client",
+                "--pq-measurement-otlp-endpoint",
+                "http://localhost:4317"
+            ])
+            .is_err()
+        );
+    }
 }

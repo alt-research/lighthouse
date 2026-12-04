@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use proto_array::PayloadStatus;
 
-use bls::{PublicKeyBytes, Signature};
+use bls::Signature;
 use execution_layer::{BlockProposalContentsGloas, PayloadAttributes, PayloadParameters};
 use futures::future::OptionFuture;
 use operation_pool::CompactAttestationRef;
@@ -18,6 +18,7 @@ use state_processing::per_block_processing::{
     apply_parent_execution_payload, compute_timestamp_at_slot, get_expected_withdrawals,
     verify_attestation_for_block_inclusion,
 };
+use state_processing::signature_sets;
 use state_processing::{
     BlockSignatureStrategy, ConsensusContext, VerifyBlockRoot, VerifySignatures,
 };
@@ -30,14 +31,16 @@ use types::{
     Address, Attestation, AttestationGloas, AttesterSlashing, AttesterSlashingGloas, BeaconBlock,
     BeaconBlockBodyGloas, BeaconBlockBodyHeze, BeaconBlockGloas, BeaconBlockHeze, BeaconState,
     BeaconStateError, BlobsList, BuilderIndex, Deposit, Eth1Data, EthSpec, ExecutionBlockHash,
-    ExecutionPayloadBidGloas, ExecutionPayloadBidHeze, ExecutionPayloadEnvelope,
+    ExecutionPayloadBidGloas, ExecutionPayloadBidHeze, ExecutionPayloadEnvelopeGloas,
     ExecutionRequestsGloas, FullPayload, Graffiti, Hash256, IndexedAttestation, KzgProofs,
-    PayloadAttestation, ProgressiveTransactions, ProposerSlashing, RelativeEpoch,
+    PayloadAttestation, ProgressiveTransactions, ProposerSlashingBase, RelativeEpoch,
     SignedBeaconBlock, SignedBlsToExecutionChange, SignedExecutionPayloadBid,
-    SignedExecutionPayloadBidGloas, SignedExecutionPayloadBidHeze, SignedExecutionPayloadEnvelope,
-    SignedExecutionPayloadEnvelopeSummary, SignedProposerPreferences, SignedVoluntaryExit, Slot,
-    SyncAggregate, Uint256, Withdrawal, Withdrawals,
+    SignedExecutionPayloadBidGloas, SignedExecutionPayloadBidHeze,
+    SignedExecutionPayloadEnvelopeGloas, SignedExecutionPayloadEnvelopeSummary,
+    SignedProposerPreferencesGloas, SignedVoluntaryExit, Slot, SyncAggregate, Uint256, Withdrawal,
+    Withdrawals,
 };
+use types::{XmssPublicKey, compute_deposit_pubkey};
 
 use builder_client::BidRequestContext;
 use eth2::types::BuilderConfig;
@@ -64,7 +67,7 @@ pub const EXECUTION_PAYMENT_TRUSTLESS_BUILD: u64 = 0;
 type ConsensusBlockValue = u64;
 
 pub type PayloadEnvelopeContents<E> = (
-    Arc<ExecutionPayloadEnvelope<E>>,
+    Arc<ExecutionPayloadEnvelopeGloas<E>>,
     KzgProofs<E>,
     Arc<BlobsList<E>>,
 );
@@ -84,8 +87,8 @@ type BlockProductionResult<E> = (
     Option<SensitiveUrl>,
 );
 
-struct PreparedPayload<E: EthSpec> {
-    contents: BlockProposalContentsGloas<E>,
+pub(super) struct PreparedPayload<E: EthSpec> {
+    pub(super) contents: BlockProposalContentsGloas<E>,
     inclusion_list_bits: BitVector<E::InclusionListCommitteeSize>,
 }
 
@@ -98,7 +101,7 @@ pub struct PartialBeaconBlock<E: EthSpec> {
     randao_reveal: Signature,
     eth1_data: Eth1Data,
     graffiti: Graffiti,
-    proposer_slashings: Vec<ProposerSlashing>,
+    proposer_slashings: Vec<ProposerSlashingBase>,
     attester_slashings: Vec<AttesterSlashingGloas<E>>,
     attestations: Vec<AttestationGloas<E>>,
     payload_attestations: Vec<PayloadAttestation<E>>,
@@ -186,6 +189,12 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
         verification: ProduceBlockVerification,
         builder_config: BuilderConfig,
     ) -> Result<BlockProductionResult<T::EthSpec>, BlockProductionError> {
+        if self.spec.fork_name_at_slot::<T::EthSpec>(produce_at_slot) == types::ForkName::Pq {
+            return Err(BlockProductionError::InvalidBlockVariant(
+                "Pq block production is not implemented".to_string(),
+            ));
+        }
+
         debug!(
             slot = %produce_at_slot,
             direct_builders = builder_config.builders.len(),
@@ -263,9 +272,14 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
         };
 
         // The per-proposal context addressing each `getExecutionPayloadBid`.
-        let proposer_pubkey = state
-            .get_validator(partial_beacon_block.proposer_index as usize)?
-            .pubkey;
+        let proposer_pubkey = signature_sets::get_bls_pubkey_from_state(
+            &state,
+            partial_beacon_block.proposer_index as usize,
+        )
+        .map_err(|error| {
+            BlockProductionError::BeaconChain(Box::new(BeaconChainError::SignatureSetError(error)))
+        })?
+        .compress();
         let ctx = BidRequestContext {
             slot: produce_at_slot,
             executed_ancestor_hash,
@@ -614,10 +628,20 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
                         attestation_2: IndexedAttestation::Electra(a.attestation_2).to_gloas()?,
                     },
                     AttesterSlashing::Gloas(a) => a,
+                    AttesterSlashing::Pq(_) => {
+                        return Err(types::AttestationError::PqUnsupported(
+                            "including a Pq attester slashing in a block",
+                        ));
+                    }
                 })
             })
-            .collect::<Result<Vec<_>, ssz_types::Error>>()
-            .map_err(BlockProductionError::SszTypesError)?;
+            .collect::<Result<Vec<_>, types::AttestationError>>()
+            .map_err(|e| match e {
+                types::AttestationError::SszTypesError(e) => BlockProductionError::SszTypesError(e),
+                e => BlockProductionError::InvalidBlockVariant(format!(
+                    "unsupported attester slashing: {e:?}"
+                )),
+            })?;
 
         let attestations = attestations
             .into_iter()
@@ -639,6 +663,9 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
                     committee_bits: a.committee_bits,
                 }),
                 Attestation::Gloas(a) => Some(a),
+                // The pool never yields Pq attestations (it rejects them on insertion), and a
+                // block with BLS attestations is not a Pq block.
+                Attestation::Pq(_) => None,
             })
             .collect::<Vec<_>>();
 
@@ -789,6 +816,13 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
                     },
                 })
             }
+            // A Pq block needs a VRF randao reveal, proof-carrying attestations from a Pq
+            // attestation pool and the merged block `proof`. None of that is produced yet.
+            BeaconState::Pq(_) => {
+                return Err(BlockProductionError::InvalidBlockVariant(
+                    "Pq block production is not implemented".to_string(),
+                ));
+            }
             BeaconState::Heze(_) => {
                 let SignedExecutionPayloadBid::Heze(signed_execution_payload_bid) =
                     signed_execution_payload_bid
@@ -844,7 +878,8 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
             beacon_block,
             // The block is not signed here, that is the task of a validator client.
             Signature::empty(),
-        );
+        )
+        .unwrap();
 
         let block_size = signed_beacon_block.ssz_bytes_len();
         debug!(%block_size, "Produced block on state");
@@ -888,13 +923,13 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
         let (mut block, _) = signed_beacon_block.deconstruct();
         *block.state_root_mut() = state_root;
 
-        // Construct and cache the ExecutionPayloadEnvelope if we have payload data.
+        // Construct and cache the ExecutionPayloadEnvelopeGloas if we have payload data.
         // For local building, we always have payload data.
         // For trustless building, the builder will provide the envelope separately.
         let payload_contents = if let Some(payload_data) = payload_data {
             let beacon_block_root = block.tree_hash_root();
             let parent_beacon_block_root = block.parent_root();
-            let execution_payload_envelope = ExecutionPayloadEnvelope {
+            let execution_payload_envelope = ExecutionPayloadEnvelopeGloas {
                 payload: payload_data.payload,
                 execution_requests: payload_data.execution_requests,
                 builder_index: payload_data.builder_index,
@@ -902,7 +937,7 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
                 parent_beacon_block_root,
             };
 
-            let signed_envelope = SignedExecutionPayloadEnvelope {
+            let signed_envelope = SignedExecutionPayloadEnvelopeGloas {
                 message: execution_payload_envelope,
                 signature: Signature::empty(),
             };
@@ -964,7 +999,7 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
     ///
     /// Borrows `state` (rather than consuming it) so the caller retains it if the local build fails
     /// and it needs to fall back to an external bid. Returns the signed bid and a `LocalBuildResult`
-    /// carrying the payload data needed to construct the `ExecutionPayloadEnvelope` after the beacon
+    /// carrying the payload data needed to construct the `ExecutionPayloadEnvelopeGloas` after the beacon
     /// block is created, plus the EL block value and `should_override_builder` flag used by the
     /// caller to compare against external builder bids.
     #[allow(clippy::type_complexity, clippy::too_many_arguments)]
@@ -977,7 +1012,7 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
         bid_value: u64,
         builder_index: BuilderIndex,
         executed_ancestor_hash: ExecutionBlockHash,
-        proposer_preferences: Option<&SignedProposerPreferences>,
+        proposer_preferences: Option<&SignedProposerPreferencesGloas>,
     ) -> Result<
         (
             SignedExecutionPayloadBid<T::EthSpec>,
@@ -1065,6 +1100,11 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
                     signature,
                 })
             }
+            BeaconState::Pq(_) => {
+                return Err(BlockProductionError::InvalidBlockVariant(
+                    "Pq execution payload bid production is not implemented".to_owned(),
+                ));
+            }
             BeaconState::Heze(_) => {
                 let bid = ExecutionPayloadBidHeze::<T::EthSpec> {
                     parent_block_hash: executed_ancestor_hash,
@@ -1124,7 +1164,7 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
         self: &Arc<Self>,
         ctx: BidRequestContext,
         builder_config: &BuilderConfig,
-        proposer_preferences: Option<&SignedProposerPreferences>,
+        proposer_preferences: Option<&SignedProposerPreferencesGloas>,
         state: &BeaconState<T::EthSpec>,
         parent_execution_requests: &ExecutionRequestsGloas<T::EthSpec>,
     ) -> Vec<BidCandidate<T::EthSpec>> {
@@ -1306,7 +1346,7 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
         self: &Arc<Self>,
         ctx: &BidRequestContext,
         builder_config: &BuilderConfig,
-        proposer_preferences: &SignedProposerPreferences,
+        proposer_preferences: &SignedProposerPreferencesGloas,
         state: &BeaconState<T::EthSpec>,
     ) -> Vec<BidCandidate<T::EthSpec>> {
         let Some(builders) = self.builders.as_ref() else {
@@ -1413,7 +1453,7 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
 /// Will return an error when using a pre-Gloas `state`. Ensure to only run this function
 /// after the Gloas fork.
 #[allow(clippy::too_many_arguments)]
-fn get_execution_payload_gloas<T: BeaconChainTypes>(
+pub(super) fn get_execution_payload_gloas<T: BeaconChainTypes>(
     chain: Arc<BeaconChain<T>>,
     state: &BeaconState<T::EthSpec>,
     parent_beacon_block_root: Hash256,
@@ -1439,11 +1479,19 @@ fn get_execution_payload_gloas<T: BeaconChainTypes>(
     let withdrawals = if is_parent_block_full {
         if let Some(envelope) = parent_envelope {
             let mut withdrawals_state = state.clone();
-            apply_parent_execution_payload(
-                &mut withdrawals_state,
-                &envelope.execution_requests,
-                spec,
-            )?;
+            if state.fork_name_unchecked() == types::ForkName::Pq {
+                state_processing::per_block_processing::apply_parent_execution_payload_pq(
+                    &mut withdrawals_state,
+                    &(&envelope.execution_requests).into(),
+                    spec,
+                )?;
+            } else {
+                apply_parent_execution_payload(
+                    &mut withdrawals_state,
+                    &envelope.execution_requests,
+                    spec,
+                )?;
+            }
             Withdrawals::<T::EthSpec>::from(get_expected_withdrawals(&withdrawals_state, spec)?)
                 .into()
         } else {
@@ -1612,7 +1660,7 @@ where
 fn filter_voluntary_exits_for_parent_execution_requests<E: EthSpec>(
     voluntary_exits: &mut Vec<SignedVoluntaryExit>,
     parent_execution_requests: &ExecutionRequestsGloas<E>,
-    pubkey_at_index: impl Fn(u64) -> Option<PublicKeyBytes>,
+    pubkey_at_index: impl Fn(u64) -> Option<XmssPublicKey>,
 ) {
     let mut ineligible_pubkeys = HashSet::with_capacity(
         parent_execution_requests.withdrawals.len()
@@ -1620,11 +1668,11 @@ fn filter_voluntary_exits_for_parent_execution_requests<E: EthSpec>(
     );
     for req in &parent_execution_requests.withdrawals {
         // Any withdrawal amount can make a validator ineligible to exit.
-        ineligible_pubkeys.insert(req.validator_pubkey);
+        ineligible_pubkeys.insert(compute_deposit_pubkey(&req.validator_pubkey));
     }
     for req in &parent_execution_requests.consolidations {
         if req.source_pubkey != req.target_pubkey {
-            ineligible_pubkeys.insert(req.source_pubkey);
+            ineligible_pubkeys.insert(compute_deposit_pubkey(&req.source_pubkey));
         }
     }
     if !ineligible_pubkeys.is_empty() {
@@ -1639,6 +1687,7 @@ fn filter_voluntary_exits_for_parent_execution_requests<E: EthSpec>(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use bls::PublicKeyBytes;
     use ssz_types::ProgressiveVariableList;
     use types::{ConsolidationRequest, Epoch, Spec, VoluntaryExit, WithdrawalRequest};
 
@@ -1677,7 +1726,9 @@ mod tests {
         validator_pubkeys: &[PublicKeyBytes],
     ) {
         filter_voluntary_exits_for_parent_execution_requests(exits, requests, |idx| {
-            validator_pubkeys.get(idx as usize).copied()
+            validator_pubkeys
+                .get(idx as usize)
+                .map(compute_deposit_pubkey)
         });
     }
 

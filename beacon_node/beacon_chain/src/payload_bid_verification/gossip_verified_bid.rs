@@ -1,4 +1,5 @@
-use std::{sync::Arc, time::Duration};
+use parking_lot::Mutex;
+use std::{collections::HashMap, sync::Arc, time::Duration};
 
 use crate::{
     BeaconChain, BeaconChainTypes, BeaconStore, CachedHead, CanonicalHead,
@@ -17,13 +18,14 @@ use slot_clock::SlotClock;
 use state_processing::{
     AllCaches,
     builder_deposits_cache::OnboardBuildersCache,
-    signature_sets::{execution_payload_bid_signature_set, get_builder_pubkey_from_state},
+    signature_sets::{execution_payload_bid_signature_set, get_bls_builder_pubkey_from_state},
     state_advance::complete_state_advance,
 };
 use tracing::debug;
 use types::{
-    BeaconState, Builder, ChainSpec, EthSpec, ExecutionPayloadBidHeze, ExecutionPayloadBidRef,
-    ExecutionRequestsGloas, SignedExecutionPayloadBid, SignedProposerPreferences, Slot,
+    BeaconState, Builder, ChainSpec, Domain, EthSpec, ExecutionPayloadBidHeze,
+    ExecutionPayloadBidRef, ExecutionRequestsGloas, ForkName, Hash256, SignedExecutionPayloadBid,
+    SignedProposerPreferencesGloas, SignedProposerPreferencesPq, SignedRoot, Slot,
     consts::gloas::PAYLOAD_BUILDER_VERSION,
 };
 
@@ -128,7 +130,7 @@ fn verify_bid_blobs<E: EthSpec>(
 pub(crate) fn verify_direct_bid_consistency<E: EthSpec>(
     bid: ExecutionPayloadBidRef<E>,
     current_slot: Slot,
-    proposer_preferences: &SignedProposerPreferences,
+    proposer_preferences: &SignedProposerPreferencesGloas,
     head_state: &BeaconState<E>,
     spec: &ChainSpec,
 ) -> Result<(), PayloadBidError> {
@@ -223,7 +225,8 @@ pub(crate) fn builder_exit_requested<E: EthSpec>(
     execution_requests: &ExecutionRequestsGloas<E>,
 ) -> bool {
     execution_requests.builder_exits.iter().any(|request| {
-        request.pubkey == builder.pubkey && request.source_address == builder.execution_address
+        types::compute_deposit_pubkey(&request.pubkey) == builder.pubkey
+            && request.source_address == builder.execution_address
     })
 }
 
@@ -262,6 +265,28 @@ pub(crate) fn is_bid_compatible_with_head<T: BeaconChainTypes>(
     };
 
     if builds_on_parent_block && builds_on_parent_payload {
+        if spec.fork_name_at_slot::<T::EthSpec>(bid.slot()) == ForkName::Pq {
+            // Gloas p2p-interface@66f143ec: re-organizing the head is allowed only
+            // in its next slot, when it was late or its proposer equivocated.
+            let proto = fork_choice_read.proto_array().core_proto_array();
+            let head_node = proto
+                .indices
+                .get(&head_block_root)
+                .and_then(|index| proto.nodes.get(*index))
+                .ok_or_else(|| PayloadBidError::InternalError("missing head proto node".into()))?;
+            let head_late = head_node
+                .block_timeliness_attestation_threshold()
+                .is_ok_and(|timely| !timely);
+            let proposer_equivocation = head_node.proposer_index().is_ok_and(|proposer| {
+                proto.nodes.iter().any(|node| {
+                    node.root() != head_block_root
+                        && node.slot() == head_block.slot
+                        && node.proposer_index() == Ok(proposer)
+                })
+            });
+            return Ok(head_block.slot.saturating_add(1_u64) == bid.slot()
+                && (head_late || proposer_equivocation));
+        }
         return Ok(true);
     }
 
@@ -292,6 +317,8 @@ pub(crate) fn is_bid_compatible_with_head<T: BeaconChainTypes>(
     Ok(builds_on_parent_payload)
 }
 
+pub type PqPreferenceCache = Mutex<HashMap<(Slot, Hash256), Arc<SignedProposerPreferencesPq>>>;
+
 type InclusionListBitsCheck<'a, E> =
     dyn Fn(&ExecutionPayloadBidHeze<E>) -> Result<bool, PayloadBidError> + 'a;
 
@@ -300,6 +327,7 @@ pub struct GossipVerificationContext<'a, T: BeaconChainTypes> {
     pub observed_execution_payloads: &'a ObservedExecutionPayloads,
     pub gossip_verified_payload_bid_cache: &'a GossipVerifiedPayloadBidCache<T::EthSpec>,
     pub gossip_verified_proposer_preferences_cache: &'a GossipVerifiedProposerPreferenceCache,
+    pub pq_proposer_preferences: Option<&'a PqPreferenceCache>,
     pub slot_clock: &'a T::SlotClock,
     pub spec: &'a ChainSpec,
     pub store: &'a BeaconStore<T>,
@@ -337,6 +365,20 @@ impl<E: EthSpec> GossipVerifiedPayloadBid<E> {
             ctx.slot_clock,
             ctx.spec.maximum_gossip_clock_disparity(),
         )?;
+
+        if matches!(signed_bid.as_ref(), SignedExecutionPayloadBid::Pq(_)) {
+            let now = ctx
+                .slot_clock
+                .now_duration()
+                .ok_or(PayloadBidError::UnableToReadSlot)?;
+            let previous_start = ctx
+                .slot_clock
+                .start_of(bid_slot.saturating_sub(1_u64))
+                .ok_or(PayloadBidError::UnableToReadSlot)?;
+            if now < previous_start.saturating_add(ctx.spec.get_payload_attestation_due()) {
+                return Err(PayloadBidError::InvalidBidSlot { bid_slot });
+            }
+        }
 
         // TODO(gloas): Extract into `bid_value_over_threshold` on the bid cache and potentially
         // make this more sophisticated than just a <= check.
@@ -424,14 +466,23 @@ impl<E: EthSpec> GossipVerifiedPayloadBid<E> {
             ctx.spec,
         )?;
 
-        let Some(proposer_preferences) = ctx
-            .gossip_verified_proposer_preferences_cache
-            .get_preferences(&bid_slot, dependent_root)
-        else {
+        let preferences = if matches!(signed_bid.as_ref(), SignedExecutionPayloadBid::Pq(_)) {
+            ctx.pq_proposer_preferences.and_then(|cache| {
+                cache
+                    .lock()
+                    .get(&(bid_slot, dependent_root))
+                    .map(|signed| signed.message.clone())
+            })
+        } else {
+            ctx.gossip_verified_proposer_preferences_cache
+                .get_preferences(&bid_slot, dependent_root)
+                .map(|signed| signed.message.clone())
+        };
+        let Some(proposer_preferences) = preferences else {
             return Err(PayloadBidError::NoProposerPreferences { slot: bid_slot });
         };
 
-        if signed_bid.message().fee_recipient() != proposer_preferences.message.fee_recipient {
+        if signed_bid.message().fee_recipient() != proposer_preferences.fee_recipient {
             return Err(PayloadBidError::InvalidFeeRecipient);
         }
 
@@ -444,7 +495,7 @@ impl<E: EthSpec> GossipVerifiedPayloadBid<E> {
         if !is_gas_limit_target_compatible(
             parent_gas_limit,
             signed_bid.message().gas_limit(),
-            proposer_preferences.message.target_gas_limit,
+            proposer_preferences.target_gas_limit,
         )? {
             return Err(PayloadBidError::InvalidGasLimit);
         }
@@ -502,17 +553,38 @@ impl<E: EthSpec> GossipVerifiedPayloadBid<E> {
             return Err(PayloadBidError::MissingInclusionListBits);
         }
 
-        execution_payload_bid_signature_set(
-            proposal_state,
-            |i| get_builder_pubkey_from_state(proposal_state, i),
-            signed_bid.to_ref(),
-            ctx.spec,
-        )
-        .map_err(|_| PayloadBidError::BadSignature)?
-        .ok_or(PayloadBidError::BadSignature)?
-        .verify()
-        .then_some(())
-        .ok_or(PayloadBidError::BadSignature)?;
+        if let SignedExecutionPayloadBid::Pq(signed) = signed_bid.as_ref() {
+            let builder = proposal_state.get_builder(signed.message.builder_index)?;
+            let domain = ctx.spec.get_domain(
+                proposal_epoch,
+                Domain::BeaconBuilder,
+                &proposal_state.fork(),
+                proposal_state.genesis_validators_root(),
+            );
+            let leaf = u64::from(signed.signature.leaf_index());
+            if !state_processing::pq::is_builder_bid_leaf_index(leaf)
+                || !state_processing::pq::verify_signature(
+                    &builder.pubkey,
+                    leaf,
+                    signed_bid.message().signing_root(domain),
+                    &signed.signature,
+                )
+            {
+                return Err(PayloadBidError::BadSignature);
+            }
+        } else {
+            execution_payload_bid_signature_set(
+                proposal_state,
+                |i| get_bls_builder_pubkey_from_state(proposal_state, i),
+                signed_bid.to_ref(),
+                ctx.spec,
+            )
+            .map_err(|_| PayloadBidError::BadSignature)?
+            .ok_or(PayloadBidError::BadSignature)?
+            .verify()
+            .then_some(())
+            .ok_or(PayloadBidError::BadSignature)?;
+        }
 
         let gossip_verified_bid = GossipVerifiedPayloadBid { signed_bid };
 
@@ -535,6 +607,7 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
             gossip_verified_payload_bid_cache: &self.gossip_verified_payload_bid_cache,
             gossip_verified_proposer_preferences_cache: &self
                 .gossip_verified_proposer_preferences_cache,
+            pq_proposer_preferences: Some(&self.pq_proposer_preferences),
             slot_clock: &self.slot_clock,
             spec: &self.spec,
             store: &self.store,

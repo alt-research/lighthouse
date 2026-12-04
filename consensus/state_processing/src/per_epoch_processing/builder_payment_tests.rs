@@ -39,7 +39,7 @@ async fn fixture() -> (Harness, BeaconState<E>) {
         .builders_mut()
         .unwrap()
         .push(Builder {
-            pubkey: (&harness.validator_keypairs[0].pk).into(),
+            pubkey: types::compute_deposit_pubkey(&(&harness.validator_keypairs[0].pk).into()),
             version: PAYLOAD_BUILDER_VERSION,
             execution_address: Address::repeat_byte(0x44),
             balance: INITIAL,
@@ -106,7 +106,7 @@ fn assert_paid_once(state: &mut BeaconState<E>, harness: &Harness) {
     );
     let exit = BuilderExitRequest {
         source_address: Address::repeat_byte(0x44),
-        pubkey: state.get_builder(0).unwrap().pubkey,
+        pubkey: (&harness.validator_keypairs[0].pk).into(),
     };
     process_builder_exit_requests(state, std::slice::from_ref(&exit), &harness.spec).unwrap();
     assert_eq!(

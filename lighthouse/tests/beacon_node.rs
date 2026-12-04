@@ -1875,27 +1875,38 @@ fn validator_monitor_auto_flag() {
 #[test]
 fn validator_monitor_pubkeys_flag() {
     CommandLineTest::new()
-        .flag("validator-monitor-pubkeys", Some("0xdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef,\
-                                                0xbeefdeadbeefdeaddeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef"))
+        .flag("validator-monitor-pubkeys", Some("0xdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef,\
+                                                0xbeefdeadbeefdeaddeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef"))
         .run_with_zero_port()
         .with_config(|config| {
-            assert_eq!(config.validator_monitor.validators[0].to_string(), "0xdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef");
-            assert_eq!(config.validator_monitor.validators[1].to_string(), "0xbeefdeadbeefdeaddeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef");
+            assert_eq!(config.validator_monitor.validators[0].to_string(), "0xdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef");
+            assert_eq!(config.validator_monitor.validators[1].to_string(), "0xbeefdeadbeefdeaddeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef");
         });
 }
 #[test]
 fn validator_monitor_file_flag() {
     let dir = TempDir::new().expect("Unable to create temporary directory");
     let mut file = File::create(dir.path().join("pubkeys.txt")).expect("Unable to create file");
-    file.write_all(b"0xdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef,\
-                0xbeefdeadbeefdeaddeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef")
-        .expect("Unable to write to file");
+    file.write_all(
+        b"0xdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef,\
+                0xbeefdeadbeefdeaddeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef",
+    )
+    .expect("Unable to write to file");
     CommandLineTest::new()
-        .flag("validator-monitor-file", dir.path().join("pubkeys.txt").as_os_str().to_str())
+        .flag(
+            "validator-monitor-file",
+            dir.path().join("pubkeys.txt").as_os_str().to_str(),
+        )
         .run_with_zero_port()
         .with_config(|config| {
-            assert_eq!(config.validator_monitor.validators[0].to_string(), "0xdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef");
-            assert_eq!(config.validator_monitor.validators[1].to_string(), "0xbeefdeadbeefdeaddeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef");
+            assert_eq!(
+                config.validator_monitor.validators[0].to_string(),
+                "0xdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef"
+            );
+            assert_eq!(
+                config.validator_monitor.validators[1].to_string(),
+                "0xbeefdeadbeefdeaddeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef"
+            );
         });
 }
 #[test]
@@ -2396,6 +2407,16 @@ fn slasher_backend_override_to_default() {
             let slasher_config = config.slasher.as_ref().unwrap();
             assert_eq!(slasher_config.backend, slasher::DatabaseBackend::Lmdb);
         });
+}
+
+#[test]
+#[should_panic(expected = "invalid value")]
+fn slasher_backend_mdbx_is_rejected() {
+    CommandLineTest::new()
+        .flag("slasher", None)
+        .flag("slasher-max-db-size", Some("1"))
+        .flag("slasher-backend", Some("mdbx"))
+        .run_with_zero_port();
 }
 
 #[test]
@@ -2987,5 +3008,45 @@ fn partial_columns_false_overrides_default() {
         .with_config(|config| {
             assert!(!config.network.enable_partial_columns);
             assert!(!config.chain.enable_partial_columns);
+        });
+}
+
+#[test]
+fn telemetry_events_are_explicit_and_do_not_enable_observer_work() {
+    let mut disabled = CommandLineTest::new();
+    for (key, _) in
+        std::env::vars_os().filter(|(key, _)| key.to_string_lossy().starts_with("OTEL_"))
+    {
+        disabled.cmd_mut().env_remove(key);
+    }
+    // Transport configuration alone must not even be parsed by the disabled signal.
+    disabled
+        .cmd_mut()
+        .env("OTEL_EXPORTER_OTLP_LOGS_ENDPOINT", "invalid-endpoint");
+    disabled.run().with_config(|config| {
+        assert!(!config.chain.telemetry_events);
+        assert!(!config.chain.pq_measurement);
+    });
+
+    let mut enabled = CommandLineTest::new();
+    for (key, _) in
+        std::env::vars_os().filter(|(key, _)| key.to_string_lossy().starts_with("OTEL_"))
+    {
+        enabled.cmd_mut().env_remove(key);
+    }
+    enabled
+        .cmd_mut()
+        .env("OTEL_RESOURCE_ATTRIBUTES", "eth.node.id=bn-test")
+        .env("OTEL_EXPORTER_OTLP_LOGS_ENDPOINT", "http://127.0.0.1:9")
+        .env("OTEL_EXPORTER_OTLP_LOGS_PROTOCOL", "grpc");
+    enabled
+        .flag("telemetry-events", Some("pq"))
+        .run()
+        .with_config(|config| {
+            assert!(config.chain.telemetry_events);
+            assert!(!config.chain.pq_measurement);
+            assert!(!config.chain.pq_aggregate_all);
+            assert!(!config.network.subscribe_all_subnets);
+            assert!(config.chain.pq_timing_output.is_none());
         });
 }

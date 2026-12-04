@@ -10,11 +10,12 @@ use typenum::Unsigned;
 use types::{
     AbstractExecPayload, AttesterSlashingRef, BeaconBlockRef, BeaconState, BeaconStateError,
     BuilderIndex, ChainSpec, DepositData, Domain, Epoch, EthSpec, Fork, Hash256, InconsistentFork,
-    IndexedAttestation, IndexedAttestationRef, IndexedPayloadAttestation, ProposerSlashing,
-    SignedAggregateAndProof, SignedBeaconBlock, SignedBeaconBlockHeader,
+    IndexedAttestation, IndexedAttestationRef, IndexedPayloadAttestation, ProposerSlashingBase,
+    SignedAggregateAndProof, SignedBeaconBlock, SignedBeaconBlockHeaderBase,
     SignedBlsToExecutionChange, SignedContributionAndProof, SignedExecutionPayloadBidRef,
-    SignedInclusionList, SignedProposerPreferences, SignedRoot, SignedVoluntaryExit, SigningData,
-    Slot, SyncAggregate, SyncAggregatorSelectionData, consts::gloas::BUILDER_INDEX_SELF_BUILD,
+    SignedInclusionList, SignedProposerPreferencesGloas, SignedRoot, SignedVoluntaryExit,
+    SigningData, Slot, SyncAggregate, SyncAggregatorSelectionData,
+    consts::gloas::BUILDER_INDEX_SELF_BUILD,
 };
 
 pub type Result<T> = std::result::Result<T, Error>;
@@ -49,6 +50,9 @@ pub enum Error {
     BadBlsBytes { validator_index: u64 },
     /// The block structure is not appropriate for the fork at `block.slot()`.
     InconsistentBlockFork(InconsistentFork),
+    /// A BLS signature set was requested for a Pq object, which carries XMSS signatures or a
+    /// STARK proof instead. The string names the object.
+    PqUnsupported(&'static str),
 }
 
 impl From<BeaconStateError> for Error {
@@ -57,41 +61,22 @@ impl From<BeaconStateError> for Error {
     }
 }
 
-/// Helper function to get a validator public key from a `state`.
-pub fn get_pubkey_from_state<E>(
+/// Resolving a BLS validator key from the PQ-only registry is unsupported.
+pub fn get_bls_pubkey_from_state<E: EthSpec>(
     state: &BeaconState<E>,
     validator_index: usize,
-) -> Option<Cow<'_, PublicKey>>
-where
-    E: EthSpec,
-{
-    state
-        .validators()
-        .get(validator_index)
-        .and_then(|v| {
-            let pk: Option<PublicKey> = v.pubkey.decompress().ok();
-            pk
-        })
-        .map(Cow::Owned)
+) -> Result<Cow<'_, PublicKey>> {
+    state.get_validator(validator_index)?;
+    Err(BeaconStateError::BlsRegistryKeysUnavailable.into())
 }
 
-/// Helper function to get a builder public key from a `state`.
-pub fn get_builder_pubkey_from_state<E>(
+/// Resolving a BLS builder key from the PQ-only registry is unsupported.
+pub fn get_bls_builder_pubkey_from_state<E: EthSpec>(
     state: &BeaconState<E>,
     builder_index: BuilderIndex,
-) -> Option<Cow<'_, PublicKey>>
-where
-    E: EthSpec,
-{
-    state
-        .builders()
-        .ok()?
-        .get(builder_index as usize)
-        .and_then(|b| {
-            let pk: Option<PublicKey> = b.pubkey.decompress().ok();
-            pk
-        })
-        .map(Cow::Owned)
+) -> Result<Cow<'_, PublicKey>> {
+    state.get_builder(builder_index)?;
+    Err(BeaconStateError::BlsRegistryKeysUnavailable.into())
 }
 
 /// A signature set that is valid if a block was signed by the expected block producer.
@@ -105,7 +90,7 @@ pub fn block_proposal_signature_set<'a, E, F, Payload: AbstractExecPayload<E>>(
 ) -> Result<SignatureSet<'a>>
 where
     E: EthSpec,
-    F: Fn(usize) -> Option<Cow<'a, PublicKey>>,
+    F: Fn(usize) -> Result<Cow<'a, PublicKey>>,
 {
     let block = signed_block.message();
 
@@ -148,7 +133,7 @@ pub fn block_proposal_signature_set_from_parts<'a, E, F, Payload: AbstractExecPa
 ) -> Result<SignatureSet<'a>>
 where
     E: EthSpec,
-    F: Fn(usize) -> Option<Cow<'a, PublicKey>>,
+    F: Fn(usize) -> Result<Cow<'a, PublicKey>>,
 {
     // Verify that the `SignedBeaconBlock` instantiation matches the fork at `signed_block.slot()`.
     signed_block
@@ -174,8 +159,10 @@ where
     };
 
     Ok(SignatureSet::single_pubkey(
-        signed_block.signature(),
-        get_pubkey(proposer_index as usize).ok_or(Error::ValidatorUnknown(proposer_index))?,
+        signed_block
+            .signature()
+            .map_err(|_| Error::PqUnsupported("BLS block signature"))?,
+        get_pubkey(proposer_index as usize)?,
         message,
     ))
 }
@@ -216,7 +203,7 @@ pub fn randao_signature_set<'a, E, F, Payload: AbstractExecPayload<E>>(
 ) -> Result<SignatureSet<'a>>
 where
     E: EthSpec,
-    F: Fn(usize) -> Option<Cow<'a, PublicKey>>,
+    F: Fn(usize) -> Result<Cow<'a, PublicKey>>,
 {
     let proposer_index = if let Some(proposer_index) = verified_proposer_index {
         proposer_index
@@ -237,22 +224,25 @@ where
         .signing_root(domain);
 
     Ok(SignatureSet::single_pubkey(
-        block.body().randao_reveal(),
-        get_pubkey(proposer_index as usize).ok_or(Error::ValidatorUnknown(proposer_index))?,
+        block
+            .body()
+            .randao_reveal()
+            .map_err(|_| Error::PqUnsupported("randao reveal"))?,
+        get_pubkey(proposer_index as usize)?,
         message,
     ))
 }
 
-/// Returns two signature sets, one for each `BlockHeader` included in the `ProposerSlashing`.
+/// Returns two signature sets, one for each `BlockHeader` included in the `ProposerSlashingBase`.
 pub fn proposer_slashing_signature_set<'a, E, F>(
     state: &'a BeaconState<E>,
     get_pubkey: F,
-    proposer_slashing: &'a ProposerSlashing,
+    proposer_slashing: &'a ProposerSlashingBase,
     spec: &'a ChainSpec,
 ) -> Result<(SignatureSet<'a>, SignatureSet<'a>)>
 where
     E: EthSpec,
-    F: Fn(usize) -> Option<Cow<'a, PublicKey>>,
+    F: Fn(usize) -> Result<Cow<'a, PublicKey>>,
 {
     let proposer_index = proposer_slashing.signed_header_1.message.proposer_index as usize;
 
@@ -260,13 +250,13 @@ where
         block_header_signature_set(
             state,
             &proposer_slashing.signed_header_1,
-            get_pubkey(proposer_index).ok_or(Error::ValidatorUnknown(proposer_index as u64))?,
+            get_pubkey(proposer_index)?,
             spec,
         ),
         block_header_signature_set(
             state,
             &proposer_slashing.signed_header_2,
-            get_pubkey(proposer_index).ok_or(Error::ValidatorUnknown(proposer_index as u64))?,
+            get_pubkey(proposer_index)?,
             spec,
         ),
     ))
@@ -275,7 +265,7 @@ where
 /// Returns a signature set that is valid if the given `pubkey` signed the `header`.
 fn block_header_signature_set<'a, E: EthSpec>(
     state: &'a BeaconState<E>,
-    signed_header: &'a SignedBeaconBlockHeader,
+    signed_header: &'a SignedBeaconBlockHeaderBase,
     pubkey: Cow<'a, PublicKey>,
     spec: &'a ChainSpec,
 ) -> SignatureSet<'a> {
@@ -301,13 +291,11 @@ pub fn indexed_attestation_signature_set<'a, 'b, E, F>(
 ) -> Result<SignatureSet<'a>>
 where
     E: EthSpec,
-    F: Fn(usize) -> Option<Cow<'a, PublicKey>>,
+    F: Fn(usize) -> Result<Cow<'a, PublicKey>>,
 {
     let mut pubkeys = Vec::with_capacity(indexed_attestation.attesting_indices_len());
     for &validator_idx in indexed_attestation.attesting_indices_iter() {
-        pubkeys.push(
-            get_pubkey(validator_idx as usize).ok_or(Error::ValidatorUnknown(validator_idx))?,
-        );
+        pubkeys.push(get_pubkey(validator_idx as usize)?);
     }
 
     let domain = spec.get_domain(
@@ -334,13 +322,11 @@ pub fn indexed_attestation_signature_set_from_pubkeys<'a, 'b, E, F>(
 ) -> Result<SignatureSet<'a>>
 where
     E: EthSpec,
-    F: Fn(usize) -> Option<Cow<'a, PublicKey>>,
+    F: Fn(usize) -> Result<Cow<'a, PublicKey>>,
 {
     let mut pubkeys = Vec::with_capacity(indexed_attestation.attesting_indices_len());
     for &validator_idx in indexed_attestation.attesting_indices_iter() {
-        pubkeys.push(
-            get_pubkey(validator_idx as usize).ok_or(Error::ValidatorUnknown(validator_idx))?,
-        );
+        pubkeys.push(get_pubkey(validator_idx as usize)?);
     }
 
     let domain = spec.get_domain(
@@ -364,7 +350,7 @@ pub fn indexed_payload_attestation_signature_set<'a, 'b, E, F>(
 ) -> Result<SignatureSet<'a>>
 where
     E: EthSpec,
-    F: Fn(usize) -> Option<Cow<'a, PublicKey>>,
+    F: Fn(usize) -> Result<Cow<'a, PublicKey>>,
 {
     indexed_payload_attestation_signature_set_from_pubkeys(
         get_pubkey,
@@ -384,13 +370,11 @@ pub fn indexed_payload_attestation_signature_set_from_pubkeys<'a, 'b, E, F>(
 ) -> Result<SignatureSet<'a>>
 where
     E: EthSpec,
-    F: Fn(usize) -> Option<Cow<'a, PublicKey>>,
+    F: Fn(usize) -> Result<Cow<'a, PublicKey>>,
 {
     let mut pubkeys = Vec::with_capacity(indexed_payload_attestation.attesting_indices.len());
     for &validator_idx in indexed_payload_attestation.attesting_indices.iter() {
-        pubkeys.push(
-            get_pubkey(validator_idx as usize).ok_or(Error::ValidatorUnknown(validator_idx))?,
-        );
+        pubkeys.push(get_pubkey(validator_idx as usize)?);
     }
 
     let epoch = indexed_payload_attestation
@@ -408,12 +392,12 @@ where
 pub fn proposer_preferences_signature_set<'a, E, F>(
     state: &'a BeaconState<E>,
     get_pubkey: F,
-    signed_proposer_preferences: &'a SignedProposerPreferences,
+    signed_proposer_preferences: &'a SignedProposerPreferencesGloas,
     spec: &'a ChainSpec,
 ) -> Result<SignatureSet<'a>>
 where
     E: EthSpec,
-    F: Fn(usize) -> Option<Cow<'a, PublicKey>>,
+    F: Fn(usize) -> Result<Cow<'a, PublicKey>>,
 {
     let preferences = &signed_proposer_preferences.message;
     let validator_index = preferences.validator_index as usize;
@@ -431,7 +415,7 @@ where
 
     Ok(SignatureSet::single_pubkey(
         &signed_proposer_preferences.signature,
-        get_pubkey(validator_index).ok_or(Error::ValidatorUnknown(validator_index as u64))?,
+        get_pubkey(validator_index)?,
         message,
     ))
 }
@@ -444,8 +428,11 @@ pub fn execution_payload_bid_signature_set<'a, E, F>(
 ) -> Result<Option<SignatureSet<'a>>>
 where
     E: EthSpec,
-    F: Fn(BuilderIndex) -> Option<Cow<'a, PublicKey>>,
+    F: Fn(BuilderIndex) -> Result<Cow<'a, PublicKey>>,
 {
+    let signature = signed_execution_payload_bid
+        .signature()
+        .map_err(|_| Error::PqUnsupported("BLS execution payload bid signature"))?;
     let execution_payload_bid = signed_execution_payload_bid.message();
     let builder_index = execution_payload_bid.builder_index();
     if builder_index == BUILDER_INDEX_SELF_BUILD {
@@ -467,13 +454,11 @@ where
         state.genesis_validators_root(),
     );
 
-    let pubkey = get_builder_pubkey(builder_index).ok_or(Error::BuilderUnknown(builder_index))?;
+    let pubkey = get_builder_pubkey(builder_index)?;
     let message = execution_payload_bid.signing_root(domain);
 
     Ok(Some(SignatureSet::single_pubkey(
-        signed_execution_payload_bid.signature(),
-        pubkey,
-        message,
+        signature, pubkey, message,
     )))
 }
 
@@ -489,7 +474,7 @@ pub fn inclusion_list_signature_set<'a, E, F>(
 ) -> Result<SignatureSet<'a>>
 where
     E: EthSpec,
-    F: Fn(usize) -> Option<Cow<'a, PublicKey>>,
+    F: Fn(usize) -> Result<Cow<'a, PublicKey>>,
 {
     let message = &signed_inclusion_list.message;
     let validator_index = message.validator_index;
@@ -507,7 +492,7 @@ where
 
     Ok(SignatureSet::single_pubkey(
         &signed_inclusion_list.signature,
-        get_pubkey(validator_index as usize).ok_or(Error::ValidatorUnknown(validator_index))?,
+        get_pubkey(validator_index as usize)?,
         signing_root,
     ))
 }
@@ -521,20 +506,26 @@ pub fn attester_slashing_signature_sets<'a, E, F>(
 ) -> Result<(SignatureSet<'a>, SignatureSet<'a>)>
 where
     E: EthSpec,
-    F: Fn(usize) -> Option<Cow<'a, PublicKey>> + Clone,
+    F: Fn(usize) -> Result<Cow<'a, PublicKey>> + Clone,
 {
     Ok((
         indexed_attestation_signature_set(
             state,
             get_pubkey.clone(),
-            attester_slashing.attestation_1().signature(),
+            attester_slashing
+                .attestation_1()
+                .signature()
+                .map_err(|_| Error::PqUnsupported("IndexedAttestation"))?,
             attester_slashing.attestation_1(),
             spec,
         )?,
         indexed_attestation_signature_set(
             state,
             get_pubkey,
-            attester_slashing.attestation_2().signature(),
+            attester_slashing
+                .attestation_2()
+                .signature()
+                .map_err(|_| Error::PqUnsupported("IndexedAttestation"))?,
             attester_slashing.attestation_2(),
             spec,
         )?,
@@ -566,13 +557,12 @@ pub fn exit_signature_set<'a, E, F>(
 ) -> Result<SignatureSet<'a>>
 where
     E: EthSpec,
-    F: Fn(usize) -> Option<Cow<'a, PublicKey>>,
+    F: Fn(usize) -> Result<Cow<'a, PublicKey>>,
 {
     let exit = &signed_exit.message;
     let validator_index = exit.validator_index;
 
-    let pubkey =
-        get_pubkey(validator_index as usize).ok_or(Error::ValidatorUnknown(validator_index))?;
+    let pubkey = get_pubkey(validator_index as usize)?;
 
     let domain = if state.fork_name_unchecked().deneb_enabled() {
         // EIP-7044
@@ -608,7 +598,7 @@ pub fn signed_aggregate_selection_proof_signature_set<'a, E, F>(
 ) -> Result<SignatureSet<'a>>
 where
     E: EthSpec,
-    F: Fn(usize) -> Option<Cow<'a, PublicKey>>,
+    F: Fn(usize) -> Result<Cow<'a, PublicKey>>,
 {
     let slot = signed_aggregate_and_proof.message().aggregate().data().slot;
 
@@ -619,11 +609,14 @@ where
         genesis_validators_root,
     );
     let message = slot.signing_root(domain);
-    let signature = signed_aggregate_and_proof.message().selection_proof();
+    let signature = signed_aggregate_and_proof
+        .message()
+        .selection_proof()
+        .map_err(|_| Error::PqUnsupported("AggregateAndProof"))?;
     let validator_index = signed_aggregate_and_proof.message().aggregator_index();
     Ok(SignatureSet::single_pubkey(
         signature,
-        get_pubkey(validator_index as usize).ok_or(Error::ValidatorUnknown(validator_index))?,
+        get_pubkey(validator_index as usize)?,
         message,
     ))
 }
@@ -637,7 +630,7 @@ pub fn signed_aggregate_signature_set<'a, E, F>(
 ) -> Result<SignatureSet<'a>>
 where
     E: EthSpec,
-    F: Fn(usize) -> Option<Cow<'a, PublicKey>>,
+    F: Fn(usize) -> Result<Cow<'a, PublicKey>>,
 {
     let target_epoch = signed_aggregate_and_proof
         .message()
@@ -653,12 +646,14 @@ where
         genesis_validators_root,
     );
     let message = signed_aggregate_and_proof.message().signing_root(domain);
-    let signature = signed_aggregate_and_proof.signature();
+    let signature = signed_aggregate_and_proof
+        .signature()
+        .map_err(|_| Error::PqUnsupported("SignedAggregateAndProof"))?;
     let validator_index = signed_aggregate_and_proof.message().aggregator_index();
 
     Ok(SignatureSet::single_pubkey(
         signature,
-        get_pubkey(validator_index as usize).ok_or(Error::ValidatorUnknown(validator_index))?,
+        get_pubkey(validator_index as usize)?,
         message,
     ))
 }
@@ -672,7 +667,7 @@ pub fn signed_sync_aggregate_selection_proof_signature_set<'a, E, F>(
 ) -> Result<SignatureSet<'a>>
 where
     E: EthSpec,
-    F: Fn(usize) -> Option<Cow<'a, PublicKey>>,
+    F: Fn(usize) -> Result<Cow<'a, PublicKey>>,
 {
     let slot = signed_contribution_and_proof.message.contribution.slot;
 
@@ -695,7 +690,7 @@ where
 
     Ok(SignatureSet::single_pubkey(
         signature,
-        get_pubkey(validator_index as usize).ok_or(Error::ValidatorUnknown(validator_index))?,
+        get_pubkey(validator_index as usize)?,
         message,
     ))
 }
@@ -709,7 +704,7 @@ pub fn signed_sync_aggregate_signature_set<'a, E, F>(
 ) -> Result<SignatureSet<'a>>
 where
     E: EthSpec,
-    F: Fn(usize) -> Option<Cow<'a, PublicKey>>,
+    F: Fn(usize) -> Result<Cow<'a, PublicKey>>,
 {
     let epoch = signed_contribution_and_proof
         .message
@@ -729,7 +724,7 @@ where
 
     Ok(SignatureSet::single_pubkey(
         signature,
-        get_pubkey(validator_index as usize).ok_or(Error::ValidatorUnknown(validator_index))?,
+        get_pubkey(validator_index as usize)?,
         message,
     ))
 }
@@ -852,7 +847,7 @@ where
 
 #[cfg(all(test, not(feature = "fake_crypto")))]
 mod inclusion_list_signature_tests {
-    use super::{get_pubkey_from_state, inclusion_list_signature_set};
+    use super::{get_bls_pubkey_from_state, inclusion_list_signature_set};
     use beacon_chain::test_utils::{BeaconChainHarness, EphemeralHarnessType};
     use types::{Domain, EthSpec, Hash256, InclusionList, SignedInclusionList, SignedRoot, Spec};
 
@@ -894,7 +889,7 @@ mod inclusion_list_signature_tests {
         let signed = SignedInclusionList { message, signature };
 
         let set = inclusion_list_signature_set::<E, _>(
-            |i| get_pubkey_from_state(&state, i),
+            |i| get_bls_pubkey_from_state(&state, i),
             &signed,
             state.genesis_validators_root(),
             &spec,
@@ -930,7 +925,7 @@ mod inclusion_list_signature_tests {
         let signed = SignedInclusionList { message, signature };
 
         let set = inclusion_list_signature_set::<E, _>(
-            |i| get_pubkey_from_state(&state, i),
+            |i| get_bls_pubkey_from_state(&state, i),
             &signed,
             state.genesis_validators_root(),
             &spec,

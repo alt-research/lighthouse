@@ -1,4 +1,28 @@
-# Current native PROOF compatibility
+# PROOF bridge validation after target integration
+
+The merge target is now `eth2030@a8fce1fe9478820bd0cb97b8b007f01fdeab350a`,
+which merged PQ integration #24. It already contains the six/seven-field
+PROOF parser, independent wire fixtures and the PQ-specific fork handling.
+Synchronizing #25 preserves the target parser and complete Cargo.lock byte
+for byte. No runtime source, consensus container, dependency or fixture is
+changed relative to this target.
+
+The remaining PR scope is historical validation records and this target
+synchronization. The duplicate Go exporter is removed in favor of the
+byte-identical canonical script at
+`scripts/local_testnet/pq-devnet-2/export-frame-vectors.go` already in the target.
+No Heze-only parser or pre-PQ lockfile is restored over the integrated target.
+
+The pre-PQ legacy capture and 38 successful hosted checks below apply to
+historical head `59dfb2c0305013c8f671df361daf84a2504ef4a1` on `e021d1bb`.
+They do not qualify the new PQ target, whose global registry-layout,
+Lockbud/compiler, SDK statement-binding and deployed-finality gates remain
+open as recorded in `../pq-devnet-2/STATUS.md`. The historical validation
+report remains unchanged so its exact sources, inputs and logs stay auditable.
+
+## Historical independent pre-PQ backport
+
+### Original native PROOF compatibility scope
 
 This patch targets yq's existing `eth2030` fork without importing the upstream
 PQ registry/state-layout changes from draft PR #24. EIP-8141 PROOF revision
@@ -30,7 +54,7 @@ has not yet recovered. Native release/network qualification is not claimed.
 Published for review: https://github.com/jiayaoqijia/lighthouse/pull/25 .
 Hosted checks are tracked separately from the local results above.
 
-## Dependency security and encrypted interoperability
+### Historical dependency security and encrypted interoperability
 
 The hosted audit exposed RUSTSEC-2026-0620 and RUSTSEC-2026-0626. Pin
 curve25519-dalek 5.1.0 and snow 0.10.2 within their existing dependency
@@ -50,7 +74,7 @@ in the evidence rather than counted as successful tests.
 This is existing Gloas partial-data interoperability, not a WOOF/PQ independent
 client finality claim. Standalone node deployment is not exercised.
 
-## Encoding macro dependency-policy follow-up
+### Historical encoding macro dependency-policy follow-up
 
 Hosted check-code passed audit, both lint presets and compilation, then failed
 the existing Syn 1 ban through data-encoding-macro-internal. Its declared

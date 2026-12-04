@@ -511,12 +511,15 @@ impl ForkChoiceTest {
             )
             .expect("should sign attestation");
 
-        let single_attestation = SingleAttestation {
+        let single_attestation = SingleAttestation::Electra(types::SingleAttestationElectra {
             attester_index: validator_index as u64,
             committee_index,
             data: attestation.data().clone(),
-            signature: attestation.signature().clone(),
-        };
+            signature: attestation
+                .signature()
+                .expect("classical attestation signature")
+                .clone(),
+        });
 
         let mut verified_attestation = self
             .harness
@@ -856,6 +859,9 @@ async fn invalid_attestation_empty_bitfield() {
                     att.attesting_indices = vec![].try_into().unwrap();
                 }
                 IndexedAttestation::Gloas(att) => {
+                    att.attesting_indices = Default::default();
+                }
+                IndexedAttestation::Pq(att) => {
                     att.attesting_indices = Default::default();
                 }
             },

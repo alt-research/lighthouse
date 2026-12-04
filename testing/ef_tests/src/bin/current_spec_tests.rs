@@ -42,7 +42,7 @@ fn consume<E: EthSpec + TypeName>(
         ("operations", "execution_payload_bid") => operation!(ExecutionPayloadBidBlock<E>),
         ("operations", "parent_execution_payload") => operation!(ParentExecutionPayloadBlock<E>),
         ("operations", "payload_attestation") => operation!(PayloadAttestation<E>),
-        ("operations", "proposer_slashing") => operation!(ProposerSlashing),
+        ("operations", "proposer_slashing") => operation!(ProposerSlashingBase),
         ("operations", "sync_aggregate") => operation!(SyncAggregate<E>),
         ("operations", "voluntary_exit") => operation!(SignedVoluntaryExit),
         ("operations", "voluntary_exit_churn") => operation!(VoluntaryExitChurn),

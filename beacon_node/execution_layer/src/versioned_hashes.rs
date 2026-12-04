@@ -50,7 +50,7 @@ pub fn extract_versioned_hashes_from_transactions<E: EthSpec>(
     for tx in transactions.iter() {
         // PQ paired with the experimental EL can carry the latest PROOF envelope.
         // Parsing its blob commitments does not activate Frame execution in the EL.
-        if fork.heze_enabled()
+        if (fork.heze_enabled() || fork == ForkName::Pq)
             && let Some(frame) = tx.strip_prefix(&[FRAME_TX_TYPE])
         {
             extract_frame_blob_hashes(frame, &mut versioned_hashes)
@@ -166,8 +166,7 @@ mod test {
                 ..Default::default()
             };
             let payload = ExecutionPayloadRef::Gloas(&payload);
-            {
-                let fork = ForkName::Heze;
+            for fork in [ForkName::Heze, ForkName::Pq] {
                 verify_versioned_hashes(payload, &vector.blob_versioned_hashes, fork)
                     .unwrap_or_else(|error| panic!("{}: {error:?}", vector.name));
             }
@@ -179,7 +178,7 @@ mod test {
                 let mut wrong = vector.blob_versioned_hashes.clone();
                 wrong[0] = Hash256::repeat_byte(first[0] ^ 1);
                 assert!(matches!(
-                    verify_versioned_hashes(payload, &wrong, ForkName::Heze),
+                    verify_versioned_hashes(payload, &wrong, ForkName::Pq),
                     Err(Error::VersionHashMismatch { .. })
                 ));
             }
@@ -292,8 +291,7 @@ mod test {
                 let txs =
                     types::ProgressiveTransactions::new(vec![raw.to_vec().try_into().unwrap()])
                         .unwrap();
-                {
-                    let fork = ForkName::Heze;
+                for fork in [ForkName::Heze, ForkName::Pq] {
                     assert!(matches!(
                         extract_versioned_hashes_from_transactions::<E>((&txs).into(), fork),
                         Err(Error::DecodingTransaction(_))

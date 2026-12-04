@@ -7,10 +7,10 @@ use fork_choice::PayloadVerificationStatus;
 use slot_clock::SlotClock;
 use state_processing::{VerifySignatures, envelope_processing::verify_execution_payload_envelope};
 use store::StoreOp;
-use tracing::{debug, error, info, info_span, instrument, warn};
+use tracing::{debug, info, info_span, instrument, warn};
 use types::{
     BlockImportSource, Hash256, SignedBeaconBlock, SignedExecutionPayloadBid,
-    SignedExecutionPayloadEnvelope,
+    SignedExecutionPayloadEnvelopeGloas,
 };
 
 use super::{
@@ -170,7 +170,7 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
     }
 
     #[instrument(skip_all)]
-    async fn check_envelope_availability_and_import(
+    pub(super) async fn check_envelope_availability_and_import(
         self: &Arc<Self>,
         envelope: AvailabilityPendingExecutedEnvelope<T::EthSpec>,
         bid: &Arc<SignedExecutionPayloadBid<T::EthSpec>>,
@@ -253,6 +253,43 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
         block_root: Hash256,
         payload_verification_status: PayloadVerificationStatus,
     ) -> Result<Hash256, EnvelopeError> {
+        let mut stage =
+            pq_measurement::cl::Stage::new(pq_measurement::cl::Kind::Envelope, "import", || {
+                let message = signed_envelope.message();
+                pq_measurement::cl::envelope_object(
+                    signed_envelope.message().payload.slot_number.as_u64(),
+                    message.builder_index,
+                    format!("{block_root:#x}"),
+                    format!("{:#x}", message.payload.block_hash.0),
+                )
+            });
+        let result = self.import_execution_payload_envelope_observed(
+            signed_envelope,
+            block_root,
+            payload_verification_status,
+            &mut stage,
+        );
+        if let Err(error) = &result {
+            let reason = match error {
+                EnvelopeError::BeaconChainError(error)
+                    if matches!(error.as_ref(), BeaconChainError::DBError(_)) =>
+                {
+                    "storage_error"
+                }
+                _ => "other",
+            };
+            stage.finish("error", reason);
+        }
+        result
+    }
+
+    fn import_execution_payload_envelope_observed(
+        &self,
+        signed_envelope: AvailableEnvelope<T::EthSpec>,
+        block_root: Hash256,
+        payload_verification_status: PayloadVerificationStatus,
+        cl_stage: &mut pq_measurement::cl::Stage,
+    ) -> Result<Hash256, EnvelopeError> {
         // Everything in this initial section is on the hot path for processing the envelope.
         // Take an upgradable read lock on fork choice so we can check if this block has already
         // been imported. We don't want to repeat work importing a block that is already imported.
@@ -261,9 +298,16 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
             return Err(EnvelopeError::BlockRootNotInForkChoice(block_root));
         }
 
-        // TODO(gloas) add defensive check to see if payload envelope is already in fork choice
-        // Note that a duplicate cache/payload status table should prevent this from happening
-        // but it doesnt hurt to be defensive.
+        // Gossip and RPC may race for the same reveal. A duplicate can still carry a stronger
+        // execution verdict, which fork choice propagates along the executed branch.
+        let already_received = fork_choice_reader.is_payload_received(&block_root);
+        if already_received {
+            cl_stage.disarm();
+        }
+        if already_received && payload_verification_status == PayloadVerificationStatus::Optimistic
+        {
+            return Ok(block_root);
+        }
 
         // Take an exclusive write-lock on fork choice. It's very important to prevent deadlocks by
         // avoiding taking other locks whilst holding this lock.
@@ -279,18 +323,32 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
             )
             .map_err(|e| EnvelopeError::InternalError(format!("{e:?}")))?;
 
+        // The original envelope and columns were committed under the same lock.
+        if already_received {
+            return Ok(block_root);
+        }
+
         // It is important NOT to return errors here before the database commit, because the envelope
         // has already been added to fork choice and the database would be left in an inconsistent
         // state if we returned early without committing. In other words, an error here would
         // corrupt the node's database permanently.
 
         // Store the envelope, its post-state, and any data columns.
-        // If the write fails, revert fork choice to the version from disk, else we can
-        // end up with envelopes in fork choice that are missing from disk.
+        // If the write fails, shut down and restore the last persisted fork choice on restart.
         // See https://github.com/sigp/lighthouse/issues/2028
+        let pq_auth = signed_envelope.pq_auth.clone();
+        let is_pq = pq_auth.is_some();
         let (signed_envelope, columns) = signed_envelope.deconstruct();
 
         let mut ops = vec![];
+        if let Some(auth) = pq_auth {
+            use ssz::Encode;
+            ops.push(StoreOp::KeyValueOp(store::KeyValueStoreOp::PutKeyValue(
+                store::DBColumn::PqPayloadAuth,
+                block_root.as_slice().to_vec(),
+                auth.as_ssz_bytes(),
+            )));
+        }
 
         if let Some(blobs_or_columns_store_op) = self.get_blobs_or_columns_store_op(
             block_root,
@@ -309,18 +367,10 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
 
         let db_span = info_span!("persist_payloads_and_blobs").entered();
 
-        if let Err(e) = self.store.do_atomically_with_block_and_blobs_cache(ops) {
-            error!(
-                msg = "Restoring fork choice from disk",
-                error = ?e,
-                "Database write failed!"
-            );
-            return Err(e.into());
-            // TODO(gloas) handle db write failure
-            // return Err(self
-            //    .handle_import_block_db_write_error(fork_choice)
-            //    .err()
-            //    .unwrap_or(e.into()));
+        if let Err(error) = self.store.do_atomically_with_block_and_blobs_cache(ops) {
+            drop(db_span);
+            self.handle_import_db_write_error(fork_choice, block_root);
+            return Err(error.into());
         }
 
         drop(db_span);
@@ -331,6 +381,11 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
 
         // Imported payload availability is persisted above. It does not add a
         // gossip observation to Seen; that belongs to gossip verification.
+        self.observed_execution_payloads.insert_imported(
+            signed_envelope.message.payload.block_hash,
+            signed_envelope.message.payload.gas_limit,
+        );
+        cl_stage.finish("success", "none");
 
         // We're declaring the envelope "imported" at this point, since fork choice and the DB know
         // about it.
@@ -340,6 +395,14 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
         // we might need to do some light client related computations here
 
         metrics::stop_timer(db_write_timer);
+
+        if is_pq {
+            info!(
+                ?block_root,
+                slot = %signed_envelope.slot(),
+                "Execution payload envelope imported"
+            );
+        }
 
         self.import_envelope_update_metrics_and_events(
             signed_envelope,
@@ -352,7 +415,7 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
 
     fn import_envelope_update_metrics_and_events(
         &self,
-        signed_envelope: Arc<SignedExecutionPayloadEnvelope<T::EthSpec>>,
+        signed_envelope: Arc<SignedExecutionPayloadEnvelopeGloas<T::EthSpec>>,
         block_root: Hash256,
         envelope_time_imported: Duration,
     ) {
@@ -421,6 +484,28 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
         block_root: Hash256,
         block: Arc<SignedBeaconBlock<T::EthSpec>>,
     ) -> Result<(), EnvelopeError> {
+        if let Some(envelope) = available_envelope.pq_envelope() {
+            let verified = match self.verify_pq_envelope_for_rpc(Arc::new(envelope)).await {
+                Ok(verified) => verified,
+                Err(EnvelopeError::EnvelopeAlreadySeen { .. }) => return Ok(()),
+                Err(error) => return Err(error),
+            };
+            let (executed, _) = self.execute_pq_envelope(verified).await?;
+            let status = executed
+                .payload_verification_outcome
+                .payload_verification_status;
+            let chain = self.clone();
+            self.spawn_blocking_handle(
+                move || {
+                    chain.import_execution_payload_envelope(available_envelope, block_root, status)
+                },
+                "range_sync_pq_envelope_import",
+            )
+            .await
+            .map_err(|error| EnvelopeError::BeaconChainError(Box::new(error)))??;
+            return Ok(());
+        }
+
         let signed_envelope = available_envelope.envelope().clone();
 
         // Load the state snapshot for envelope processing

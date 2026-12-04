@@ -84,6 +84,7 @@ use state_processing::per_block_processing::errors::IntoWithIndex;
 use state_processing::per_block_processing::{
     process_operations::verify_operation_list_lengths, verify_execution_request_list_lengths,
 };
+use state_processing::signature_sets;
 use state_processing::{
     AllCaches, BlockProcessingError, BlockSignatureStrategy, ConsensusContext,
     GloasVerificationContext, SlotProcessingError, VerifyBlockRoot,
@@ -103,9 +104,9 @@ use task_executor::JoinHandle;
 use tracing::{Instrument, Span, debug, debug_span, error, info_span, instrument};
 use types::{
     BeaconBlockRef, BeaconState, BeaconStateError, BlobsList, ChainSpec, ColumnIndex,
-    DataColumnSidecarList, Epoch, EthSpec, ExecutionBlockHash, FullPayload, Hash256,
-    InconsistentFork, KzgProofs, RelativeEpoch, SignedBeaconBlock, SignedBeaconBlockHeader, Slot,
-    data::DataColumnSidecarError,
+    DataColumnSidecarList, Epoch, EthSpec, ExecutionBlockHash, ForkName, FullPayload, Hash256,
+    InconsistentFork, KzgProofs, RelativeEpoch, SignedBeaconBlock, SignedBeaconBlockHeader,
+    SignedBeaconBlockHeaderBase, Slot, data::DataColumnSidecarError,
 };
 
 /// Maximum block slot number. Block with slots bigger than this constant will NOT be processed.
@@ -616,14 +617,14 @@ impl BlockSlashInfo<BlockError> {
 
 impl BlockSlashInfo<GossipDataColumnError> {
     pub fn from_early_error_data_column(
-        header: SignedBeaconBlockHeader,
+        header: SignedBeaconBlockHeaderBase,
         e: GossipDataColumnError,
     ) -> Self {
         match e {
             GossipDataColumnError::ProposalSignatureInvalid => BlockSlashInfo::SignatureInvalid(e),
             // `InvalidSignature` could indicate any signature in the block, so we want
             // to recheck the proposer signature alone.
-            _ => BlockSlashInfo::SignatureNotChecked(header, e),
+            _ => BlockSlashInfo::SignatureNotChecked(header.into(), e),
         }
     }
 }
@@ -638,8 +639,10 @@ pub(crate) fn process_block_slash_info<T: BeaconChainTypes, TErr: BlockBlobError
     if let Some(slasher) = chain.slasher.as_ref() {
         let (verified_header, error) = match slash_info {
             BlockSlashInfo::SignatureNotChecked(header, e) => {
-                if verify_header_signature::<_, TErr>(chain, &header).is_ok() {
-                    (header, e)
+                if let SignedBeaconBlockHeader::Base(header) = header
+                    && verify_header_signature::<_, TErr>(chain, &header).is_ok()
+                {
+                    (header.into(), e)
                 } else {
                     return e;
                 }
@@ -648,7 +651,9 @@ pub(crate) fn process_block_slash_info<T: BeaconChainTypes, TErr: BlockBlobError
             BlockSlashInfo::SignatureValid(header, e) => (header, e),
         };
 
-        slasher.accept_block_header(verified_header);
+        if let SignedBeaconBlockHeader::Base(header) = verified_header {
+            slasher.accept_block_header(header);
+        }
         error
     } else {
         match slash_info {
@@ -717,18 +722,25 @@ pub fn signature_verify_chain_segment<T: BeaconChainTypes>(
     }
 
     // verify signatures
-    let pubkey_cache = get_validator_pubkey_cache(chain)?;
-    let mut signature_verifier = get_signature_verifier(&state, &pubkey_cache, &chain.spec);
-    for svb in &mut signature_verified_blocks {
-        signature_verifier
-            .include_all_signatures(svb.block.as_block(), &mut svb.consensus_context)?;
+    if state.fork_name_unchecked() == ForkName::Pq {
+        for svb in &mut signature_verified_blocks {
+            verify_pq_proposer_signature(
+                &state,
+                svb.block.as_block(),
+                &mut svb.consensus_context,
+                &chain.spec,
+            )?;
+        }
+    } else {
+        let mut signature_verifier = get_signature_verifier(&state, &chain.spec);
+        for svb in &mut signature_verified_blocks {
+            signature_verifier
+                .include_all_signatures(svb.block.as_block(), &mut svb.consensus_context)?;
+        }
+        if signature_verifier.verify().is_err() {
+            return Err(BlockError::InvalidSignature(InvalidSignature::Unknown));
+        }
     }
-
-    if signature_verifier.verify().is_err() {
-        return Err(BlockError::InvalidSignature(InvalidSignature::Unknown));
-    }
-
-    drop(pubkey_cache);
 
     if let Some(signature_verified_block) = signature_verified_blocks.first_mut() {
         signature_verified_block.parent = Some(parent);
@@ -748,8 +760,9 @@ pub struct GossipVerifiedBlock<T: BeaconChainTypes> {
     consensus_context: ConsensusContext<T::EthSpec>,
 }
 
-/// A wrapper around a `SignedBeaconBlock` that indicates that all signatures (except the deposit
-/// signatures) have been verified.
+/// A wrapper around a block whose proposer signature has been verified.
+///
+/// PQ authenticates the attestation proof after the parent state has been advanced.
 pub struct SignatureVerifiedBlock<T: BeaconChainTypes> {
     block: MaybeAvailableBlock<T::EthSpec>,
     block_root: Hash256,
@@ -853,8 +866,10 @@ pub trait IntoExecutionPendingBlock<T: BeaconChainTypes>: Sized {
         self.into_execution_pending_block_slashable(block_root, chain, notify_execution_layer)
             .inspect(|execution_pending| {
                 // Supply valid block to slasher.
-                if let Some(slasher) = chain.slasher.as_ref() {
-                    slasher.accept_block_header(execution_pending.block.signed_block_header());
+                if let Some(slasher) = chain.slasher.as_ref()
+                    && let Ok(header) = execution_pending.block.as_block().signed_block_header_bls()
+                {
+                    slasher.accept_block_header(header);
                 }
             })
             .map_err(|slash_info| process_block_slash_info::<_, BlockError>(chain, slash_info))
@@ -943,12 +958,14 @@ impl<T: BeaconChainTypes> GossipVerifiedBlock<T> {
             }
         }
 
-        if let Ok(parent_execution_requests) = block.message().body().parent_execution_requests() {
-            verify_operation_list_lengths(block.message().body())
-                .map_err(BlockError::PerBlockProcessingError)?;
+        let body = block.message().body();
+        if let types::BeaconBlockBodyRef::Pq(body) = body {
+            verify_pq_block_operation_lengths(body)?;
+        } else if let Ok(parent_execution_requests) = body.parent_execution_requests() {
+            verify_operation_list_lengths(body).map_err(BlockError::PerBlockProcessingError)?;
             verify_execution_request_list_lengths(parent_execution_requests)
                 .map_err(BlockError::PerBlockProcessingError)?;
-            let deposits_len = block.message().body().deposits().len();
+            let deposits_len = body.deposits().len();
             if deposits_len > 0 {
                 return Err(BlockError::PerBlockProcessingError(
                     BlockProcessingError::OperationListTooLong {
@@ -1073,11 +1090,38 @@ impl<T: BeaconChainTypes> GossipVerifiedBlock<T> {
         let expected_proposer = proposer.index;
         let fork = proposer.fork;
 
-        let signature_is_valid = {
+        let signature_is_valid = if let SignedBeaconBlock::Pq(pq_block) = block.as_ref() {
+            if opt_parent.is_none() {
+                opt_parent = Some(load_parent(block.clone(), chain)?.0);
+            }
+            let parent = opt_parent
+                .as_mut()
+                .ok_or(BeaconStateError::IncorrectStateVariant)?;
+            let state = cheap_state_advance_to_obtain_committees::<_, BlockError>(
+                &mut parent.pre_state,
+                parent.beacon_state_root,
+                block.slot(),
+                chain.builder_onboarding_cache.as_deref(),
+                &chain.spec,
+            )?;
+            // Report malformed proposer indices as a peer-invalid block, not an internal state
+            // lookup error (which gossip treats as Ignore).
+            if pq_block.message.proposer_index >= state.validators().len() as u64 {
+                return Err(BlockError::UnknownValidator(
+                    pq_block.message.proposer_index,
+                ));
+            }
+            state_processing::pq::verify_proposer_signature(
+                &state,
+                pq_block,
+                block_root,
+                &chain.spec,
+            )?
+        } else {
             let pubkey_cache = get_validator_pubkey_cache(chain)?;
             let pubkey = pubkey_cache
-                .get(block.message().proposer_index() as usize)
-                .ok_or_else(|| BlockError::UnknownValidator(block.message().proposer_index()))?;
+                .get_bls(block.message().proposer_index() as usize)
+                .map_err(BeaconChainError::SignatureSetError)?;
             block.verify_signature(
                 Some(block_root),
                 pubkey,
@@ -1126,7 +1170,7 @@ impl<T: BeaconChainTypes> GossipVerifiedBlock<T> {
         }
 
         // [New in Gloas]: Skip payload validation checks. The payload now arrives separately
-        // via `ExecutionPayloadEnvelope`.
+        // via `ExecutionPayloadEnvelopeGloas`.
         if !chain
             .spec
             .fork_name_at_slot::<T::EthSpec>(block.slot())
@@ -1224,13 +1268,25 @@ impl<T: BeaconChainTypes> SignatureVerifiedBlock<T> {
             &chain.spec,
         )?;
 
-        let pubkey_cache = get_validator_pubkey_cache(chain)?;
-
-        let mut signature_verifier = get_signature_verifier(&state, &pubkey_cache, &chain.spec);
-
         let mut consensus_context =
             ConsensusContext::new(block.slot()).set_current_block_root(block_root);
 
+        if state.fork_name_unchecked() == ForkName::Pq {
+            // PQ body authentication is performed during the state transition.
+            verify_pq_proposer_signature(
+                &state,
+                block.as_block(),
+                &mut consensus_context,
+                &chain.spec,
+            )?;
+            return Ok(Self {
+                consensus_context,
+                block,
+                block_root,
+                parent: Some(parent),
+            });
+        }
+        let mut signature_verifier = get_signature_verifier(&state, &chain.spec);
         signature_verifier.include_all_signatures(block.as_block(), &mut consensus_context)?;
 
         if signature_verifier.verify().is_ok() {
@@ -1241,13 +1297,15 @@ impl<T: BeaconChainTypes> SignatureVerifiedBlock<T> {
                 parent: Some(parent),
             })
         } else {
-            // Re-verify the proposer signature in isolation to attribute fault
-            let pubkey = pubkey_cache
-                .get(block.message().proposer_index() as usize)
-                .ok_or_else(|| BlockError::UnknownValidator(block.message().proposer_index()))?;
+            // Re-verify the proposer signature in isolation to attribute fault.
+            let pubkey = signature_sets::get_bls_pubkey_from_state(
+                &state,
+                block.message().proposer_index() as usize,
+            )
+            .map_err(BeaconChainError::SignatureSetError)?;
             if block.as_block().verify_signature(
                 Some(block_root),
-                pubkey,
+                pubkey.as_ref(),
                 &state.fork(),
                 chain.genesis_validators_root,
                 &chain.spec,
@@ -1301,17 +1359,17 @@ impl<T: BeaconChainTypes> SignatureVerifiedBlock<T> {
             &chain.spec,
         )?;
 
-        let pubkey_cache = get_validator_pubkey_cache(chain)?;
-
-        let mut signature_verifier = get_signature_verifier(&state, &pubkey_cache, &chain.spec);
-
         // Gossip verification has already checked the proposer index. Use it to check the RANDAO
         // signature.
         let mut consensus_context = from.consensus_context;
-        signature_verifier
-            .include_all_signatures_except_proposal(block.as_ref(), &mut consensus_context)?;
-
-        let result = info_span!("signature_verify").in_scope(|| signature_verifier.verify());
+        let result = if matches!(block.as_ref(), SignedBeaconBlock::Pq(_)) {
+            Ok(())
+        } else {
+            let mut signature_verifier = get_signature_verifier(&state, &chain.spec);
+            signature_verifier
+                .include_all_signatures_except_proposal(block.as_ref(), &mut consensus_context)?;
+            info_span!("signature_verify").in_scope(|| signature_verifier.verify())
+        };
         match result {
             Ok(_) => {
                 // gloas blocks are always available.
@@ -1751,10 +1809,58 @@ impl<T: BeaconChainTypes> ExecutionPendingBlock<T> {
 
         let core_timer = metrics::start_timer(&metrics::BLOCK_PROCESSING_CORE);
 
+        if let SignedBeaconBlock::Pq(block) = block.as_block() {
+            verify_pq_block_operation_lengths(&block.message.body)?;
+            let backend = &chain
+                .pq_provers
+                .as_ref()
+                .ok_or(BeaconChainError::MissingPqProver)?
+                .block;
+            let mut statements = Vec::new();
+            for attestation in &block.message.body.attestations {
+                statements.extend(state_processing::pq::attestation_statements(
+                    &state,
+                    attestation,
+                    &chain.spec,
+                )?);
+            }
+            let timer = metrics::start_timer(&metrics::PQ_BLOCK_VERIFY_SECONDS);
+            metrics::observe(
+                &metrics::PQ_BLOCK_VERIFY_CLAIMS,
+                statements
+                    .iter()
+                    .map(|statement| statement.pubkeys.len())
+                    .sum::<usize>() as f64,
+            );
+            if !backend
+                .verify(
+                    &statements,
+                    &pq_prover::Proof::from_bytes(block.message.body.proof.to_vec()),
+                )
+                .map_err(BeaconChainError::PqProverError)?
+            {
+                return Err(BlockError::InvalidSignature(
+                    InvalidSignature::BlockBodySignatures,
+                ));
+            }
+            drop(timer);
+            for attestation in &block.message.body.attestations {
+                metrics::observe(
+                    &metrics::PQ_ATTESTATION_INCLUSION_DELAY,
+                    block
+                        .message
+                        .slot
+                        .as_u64()
+                        .saturating_sub(attestation.data.slot.as_u64()) as f64,
+                );
+            }
+        }
+
         if let Err(err) = per_block_processing(
             &mut state,
             block.as_block(),
-            // Signatures were verified earlier in this function.
+            // The configured backend checked the PQ aggregate proof above.
+            // PQ's per-item checks run as part of the transition.
             BlockSignatureStrategy::NoVerification,
             VerifyBlockRoot::True,
             &mut consensus_context,
@@ -2023,7 +2129,7 @@ pub fn get_block_root<E: EthSpec>(block: &SignedBeaconBlock<E>) -> Hash256 {
 pub fn get_block_header_root(block_header: &SignedBeaconBlockHeader) -> Hash256 {
     let block_root_timer = metrics::start_timer(&metrics::BLOCK_HEADER_PROCESSING_BLOCK_ROOT);
 
-    let block_root = block_header.message.canonical_root();
+    let block_root = block_header.message().canonical_root();
 
     metrics::stop_timer(block_root_timer);
 
@@ -2266,36 +2372,78 @@ pub fn get_validator_pubkey_cache<T: BeaconChainTypes>(
     Ok(chain.validator_pubkey_cache.read())
 }
 
+fn verify_pq_proposer_signature<E: EthSpec>(
+    state: &BeaconState<E>,
+    signed_block: &SignedBeaconBlock<E>,
+    context: &mut ConsensusContext<E>,
+    spec: &ChainSpec,
+) -> Result<(), BlockError> {
+    let SignedBeaconBlock::Pq(block) = signed_block else {
+        return Err(BeaconStateError::IncorrectStateVariant.into());
+    };
+    let expected = context
+        .get_proposer_index_from_epoch_state(state, spec)
+        .map_err(BlockProcessingError::from)
+        .map_err(BlockError::PerBlockProcessingError)?;
+    if block.message.proposer_index != expected {
+        return Err(BlockError::IncorrectBlockProposer {
+            block: block.message.proposer_index,
+            local_shuffling: expected,
+        });
+    }
+    let object_root = context
+        .get_current_block_root(signed_block)
+        .map_err(BlockProcessingError::from)
+        .map_err(BlockError::PerBlockProcessingError)?;
+    if state_processing::pq::verify_proposer_signature(state, block, object_root, spec)? {
+        Ok(())
+    } else {
+        Err(BlockError::InvalidSignature(
+            InvalidSignature::ProposerSignature,
+        ))
+    }
+}
+
+fn verify_pq_block_operation_lengths<E: EthSpec>(
+    body: &types::BeaconBlockBodyPq<E, types::FullPayload<E>>,
+) -> Result<(), BlockError> {
+    verify_operation_list_lengths(types::BeaconBlockBodyRef::Pq(body))
+        .map_err(BlockError::PerBlockProcessingError)?;
+    state_processing::per_block_processing::verify_pq_execution_request_list_lengths(
+        &body.parent_execution_requests,
+    )
+    .map_err(BlockError::PerBlockProcessingError)?;
+    if !body.deposits.is_empty() {
+        return Err(BlockError::PerBlockProcessingError(
+            BlockProcessingError::DepositCountInvalid {
+                expected: 0,
+                found: body.deposits.len(),
+            },
+        ));
+    }
+    Ok(())
+}
+
 /// Produces an _empty_ `BlockSignatureVerifier`.
 ///
 /// The signature verifier is empty because it does not yet have any of this block's signatures
 /// added to it. Use `Self::apply_to_signature_verifier` to apply the signatures.
 #[allow(clippy::type_complexity)]
-fn get_signature_verifier<'a, T: BeaconChainTypes>(
-    state: &'a BeaconState<T::EthSpec>,
-    validator_pubkey_cache: &'a ValidatorPubkeyCache<T>,
+fn get_signature_verifier<'a, E: EthSpec>(
+    state: &'a BeaconState<E>,
     spec: &'a ChainSpec,
 ) -> BlockSignatureVerifier<
     'a,
-    T::EthSpec,
-    impl Fn(usize) -> Option<Cow<'a, PublicKey>> + Clone,
+    E,
+    impl Fn(usize) -> signature_sets::Result<Cow<'a, PublicKey>> + Clone,
     impl Fn(&'a PublicKeyBytes) -> Option<Cow<'a, PublicKey>>,
 > {
-    // The pubkey cache can lag behind `state`: validators may be added to the registry by epoch
-    // processing before any block from that epoch has been imported. Keys for validators beyond the
-    // end of the cache are read from `state`, and validators that are not in `state` are rejected.
-    let get_pubkey =
-        move |validator_index| validator_pubkey_cache.get_for_state(state, validator_index);
-
-    let decompressor = move |pk_bytes: &'a PublicKeyBytes| {
-        // Use the cached key if `pk_bytes` belongs to a cached validator, otherwise decompress it.
-        validator_pubkey_cache
-            .get_pubkey_from_pubkey_bytes(pk_bytes)
-            .map(Cow::Borrowed)
-            .or_else(|| pk_bytes.decompress().ok().map(Cow::Owned))
-    };
-
-    BlockSignatureVerifier::new(state, get_pubkey, decompressor, spec)
+    BlockSignatureVerifier::new(
+        state,
+        |index| signature_sets::get_bls_pubkey_from_state(state, index),
+        |pubkey| pubkey.decompress().ok().map(Cow::Owned),
+        spec,
+    )
 }
 
 /// Verify that `header` was signed with a valid signature from its proposer.
@@ -2303,12 +2451,15 @@ fn get_signature_verifier<'a, T: BeaconChainTypes>(
 /// Return `Ok(())` if the signature is valid, and an `Err` otherwise.
 pub fn verify_header_signature<T: BeaconChainTypes, Err: BlockBlobError>(
     chain: &BeaconChain<T>,
-    header: &SignedBeaconBlockHeader,
+    header: &SignedBeaconBlockHeaderBase,
 ) -> Result<(), Err> {
     let proposer_pubkey = get_validator_pubkey_cache(chain)?
-        .get(header.message.proposer_index as usize)
+        .get_bls(header.message.proposer_index as usize)
         .cloned()
-        .ok_or(Err::unknown_validator_error(header.message.proposer_index))?;
+        .map_err(|error| match error {
+            signature_sets::Error::ValidatorUnknown(index) => Err::unknown_validator_error(index),
+            error => BeaconChainError::SignatureSetError(error).into(),
+        })?;
     let fork = chain
         .spec
         .fork_at_epoch(header.message.slot.epoch(T::EthSpec::slots_per_epoch()));

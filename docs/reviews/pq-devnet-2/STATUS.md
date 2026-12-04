@@ -162,7 +162,7 @@ The sequential clean release build is now verified at exact source
 68229237ed2c705f3686d5c643096ff29743e7eb. The binary reports that revision;
 its SHA-256 is 0d89f6fd54605c45de12c89b93604adea9c06d258e1ed87e0281ffa8de2696e9.
 The worktree stayed clean and HEAD stayed fixed before/after compilation.
-Beacon/validator CLI help checks pass. RELEASE.json binds this build; later
+Beacon/validator CLI help checks pass. RELEASE-68229237.json binds this build; later
 commits containing this evidence do not relabel its tested source revision.
 No paired network is inferred from this artifact.
 
@@ -173,3 +173,23 @@ This baseline is not claimed to cover all three transports. The latest hosted
 legacy backport audit also reports newly published curve25519-dalek/snow issues;
 compatible dependency fixes are being tested independently, without an audit
 ignore. The fixed artifact above predates that dependency remediation.
+
+## Patched dependency validation
+
+Noise/curve dependencies are updated to snow 0.10.2 and curve25519-dalek
+5.1.0. Cargo audit passes with the pre-existing RUSTSEC-2026-0387 policy only.
+The post-update workspace/all-target check, all 11 prover tests (including real
+in-process prove/merge/verify), and all four optimized PQ node tests pass.
+Two preliminary debug node invocations did not execute these optimized-only
+tests (first missing the minimal feature, then zero tests); neither is counted.
+
+A new clean release build at 5f17dae9ac7d83e596136e5723bee52075d70e72
+reports v8.4.0-rc.0-5f17dae and SHA-256
+4752ba1e4a4dc6ae8f68d1a00486d22d729e39720fdfcc1de1232f7b7ab76740.
+RELEASE.json binds this patched source, fixed HEAD and clean worktree; BN/VC
+help commands execute. It supersedes the older artifact without claiming a
+network run. Later documentation commits do not change the artifact identity.
+
+The final EIP-8529 recheck moved to d8b7046d (392 lines), adding mandatory
+sender AggregateID consistency. That transport-specific change is being
+implemented/tested on the separate WOOF branch; baseline #24 remains gossipsub.

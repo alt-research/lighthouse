@@ -16,7 +16,7 @@ are not WOOF transport coverage.
 | pq-devnet-2-waggle-announce-pull | 8b92b895b17b2a9f7054a95ce77bb8800692b677 | WOOF with zero push-phase and request delay |
 
 EIP-8529 is open draft PR 12792 at
-562417d2886dd49c24baaf282775f8cdc0d768b1. All 391 lines were read. Its chunk
+d8b7046df4a344907247bcc3c0c5fd82834cbf41. All 392 lines were read. Its chunk
 commitments/signing, bounds, tracking, validation, single-leaf use, topic
 replacement, header ownership, Seen update after proof verification, and
 bounded request/announce semantics are the implementation authority.
@@ -54,3 +54,8 @@ Neither is implemented or qualified by baseline PR #24 at this checkpoint.
 The official note now lists Lighthouse image ethpandaops/lighthouse:pq-devnet-2
 at 4c2f216 and says leanVM 0.19.0 is compatible with the 0.19.2 target. This does
 not change our selected 0.19.2 pin, nor substitute an image listing for execution.
+
+Final EIP recheck: d8b7046d adds rejection when a sender changes AggregateID
+within a slot/aggregator. Codec/commitment bytes are unchanged. The WOOF
+candidate retains the first eligible sender ID for the tracking window,
+including reconnect and aggregate deletion, with dedicated attack controls.

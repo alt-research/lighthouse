@@ -109,3 +109,9 @@ at consensus-specs 66f143ec before updating its expected root. Full evidence,
 compatibility restrictions and outstanding paired-network gates are tracked in
 [the PQ integration review](docs/reviews/pq-devnet-2/STATUS.md). Existing legacy
 datadirs are not qualified for upstream's globally changed registry layouts.
+
+The PQ baseline's patched Noise/curve graph passes audit with the existing
+policy, workspace checks, all 11 real/reference prover tests and all four
+optimized PQ node regressions. The clean 5f17dae release reports its exact
+commit; artifact identity is recorded in the integration review. WOOF's latest
+EIP-8529 sender-ID requirement is tracked separately from this gossipsub branch.

@@ -17,3 +17,7 @@ Shared ancestor: `3777cfd74868563842b9a535e34498f82cb16fe1`.
 - [x] Build and execute the native release candidate; artifact pin is recorded in STATUS.md.
 - [ ] Run bounded paired-process acceptance and independent-client finality.
 - [x] Record source/statement/environment gates and submit [draft PR #24](https://github.com/jiayaoqijia/lighthouse/pull/24).
+
+- [x] Patch Noise/curve audit findings without adding advisory ignores.
+- [x] Recheck real prover and four optimized node cases after dependency updates.
+- [x] Rebuild a clean patched revision and verify the embedded commit and CLI.

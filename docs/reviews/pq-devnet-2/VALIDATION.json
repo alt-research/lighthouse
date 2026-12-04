@@ -1,0 +1,1106 @@
+{
+  "consensus_revision": "66f143ec87da07452e3059b0954584014043125e",
+  "artifact_sha256": "5d931248a7bb5de2084d0a75eefc2a0435b1ea5914364d4bd8707244569f7dde",
+  "reference_runs": {
+    "real-final": {
+      "counts": {
+        "passed": 1082,
+        "skipped_bls": 176,
+        "load_error": 15,
+        "skipped_known_failure": 20
+      },
+      "reports": [
+        {
+          "report": "epoch_processing/aggregation_committee_window.json",
+          "sha256": "af282eaf6aa5463c1ab5363b8349fd76aa3b8743528e26f3620d52d7def01004",
+          "counts": {
+            "passed": 2
+          }
+        },
+        {
+          "report": "epoch_processing/builder_pending_payments.json",
+          "sha256": "cbef4ccc165680c7a77df90760e86288c8ef056fb66f9f01c1e98c119f9f94e7",
+          "counts": {
+            "passed": 7
+          }
+        },
+        {
+          "report": "epoch_processing/effective_balance_updates.json",
+          "sha256": "88c0f44d9c8a68b766de2a5ddfdd1f58e6e9e7df7c47a73a8611bbd364cd5ec7",
+          "counts": {
+            "passed": 2
+          }
+        },
+        {
+          "report": "epoch_processing/historical_summaries_update.json",
+          "sha256": "073ca28a8c25f368a959410cbb02fa6546633113fdefbaea835b251c552b24a4",
+          "counts": {
+            "passed": 1
+          }
+        },
+        {
+          "report": "epoch_processing/inactivity_updates.json",
+          "sha256": "7101e4efef8bbbd878495693da221312beb51582ea939b126229853daf4666d8",
+          "counts": {
+            "passed": 21
+          }
+        },
+        {
+          "report": "epoch_processing/justification_and_finalization.json",
+          "sha256": "c8f9afaacda3534338aabe5da1ddce16c78213a2fcdff9547b23493bdc68b74c",
+          "counts": {
+            "passed": 10
+          }
+        },
+        {
+          "report": "epoch_processing/participation_flag_updates.json",
+          "sha256": "123df4bc92fd3aeb51e10a21b08faab42e4bcdf1fdb1214a2413f73f6fce20f4",
+          "counts": {
+            "passed": 12
+          }
+        },
+        {
+          "report": "epoch_processing/pending_consolidations.json",
+          "sha256": "61954000aa017dcf13bd3fa4a9dd95c2280e11482abf8cc2c138599ca8d9e1a1",
+          "counts": {
+            "passed": 13
+          }
+        },
+        {
+          "report": "epoch_processing/pending_deposits.json",
+          "sha256": "50bbb90abcde900278b35799a605e6f31d5e65777efd33779f7f0dd2ffe7558e",
+          "counts": {
+            "passed": 39
+          }
+        },
+        {
+          "report": "epoch_processing/pending_deposits_churn.json",
+          "sha256": "8afd7d66273b331af659d70bc007ff105f269bce8215ce84055e52aad44de9b5",
+          "counts": {
+            "passed": 4
+          }
+        },
+        {
+          "report": "epoch_processing/preregistration_expiry.json",
+          "sha256": "3451cfb1ed2e030af18da3be9b0446c380ac52225ea45e0e8129207f297a73c3",
+          "counts": {
+            "passed": 6
+          }
+        },
+        {
+          "report": "epoch_processing/proposer_lookahead.json",
+          "sha256": "ea6a9f9cdb3d266e68f200c379594e9040fa714c8bc634f9edc21e77c620bbf4",
+          "counts": {
+            "passed": 4
+          }
+        },
+        {
+          "report": "epoch_processing/ptc_window.json",
+          "sha256": "6c0bcdeab096666d345fea4a32034d4193a5894b0adaf861da525ac4ed0cdadf",
+          "counts": {
+            "passed": 1
+          }
+        },
+        {
+          "report": "epoch_processing/randao_mixes_reset.json",
+          "sha256": "76c1310515368d21e8a89ba0dc5f84b39c19ca4a137ad63391aa47528645786d",
+          "counts": {
+            "passed": 1
+          }
+        },
+        {
+          "report": "epoch_processing/registry_updates.json",
+          "sha256": "67b6fcf7d8835e7103976edf621a51852890aeba22a2de71608722544d31c447",
+          "counts": {
+            "passed": 23
+          }
+        },
+        {
+          "report": "epoch_processing/rewards_and_penalties.json",
+          "sha256": "cb0e2e05f3d43eb5d8ddff537c133f02bf289c4522a9b40d85b0c7b163e10feb",
+          "counts": {
+            "passed": 15
+          }
+        },
+        {
+          "report": "epoch_processing/slashings.json",
+          "sha256": "26167b435d4be0cecd72dbd4f2aa6e6325e16a811a745fefc3ffd06ac0e89c54",
+          "counts": {
+            "passed": 5
+          }
+        },
+        {
+          "report": "epoch_processing/slashings_reset.json",
+          "sha256": "90edf236441ad628310588babfc9d8ad5ecc0fbc78269bc12d42dad5f1f10419",
+          "counts": {
+            "passed": 1
+          }
+        },
+        {
+          "report": "fast_confirmation/basic.json",
+          "sha256": "95bee59a1cc62640bbbe46a4350ffeaecd74d11d2dd468a3cd8d7c1eec0b9c8c",
+          "counts": {
+            "skipped_bls": 3
+          }
+        },
+        {
+          "report": "fast_confirmation/current_epoch.json",
+          "sha256": "f9db1cbb814b4fda31cd7960d1a23e4a274d9b1eae4f54738ce06ca024ebe584",
+          "counts": {
+            "skipped_bls": 22
+          }
+        },
+        {
+          "report": "fast_confirmation/empty_slots.json",
+          "sha256": "710f9c7c3bbfcca4e73d98961fbdffddfadb96b3015c45dffeadd5368ab5ac85",
+          "counts": {
+            "skipped_bls": 5
+          }
+        },
+        {
+          "report": "fast_confirmation/ffg.json",
+          "sha256": "6b7dcc2442faf017031316d92fc9879cbb40b530573cb596a4e430c39d19bd32",
+          "counts": {
+            "skipped_bls": 4
+          }
+        },
+        {
+          "report": "fast_confirmation/is_one_confirmed.json",
+          "sha256": "9670a00b0f874639919dc10ea1e6fade827ad1ec59040d11c32fc8801fde7922",
+          "counts": {
+            "skipped_bls": 21
+          }
+        },
+        {
+          "report": "fast_confirmation/previous_epoch.json",
+          "sha256": "ff04ef3f82b14986f6789eb6cdfc2d28805f5593f88d9c6f777db10fa0948cbd",
+          "counts": {
+            "skipped_bls": 84
+          }
+        },
+        {
+          "report": "fast_confirmation/reconfirmation.json",
+          "sha256": "91b2f041b887c9e381aa93d8475f165d165f2b5298b2577247204d8d375884d3",
+          "counts": {
+            "skipped_bls": 2
+          }
+        },
+        {
+          "report": "fast_confirmation/restart_gu.json",
+          "sha256": "2c62bf6dabf1f9ae893550c5ca989f79553d5ec665e7a0e501038f05134fd650",
+          "counts": {
+            "skipped_bls": 2
+          }
+        },
+        {
+          "report": "fast_confirmation/revert_finality.json",
+          "sha256": "53afafaf7bce0e5fc7df419e86d9dddcedd7f9be83435f7063391999fa02823d",
+          "counts": {
+            "skipped_bls": 6
+          }
+        },
+        {
+          "report": "fast_confirmation/variables.json",
+          "sha256": "62e873b4257fcf94e24b5f1a7da0095ef4709137269e6da83a80b2af055c8b49",
+          "counts": {
+            "skipped_bls": 8
+          }
+        },
+        {
+          "report": "finality/finality.json",
+          "sha256": "e86c176e380c039c208a9a14bd83fd8d3d4e2c0558e10e2862c6b54abc304031",
+          "counts": {
+            "passed": 5
+          }
+        },
+        {
+          "report": "fork/fork.json",
+          "sha256": "2732743cbbf9783c825aabfe2a20f48b58817261449cfe4513cf7ea43bb171af",
+          "counts": {
+            "load_error": 15
+          }
+        },
+        {
+          "report": "fork_choice/ex_ante.json",
+          "sha256": "95fbae4a00cbe7f60af65e7b1840db45c625846776b94ca95172fc5b7fba979b",
+          "counts": {
+            "passed": 3
+          }
+        },
+        {
+          "report": "fork_choice/filter_node_tree_variants.json",
+          "sha256": "150dec4f8d3b85f8209381e737d02b081a55d7192d02b9422dd3863feeefff1d",
+          "counts": {
+            "passed": 1
+          }
+        },
+        {
+          "report": "fork_choice/get_head.json",
+          "sha256": "3b55db47b7307298629faecfc78d8316e93bf7e70a6464a1d344b5377d61615e",
+          "counts": {
+            "passed": 12
+          }
+        },
+        {
+          "report": "fork_choice/get_parent_payload_status.json",
+          "sha256": "a3277dda04ba2f92e5787f86db8c95f76044ee6fdceaf75a5d61d3e804d4d3bb",
+          "counts": {
+            "passed": 1
+          }
+        },
+        {
+          "report": "fork_choice/on_attestation.json",
+          "sha256": "56e5bd23e415b8f556fd62c29ef2b2208cac1c82ae61b7f932eeff05a59a43ec",
+          "counts": {
+            "passed": 5
+          }
+        },
+        {
+          "report": "fork_choice/on_block.json",
+          "sha256": "76be66579c1d2eb4ad9adeda12624affd090f804d082d77e3521ccf66a30f888",
+          "counts": {
+            "passed": 24
+          }
+        },
+        {
+          "report": "fork_choice/on_execution_payload_envelope.json",
+          "sha256": "a06393bf1200c605be971eb0123e63c1cce5daabe00495638adafc303ec97c1e",
+          "counts": {
+            "passed": 15
+          }
+        },
+        {
+          "report": "fork_choice/on_payload_attestation_message.json",
+          "sha256": "0827b09a240679a9726f8afdb6bbb133252153bd9f9ac0419c3345b9d7b7c53c",
+          "counts": {
+            "passed": 6
+          }
+        },
+        {
+          "report": "fork_choice/payload_data_availability.json",
+          "sha256": "669a5a640ad5be6cbcf0bc07820dab3cc02d4dd7814937ac0a4f65c41da04a13",
+          "counts": {
+            "passed": 3
+          }
+        },
+        {
+          "report": "fork_choice/payload_timeliness.json",
+          "sha256": "d5681552f1fbd2db656323bfa91fddac880849dd09f2fb3b4911d8ffc0094217",
+          "counts": {
+            "passed": 3
+          }
+        },
+        {
+          "report": "fork_choice/reorg.json",
+          "sha256": "c3fef470eea54f12c7a6fc317c7a01679fd673e58697006f3b221652360d5c48",
+          "counts": {
+            "passed": 3
+          }
+        },
+        {
+          "report": "fork_choice/should_apply_proposer_boost.json",
+          "sha256": "23206ce29423a51b3db32516f4af0e892cc01de73caccffd0d0932357fa74d7e",
+          "counts": {
+            "passed": 4
+          }
+        },
+        {
+          "report": "fork_choice/withholding.json",
+          "sha256": "d34a4fc8f095e32320b6d401ede3908e86d9fb4e9803d82f04d5f411680bf6de",
+          "counts": {
+            "passed": 2
+          }
+        },
+        {
+          "report": "networking/compute_columns_for_custody_group.json",
+          "sha256": "859f9e8d5e79a286c3d2e15a373c099e8cd8c9e3e305bb9925f6dcf7a7d8a868",
+          "counts": {
+            "passed": 5
+          }
+        },
+        {
+          "report": "networking/get_custody_groups.json",
+          "sha256": "94504756a8d9c0061bebfb780bb5c360a6145a250e0463b46c5323d59e9c3569",
+          "counts": {
+            "passed": 11
+          }
+        },
+        {
+          "report": "networking/gossip_attester_slashing.json",
+          "sha256": "0f0008a672f9fb7a4e88b4c2deea37080f2d96beb13c9b08480a9d2aabfd3bc6",
+          "counts": {
+            "passed": 12
+          }
+        },
+        {
+          "report": "networking/gossip_beacon_aggregate_and_proof.json",
+          "sha256": "3934c1cea8edf78c8abccd59035e642cead53f44fae61aa4baa86fed4d871302",
+          "counts": {
+            "passed": 30,
+            "skipped_known_failure": 9
+          }
+        },
+        {
+          "report": "networking/gossip_beacon_attestation.json",
+          "sha256": "5661f97d0bdc767643b676104889210b6f37cf1f40a30b907171961cf34c9157",
+          "counts": {
+            "passed": 21,
+            "skipped_known_failure": 9
+          }
+        },
+        {
+          "report": "networking/gossip_beacon_block.json",
+          "sha256": "2c64d2612b6a13d49c593d5fe6135e865d4718864304a68c6feae53595ea862a",
+          "counts": {
+            "passed": 38,
+            "skipped_known_failure": 1
+          }
+        },
+        {
+          "report": "networking/gossip_data_column_sidecar.json",
+          "sha256": "d044ee8db1d79932079c52fb261472dddd73d272a613762aa88d830e8a7a3120",
+          "counts": {
+            "passed": 12
+          }
+        },
+        {
+          "report": "networking/gossip_execution_payload_bid.json",
+          "sha256": "2f163be6fd49f56e0a1e2fae1a4905fcd172f236632f9e91c55e5eab3e72f4bd",
+          "counts": {
+            "passed": 49
+          }
+        },
+        {
+          "report": "networking/gossip_execution_payload_envelope.json",
+          "sha256": "28a1c25ad8e15065006527eb065329d4da95ce5306c41dc3b26b300068c1bcd8",
+          "counts": {
+            "passed": 34
+          }
+        },
+        {
+          "report": "networking/gossip_partial_data_column_sidecar.json",
+          "sha256": "6ce09b66eb7d9f7a61dd400efa2f626af96d183b38c5b2d0719f117905d25800",
+          "counts": {
+            "passed": 7
+          }
+        },
+        {
+          "report": "networking/gossip_payload_attestation_message.json",
+          "sha256": "9ae3eda192a217056dfa988b68f03cc818c40480ff4cfab380b84db1d3db2ca4",
+          "counts": {
+            "passed": 13
+          }
+        },
+        {
+          "report": "networking/gossip_proposer_preferences.json",
+          "sha256": "35030a581e2cc66aabdc4ed5cf05fbc70e16ebd17ea3921b3ebd5fc0a3797733",
+          "counts": {
+            "passed": 25
+          }
+        },
+        {
+          "report": "networking/gossip_proposer_slashing.json",
+          "sha256": "660307cca346ed1965c540d0f8e85585566c1c8a68719e2cccf9b4cacfb487aa",
+          "counts": {
+            "passed": 9
+          }
+        },
+        {
+          "report": "operations/attestation.json",
+          "sha256": "9c1902357383768d1542da06955e2d58080aae363885a77fd33b2fec7c8f2e58",
+          "counts": {
+            "passed": 62,
+            "skipped_bls": 3
+          }
+        },
+        {
+          "report": "operations/attester_slashing.json",
+          "sha256": "ec35ce1176b90417870eadbfcdb1b7c4df63de194680393a00e27b4ab60704ba",
+          "counts": {
+            "passed": 30
+          }
+        },
+        {
+          "report": "operations/block_header.json",
+          "sha256": "752128fabbaebf236452a93361821d3273addf5fca33935b2c2bf019872e1714",
+          "counts": {
+            "passed": 6
+          }
+        },
+        {
+          "report": "operations/builder_deposit_request.json",
+          "sha256": "78a93a0a0da7be1f8aa3ad9c0e647331980c99fa2d77c557d94ce410d4521366",
+          "counts": {
+            "passed": 32
+          }
+        },
+        {
+          "report": "operations/builder_exit_request.json",
+          "sha256": "0a5e05e2e249fbbdbb4364467ca838a6c8cdce5b5ec36c5b5c318f0a9b028199",
+          "counts": {
+            "passed": 9
+          }
+        },
+        {
+          "report": "operations/builder_preregistration_request.json",
+          "sha256": "c1459535deca292a92db8753c92ad2345d7060b539623d5d3a916b32596942e0",
+          "counts": {
+            "passed": 8
+          }
+        },
+        {
+          "report": "operations/consolidation_request.json",
+          "sha256": "3374ab0f8c87fd8dcf1180e9f807a1c41facd3ad9409e0193b644d1c0c886762",
+          "counts": {
+            "passed": 40
+          }
+        },
+        {
+          "report": "operations/deposit_request.json",
+          "sha256": "ae895e5c9d2d54b6ebcc8d17a32ebc4e5335be84df7f6ad2209a5fe24654983c",
+          "counts": {
+            "passed": 21
+          }
+        },
+        {
+          "report": "operations/execution_payload_bid.json",
+          "sha256": "e45be9c0dd3c00dd9b1fd9ede7b8c87ace913535bb0cb0e7e4046a0e5f9cca9d",
+          "counts": {
+            "passed": 19
+          }
+        },
+        {
+          "report": "operations/parent_execution_payload.json",
+          "sha256": "4fd309473bf4636814af19cab3d46d84c5fa4619fcbc0684d1808e0fd70c5182",
+          "counts": {
+            "passed": 34
+          }
+        },
+        {
+          "report": "operations/proposer_slashing.json",
+          "sha256": "71be5558dced4b6e2007a6c1d6f9366666d959538441c7d63047124feb6a935f",
+          "counts": {
+            "passed": 39
+          }
+        },
+        {
+          "report": "operations/randao.json",
+          "sha256": "7df8d22522541195bff81fbcfbd61bf1d6ba24b6733d1c2c02bb5812688c6459",
+          "counts": {
+            "passed": 2
+          }
+        },
+        {
+          "report": "operations/validator_preregistration_request.json",
+          "sha256": "1e4579c6f1063f59cbee4d692e6bc4bf990360ede2098952b1e595903a0ae3ec",
+          "counts": {
+            "passed": 6
+          }
+        },
+        {
+          "report": "operations/voluntary_exit_request.json",
+          "sha256": "296189cded58f47281f5cfb015353bb0276d7171afc87185137696742e5f9896",
+          "counts": {
+            "passed": 7
+          }
+        },
+        {
+          "report": "operations/withdrawal_request.json",
+          "sha256": "f99f24aeb4a2ab7b5127d90a6ede0760c891d9a69772c9dc957c7bebeca3c1da",
+          "counts": {
+            "passed": 33
+          }
+        },
+        {
+          "report": "operations/withdrawals.json",
+          "sha256": "60cd72f5f192c7a389aafe6e0ef88ba834ea8d6963e4be9b512bb39fb26b89d1",
+          "counts": {
+            "passed": 86
+          }
+        },
+        {
+          "report": "random/random.json",
+          "sha256": "f59accc24f94f97babb66768bb50d26f6f727a1a70a5e3ab72483595359f35f3",
+          "counts": {
+            "skipped_bls": 16
+          }
+        },
+        {
+          "report": "rewards/basic.json",
+          "sha256": "3d133635b48f9e5077a8baa7a16ff754674546cca53d1b419213f5274ff539ea",
+          "counts": {
+            "passed": 10,
+            "skipped_known_failure": 1
+          }
+        },
+        {
+          "report": "rewards/inactivity_scores.json",
+          "sha256": "3469640a6618fe795415ded2df7486d63d4a41d07b54ba4bf19f371280f011d3",
+          "counts": {
+            "passed": 12
+          }
+        },
+        {
+          "report": "rewards/leak.json",
+          "sha256": "b954067388a7f6574ff4e4c9a8321e18d6a660c1b8988cd876c9fd41a5530467",
+          "counts": {
+            "passed": 13
+          }
+        },
+        {
+          "report": "rewards/random.json",
+          "sha256": "9f749f2ec7e65061d3fd1d4e539331ce1bd06475e43e27e53e18df61ce8f0bbe",
+          "counts": {
+            "passed": 10
+          }
+        },
+        {
+          "report": "sanity/blocks.json",
+          "sha256": "e299fde457691deb89a26a10331692217f7470959703296ad58b625d9991c4e3",
+          "counts": {
+            "passed": 66
+          }
+        },
+        {
+          "report": "sanity/slots.json",
+          "sha256": "2aa8a999952893742844a3eeedf5136774a757c8eccf8786c90c4789fc4ddd77",
+          "counts": {
+            "passed": 17
+          }
+        }
+      ],
+      "failures": [
+        {
+          "case": "fork/fork/pyspec_tests/fork_all_registered",
+          "detail": "FailedToParseTest: Unable to parse SSZ at /tmp/lighthouse-pq-reference-66f143ec/fixtures/tests/minimal/pq/fork/fork/pyspec_tests/fork_all_registered/pre.ssz_snappy: OffsetSkipsVariableBytes(14413)",
+          "outcome": "load_error"
+        },
+        {
+          "case": "fork/fork/pyspec_tests/fork_builder_shares_validator_pubkey",
+          "detail": "FailedToParseTest: Unable to parse SSZ at /tmp/lighthouse-pq-reference-66f143ec/fixtures/tests/minimal/pq/fork/fork/pyspec_tests/fork_builder_shares_validator_pubkey/pre.ssz_snappy: OffsetSkipsVariableBytes(14413)",
+          "outcome": "load_error"
+        },
+        {
+          "case": "fork/fork/pyspec_tests/fork_builders_not_registered",
+          "detail": "FailedToParseTest: Unable to parse SSZ at /tmp/lighthouse-pq-reference-66f143ec/fixtures/tests/minimal/pq/fork/fork/pyspec_tests/fork_builders_not_registered/pre.ssz_snappy: OffsetSkipsVariableBytes(14413)",
+          "outcome": "load_error"
+        },
+        {
+          "case": "fork/fork/pyspec_tests/fork_exiting_validator_not_registered",
+          "detail": "FailedToParseTest: Unable to parse SSZ at /tmp/lighthouse-pq-reference-66f143ec/fixtures/tests/minimal/pq/fork/fork/pyspec_tests/fork_exiting_validator_not_registered/pre.ssz_snappy: OffsetSkipsVariableBytes(14413)",
+          "outcome": "load_error"
+        },
+        {
+          "case": "fork/fork/pyspec_tests/fork_next_epoch",
+          "detail": "FailedToParseTest: Unable to parse SSZ at /tmp/lighthouse-pq-reference-66f143ec/fixtures/tests/minimal/pq/fork/fork/pyspec_tests/fork_next_epoch/pre.ssz_snappy: OffsetSkipsVariableBytes(14413)",
+          "outcome": "load_error"
+        },
+        {
+          "case": "fork/fork/pyspec_tests/fork_next_epoch_with_block",
+          "detail": "FailedToParseTest: Unable to parse SSZ at /tmp/lighthouse-pq-reference-66f143ec/fixtures/tests/minimal/pq/fork/fork/pyspec_tests/fork_next_epoch_with_block/pre.ssz_snappy: OffsetSkipsVariableBytes(14413)",
+          "outcome": "load_error"
+        },
+        {
+          "case": "fork/fork/pyspec_tests/fork_no_registrations",
+          "detail": "FailedToParseTest: Unable to parse SSZ at /tmp/lighthouse-pq-reference-66f143ec/fixtures/tests/minimal/pq/fork/fork/pyspec_tests/fork_no_registrations/pre.ssz_snappy: OffsetSkipsVariableBytes(14413)",
+          "outcome": "load_error"
+        },
+        {
+          "case": "fork/fork/pyspec_tests/fork_partially_registered",
+          "detail": "FailedToParseTest: Unable to parse SSZ at /tmp/lighthouse-pq-reference-66f143ec/fixtures/tests/minimal/pq/fork/fork/pyspec_tests/fork_partially_registered/pre.ssz_snappy: OffsetSkipsVariableBytes(14413)",
+          "outcome": "load_error"
+        },
+        {
+          "case": "fork/fork/pyspec_tests/fork_pending_new_validator_deposit",
+          "detail": "FailedToParseTest: Unable to parse SSZ at /tmp/lighthouse-pq-reference-66f143ec/fixtures/tests/minimal/pq/fork/fork/pyspec_tests/fork_pending_new_validator_deposit/pre.ssz_snappy: OffsetSkipsVariableBytes(14413)",
+          "outcome": "load_error"
+        },
+        {
+          "case": "fork/fork/pyspec_tests/fork_pending_top_up_deposit",
+          "detail": "FailedToParseTest: Unable to parse SSZ at /tmp/lighthouse-pq-reference-66f143ec/fixtures/tests/minimal/pq/fork/fork/pyspec_tests/fork_pending_top_up_deposit/pre.ssz_snappy: OffsetSkipsVariableBytes(14413)",
+          "outcome": "load_error"
+        },
+        {
+          "case": "fork/fork/pyspec_tests/fork_pending_top_up_deposit_not_registered",
+          "detail": "FailedToParseTest: Unable to parse SSZ at /tmp/lighthouse-pq-reference-66f143ec/fixtures/tests/minimal/pq/fork/fork/pyspec_tests/fork_pending_top_up_deposit_not_registered/pre.ssz_snappy: OffsetSkipsVariableBytes(14413)",
+          "outcome": "load_error"
+        },
+        {
+          "case": "fork/fork/pyspec_tests/fork_registration_of_builder_legacy_pubkey",
+          "detail": "FailedToParseTest: Unable to parse SSZ at /tmp/lighthouse-pq-reference-66f143ec/fixtures/tests/minimal/pq/fork/fork/pyspec_tests/fork_registration_of_builder_legacy_pubkey/pre.ssz_snappy: OffsetSkipsVariableBytes(14413)",
+          "outcome": "load_error"
+        },
+        {
+          "case": "fork/fork/pyspec_tests/fork_registration_of_registered_validator_legacy_pubkey",
+          "detail": "FailedToParseTest: Unable to parse SSZ at /tmp/lighthouse-pq-reference-66f143ec/fixtures/tests/minimal/pq/fork/fork/pyspec_tests/fork_registration_of_registered_validator_legacy_pubkey/pre.ssz_snappy: OffsetSkipsVariableBytes(14413)",
+          "outcome": "load_error"
+        },
+        {
+          "case": "fork/fork/pyspec_tests/fork_registration_of_unregistered_validator_legacy_pubkey",
+          "detail": "FailedToParseTest: Unable to parse SSZ at /tmp/lighthouse-pq-reference-66f143ec/fixtures/tests/minimal/pq/fork/fork/pyspec_tests/fork_registration_of_unregistered_validator_legacy_pubkey/pre.ssz_snappy: OffsetSkipsVariableBytes(14413)",
+          "outcome": "load_error"
+        },
+        {
+          "case": "fork/fork/pyspec_tests/fork_slashed_validator_not_registered",
+          "detail": "FailedToParseTest: Unable to parse SSZ at /tmp/lighthouse-pq-reference-66f143ec/fixtures/tests/minimal/pq/fork/fork/pyspec_tests/fork_slashed_validator_not_registered/pre.ssz_snappy: OffsetSkipsVariableBytes(14413)",
+          "outcome": "load_error"
+        }
+      ],
+      "crypto_mode": "Real XMSS; spec reference signature-concatenation aggregate backend."
+    },
+    "ssz-fake-bls": {
+      "counts": {
+        "passed": 7011,
+        "unsupported": 369
+      },
+      "reports": [
+        {
+          "report": "ssz_static/AggregateAndProof.json",
+          "sha256": "9ec4afd1ee79f91c3896106fd113a5a9aa9d9ae62b0261021c90d1f162724b62",
+          "counts": {
+            "passed": 123
+          }
+        },
+        {
+          "report": "ssz_static/Attestation.json",
+          "sha256": "d7537f8eadf40bab862b3f470ae06dba5b6661ff10570da1d3334bc42ef47c09",
+          "counts": {
+            "passed": 123
+          }
+        },
+        {
+          "report": "ssz_static/AttestationData.json",
+          "sha256": "097dd87f40f80a0ed77c915e76232b083c0805c7515e1916eaf6a42c541ac594",
+          "counts": {
+            "passed": 123
+          }
+        },
+        {
+          "report": "ssz_static/AttesterSlashing.json",
+          "sha256": "28b9e432c71e034ef07c2f0ddc49b71030ee54968162be0e3ec7cbf499ac024e",
+          "counts": {
+            "passed": 123
+          }
+        },
+        {
+          "report": "ssz_static/BeaconBlock.json",
+          "sha256": "e832cacbaa1cf49ff49df4d2c3719135db0c06677f966a040c36ff85fdbb0fac",
+          "counts": {
+            "passed": 123
+          }
+        },
+        {
+          "report": "ssz_static/BeaconBlockBody.json",
+          "sha256": "7d1022dee0bd932dd1ef1939ea4a6d0c9ebe2a3688cbb14f551490e132a82750",
+          "counts": {
+            "passed": 123
+          }
+        },
+        {
+          "report": "ssz_static/BeaconBlockHeader.json",
+          "sha256": "1b6c03f16df523fb7bc20f6be25b7942f140ec01a60ab7e1949f7e52b3d0fb92",
+          "counts": {
+            "passed": 123
+          }
+        },
+        {
+          "report": "ssz_static/BeaconState.json",
+          "sha256": "da3ceb4a9f669bcc9439ff674a1d0712c2ac4bfe3ab24548ba7e3c3a0dc7cd67",
+          "counts": {
+            "passed": 123
+          }
+        },
+        {
+          "report": "ssz_static/Builder.json",
+          "sha256": "7cd94b5ffd872c7ed8973a0a95b44998b5c9492e1281752094be7719dbbdc6ae",
+          "counts": {
+            "passed": 123
+          }
+        },
+        {
+          "report": "ssz_static/BuilderDepositRequest.json",
+          "sha256": "294b7a804e691bf09a9037960ffd480c8a0ae4ae5eb7a444b10e7a916281a99f",
+          "counts": {
+            "passed": 123
+          }
+        },
+        {
+          "report": "ssz_static/BuilderExitRequest.json",
+          "sha256": "7e4742e0ae45406bae740289165c71f2ba4081db1fe0da9c5e4eae2a2aea47fa",
+          "counts": {
+            "passed": 123
+          }
+        },
+        {
+          "report": "ssz_static/BuilderPendingPayment.json",
+          "sha256": "ca8e6538ade7d1f6510b40404f4e4c28ba386ff36a9304d84518d1b7f49b1ffe",
+          "counts": {
+            "passed": 123
+          }
+        },
+        {
+          "report": "ssz_static/BuilderPendingWithdrawal.json",
+          "sha256": "81a057953b7909276c676f10d016e473d1530f816f3a41c6c3a53a439b3bdf01",
+          "counts": {
+            "passed": 123
+          }
+        },
+        {
+          "report": "ssz_static/BuilderPreregistration.json",
+          "sha256": "4742dd4d1cbe13fde534d78edc6dd804714b003678b0ae107b55e5ece3de06d7",
+          "counts": {
+            "passed": 123
+          }
+        },
+        {
+          "report": "ssz_static/BuilderPreregistrationRequest.json",
+          "sha256": "ca73eb283c509f1ad1eaed9ae14acdbac9e8b9c82de682f4f24d29d3c2ce763e",
+          "counts": {
+            "passed": 123
+          }
+        },
+        {
+          "report": "ssz_static/Checkpoint.json",
+          "sha256": "2d76f30ae35f685cb98e4a804622b2f1d1d4604a2574da5c3a63f44d0f662721",
+          "counts": {
+            "passed": 123
+          }
+        },
+        {
+          "report": "ssz_static/ConsolidationRequest.json",
+          "sha256": "6c42ad0ec5b8db5b594e8938492f627f34c2ae33369082542a15d44ab3a3b759",
+          "counts": {
+            "passed": 123
+          }
+        },
+        {
+          "report": "ssz_static/DataColumnSidecar.json",
+          "sha256": "3f4c75fea52baf0e36a8449bb99da5831be40ac26930c945f37407ddd17f9eb7",
+          "counts": {
+            "passed": 123
+          }
+        },
+        {
+          "report": "ssz_static/DataColumnsByRootIdentifier.json",
+          "sha256": "8666912397b4816de34e1812d9a89a6cfc6afdc068eccba0e2c09473b80f783c",
+          "counts": {
+            "passed": 123
+          }
+        },
+        {
+          "report": "ssz_static/Deposit.json",
+          "sha256": "54bcd1bf2e807749b7405915531f86d2a75ee63ef31005862fca2efa216bc159",
+          "counts": {
+            "passed": 123
+          }
+        },
+        {
+          "report": "ssz_static/DepositData.json",
+          "sha256": "3f55c3b1475b7daf498b90f83f0c9a02905008ed83bcc9783967c8432a7e5008",
+          "counts": {
+            "passed": 123
+          }
+        },
+        {
+          "report": "ssz_static/DepositMessage.json",
+          "sha256": "4e33061b4a0b0343fb8825dcfdf79b143623d8e6a0cda0b26c1e2c4c7e2b9c85",
+          "counts": {
+            "passed": 123
+          }
+        },
+        {
+          "report": "ssz_static/DepositRequest.json",
+          "sha256": "e816bb999906ab3c9f07a2b7d2aadb2ced62384ca1d6d7df67ec074edeec058c",
+          "counts": {
+            "passed": 123
+          }
+        },
+        {
+          "report": "ssz_static/Eth1Block.json",
+          "sha256": "9af4d5b585fcd1e4afea66e95736e979a1239d874a198d050ee797a5f6eea595",
+          "counts": {
+            "unsupported": 123
+          }
+        },
+        {
+          "report": "ssz_static/Eth1Data.json",
+          "sha256": "7f2c47e62b4b8a40cba1d5f9600d8d23ed2a024fb1b2e7a2841f48e2b309daf0",
+          "counts": {
+            "passed": 123
+          }
+        },
+        {
+          "report": "ssz_static/ExecutionPayload.json",
+          "sha256": "9af0de202a286f9ad15e67a772975ffa6050ef9c2c9f178b49dda020149a450f",
+          "counts": {
+            "passed": 123
+          }
+        },
+        {
+          "report": "ssz_static/ExecutionPayloadBid.json",
+          "sha256": "f52bb50db75888a11bcedca3bb02f650120e30c480c534cdcbd61d349ce3e016",
+          "counts": {
+            "passed": 123
+          }
+        },
+        {
+          "report": "ssz_static/ExecutionPayloadEnvelope.json",
+          "sha256": "873bfa9513cb3e234f00ed7fdfba0bdadf499ca073f6a43e0fba09cf7224c995",
+          "counts": {
+            "passed": 123
+          }
+        },
+        {
+          "report": "ssz_static/ExecutionRequests.json",
+          "sha256": "41419c5f99882c2fef251183df27b75c1704ff2dabd90a8fe6a70d64ef72a22a",
+          "counts": {
+            "passed": 123
+          }
+        },
+        {
+          "report": "ssz_static/Fork.json",
+          "sha256": "6d798aeedc35582c57844c83f9a2e8a0ade9cc46e33fed115f9217d1ef12b399",
+          "counts": {
+            "passed": 123
+          }
+        },
+        {
+          "report": "ssz_static/ForkData.json",
+          "sha256": "52860a6d2e1e1487f1289dce0ee9578fe491fa22e8df16a97641749d20bd8349",
+          "counts": {
+            "passed": 123
+          }
+        },
+        {
+          "report": "ssz_static/HistoricalSummary.json",
+          "sha256": "6bc6f38865e848c4471febe3c93f41a12bff46d7bb016602b124d5ef23a98378",
+          "counts": {
+            "passed": 123
+          }
+        },
+        {
+          "report": "ssz_static/IndexedAttestation.json",
+          "sha256": "4b610995be7d4a01e7ba9a3f22e32ab40931e578dc50ec016a698e9b206cfb32",
+          "counts": {
+            "passed": 123
+          }
+        },
+        {
+          "report": "ssz_static/MatrixEntry.json",
+          "sha256": "1563c6642ce8229d39b92dd88017cd5be9093e5e48cd24851a137417b2d70a47",
+          "counts": {
+            "unsupported": 123
+          }
+        },
+        {
+          "report": "ssz_static/NewPayloadRequest.json",
+          "sha256": "2113bcb2bee55de2b730c99f05a2c9b3c5ac2f549ad5856546ceb5baf1c236e2",
+          "counts": {
+            "passed": 123
+          }
+        },
+        {
+          "report": "ssz_static/PartialDataColumnGroupID.json",
+          "sha256": "d4cc36158751ba4cf4d2cc8645f9ba553d16b0abe6a8fd2b63ba729f3209d6b8",
+          "counts": {
+            "passed": 123
+          }
+        },
+        {
+          "report": "ssz_static/PartialDataColumnPartsMetadata.json",
+          "sha256": "54e7da381a65f1db6225c79af59c287a1953cc9805bd044e0979de8872c07465",
+          "counts": {
+            "passed": 123
+          }
+        },
+        {
+          "report": "ssz_static/PartialDataColumnSidecar.json",
+          "sha256": "363578053347356d1d593f165cc03004c1cc578d51498e4b9c28d11d88c64b89",
+          "counts": {
+            "passed": 123
+          }
+        },
+        {
+          "report": "ssz_static/PayloadAttestationData.json",
+          "sha256": "819ccacb7b9e16357afd0e40fafbd8086a284f21331d024c57087931daa69ae4",
+          "counts": {
+            "passed": 123
+          }
+        },
+        {
+          "report": "ssz_static/PayloadAttestationMessage.json",
+          "sha256": "b5fc9846ba7ace558cf3319b1e7f4faf32db438e8391967cb56773be9838f511",
+          "counts": {
+            "passed": 123
+          }
+        },
+        {
+          "report": "ssz_static/PendingConsolidation.json",
+          "sha256": "7c247b4013d8bf32dc92d862bbcf8509c510922cf0cf51514e461c4d82f61f5b",
+          "counts": {
+            "passed": 123
+          }
+        },
+        {
+          "report": "ssz_static/PendingDeposit.json",
+          "sha256": "c06fe15c619d981119420008c9ee2af5ccfd06c60d8c8baad658cc3350ffe143",
+          "counts": {
+            "passed": 123
+          }
+        },
+        {
+          "report": "ssz_static/PendingPartialWithdrawal.json",
+          "sha256": "c359f89a70f42bb9ddaf651dc81245ae9d7ea1e9216c97e9c09a0b1f3ab05a41",
+          "counts": {
+            "passed": 123
+          }
+        },
+        {
+          "report": "ssz_static/PowBlock.json",
+          "sha256": "0decbdab31770b8670449d27c11ba74b02dab03f4195a8d8039fbce474bfa632",
+          "counts": {
+            "unsupported": 123
+          }
+        },
+        {
+          "report": "ssz_static/ProposerPreferences.json",
+          "sha256": "303972d3b6641e95615761000e408bfc0beee2d1454c191fdc8ec54c91da220e",
+          "counts": {
+            "passed": 123
+          }
+        },
+        {
+          "report": "ssz_static/ProposerSlashing.json",
+          "sha256": "0d01d3a9125d2fcee9a55e8540c84c43e2fb6587c03ea737e37ddb416feb5b8b",
+          "counts": {
+            "passed": 123
+          }
+        },
+        {
+          "report": "ssz_static/SignedAggregateAndProof.json",
+          "sha256": "bc50ad64f1e71a9c15567e3dd6d48eda4d7bad190cac54cd77f67d4c7cf985e2",
+          "counts": {
+            "passed": 123
+          }
+        },
+        {
+          "report": "ssz_static/SignedBeaconBlock.json",
+          "sha256": "7490cf4666369da0f76f0dcad569f041fabca7e305116ce0b0c3e4ae127453dc",
+          "counts": {
+            "passed": 123
+          }
+        },
+        {
+          "report": "ssz_static/SignedBeaconBlockHeader.json",
+          "sha256": "df7e1b8fcd02f30fbeed6b927515e643648ce57e5b824f88f712779494808148",
+          "counts": {
+            "passed": 123
+          }
+        },
+        {
+          "report": "ssz_static/SignedExecutionPayloadBid.json",
+          "sha256": "244d64601ff2eae0e322892b3cffd81955359d695a04e62d1d5f391558ea82c0",
+          "counts": {
+            "passed": 123
+          }
+        },
+        {
+          "report": "ssz_static/SignedExecutionPayloadEnvelope.json",
+          "sha256": "ff046b445fe8f39fb4a0d600bf8ffe5b7a0c36fd977c380819b0c7c14f783a0a",
+          "counts": {
+            "passed": 123
+          }
+        },
+        {
+          "report": "ssz_static/SignedProposerPreferences.json",
+          "sha256": "a1e5bf82d7c6140b731407332d6827fcd6c8a37c99d29ebd75f52312a77afe76",
+          "counts": {
+            "passed": 123
+          }
+        },
+        {
+          "report": "ssz_static/SigningData.json",
+          "sha256": "6b12fe85b35edb45c4264d3457f766ce7df73af26f6853b06d21c77a2c2dc11d",
+          "counts": {
+            "passed": 123
+          }
+        },
+        {
+          "report": "ssz_static/SingleAttestation.json",
+          "sha256": "3e189ccf480e488f75979cc89e2ad655bf75382438c5e0c518880f229a039995",
+          "counts": {
+            "passed": 123
+          }
+        },
+        {
+          "report": "ssz_static/Validator.json",
+          "sha256": "0e945d57ea2f0a7ee7e3cefbd3b618abb6afef8b754e9969ffd15291304c62d5",
+          "counts": {
+            "passed": 123
+          }
+        },
+        {
+          "report": "ssz_static/ValidatorPreregistration.json",
+          "sha256": "7ba5cd97ec6683ae6b46ceef7021b3646e8d696125cd8da61d797333459b8f2e",
+          "counts": {
+            "passed": 123
+          }
+        },
+        {
+          "report": "ssz_static/ValidatorPreregistrationRequest.json",
+          "sha256": "abcc68813357b1bd347db948eb74c4fcef28a9f951f8343908bb03857fd00c73",
+          "counts": {
+            "passed": 123
+          }
+        },
+        {
+          "report": "ssz_static/VoluntaryExitRequest.json",
+          "sha256": "3e410da63fa7dc1866a7902831f02d8c3393363563c2bdcc75be366a987b431a",
+          "counts": {
+            "passed": 123
+          }
+        },
+        {
+          "report": "ssz_static/Withdrawal.json",
+          "sha256": "3848b337afd9f4ddb4a897f2c4f3e1b8aa5485c1e13d1ca5269fe966a3b5662f",
+          "counts": {
+            "passed": 123
+          }
+        },
+        {
+          "report": "ssz_static/WithdrawalRequest.json",
+          "sha256": "1903226f33518aedcb76c425c52551ca8e4692c989c4c42ca8ef6330c6cc66c8",
+          "counts": {
+            "passed": 123
+          }
+        }
+      ],
+      "failures": [],
+      "crypto_mode": "Fake BLS for arbitrary curve points; real XMSS stays enabled."
+    }
+  },
+  "scope": "Fresh PQ genesis. Skips, unsupported helpers and legacy load errors are not passes.",
+  "logs_sha256": {
+    "/tmp/lighthouse-pq-final-clean-config.log": "2dffee7ec821907c973979d73a339aecd1bf6c4a197ea759747d9ac32183c849",
+    "/tmp/lighthouse-pq-final-clean-prover.log": "4e20efcf4c347d31856510adab8bc4e1e0506bae66abdb27a9d8c9ca9a807072",
+    "/tmp/lighthouse-pq-final-clean-services.log": "095ec240382207a694f744969375c3aa9ca8beaff30452b3ce39191368e8044f",
+    "/tmp/lighthouse-pq-final-clean-vrf.log": "bb98cd800fdbf33823e4957ef24441a19336f867a5e21ce50576a73157a8582e",
+    "/tmp/lighthouse-pq-final-clean-cache.log": "086a59e679103845f61fb15782fea5627211c5abd2a09e5cf3dbfdde9876d577",
+    "/tmp/lighthouse-pq-final-clean-node.log": "21b5d5d05b6814dac9a2bec39752457a560b517c167a36c7f2e22413faa5dd3b",
+    "/tmp/lighthouse-pq-lint-full-v12.log": "21631de4918f2f2f883eac82663076891ec2b916d8ce67eb4272aed5dfdd6d29"
+  },
+  "native_regressions": {
+    "config": 19,
+    "prover": 11,
+    "initialized_validators": 5,
+    "signing_method": 9,
+    "validator_services": 101,
+    "vrf_state": 5,
+    "xmss_cache": 5,
+    "node": 4,
+    "failed": 0,
+    "ignored": 0,
+    "separate_suite_counts_not_added_to_reference_totals": true
+  },
+  "independent_replay": "independent-node-replay.json"
+}

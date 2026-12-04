@@ -180,10 +180,10 @@ async fn pq_gossip_envelope_events_after_verification_before_import() {
         chain.verify_pq_envelope_for_gossip(envelope.clone()),
         chain.verify_pq_envelope_for_gossip(envelope.clone()),
     );
-    let first = match (first, second) {
-        (Ok(verified), Err(EnvelopeError::EnvelopeAlreadySeen { .. }))
-        | (Err(EnvelopeError::EnvelopeAlreadySeen { .. }), Ok(verified)) => verified,
-        _ => panic!("concurrent gossip must accept once and ignore the duplicate"),
+    let ((Ok(first), Err(EnvelopeError::EnvelopeAlreadySeen { .. }))
+    | (Err(EnvelopeError::EnvelopeAlreadySeen { .. }), Ok(first))) = (first, second)
+    else {
+        panic!("concurrent gossip must accept once and ignore the duplicate");
     };
     let EventKind::ExecutionPayloadGossip(event) = gossip_events.try_recv().unwrap() else {
         panic!("expected payload gossip event");

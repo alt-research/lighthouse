@@ -143,3 +143,10 @@ and 9 signing-method tests, 101 validator-service tests, 5 VRF-state tests,
 5 XMSS-cache tests and all four native PQ node regressions. Full optimized-mode
 workspace lint passes. Minimal-preset lint and a refreshed release build are
 being completed. No known legacy fixture is rewritten to make this result green.
+
+Full and minimal-preset optimized workspace lint now both pass. The final
+minimal adapters name concrete Gloas envelope messages, preserving all existing
+mutation/signature assertions. Native regression results and every selected
+reference-handler report hash are retained in VALIDATION.json. The current
+PROOF and EIP-8288 draft heads were rechecked and remain c7dc1a49 and 87000095;
+no mixed stripped-witness transport is enabled.

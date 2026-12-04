@@ -413,7 +413,7 @@ mod tests {
         let SignedBeaconBlock::Pq(block) = &*block else {
             panic!("expected PQ fixture");
         };
-        let attestation = block.message.body.attestations.get(0).unwrap().clone();
+        let attestation = block.message.body.attestations.first().unwrap().clone();
 
         let mut state = head;
         complete_state_advance(&mut state, None, target, None, &spec).unwrap();

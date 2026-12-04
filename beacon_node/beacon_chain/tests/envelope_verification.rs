@@ -773,7 +773,7 @@ fn binding_harness() -> BeaconChainHarness<beacon_chain::test_utils::EphemeralHa
 /// Failed admission must leave both deduplication and the gas-limit cache untouched.
 #[tokio::test]
 async fn signed_inconsistent_envelopes_cannot_poison_observation() {
-    use types::{Domain, ExecutionPayloadEnvelope, SignedRoot, Withdrawal};
+    use types::{Domain, ExecutionPayloadEnvelopeGloas, SignedRoot, Withdrawal};
 
     for source in [
         EnvelopeSource::Gossip,
@@ -798,7 +798,7 @@ async fn signed_inconsistent_envelopes_cannot_poison_observation() {
             post_state.genesis_validators_root(),
         );
         let mut cases = Vec::new();
-        let mut add = |name: &'static str, change: fn(&mut ExecutionPayloadEnvelope<E>)| {
+        let mut add = |name: &'static str, change: fn(&mut ExecutionPayloadEnvelopeGloas<E>)| {
             let mut envelope = original.clone();
             change(&mut envelope.message);
             envelope.signature = harness.validator_keypairs[proposer]
@@ -904,7 +904,7 @@ async fn signed_inconsistent_envelopes_cannot_poison_observation() {
 /// the claimed block hash. Admission never treats that claimed hash as content authentication.
 #[tokio::test]
 async fn stale_signatures_do_not_authenticate_replaced_payload_contents() {
-    use types::ExecutionPayloadEnvelope;
+    use types::ExecutionPayloadEnvelopeGloas;
     let harness = binding_harness();
     harness.extend_to_slot(Slot::new(1)).await;
     let state = harness.get_current_state();
@@ -916,7 +916,7 @@ async fn stale_signatures_do_not_authenticate_replaced_payload_contents() {
     let original = original.unwrap();
     let hash = original.message.payload.block_hash;
     let mut cases = Vec::new();
-    let mut add = |name: &'static str, change: fn(&mut ExecutionPayloadEnvelope<E>)| {
+    let mut add = |name: &'static str, change: fn(&mut ExecutionPayloadEnvelopeGloas<E>)| {
         let mut envelope = original.clone();
         change(&mut envelope.message);
         assert_eq!(envelope.message.payload.block_hash, hash);

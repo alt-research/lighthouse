@@ -1,3 +1,26 @@
+## 2026-12-05: PQ compatibility, build and signer controls
+
+Runtime source 3ba59e319 is published to eth2030 with all 38 currently observed
+fork branch heads retained. The merged source passes 95 focused real SDK,
+cache, signer/history, CLI and native-node tests, both optimized lint presets,
+workspace all-target check and a clean ARM64 Linux release image with a fresh
+target cache. Full local Lockbud analysis completes with seven nonzero critical
+crate records, the same 12 reviewed lock pairs and zero unreviewed findings.
+Three compiler-dependent report records are rebound; the original policy and
+compressed full analysis log are retained. Hosted outcomes are tracked separately.
+
+The default PQ SDK policy refuses the circuit's missing scheduled-leaf binding.
+ERC-8519 signing requires durable per-key/network history at startup and in the
+atomic leaf reservation. Legacy 48-byte cache records preserve exact bytes;
+full pre-PQ Validator/Builder wire, state/diff and fork migration remain open.
+The ordered plan and source receipts are in docs/reviews/pq-consolidation/.
+
+Protected process requalification is running. The first network reaches common
+nonoptimistic finalized epoch 2. Its replacement-driver telemetry setup error
+is retained as a failed control, not a history rejection pass; the corrected
+recovery and complete profile campaign are being rerun. EL PR184 head 1ab9eae6
+has all 17 hosted checks successful and still requires repository review.
+
 ## Runtime correction and restarted48h qualification (2026-11-22)
 
 The previous48h attempt failed after23545.5357s; it remains failed. Its entire observed beacon prefix64059–71906 is independently BLS-authenticated, and all7872 native/Geth execution-prefix commitments agree. Two confirmed async executor blocking defects are corrected and tested; the original hung stack was unavailable, so exact incident causality remains partially unresolved. Functional release57ccb466 passes the bounded recovery/clean-stop smoke. New round04 begins accepted observation at2026-11-22T05:11:01Z and cannot satisfy48h before2026-11-24T05:11:01Z; full BLS closure and cleanup remain required.

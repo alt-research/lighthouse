@@ -1,0 +1,40 @@
+{
+  "data": {
+    "consensus": {
+      "ref": {
+        "target": {
+          "oid": "ce96e033f01d138c72cf74f4faa1dfb80e84a08c",
+          "committedDate": "2026-12-03T23:49:44Z"
+        }
+      },
+      "issue": {
+        "state": "OPEN",
+        "updatedAt": "2026-11-14T11:35:50Z",
+        "url": "https://github.com/ethereum/consensus-specs/issues/5829"
+      }
+    },
+    "sdk": {
+      "issue": {
+        "state": "OPEN",
+        "updatedAt": "2026-12-04T18:55:39Z",
+        "url": "https://github.com/leanEthereum/leanVM/issues/787"
+      }
+    },
+    "erc": {
+      "object": {
+        "oid": "53ac55472742b8aabead968f45d8af21efdf5d57"
+      }
+    }
+  },
+  "selected_consensus": "66f143ec87da07452e3059b0954584014043125e",
+  "selected_sdk": "17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b",
+  "selected_erc8519": "c3874cb5",
+  "comparison_note": "https://notes.ethereum.org/@ethpandaops/pq-devnet-2",
+  "latest_is_not_implicitly_selected": true,
+  "full_document_sha256": {
+    "selected/beacon-chain.md": "e79387f4dab12d7baf25d005e93fbfc45aa11e22c842132548fb043a7a7a4e79",
+    "selected/fork.md": "82715c02ed8fdd9795ff8e15f85add86b3d1d82d255469bd168b598bc9bf9ae1",
+    "latest/beacon-chain.md": "8148dc9eb7914a08d0ed7619bc9cec949e2254b9e412865be6f19df0bbaa339c",
+    "latest/fork.md": "f5a163272c37d6946dd00ef5de650b52e8c308d5aae4fb0e13eeb38298addd2b"
+  }
+}

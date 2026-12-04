@@ -1,0 +1,95 @@
+{
+  "source_revision": "3ba59e319b2f27d3a3281494370189828ba90b0b",
+  "total_passed": 95,
+  "total_failed": 0,
+  "total_ignored": 0,
+  "logs": [
+    {
+      "name": "merged-signers",
+      "results": [
+        {
+          "passed": 5,
+          "failed": 0,
+          "ignored": 0
+        },
+        {
+          "passed": 21,
+          "failed": 0,
+          "ignored": 0
+        },
+        {
+          "passed": 47,
+          "failed": 0,
+          "ignored": 0
+        }
+      ],
+      "sha256": "03a3f612c876b47ef2e4e7ebaa913ca88d4c0d7461ee8b32615000501c1ebf5b"
+    },
+    {
+      "name": "merged-sdk",
+      "results": [
+        {
+          "passed": 11,
+          "failed": 0,
+          "ignored": 0
+        }
+      ],
+      "sha256": "3bc7961f0ac39864addecc345171558d93ec76f4b17ebbbbe3098298d3ea9e42"
+    },
+    {
+      "name": "merged-cache",
+      "results": [
+        {
+          "passed": 4,
+          "failed": 0,
+          "ignored": 0
+        }
+      ],
+      "sha256": "6083179049d7e1ef3b06d6585f77492842ade5c285f0ea64c7f8762649df6c1d"
+    },
+    {
+      "name": "merged-leaf-policy",
+      "results": [
+        {
+          "passed": 1,
+          "failed": 0,
+          "ignored": 0
+        }
+      ],
+      "sha256": "2d5e25a31aaabbb121432fe2faca119d1fd2bf9423beea377b1a303b364b23b3"
+    },
+    {
+      "name": "merged-native-nodes",
+      "results": [
+        {
+          "passed": 4,
+          "failed": 0,
+          "ignored": 0
+        }
+      ],
+      "sha256": "822e1197bbdfb48b4714481f0ae6edb9122ac6dc586760e94e797d609b8dcbfe"
+    },
+    {
+      "name": "merged-bn-cli",
+      "results": [
+        {
+          "passed": 1,
+          "failed": 0,
+          "ignored": 0
+        }
+      ],
+      "sha256": "46f7bc7ebf9a196360a59c271a92f40fc70f5b1bd81392f367a5131ae6ac76a0"
+    },
+    {
+      "name": "merged-vc-cli",
+      "results": [
+        {
+          "passed": 1,
+          "failed": 0,
+          "ignored": 0
+        }
+      ],
+      "sha256": "2f0f48f0117a89935c42eab0c58409d2b6e7bee2f86b9692d9423387a7dd27e7"
+    }
+  ]
+}

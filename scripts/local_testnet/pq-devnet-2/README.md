@@ -59,8 +59,10 @@ preserves the experimental wire profile and does not fix or qualify leaf
 binding. Do not use it to claim public consensus security. The independent
 wrong-leaf controls and upstream issues remain in the development plan.
 
-The fixtures generate fresh public test keys and explicitly pass
-`--initialize-unused-pq-keys` on VCs. This flag is an assertion that keys have
+The fixtures use disposable pregenerated public test keys in new isolated
+slashing databases and explicitly pass `--initialize-unused-pq-keys` on VCs.
+Reusing these public fixture identities does not certify that they are globally
+unused or qualify their cryptographic safety for a real deployment. This flag is an assertion that keys have
 never signed, not a recovery procedure. Ordinary `--init-slashing-protection`
 and BLS interchange no longer grant ERC-8519 keys XMSS history readiness. For
 recovery, stop and retire the previous signer and transfer its complete latest

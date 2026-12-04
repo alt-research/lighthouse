@@ -98,8 +98,17 @@ and source identities. Network passes do not waive the remaining gates.
 
 - [x] Reproduce current CL legacy-state and portable-build failures without changing captures or excluding tests.
 - [ ] Restore pre-PQ compatibility using the selected fork schemas while preserving PQ wire types and all integrated branches.
-- [ ] Resolve the actual portable SDK link failure and analyzer compiler compatibility, with executed regression controls.
+- [x] Resolve the actual portable SDK link failure and analyzer compiler compatibility, with executed regression controls; hosted analyzer results remain separately tracked.
 - [x] Recheck current consensus/SDK leaf statement and reject unsupported security claims.
 - [x] Enforce the local ERC-8519 imported/restored-key history contract with durable tests; interoperable handover provenance remains open.
-- [ ] Run affected tests, cargo check/build/lint and publish qualified updates to eth2030.
-- [ ] Update the development plan and source-bound evidence; retain unresolved upstream requirements explicitly.
+- [x] Run 95 merged-source tests, workspace all-target check, both optimized lints and a fresh release image; publish the runtime source to eth2030.
+- [x] Update the ordered source-based development plan and source-bound build/analyzer evidence; retain unresolved upstream requirements explicitly.
+
+## 2026-12-05: Protected runtime process requalification
+
+- [x] Preserve all 38 current remote branch heads and publish runtime source 3ba59e319 to eth2030 without force.
+- [x] Build a clean source-identified CL image with an isolated target cache and a current PR184 native EL image.
+- [x] Recheck current consensus pq head, ERC-8519 blob and open SDK leaf-binding issues.
+- [ ] Execute all three protected CL transport profiles and the current native EL pair.
+- [ ] Reject keystore-only replacement, then restore complete offline history without initialization flags and retain all prior leaves.
+- [ ] Reconcile current hosted analyzer/component results and publish final process receipts.

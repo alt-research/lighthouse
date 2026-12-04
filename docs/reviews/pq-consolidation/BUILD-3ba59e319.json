@@ -1,0 +1,26 @@
+{
+  "source_revision": "3ba59e319b2f27d3a3281494370189828ba90b0b",
+  "source_context_clean": true,
+  "platform": "linux/arm64",
+  "toolchain": "Rust 1.99.1 bookworm builder",
+  "features": [
+    "spec-minimal"
+  ],
+  "fresh_target_cache_id": "pq-followup-3ba59e319b2f27d3a3281494370189828ba90b0b",
+  "sdk_revision": "17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b",
+  "image_id": "sha256:1eb8f7068898b66a9d310fb9bb344f6df124a4221a90eac55e082681db9cb3b7",
+  "version": [
+    "Lighthouse v8.4.0-rc.0-3ba59e3",
+    "BLS library: blst",
+    "BLS hardware acceleration: true",
+    "SHA256 hardware acceleration: false",
+    "Allocator: jemalloc (4K)",
+    "Profile: release",
+    "Specs: mainnet (true), minimal (true), gnosis (false)"
+  ],
+  "binary_sha256": "4dc431bf63f71fb34bcdfe677c71feee551ff5b048aa73c0f7b6469a6b27eef7",
+  "build_log_sha256": "001bfeb91ce6b8f4f51cc9a79cbe81decc15be60e49132a9c29c93640ccb3d45",
+  "dockerfile_sha256": "62e06a48e6508cce7cbd4f92f6c41a28a8d14371b4357803c29394a9e9c572f1",
+  "tier_wrapper_sha256": "d520fafed6375ee3050b3320ec95ae5cabd04d8740edcdbbc70aa5a7f75138a0",
+  "retained_artifact": "/Users/fy/Projects/lighthouse-waggle/target/review-artifacts/3ba59e319b2f27d3a3281494370189828ba90b0b/lighthouse-linux-arm64"
+}

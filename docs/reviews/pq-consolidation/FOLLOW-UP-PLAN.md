@@ -4,7 +4,7 @@
 
 The official December 8 comparison selects consensus-specs 66f143ec, leanVM
 17cb5cc6 (bindings 0.19.2), ERC-8517 c431c065 and ERC-8519 c3874cb5.
-Recheck current consensus pq head ce96e033f01d138c72cf74f4faa1dfb80e84a08c,
+Rechecked current consensus pq head ce96e033f01d138c72cf74f4faa1dfb80e84a08c,
 including its fork document, without silently relabelling the selected network.
 The current fork spec still migrates a BLS registry using pre-fork PQ
 registrations and exits unregistered validators. Fresh PQ genesis is not that
@@ -36,9 +36,12 @@ on legacy BLS compatibility); X86-PORTABLE-LINK.json closes the link failure,
 not the full legacy suite.
 
 Lockbud's pinned February compiler is below the client/dependency MSRV.
-Port the pinned analyzer to a reproducible supported compiler, execute its
-clean/double-lock controls and actual whole-client analysis, then review exact
-new reports. Do not ignore compiler errors, lower MSRV without evidence, widen
+The pinned analyzer is now ported to the dated December 4 compiler; 32
+upstream unit tests, actual clean/double-lock controls and the merged-source
+whole-client analysis pass. All seven critical crates report nonzero analysis;
+the same 12 reviewed lock pairs remain, with three compiler-dependent records
+rebound and the old policy archived. See analyzer/QUALIFICATION-3ba59e319.json.
+Hosted Linux analysis is tracked separately. Do not ignore compiler errors, lower MSRV without evidence, widen
 analyzer exclusions or treat a source-only checker as completed analysis.
 
 ## P0: SDK scheduled-leaf binding
@@ -77,3 +80,35 @@ network with the explicit experimental/fresh-key choices. Retain original
 receipts under their original source. Recheck all 38 branch ancestors and
 publish to eth2030 without force pushing. Track EL PR184 current-head CI
 separately; no merge before the repository's required review is satisfied.
+
+## Implementation sequence after this qualification
+
+Keep the official comparison profile fixed until its organizers select a new
+revision. Treat current-head compatibility as a separately identified profile.
+
+| Order | Concrete change | Required evidence |
+| --- | --- | --- |
+| 1 | Split legacy BLS `Validator`/`Builder` storage from PQ registry types in `consensus/types`, preserving pre-PQ `BeaconState` views and serialized database diffs | Decode unchanged historical full-state captures; compare SSZ bytes and roots against the independent pre-PQ implementation; malformed encodings reject |
+| 2 | Route `BeaconState::get_bls_pubkey*`, signature sets, sync committees, genesis, payload-envelope verification and chain/API lookups through the retained BLS registry | Existing real-BLS phase0 through Gloas/Heze suites run without changed expected roots or skipped failures; restart retains exact key/cache identity |
+| 3 | Implement actual pre-fork PQ registration state and selected `upgrade_state_to_pq`, replacing the current fresh-PQ-genesis-only registry move | Source-pinned fork vectors for all/partial/no registrations, shared builder/validator identity, exiting and slashed validators, reserved legacy keys, pending deposits/payments and initialized committees |
+| 4 | Add a current-consensus profile for `ce96e033` after the legacy state split | Independent `IndexedAttestation` progressive root with width 4/gap 2; ten-field requests with legacy lists 5/6 retained; first PQ block uses the pre-fork request-root helper and later blocks use the PQ root; cross-profile bytes reject |
+| 5 | Admit an upstream SDK/circuit contract that binds the scheduled leaf when selected upstream | Re-run the actual currently accepting wrong-leaf proof as a rejection test; cross-message/key/leaf, recursive merge, cache and network admission controls; remove the experimental exception only after this evidence |
+| 6 | Define reviewed recovery/migration for older used databases and interoperable signer retirement | Imported keystore and BLS interchange remain insufficient; current complete offline DB restore passes; stale/partial transfer, wrong network, conflicting leaf and simultaneous signer controls fail closed under the selected handover contract |
+| 7 | Freeze artifacts and run independent-client/scale acceptance | Exact compiler/SDK/spec/image identities, all normal legacy suites and current PQ components green, three transport profiles, paired native EL and independent client, then the published 65,536-validator/182-node deployment profile |
+
+A legacy public-key cache pass is only step 1's cache portion. The existing
+`consensus/state_processing/src/upgrade/pq.rs` currently moves an already-PQ
+registry and is not evidence of a BLS-to-PQ network upgrade. Do not add
+side-cache-derived or heuristic consensus serialization to bypass the type
+split. Preserve existing failed captures and the 23 executing x86 network
+failures as regression inputs.
+
+The three exact compiler-dependent analyzer record rebindings retain the same
+12 reviewed lock pairs and the original archived policy. Unknown reports still
+fail, and all seven critical crates must emit nonzero completion. A compiler
+success without analysis never qualifies the build.
+
+The ERC-8519 local database readiness marker records an explicit unused-key
+assertion or a complete local DB transfer. It is not authenticated proof of
+remote exclusivity, backup freshness or older history completeness. These are
+separate acceptance requirements for the handover/migration work.

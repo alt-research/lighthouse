@@ -8,5 +8,8 @@
   "scope": "rustc private API port, actual Cargo build-script classification, metadata-only analysis mode and explicit nonzero completion receipts; detector exclusions and 12 reviewed lock pairs unchanged; three compiler-dependent records re-reviewed with archived original policy",
   "upstream_unit_tests": 32,
   "actual_clean_double_lock_controls": true,
-  "whole_client_analysis_complete": false
+  "whole_client_analysis_complete": true,
+  "whole_client_analysis_source": "3ba59e319b2f27d3a3281494370189828ba90b0b",
+  "whole_client_analysis_platform": "aarch64-apple-darwin",
+  "qualification": "docs/reviews/pq-consolidation/analyzer/QUALIFICATION-3ba59e319.json"
 }

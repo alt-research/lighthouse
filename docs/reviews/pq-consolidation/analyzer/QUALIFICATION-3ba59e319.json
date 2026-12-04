@@ -1,0 +1,45 @@
+{
+  "source_revision": "3ba59e319b2f27d3a3281494370189828ba90b0b",
+  "clean_source_before_and_after": true,
+  "platform": "aarch64-apple-darwin",
+  "toolchain": "nightly-2026-12-04",
+  "rustc_commit": "5989b83b125120725b75332ca63d15fe93c912dd",
+  "mode": "LOCKBUD_CHECK_ONLY=1 with actual monomorphized MIR query",
+  "rustflags": "-D warnings -C debuginfo=0",
+  "compiler_completed": true,
+  "wrapper_exit": 0,
+  "duration": "16m33s",
+  "nonzero_critical_crate_instances": {
+    "types": [
+      53,
+      8327
+    ],
+    "state_processing": [
+      1380
+    ],
+    "slashing_protection": [
+      8
+    ],
+    "lighthouse_validator_store": [
+      10
+    ],
+    "validator_client": [
+      15
+    ],
+    "beacon_chain": [
+      4288
+    ],
+    "lighthouse": [
+      563059
+    ]
+  },
+  "reviewed_lock_pairs": 12,
+  "new_exclusions": 0,
+  "unreviewed_findings": 0,
+  "upstream_unit_tests": 32,
+  "actual_clean_and_double_lock_controls": true,
+  "raw_log_sha256": "49296ec2d23ebf3040e6ce2925c95a17e95cfb6e1dd22e2315fd246215802ec9",
+  "retained_raw_log": "whole-client-3ba59e319.log.gz",
+  "raw_log_gzip_sha256": "bf4a26b23ad1acf8883dd1941983eadea7ba7c9e4a0fa519a52de0921444190e",
+  "hosted_linux_result": "tracked separately; not inferred from this local result"
+}

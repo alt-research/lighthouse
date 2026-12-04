@@ -33,7 +33,7 @@ impl P2pIo {
             stream: StreamByteCounters::default(),
             // Inbound protocol advertisement depends on the fork and light-client server.
             // The outbound RPC upgrade supports all these methods.
-            rpc: RpcIo::new(Protocol::iter().map(|protocol| <&'static str>::from(protocol))),
+            rpc: RpcIo::new(Protocol::iter().filter_map(Protocol::bandwidth_method)),
         })
     }
 

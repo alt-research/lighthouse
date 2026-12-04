@@ -1,5 +1,9 @@
 # PQ devnet-1 validator and genesis setup
 
+Historical devnet-1 instructions only. For the selected devnet-2 candidate, use
+[`../pq-devnet-2`](../pq-devnet-2/README.md) and fresh matching PQ artifacts.
+The versions and BLS-derived seed workflow below do not describe devnet-2.
+
 This branch uses leanVM bindings v0.19.0 (`351f7ae421529ce164ed747eee1f78bdeaec3e80`) in process and the staggered aggregation rules from consensus-specs `4595f0fc`. VRF trees use the secret commitments from [consensus-specs `b5d422b2`](https://github.com/ethereum/consensus-specs/commit/b5d422b255db80c9bbc48f515370655ecc8bf6e5). The final shared devnet consensus pin is still being coordinated.
 
 Use a fresh genesis with matching **devnet-1** VRF roots and `.vrf` data. Devnet-0 VRF state is incompatible. XMSS public keys and BLS-derived key seeds are unchanged.

@@ -8,6 +8,7 @@ use execution_layer::{
     NewPayloadRequest, NewPayloadRequestGloas, PayloadAttributes, PayloadParameters,
 };
 use fork_choice::ForkchoiceUpdateParameters;
+use ssz::Encode;
 use ssz_types::ProgressiveVariableList;
 use state_processing::{
     ConsensusContext, VerifySignatures,
@@ -179,8 +180,11 @@ async fn pq_gossip_envelope_events_after_verification_before_import() {
         chain.verify_pq_envelope_for_gossip(envelope.clone()),
         chain.verify_pq_envelope_for_gossip(envelope.clone()),
     );
-    let first = first.unwrap();
-    second.unwrap();
+    let first = match (first, second) {
+        (Ok(verified), Err(EnvelopeError::EnvelopeAlreadySeen { .. }))
+        | (Err(EnvelopeError::EnvelopeAlreadySeen { .. }), Ok(verified)) => verified,
+        _ => panic!("concurrent gossip must accept once and ignore the duplicate"),
+    };
     let EventKind::ExecutionPayloadGossip(event) = gossip_events.try_recv().unwrap() else {
         panic!("expected payload gossip event");
     };
@@ -195,9 +199,14 @@ async fn pq_gossip_envelope_events_after_verification_before_import() {
     assert!(imported_events.try_recv().is_err());
     assert!(available_events.try_recv().is_err());
 
-    // Re-verification remains usable for retries without producing another event.
+    // A repeated gossip is ignored. The verified wrapper remains importable,
+    // and RPC remains a separate retry path until durable import.
+    assert!(matches!(
+        chain.verify_pq_envelope_for_gossip(envelope.clone()).await,
+        Err(EnvelopeError::EnvelopeAlreadySeen { .. })
+    ));
     chain
-        .verify_pq_envelope_for_gossip(envelope.clone())
+        .verify_pq_envelope_for_rpc(envelope.clone())
         .await
         .unwrap();
     assert!(gossip_events.try_recv().is_err());
@@ -341,6 +350,12 @@ async fn pq_reference_chain_finalizes_and_rejects_bad_authentication() {
             if hash == *state.latest_block_hash().unwrap()
     ));
     assert_mock_engine_pq_requests(&harness, &state).await;
+    // Optional, explicit export for an independent pinned consensus-specs replay.
+    let replay_dir = std::env::var_os("PQ_CHAIN_REPLAY_DIR").map(std::path::PathBuf::from);
+    if let Some(dir) = &replay_dir {
+        std::fs::create_dir_all(dir).unwrap();
+        std::fs::write(dir.join("genesis.ssz"), state.as_ssz_bytes()).unwrap();
+    }
     let end = E::slots_per_epoch() * 5;
     for slot in (1..=end).map(Slot::new) {
         let (root, next_state) = harness
@@ -348,16 +363,33 @@ async fn pq_reference_chain_finalizes_and_rejects_bad_authentication() {
             .await
             .unwrap();
         assert_eq!(harness.head_block_root(), Hash256::from(root));
+        if let Some(dir) = &replay_dir {
+            let Some(store::DatabaseBlock::Full(block)) = harness
+                .chain
+                .store
+                .try_get_full_block(&Hash256::from(root))
+                .unwrap()
+            else {
+                panic!("replay export requires a full block");
+            };
+            std::fs::write(dir.join(format!("block_{slot}.ssz")), block.as_ssz_bytes()).unwrap();
+            std::fs::write(
+                dir.join(format!("state_{slot}.ssz")),
+                next_state.as_ssz_bytes(),
+            )
+            .unwrap();
+        }
         state = next_state;
         if slot == Slot::new(1) {
             check_pq_gossip(&harness, &state, slot);
         }
     }
     assert_eq!(state.finalized_checkpoint().epoch, Epoch::new(3));
-    // Independently replayed using consensus-specs 2f43bc0f989f47af81df390a90bc1f78e2436323.
+    // All 40 blocks independently replayed with real XMSS using consensus-specs
+    // 66f143ec87da07452e3059b0954584014043125e; see replay-node.py.
     assert_eq!(
         state.canonical_root().unwrap(),
-        "0x8026e5211fd1a7d99a50637b59330992c2d29d1f2ab6ec7aebd40ad241bb16fd"
+        "0xa205283b0e1090556c959d7001433d1d9bfd24405d6025074b2e78640feebecd"
             .parse::<Hash256>()
             .unwrap(),
     );

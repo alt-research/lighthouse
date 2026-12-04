@@ -12,6 +12,17 @@ use std::{
 #[path = "bandwidth_tests.rs"]
 mod tests;
 
+impl Protocol {
+    pub(crate) fn bandwidth_method(self) -> Option<&'static str> {
+        // Retain the fork's Heze RPC without adding an unregistered value to
+        // PQ telemetry. Its bytes remain included in stream totals.
+        match self {
+            Protocol::InclusionListsByIndices => None,
+            _ => Some(self.into()),
+        }
+    }
+}
+
 /// Counts bytes accepted by the negotiated stream underneath the framing buffers.
 pub struct CountingStream<T> {
     inner: T,
@@ -22,7 +33,11 @@ impl<T> CountingStream<T> {
     pub(super) fn new(inner: T, counters: Option<&RpcIo>, protocol: Protocol) -> Self {
         Self {
             inner,
-            bytes: counters.and_then(|counters| counters.method(protocol as usize)),
+            bytes: counters.and_then(|counters| {
+                protocol
+                    .bandwidth_method()
+                    .and_then(|name| counters.method_named(name))
+            }),
         }
     }
 

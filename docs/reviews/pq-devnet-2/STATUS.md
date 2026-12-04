@@ -74,3 +74,26 @@ payloads use a separately named EF-only RPC entry requiring Reference prover;
 actual gossip messages retain normal hash validation. Advanced timing-ignore
 fixtures do not assign timeliness to historical blocks absent from proto-array.
 Workspace/all-targets compilation passes; the fourth gossip run is in progress.
+
+The fifth gossip pass is green for the supported cases: 250 passes, zero failures,
+19 separately counted known skips. Closest-full-ancestor gas limits now follow
+the beacon branch instead of a hash-only cache. All 7,011 tested PQ static SSZ
+cases pass with fake BLS for arbitrary fixture points and real XMSS enabled;
+369 spec-only helper cases are reported unsupported, not passed.
+
+Full service regression passes: 48 execution-layer, 140 network, 101 validator
+service, and 41 measurement tests (three explicitly ignored). Fixed-mainnet
+payload tests now name MainnetEthSpec even when another package enables the
+minimal preset. Heze inclusion-list RPC remains available; its extension name
+is excluded from closed PQ per-method telemetry, and name-based counter lookup
+prevents enum insertion from shifting other methods' accounting. Stream totals
+still include it.
+
+The node test's old 2f43bc0f post-state root was not replaced by observation alone.
+An independent Python build from consensus-specs 66f143ec replayed all 40 actual
+Rust-exported signed blocks, with real XMSS, reference concatenation aggregate
+proofs, and per-block post-state comparisons. It independently reaches finalized
+epoch 3 and root a205283b0e1090556c959d7001433d1d9bfd24405d6025074b2e78640feebecd.
+The test now pins that verified root. This block-only sequence has no envelope
+execution or independent-client network finality claim. Reproducer and input
+hashes are retained alongside the review evidence.

@@ -58,6 +58,15 @@ impl RpcIo {
     pub fn method(&self, index: usize) -> Option<Arc<IoBytes>> {
         self.methods.get(index).map(|(_, bytes)| bytes.clone())
     }
+
+    /// Resolve by wire method name so local protocol extensions cannot shift
+    /// the closed telemetry registry's counters.
+    pub fn method_named(&self, name: &str) -> Option<Arc<IoBytes>> {
+        self.methods
+            .iter()
+            .find(|(method, _)| *method == name)
+            .map(|(_, bytes)| bytes.clone())
+    }
 }
 
 #[derive(Default)]

@@ -252,12 +252,12 @@ impl<'a, E: EthSpec> TryFrom<ExecutionPayloadRef<'a, E>> for NewPayloadRequest<'
 // impl<'a, E: EthSpec> TryFrom<ExecutionEnvelopeRef<'a, E>> for NewPayloadRequest<E> {
 
 // The test block is a real mainnet block.
-#[cfg(all(test, not(feature = "spec-minimal")))]
+#[cfg(test)]
 mod test {
     use crate::versioned_hashes::Error as VersionedHashError;
     use crate::{Error, NewPayloadRequest};
     use state_processing::per_block_processing::deneb::kzg_commitment_to_versioned_hash;
-    use types::{BeaconBlock, ExecPayload, ExecutionBlockHash, Hash256, Spec};
+    use types::{BeaconBlock, ExecPayload, ExecutionBlockHash, Hash256, MainnetEthSpec};
 
     #[test]
     fn test_optimistic_sync_verifications_valid_block() {
@@ -352,7 +352,7 @@ mod test {
         assert!(got_expected_result, "should return expected error");
     }
 
-    fn get_valid_beacon_block() -> BeaconBlock<Spec> {
+    fn get_valid_beacon_block() -> BeaconBlock<MainnetEthSpec> {
         BeaconBlock::Deneb(serde_json::from_str(r#"{
           "slot": "88160",
           "proposer_index": "583",

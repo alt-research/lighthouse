@@ -104,7 +104,7 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
                 super::gossip_verified_envelope::verify_payload_transaction_count(
                     message.payload.transactions.len(),
                     bid.gas_limit,
-                    chain.observed_execution_payloads.get_parent_gas_limit(bid.parent_block_hash),
+                    chain.pq_parent_payload_gas_limit(block_root)?,
                 )?;
             }
             let snapshot = load_snapshot_from_state_root::<T>(block_root, block.message.state_root, &chain.store)?;
@@ -165,6 +165,38 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
         }, "pq_verify_envelope")
             .ok_or(BeaconChainError::RuntimeShutdown)?
             .await.map_err(BeaconChainError::TokioJoin)?
+    }
+
+    /// Follow the beacon branch to the closest full ancestor, as specified by
+    /// get_max_payload_gas_limit. A hash-only cache can contain payloads from a
+    /// different branch, or collide at the synthetic zero-hash trusted anchor.
+    fn pq_parent_payload_gas_limit(
+        &self,
+        block_root: types::Hash256,
+    ) -> Result<Option<u64>, EnvelopeError> {
+        let fork_choice = self.canonical_head.fork_choice_read_lock();
+        let mut block = fork_choice
+            .get_block(&block_root)
+            .ok_or(EnvelopeError::BlockRootUnknown { block_root })?;
+        while let Some(parent) = block
+            .parent_root
+            .and_then(|root| fork_choice.get_block(&root))
+        {
+            if block.execution_payload_parent_hash.is_some()
+                && block.execution_payload_parent_hash == parent.execution_payload_block_hash
+            {
+                if let Some(summary) = self.store.get_payload_envelope_summary(&parent.root)? {
+                    return Ok(Some(summary.payload_header.gas_limit));
+                }
+                // The trusted anchor's body can be unavailable. Only a payload
+                // known to belong to this full ancestor can supply a bound.
+                return Ok(parent
+                    .execution_payload_block_hash
+                    .and_then(|hash| self.observed_execution_payloads.get_parent_gas_limit(hash)));
+            }
+            block = parent;
+        }
+        Ok(None)
     }
 
     pub async fn process_verified_pq_envelope(

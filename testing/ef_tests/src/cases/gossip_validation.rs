@@ -534,7 +534,7 @@ impl<E: EthSpec> GossipTester<E> {
             // Advanced timing-ignore cases anchor a later state. Their historical
             // setup block may already be finalized and absent from proto-array.
             // It cannot supply a timeliness fact for bid/head validation.
-            if !(case.is_advanced_timing_ignore() && block.slot() < case.state.slot()) {
+            if !case.is_advanced_timing_ignore() {
                 self.set_setup_timeliness(block.canonical_root(), !setup_block.late)?;
             }
             self.block_on_dangerous(self.harness.chain.recompute_head_at_current_slot())?;

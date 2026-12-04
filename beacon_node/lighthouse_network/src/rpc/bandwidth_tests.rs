@@ -24,12 +24,14 @@ use types::{
 };
 
 fn rpc_io() -> RpcIo {
-    RpcIo::new(Protocol::iter().map(|protocol| <&'static str>::from(protocol)))
+    RpcIo::new(Protocol::iter().filter_map(Protocol::bandwidth_method))
 }
 
 #[test]
 fn method_keys_are_the_closed_registry_and_versions_share_a_counter() {
-    let mut actual: Vec<_> = Protocol::iter().map(<&'static str>::from).collect();
+    let mut actual: Vec<_> = Protocol::iter()
+        .filter_map(Protocol::bandwidth_method)
+        .collect();
     actual.sort_unstable();
     assert_eq!(
         actual,
@@ -54,6 +56,21 @@ fn method_keys_are_the_closed_registry_and_versions_share_a_counter() {
         ]
     );
     let counters = rpc_io();
+    assert!(
+        CountingStream::new((), Some(&counters), Protocol::InclusionListsByIndices)
+            .bytes
+            .is_none()
+    );
+    let metadata = CountingStream::new((), Some(&counters), Protocol::MetaData);
+    assert!(Arc::ptr_eq(
+        metadata.bytes.as_ref().unwrap(),
+        &counters.method_named("metadata").unwrap()
+    ));
+    assert!(
+        counters
+            .method_named("inclusion_lists_by_indices")
+            .is_none()
+    );
     for versions in [
         &[SupportedProtocol::StatusV1, SupportedProtocol::StatusV2][..],
         &[

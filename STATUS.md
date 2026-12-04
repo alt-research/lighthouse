@@ -109,3 +109,13 @@ at consensus-specs 66f143ec before updating its expected root. Full evidence,
 compatibility restrictions and outstanding paired-network gates are tracked in
 [the PQ integration review](docs/reviews/pq-devnet-2/STATUS.md). Existing legacy
 datadirs are not qualified for upstream's globally changed registry layouts.
+
+## 2026-12-04 WOOF transport integration
+
+The yq-derived candidate now merges the selected Waggle transport, with a single
+retained libp2p source and patched Noise dependencies. Independent codec vectors,
+63 actor/topic/peer cases, actual encrypted aggregate delivery with real XMSS
+admission, and both optimized lint presets pass. A pending-header state-bound
+regression closes a root-rotation queue amplification found during EIP review.
+[Transport review](docs/reviews/pq-waggle/STATUS.md) retains the remaining
+profile/build, legacy and independent-client gates.

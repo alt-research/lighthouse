@@ -37,12 +37,10 @@ impl Peer {
             )
             .unwrap()
             .with_behaviour(|_| {
-                Behaviour::new(
-                    Config::default().set_max_protobuf_size(
-                        snap::raw::max_compress_len(AggregatePiece::<E>::max_ssz_len())
-                            .saturating_add(1024),
-                    ),
-                )
+                let framed_limit = snap::raw::max_compress_len(AggregatePiece::<E>::max_ssz_len())
+                    .saturating_add(1024);
+                let prefix_len = (usize::BITS - framed_limit.leading_zeros()).div_ceil(7) as usize;
+                Behaviour::new(Config::default().set_max_protobuf_size(framed_limit - prefix_len))
             })
             .unwrap()
             .with_swarm_config(|config| {

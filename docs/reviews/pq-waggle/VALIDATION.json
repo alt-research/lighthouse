@@ -11,7 +11,9 @@
     "actual_encrypted_delivery_real_xmss_reference_proof_admission": 1,
     "optimized_native_node": 4,
     "optimized_validator_store": 21,
-    "ignored_in_these_targets": 0
+    "ignored_in_these_targets": 0,
+    "complete_network_units": 145,
+    "framed_boundary_cases_included_in_network_units": 2
   },
   "checks": {
     "workspace_all_targets": "passed",
@@ -26,7 +28,8 @@
   },
   "release_report": "RELEASE.json",
   "checked_sources_sha256": {
-    "Cargo.lock": "982e47cf30ab44047ceb071908ccddffa15ef07407ba026a36da317703bc6397",
+    ".github/workflows/woof-protocol-components.yml": "1592a110c59117fe9ac3b4c242fa943416ab3e3bf6260d3eb513588feaa77605",
+    "Cargo.lock": "636284446a348f1e6e021cf1b5e11cf7e173d8914b2617d91dd5a86e87b73a94",
     "Cargo.toml": "bd6b4ada61697c7e94b7ee280ab7832b3742e0916ff4044533e6f5a330378659",
     "beacon_node/beacon_chain/src/attestation_verification/pq.rs": "9dac8fa6db18795f8b46a89e9124b7880eaf4219edbe1d36ac80e4a13a8c8c7a",
     "beacon_node/beacon_chain/tests/pq.rs": "54e7a9a8130558be218b73aaf54a96cbd459bb19e1a83655010c4d51a23962bf",
@@ -36,9 +39,9 @@
     "beacon_node/http_api/src/test_utils.rs": "896def4a6e897969526ac0465caf50aadfd39ab60314ea85d5bed84f793eb684",
     "beacon_node/http_api/src/utils.rs": "0789187114165c8425c1d9515b11bf83b3ed7637aec579b97c193456220ea7e1",
     "beacon_node/http_api/src/validator/mod.rs": "8fe4769117715818e4c251f7daf8ac03079d566051c8eac72ae5dd4a81589b7c",
-    "beacon_node/lighthouse_network/Cargo.toml": "c112fef5c8a25498d7111cb98f66f78dd20bf07066aea13f543f95d92dfbd7b6",
+    "beacon_node/lighthouse_network/Cargo.toml": "48bb0006229bce9b5cc300aff5212569c44574b596db498e1cd44218ff77ed10",
     "beacon_node/lighthouse_network/src/peer_manager/peerdb/score.rs": "3dc841de9304cc9125914a81e13a0068d89284d7bfcbcf829a7209af920138f8",
-    "beacon_node/lighthouse_network/src/service/mod.rs": "8fb72eef735893705f40d79a12c4b7e13b4afec7ed27568cb37b140a6f893e39",
+    "beacon_node/lighthouse_network/src/service/mod.rs": "e09347c7fa107f36a33bbfd585af905d2e9481fe89f1d923d60fb4dfe52e551b",
     "beacon_node/lighthouse_network/src/service/pq_traffic.rs": "760a85376aff8a593ee4a0ebaceae409dd06b7aca046f9c22ff80404436670e4",
     "beacon_node/lighthouse_network/src/types/mod.rs": "8bc1343acd04cbb563cc22f7a893e40a7f1feb390d3ce6d61aa83026250051f9",
     "beacon_node/lighthouse_network/src/types/topics.rs": "5fc88f2c77eda647b41d156384d5305d8a297f01fb659cc50d04601fd0241753",
@@ -50,7 +53,7 @@
     "beacon_node/network/src/network_beacon_processor/tests.rs": "237854f384c628662822676586b9ca7854318df9ea18290d92877b049fcbe013",
     "beacon_node/network/src/service.rs": "10bcf5682d28c281328b421d565bc8c28ec4c63a69bb75446b4bf58b9f8c36d6",
     "beacon_node/network/src/waggle_handlers/aggregate.rs": "d41f544791cc6a269f021865ca9b1d19de037de1c6af51837e3fa9472edc5e87",
-    "beacon_node/network/src/waggle_handlers/aggregate/peer_tests.rs": "8e3fcd9097a6a99ae9a9ec4bdd4280be1ecb251fee77e2f2be0f4f819a45b0a5",
+    "beacon_node/network/src/waggle_handlers/aggregate/peer_tests.rs": "31e3eb259ccf3bfbb0e774f8de2328dc6db9fd2e570cb6367f16f3df967cf9b4",
     "beacon_node/network/src/waggle_handlers/aggregate_topics.rs": "02800a9045771d0f06f5a34381600b91d1deba8c4fc66070417d6247d725bd02",
     "beacon_node/network/src/waggle_handlers/mod.rs": "ff24e65955d6b9fc431446236fef9e6e3d7442b540861558ee8d1e64b06c3f62",
     "consensus/state_processing/src/pq.rs": "3cd679be47c2973ba7249b75a4c75122373ed4437bd4c6722fd1cff35d2154c1",
@@ -74,7 +77,15 @@
     "/tmp/lighthouse-waggle-d8b-lint-minimal.log": "174ae5307ec116f03349f1020ee4a8b97d36925fc02ffe70c1be048c5b5321a7",
     "/tmp/lighthouse-waggle-syn-check.log": "01ef961975969199e356106c0e0561e3e30b519c2235b45438b557c55ef6f03a",
     "/tmp/lighthouse-waggle-deny-fixed.log": "8d684bb8f2aa73a117349ee9a76c9024e7da94c667020387e80d5b50458898b9",
-    "/tmp/lighthouse-waggle-audit.log": "9c7604c3a7511d8726979423705460bec8b6a1b61d689d668c12192e5c9c2e6d"
+    "/tmp/lighthouse-waggle-audit.log": "9c7604c3a7511d8726979423705460bec8b6a1b61d689d668c12192e5c9c2e6d",
+    "/tmp/lighthouse-waggle-network-units-final.log": "173fb2dff4cb6c95032565316b2b8bc353739986fcaea840a9ae731cb0114b84",
+    "/tmp/lighthouse-waggle-frame-actors.log": "f648dc5bbd44802d6bdc2225dc79673a3433ae18c91cf75be61f5a02d8d580ab",
+    "/tmp/lighthouse-waggle-frame-check.log": "7b95ed4ecfe4044966c10eb0587eb693158ed5d0c13ca5c00f25dc1647d48589",
+    "/tmp/lighthouse-waggle-frame-lint-full.log": "54b430d70efb75924a93b3b611b0a4c3004e585a2113bc6c1c94fa59200152a3",
+    "/tmp/lighthouse-waggle-frame-lint-minimal.log": "3eab82e591117ae3239b6c8ac48f802f5b926d9b843e36e3f1d66b16109975d3",
+    "/tmp/lighthouse-waggle-frame-sort.log": "8131f99dbe8dda386a2b255795426695bc18053e67af89e25be5442b6ff2e270",
+    "/tmp/lighthouse-waggle-frame-deny.log": "fe85ed12c3432a369f4e5788d4c5f3177b6cd5232b096f440d8628b4ee3a403f",
+    "/tmp/lighthouse-waggle-frame-admission.log": "1b2c7e95de23fa87ec43444a8800d081b37dae387903438514d523aa47d262a7"
   },
   "unqualified": [
     "independent-client/public WOOF finality",
@@ -82,5 +93,7 @@
     "aggregate scheduled-leaf SDK statement binding",
     "scale/soak",
     "native PROOF/EIP-8288 composition"
-  ]
+  ],
+  "complete_frame_bound_mainnet": 28211,
+  "focused_ci": ".github/workflows/woof-protocol-components.yml"
 }

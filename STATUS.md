@@ -137,3 +137,8 @@ WOOF draft PR #26 is published with a clean source-pinned 45032f0 release,
 separate checked-source/log hashes and explicit proof/backend boundaries.
 The encoding macro now selects existing Syn 2 within its supported range;
 Cargo deny policy and all 64 transport regressions pass without exceptions.
+
+The WOOF message cap now includes its unsigned-varint framing, as required by
+EIP-8529. Both boundary tests, all 145 network units, 64 transport cases and
+actual encrypted admission pass, with current compile/lint/policy checks. A
+focused workflow covers both stacked WOOF profiles and rejects zero-test runs.

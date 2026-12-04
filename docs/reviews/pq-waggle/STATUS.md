@@ -67,3 +67,20 @@ transport cases pass. This one compile-time dependency edge follows the
 
 Published as draft [PR #26](https://github.com/jiayaoqijia/lighthouse/pull/26),
 stacked on #24. The independent legacy-compatible wire fix remains #25.
+
+## Complete framed-message bound
+
+The pinned protobuf codec limits the body, while EIP-8529 limits the body
+and its unsigned-varint prefix. Configure the body cap after reserving that
+prefix. Tests exercise the exact Waggle codec at the full mainnet/minimal
+bound, reject one-byte excess, and reject an oversized declaration before
+a body is supplied. The mainnet complete-frame limit is exactly 28211 bytes.
+The encrypted peer fixture uses the same framed limit, derived independently.
+
+All 145 network unit tests (including both new boundary cases), 64 transport
+actor/topic/peer cases, the real XMSS/Reference-proof admission test, all-target
+check, both lint presets, cargo sort and unchanged bans/sources policy pass.
+A focused workflow now exercises these targets on both stacked transport PRs,
+checking named/nonzero results so optimized-only tests cannot silently run zero
+cases. Its YAML and seven shell blocks parse. Earlier artifacts predate this
+framing correction; a clean current source release is being built.

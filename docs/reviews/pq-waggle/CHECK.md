@@ -17,3 +17,6 @@ EIP-8529 draft: kamilsa/EIPs@d8b7046df4a344907247bcc3c0c5fd82834cbf41.
 
 - [x] Recheck the 392-line d8b7046d draft and implement mandatory first sender-ID retention.
 - [x] Reject ID rotation across pending verification, reconnect and aggregate deletion; preserve other peers and clean up expired ledgers.
+
+- [x] Account for protobuf unsigned-varint framing and exercise the exact codec at and above the whole-frame boundary.
+- [x] Add focused stacked-PR CI with named/nonzero executed-test checks.

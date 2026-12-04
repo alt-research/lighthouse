@@ -87,6 +87,56 @@ fn max_waggle_message_size<E: EthSpec>() -> usize {
         .saturating_add(WAGGLE_MESSAGE_OVERHEAD)
 }
 
+/// The codec caps the protobuf body; EIP-8529 caps the frame including its prefix.
+fn max_waggle_protobuf_size<E: EthSpec>() -> usize {
+    let framed_limit = max_waggle_message_size::<E>();
+    let mut prefix = unsigned_varint::encode::usize_buffer();
+    framed_limit.saturating_sub(unsigned_varint::encode::usize(framed_limit, &mut prefix).len())
+}
+
+#[cfg(test)]
+mod waggle_frame_tests {
+    use super::*;
+    use asynchronous_codec::{Decoder, Encoder};
+    use bytes::BytesMut;
+    use types::{MainnetEthSpec, MinimalEthSpec};
+
+    fn check<E: EthSpec>() {
+        let limit = max_waggle_message_size::<E>();
+        let cap = max_waggle_protobuf_size::<E>();
+        // Use Waggle's exact codec with its BytesValue protobuf implementation.
+        // The field tag and its length occupy four bytes for both presets.
+        let mut codec = prost_codec::Codec::<Vec<u8>>::new(cap);
+        let payload = vec![0x5a; cap - 4];
+        let mut wire = BytesMut::new();
+        codec.encode(payload.clone(), &mut wire).unwrap();
+        assert_eq!(wire.len(), limit);
+        assert_eq!(codec.decode(&mut wire).unwrap(), Some(payload));
+        assert!(wire.is_empty());
+
+        let mut too_large = BytesMut::new();
+        codec.encode(vec![0x5a; cap - 3], &mut too_large).unwrap();
+        assert_eq!(too_large.len(), limit + 1);
+        assert!(codec.decode(&mut too_large).is_err());
+        // Reject even the length declaration before a body is supplied/allocated.
+        let mut prefix = unsigned_varint::encode::usize_buffer();
+        let mut declaration = BytesMut::from(unsigned_varint::encode::usize(cap + 1, &mut prefix));
+        assert!(codec.decode(&mut declaration).is_err());
+    }
+
+    #[test]
+    fn mainnet_frame_limit_includes_the_prefix() {
+        // EIP-8529's 23276-byte piece has Snappy worst case 27187, plus 1024.
+        assert_eq!(max_waggle_message_size::<MainnetEthSpec>(), 28211);
+        check::<MainnetEthSpec>();
+    }
+
+    #[test]
+    fn minimal_frame_limit_includes_the_prefix() {
+        check::<MinimalEthSpec>();
+    }
+}
+
 /// The number of waggle messages that may be queued for one peer on one topic, and that may be
 /// buffered for the service of one topic.
 ///
@@ -573,7 +623,7 @@ impl<E: EthSpec> Network<E> {
                 waggle::config::Config::default()
                     .set_max_topic_subscription(topic_whitelist.len())
                     .set_topic_whitelist(Some(topic_whitelist))
-                    .set_max_protobuf_size(max_waggle_message_size::<E>())
+                    .set_max_protobuf_size(max_waggle_protobuf_size::<E>())
                     .set_max_send_queue_limit(WAGGLE_QUEUE_LEN)
                     .set_max_receive_queue_len(WAGGLE_QUEUE_LEN),
             )

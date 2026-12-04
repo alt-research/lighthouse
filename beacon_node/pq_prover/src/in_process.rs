@@ -269,6 +269,15 @@ mod tests {
                     .verify(std::slice::from_ref(&statement), &proof)
                     .unwrap()
             );
+            // Regression for the actual pinned circuit limitation, not a security pass.
+            // The startup policy must refuse this backend unless explicitly acknowledged.
+            let mut other_leaf = statement.clone();
+            other_leaf.leaf_index += 1;
+            assert!(
+                backend
+                    .verify(std::slice::from_ref(&other_leaf), &proof)
+                    .unwrap()
+            );
             children.push((vec![statement], proof));
         }
         let statements: Vec<_> = children

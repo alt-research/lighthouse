@@ -1693,10 +1693,29 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
         &self,
         validator_pubkeys: impl Iterator<Item = &'a PublicKeyBytes>,
     ) -> Result<Vec<u64>, Error> {
-        if validator_pubkeys.count() == 0 {
+        let mut validator_pubkeys = validator_pubkeys.peekable();
+        if validator_pubkeys.peek().is_none() {
             return Ok(vec![]);
         }
-        Err(BeaconStateError::BlsRegistryKeysUnavailable.into())
+        if self
+            .canonical_head
+            .cached_head()
+            .snapshot
+            .beacon_state
+            .fork_name_unchecked()
+            .pq_enabled()
+        {
+            return Err(BeaconStateError::BlsRegistryKeysUnavailable.into());
+        }
+        let public_keys = self.validator_pubkey_cache.read();
+        validator_pubkeys
+            .map(|key| {
+                public_keys
+                    .get_bls_index(key)
+                    .map(|index| index as u64)
+                    .ok_or(Error::ValidatorPubkeyUnknown(*key))
+            })
+            .collect()
     }
 
     /// Returns the validator pubkey (if any) for the given validator index.
@@ -1732,7 +1751,22 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
         if pubkeys.get(validator_index).is_none() {
             return Ok(None);
         }
-        Err(BeaconStateError::BlsRegistryKeysUnavailable.into())
+        if self
+            .canonical_head
+            .cached_head()
+            .snapshot
+            .beacon_state
+            .fork_name_unchecked()
+            .pq_enabled()
+        {
+            return Err(BeaconStateError::BlsRegistryKeysUnavailable.into());
+        }
+        Ok(Some(
+            pubkeys
+                .get_bls(validator_index)
+                .map_err(Error::SignatureSetError)?
+                .compress(),
+        ))
     }
 
     /// Resolve the legacy BLS keys required by legacy duty responses.
@@ -1743,7 +1777,30 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
         if validator_indices.is_empty() {
             return Ok(HashMap::new());
         }
-        Err(BeaconStateError::BlsRegistryKeysUnavailable.into())
+        if self
+            .canonical_head
+            .cached_head()
+            .snapshot
+            .beacon_state
+            .fork_name_unchecked()
+            .pq_enabled()
+        {
+            return Err(BeaconStateError::BlsRegistryKeysUnavailable.into());
+        }
+        let pubkeys = self.validator_pubkey_cache.read();
+        let mut result = HashMap::with_capacity(validator_indices.len());
+        for &index in validator_indices {
+            if pubkeys.get(index).is_some() {
+                result.insert(
+                    index,
+                    pubkeys
+                        .get_bls(index)
+                        .map_err(Error::SignatureSetError)?
+                        .compress(),
+                );
+            }
+        }
+        Ok(result)
     }
 
     pub fn validator_duty_pubkey_bytes_many(

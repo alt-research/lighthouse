@@ -823,6 +823,7 @@ pub fn get_config<E: EthSpec>(
                 threads: *cli_args
                     .get_one::<usize>("pq-prover-threads")
                     .ok_or("Missing PQ prover threads")?,
+                allow_unbound_leaves: cli_args.get_flag("allow-unbound-pq-aggregate-leaves"),
             });
     client_config.chain.pq_aggregate_all = cli_args.get_flag("pq-aggregate-all");
     client_config.chain.pq_measurement = cli_args.get_flag("pq-measurement");

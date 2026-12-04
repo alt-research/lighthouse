@@ -142,3 +142,28 @@ portable + fake_crypto link failure is not a general production-x86 failure.
 The full legacy suite and Lockbud failures above remain unresolved. Later
 commits retain archives and qualification documents only; source equivalence
 is checked before publication.
+
+## Remaining-security implementation follow-up
+
+The current fork/SDK/ERC comparison and ordered acceptance plan are recorded in
+FOLLOW-UP-PLAN.md. PQ startup now defaults to refusing the unbound SDK contract;
+the historical selected devnet can explicitly acknowledge its experimental
+exception. Real SDK verification of a proof under a different scheduled leaf
+is retained as a limitation regression, not described as a security pass.
+
+ERC-8519 signing additionally requires durable key/network history readiness at
+startup and in the atomic leaf reservation transaction. Keystore-only copies
+and BLS interchange cannot grant it. An explicit never-used-key assertion can
+initialize a fresh history; used DBs without readiness cannot be automatically
+relabelled fresh. Complete latest offline SQLite transfer is the local recovery
+contract. Cross-machine exclusivity and stale-backup provenance still require
+operator discipline and an interoperable handover contract; they are not
+cryptographically inferred from the readiness marker.
+
+The Linux x86 portable network profile now links and executes at 18bef3d03.
+Its 102 passes and 23 legacy BLS failures are retained separately in
+X86-PORTABLE-LINK.json; the full job remains red. Historical 48-byte BLS
+pubkey-cache records can now be decoded without rewriting their bytes, with
+typed legacy lookup and separate 32-byte PQ records. This closes a cache-format
+loss but does not restore the globally replaced pre-PQ Validator/Builder wire
+schemas, state transitions or database diffs; those remain in FOLLOW-UP-PLAN.md.

@@ -248,7 +248,7 @@ impl<E: EthSpec> Measurement<E> {
         let id = format!("{start}-{seed:016x}");
         let observer = config.pq_measurement;
         let (backend, configured_threads) = match config.pq_prover.as_ref() {
-            Some(PqProverConfig::InProcess { threads }) => {
+            Some(PqProverConfig::InProcess { threads, .. }) => {
                 (Some("leanvm-in-process"), Some(*threads))
             }
             Some(PqProverConfig::Reference) => (Some("reference"), None),
@@ -804,7 +804,10 @@ mod tests {
             pq_timing_output: Some(output.path().to_path_buf()),
             pq_prover: Some(
                 if std::env::var_os("PQ_MEASUREMENT_TEST_LEANVM").is_some() {
-                    PqProverConfig::InProcess { threads: 0 }
+                    PqProverConfig::InProcess {
+                        threads: 0,
+                        allow_unbound_leaves: true,
+                    }
                 } else {
                     PqProverConfig::Reference
                 },

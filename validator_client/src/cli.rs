@@ -103,6 +103,18 @@ pub struct ValidatorClient {
 
     #[clap(
         long,
+        requires = "init_slashing_protection",
+        help = "Initialize XMSS signing history ONLY for ERC-8519 keys that have never signed. \
+                This is an explicit assertion that these keys are unused. For recovery, stop the \
+                previous signer and restore its complete latest slashing_protection.sqlite instead. \
+                A keystore or BLS interchange alone is insufficient.",
+        display_order = 0,
+        help_heading = FLAG_HEADER
+    )]
+    pub initialize_unused_pq_keys: bool,
+
+    #[clap(
+        long,
         help = "If present, do not attempt to discover new validators in the validators-dir. Validators \
                 will need to be manually added to the validator_definitions.yml file.",
         display_order = 0,
@@ -604,6 +616,30 @@ mod pq_measurement_cli_tests {
             assert_eq!(parsed.pq_aggregate_transport.to_string(), profile);
         }
         assert!(parse(["validator_client", "--pq-aggregate-transport", "unknown"]).is_err());
+    }
+
+    #[test]
+    fn fresh_pq_history_requires_explicit_initialization_and_defaults_off() {
+        assert!(
+            !parse(["validator_client"])
+                .unwrap()
+                .initialize_unused_pq_keys
+        );
+        assert!(parse(["validator_client", "--initialize-unused-pq-keys"]).is_err());
+        let parsed = parse([
+            "validator_client",
+            "--init-slashing-protection",
+            "--initialize-unused-pq-keys",
+        ])
+        .unwrap();
+        assert!(parsed.init_slashing_protection && parsed.initialize_unused_pq_keys);
+        let mut old_config = serde_json::to_value(crate::Config::default()).unwrap();
+        old_config
+            .as_object_mut()
+            .unwrap()
+            .remove("initialize_unused_pq_keys");
+        let old: crate::Config = serde_json::from_value(old_config).unwrap();
+        assert!(!old.initialize_unused_pq_keys);
     }
 
     fn parse<const N: usize>(args: [&str; N]) -> Result<ValidatorClient, clap::Error> {

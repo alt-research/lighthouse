@@ -443,6 +443,22 @@ impl<E: EthSpec> ProductionValidatorClient<E> {
                 }
             };
 
+        let pq_store_keys = validators.pq_store_keys();
+        if config.initialize_unused_pq_keys {
+            slashing_protection
+                .initialize_unused_xmss_keys(&pq_store_keys, genesis_validators_root)
+                .map_err(|error| format!("Refusing fresh PQ history initialization: {error:?}"))?;
+        }
+        slashing_protection
+            .check_xmss_signing_histories(&pq_store_keys, genesis_validators_root)
+            .map_err(|error| {
+                format!(
+                    "PQ signing history is missing or belongs to another network: {error:?}. \
+                 Restore the complete latest slashing_protection.sqlite from the stopped previous \
+                 signer. Only never-used keys may use --initialize-unused-pq-keys."
+                )
+            })?;
+
         if config.telemetry_events {
             pq_measurement::client::start(
                 "vc",

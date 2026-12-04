@@ -1,6 +1,6 @@
 use crate::errors::BeaconChainError;
 use crate::{BeaconChainTypes, BeaconStore};
-use bls::PublicKey;
+use bls::{PublicKey, PublicKeyBytes};
 use fixed_bytes::FixedBytesExtended;
 use ssz::{Decode, Encode};
 use ssz_derive::{Decode, Encode};
@@ -17,6 +17,7 @@ use types::{BeaconState, BeaconStateError, Hash256, XmssPublicKey};
 /// that state's registry because an index can refer to different validators in different states.
 pub struct ValidatorPubkeyCache<T: BeaconChainTypes> {
     pubkeys: Vec<XmssPublicKey>,
+    legacy_bls_pubkeys: Vec<Option<PublicKey>>,
     indices: HashMap<XmssPublicKey, usize>,
     _phantom: PhantomData<T>,
 }
@@ -25,6 +26,7 @@ impl<T: BeaconChainTypes> ValidatorPubkeyCache<T> {
     fn empty() -> Self {
         Self {
             pubkeys: Vec::new(),
+            legacy_bls_pubkeys: Vec::new(),
             indices: HashMap::new(),
             _phantom: PhantomData,
         }
@@ -47,14 +49,21 @@ impl<T: BeaconChainTypes> ValidatorPubkeyCache<T> {
     pub fn load_from_store(store: BeaconStore<T>) -> Result<Self, BeaconChainError> {
         let mut cache = Self::empty();
         for validator_index in 0.. {
-            let Some(DatabasePubkey { pubkey }) =
-                store.get_item(&DatabasePubkey::key_for_index(validator_index))?
+            let Some(DatabasePubkey {
+                pubkey,
+                legacy_bls_pubkey,
+            }) = store.get_item(&DatabasePubkey::key_for_index(validator_index))?
             else {
                 break;
             };
             if cache.indices.insert(pubkey, validator_index).is_some() {
                 return Err(BeaconChainError::DuplicateValidatorPublicKey);
             }
+            let legacy = legacy_bls_pubkey
+                .map(|key| key.decompress())
+                .transpose()
+                .map_err(BeaconChainError::InvalidValidatorPubkeyBytes)?;
+            cache.legacy_bls_pubkeys.push(legacy);
             cache.pubkeys.push(pubkey);
         }
         Ok(cache)
@@ -92,6 +101,7 @@ impl<T: BeaconChainTypes> ValidatorPubkeyCache<T> {
                 DatabasePubkey::from_pubkey(&pubkey)
                     .as_kv_store_op(DatabasePubkey::key_for_index(index)),
             ));
+            self.legacy_bls_pubkeys.push(None);
             self.pubkeys.push(pubkey);
             self.indices.insert(pubkey, index);
         }
@@ -106,7 +116,16 @@ impl<T: BeaconChainTypes> ValidatorPubkeyCache<T> {
     pub fn get_bls(&self, index: usize) -> signature_sets::Result<&PublicKey> {
         self.get(index)
             .ok_or(signature_sets::Error::ValidatorUnknown(index as u64))?;
-        Err(BeaconStateError::BlsRegistryKeysUnavailable.into())
+        self.legacy_bls_pubkeys
+            .get(index)
+            .and_then(Option::as_ref)
+            .ok_or(BeaconStateError::BlsRegistryKeysUnavailable.into())
+    }
+
+    /// Resolve only a retained BLS identity, never a padded or hashed XMSS key.
+    pub fn get_bls_index(&self, public_key: &PublicKeyBytes) -> Option<usize> {
+        let index = self.get_index(&types::compute_deposit_pubkey(public_key))?;
+        (self.get_bls(index).ok()?.compress() == *public_key).then_some(index)
     }
 
     pub fn get_index(&self, pubkey: &XmssPublicKey) -> Option<usize> {
@@ -126,6 +145,8 @@ impl<T: BeaconChainTypes> ValidatorPubkeyCache<T> {
 #[derive(Encode, Decode)]
 pub struct DatabasePubkey {
     pubkey: XmssPublicKey,
+    #[ssz(skip_serializing, skip_deserializing)]
+    legacy_bls_pubkey: Option<PublicKeyBytes>,
 }
 
 impl StoreItem for DatabasePubkey {
@@ -134,10 +155,18 @@ impl StoreItem for DatabasePubkey {
     }
 
     fn as_store_bytes(&self) -> Vec<u8> {
-        self.as_ssz_bytes()
+        self.legacy_bls_pubkey
+            .map_or_else(|| self.as_ssz_bytes(), |key| key.as_ssz_bytes())
     }
 
     fn from_store_bytes(bytes: &[u8]) -> Result<Self, StoreError> {
+        if bytes.len() == bls::PUBLIC_KEY_BYTES_LEN {
+            let legacy = PublicKeyBytes::from_ssz_bytes(bytes)?;
+            return Ok(Self {
+                pubkey: types::compute_deposit_pubkey(&legacy),
+                legacy_bls_pubkey: Some(legacy),
+            });
+        }
         Ok(Self::from_ssz_bytes(bytes)?)
     }
 }
@@ -148,7 +177,10 @@ impl DatabasePubkey {
     }
 
     pub fn from_pubkey(pubkey: &XmssPublicKey) -> Self {
-        Self { pubkey: *pubkey }
+        Self {
+            pubkey: *pubkey,
+            legacy_bls_pubkey: None,
+        }
     }
 }
 
@@ -215,8 +247,52 @@ mod tests {
         store.do_atomically_with_block_and_blobs_cache(ops).unwrap();
         check_cache(&cache, 48);
 
-        let cache = ValidatorPubkeyCache::load_from_store(store).unwrap();
+        let cache = ValidatorPubkeyCache::<T>::load_from_store(store).unwrap();
         check_cache(&cache, 48);
+    }
+
+    #[test]
+    fn legacy_bls_database_records_preserve_exact_bytes_and_typed_lookup() {
+        let store = store();
+        let key = types::test_utils::generate_deterministic_keypair(7).pk;
+        let old_bytes = key.compress().as_ssz_bytes();
+        assert_eq!(old_bytes.len(), 48);
+        let record = DatabasePubkey::from_store_bytes(&old_bytes).unwrap();
+        assert_eq!(record.as_store_bytes(), old_bytes);
+        store
+            .do_atomically_with_block_and_blobs_cache(vec![StoreOp::KeyValueOp(
+                record.as_kv_store_op(DatabasePubkey::key_for_index(0)),
+            )])
+            .unwrap();
+        let cache = ValidatorPubkeyCache::<T>::load_from_store(store).unwrap();
+        assert_eq!(cache.get_bls(0).unwrap(), &key);
+        assert_eq!(cache.get_bls_index(&key.compress()), Some(0));
+        assert_eq!(
+            cache.get(0),
+            Some(&types::compute_deposit_pubkey(&key.compress()))
+        );
+        let other = types::test_utils::generate_deterministic_keypair(8).pk;
+        assert_eq!(cache.get_bls_index(&other.compress()), None);
+        let pq_record = DatabasePubkey::from_pubkey(&XmssPublicKey::from([9; 32]));
+        assert_eq!(pq_record.as_store_bytes(), vec![9; 32]);
+        for length in [0, 31, 33, 47, 49, 64] {
+            assert!(DatabasePubkey::from_store_bytes(&vec![0; length]).is_err());
+        }
+    }
+
+    #[test]
+    fn malformed_legacy_curve_key_is_not_admitted_to_the_cache() {
+        let store = store();
+        let record = DatabasePubkey::from_store_bytes(&[0; 48]).unwrap();
+        store
+            .do_atomically_with_block_and_blobs_cache(vec![StoreOp::KeyValueOp(
+                record.as_kv_store_op(DatabasePubkey::key_for_index(0)),
+            )])
+            .unwrap();
+        assert!(matches!(
+            ValidatorPubkeyCache::<T>::load_from_store(store),
+            Err(BeaconChainError::InvalidValidatorPubkeyBytes(_))
+        ));
     }
 
     #[test]

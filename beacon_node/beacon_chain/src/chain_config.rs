@@ -26,6 +26,9 @@ pub static INVALID_HOLESKY_BLOCK_ROOT: LazyLock<Hash256> = LazyLock::new(|| {
 pub enum PqProverConfig {
     InProcess {
         threads: usize,
+        /// Explicit exception for the selected experimental devnet SDK contract.
+        #[serde(default)]
+        allow_unbound_leaves: bool,
     },
     #[serde(skip)]
     Reference,

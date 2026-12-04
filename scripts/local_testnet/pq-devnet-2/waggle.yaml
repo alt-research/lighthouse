@@ -20,6 +20,7 @@ participants:
     validator_count: 64
     supernode: true
     cl_extra_params:
+      - --allow-unbound-pq-aggregate-leaves
       - --pq-aggregate-transport=waggle
       - --telemetry-events=pq,cl
     cl_extra_env_vars:
@@ -28,6 +29,7 @@ participants:
       OTEL_SERVICE_NAME: cl-1-lighthouse-geth
       OTEL_RESOURCE_ATTRIBUTES: eth.node.id=1-lighthouse-geth
     vc_extra_params:
+      - --initialize-unused-pq-keys
       - --pq-aggregate-transport=waggle
       - --telemetry-events=pq
     vc_extra_env_vars:
@@ -44,6 +46,7 @@ participants:
     validator_count: 64
     supernode: true
     cl_extra_params:
+      - --allow-unbound-pq-aggregate-leaves
       - --pq-aggregate-transport=waggle
       - --telemetry-events=pq,cl
     cl_extra_env_vars:
@@ -52,6 +55,7 @@ participants:
       OTEL_SERVICE_NAME: cl-2-lighthouse-geth
       OTEL_RESOURCE_ATTRIBUTES: eth.node.id=2-lighthouse-geth
     vc_extra_params:
+      - --initialize-unused-pq-keys
       - --pq-aggregate-transport=waggle
       - --telemetry-events=pq
     vc_extra_env_vars:

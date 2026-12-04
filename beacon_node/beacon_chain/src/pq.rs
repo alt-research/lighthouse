@@ -27,7 +27,22 @@ impl<E: EthSpec> Provers<E> {
                 scheduler: Arc::default(),
                 local_duties: duties::LocalDuties::default(),
             }),
-            PqProverConfig::InProcess { threads } => {
+            PqProverConfig::InProcess {
+                threads,
+                allow_unbound_leaves,
+            } => {
+                if !pq_prover::AGGREGATE_CLAIMS_BIND_LEAF_INDEX && !allow_unbound_leaves {
+                    return Err(
+                        "The pinned leanVM aggregate claims do not bind scheduled XMSS leaf indices. \
+                         Only experimental devnets may explicitly select --allow-unbound-pq-aggregate-leaves; \
+                         see leanEthereum/leanVM#787 and ethereum/consensus-specs#5829".into()
+                    );
+                }
+                if !pq_prover::AGGREGATE_CLAIMS_BIND_LEAF_INDEX {
+                    tracing::warn!(
+                        "Experimental PQ SDK exception: aggregate proofs do not attest scheduled XMSS leaves"
+                    );
+                }
                 let backend = Arc::new(
                     pq_prover::InProcessBackend::new(*threads, 2)
                         .map_err(|error| format!("Unable to initialize leanVM: {error}"))?,
@@ -46,5 +61,40 @@ impl<E: EthSpec> Provers<E> {
                 })
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod leaf_binding_tests {
+    use super::*;
+    use types::MinimalEthSpec;
+
+    #[test]
+    fn unbound_sdk_is_refused_without_explicit_devnet_exception() {
+        // Old serialized configurations must not silently authorize the exception.
+        let config: PqProverConfig =
+            serde_json::from_str(r#"{"InProcess":{"threads":0}}"#).unwrap();
+        assert!(matches!(
+            config,
+            PqProverConfig::InProcess {
+                allow_unbound_leaves: false,
+                ..
+            }
+        ));
+        let result = Provers::<MinimalEthSpec>::connect(&config);
+        assert!(
+            matches!(result, Err(error) if error.contains("do not bind scheduled XMSS leaf indices"))
+        );
+        assert!(Provers::<MinimalEthSpec>::connect(&PqProverConfig::Reference).is_ok());
+        let explicit: PqProverConfig =
+            serde_json::from_str(r#"{"InProcess":{"threads":0,"allow_unbound_leaves":true}}"#)
+                .unwrap();
+        assert!(matches!(
+            explicit,
+            PqProverConfig::InProcess {
+                allow_unbound_leaves: true,
+                ..
+            }
+        ));
     }
 }

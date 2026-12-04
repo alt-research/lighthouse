@@ -1024,7 +1024,7 @@ where
                 .pq_prover
                 .as_ref()
                 .and_then(|config| match config {
-                    crate::chain_config::PqProverConfig::InProcess { threads } => {
+                    crate::chain_config::PqProverConfig::InProcess { threads, .. } => {
                         Some((pq_prover::LEANVM_REV, (*threads > 0).then_some(*threads)))
                     }
                     crate::chain_config::PqProverConfig::Reference => None,

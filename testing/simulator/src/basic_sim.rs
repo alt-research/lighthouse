@@ -235,7 +235,10 @@ pub fn run_basic_sim(matches: &ArgMatches) -> Result<(), String> {
         .await?;
         if pq {
             beacon_config.chain.pq_prover =
-                Some(beacon_chain::chain_config::PqProverConfig::InProcess { threads: 0 });
+                Some(beacon_chain::chain_config::PqProverConfig::InProcess {
+                    threads: 0,
+                    allow_unbound_leaves: true,
+                });
             beacon_config.network.subscribe_all_subnets = true;
             beacon_config.network.import_all_attestations = true;
             beacon_config.network.enable_light_client_server = false;

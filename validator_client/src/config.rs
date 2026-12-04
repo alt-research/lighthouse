@@ -50,6 +50,8 @@ pub struct Config {
     pub disable_auto_discover: bool,
     /// If true, re-register existing validators in definitions.yml for slashing protection.
     pub init_slashing_protection: bool,
+    #[serde(default)]
+    pub initialize_unused_pq_keys: bool,
     /// If true, use longer timeouts for requests made to the beacon node.
     pub use_long_timeouts: bool,
     /// Multiplier to use for long timeouts.
@@ -129,6 +131,7 @@ impl Default for Config {
             allow_unsynced_beacon_node: false,
             disable_auto_discover: false,
             init_slashing_protection: false,
+            initialize_unused_pq_keys: false,
             use_long_timeouts: false,
             long_timeouts_multiplier: 1,
             graffiti: None,
@@ -230,6 +233,7 @@ impl Config {
 
         config.disable_auto_discover = validator_client_config.disable_auto_discover;
         config.init_slashing_protection = validator_client_config.init_slashing_protection;
+        config.initialize_unused_pq_keys = validator_client_config.initialize_unused_pq_keys;
         config.use_long_timeouts = validator_client_config.use_long_timeouts;
         config.long_timeouts_multiplier = validator_client_config.long_timeouts_multiplier;
 

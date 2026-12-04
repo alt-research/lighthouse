@@ -733,6 +733,18 @@ impl InitializedValidators {
         Ok(())
     }
 
+    /// Store identities of enabled ERC-8519 validators. They require XMSS history,
+    /// rather than the BLS interchange accepted by ordinary validator import.
+    pub fn pq_store_keys(&self) -> Vec<PublicKeyBytes> {
+        self.validators
+            .values()
+            .filter_map(|validator| match validator.signing_method.as_ref() {
+                SigningMethod::LocalPqKeystore { identity, .. } => Some(identity.store_key()),
+                _ => None,
+            })
+            .collect()
+    }
+
     /// The count of enabled validators contained in `self`.
     pub fn num_enabled(&self) -> usize {
         self.validators.len()

@@ -997,6 +997,7 @@ impl<T: SlotClock + 'static, E: EthSpec> LighthouseValidatorStore<T, E> {
             .map_err(|error| Error::Middleware(format!("PQ signature leaf: {error}")))?;
         let signing_method = self.doppelganger_checked_signing_method(pubkey)?;
         let slashing_protection = self.slashing_protection.clone();
+        let genesis_validators_root = self.genesis_validators_root;
         let cache_dir = self.pq_keys.xmss_cache_dir.clone();
         let keys_changed = Arc::clone(&self.pq_keys.xmss_keys_changed);
         let clock = self.slot_clock.clone();
@@ -1012,6 +1013,13 @@ impl<T: SlotClock + 'static, E: EthSpec> LighthouseValidatorStore<T, E> {
             // point still reserves the leaf, and only the identical message may retry.
             slashing_protection
                 .with_transaction(|txn| {
+                    if local.identity.is_some() {
+                        slashing_protection.check_xmss_signing_history(
+                            txn,
+                            &pubkey,
+                            genesis_validators_root,
+                        )?;
+                    }
                     if let Some(data) = attestation {
                         slashing_protection.check_and_insert_attestation_signing_root(
                             &pubkey,

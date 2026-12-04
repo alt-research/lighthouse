@@ -450,6 +450,13 @@ pub fn cli_app() -> Command {
                 .display_order(0)
         )
         .arg(
+            Arg::new("allow-unbound-pq-aggregate-leaves")
+                .long("allow-unbound-pq-aggregate-leaves")
+                .help("Experimental devnet exception: permit the pinned SDK whose aggregate proofs do not bind scheduled XMSS leaves. This does not provide the consensus leaf-binding guarantee.")
+                .action(ArgAction::SetTrue)
+                .display_order(0)
+        )
+        .arg(
             Arg::new("pq-aggregate-all")
                 .long("pq-aggregate-all")
                 .help("Prove PQ attestation aggregates for every observed committee.")
@@ -1776,6 +1783,16 @@ pub fn cli_app() -> Command {
 #[cfg(test)]
 mod pq_measurement_cli_tests {
     use super::*;
+
+    #[test]
+    fn sdk_leaf_exception_is_explicit_and_defaults_off() {
+        let plain = cli_app().try_get_matches_from(["beacon_node"]).unwrap();
+        assert!(!plain.get_flag("allow-unbound-pq-aggregate-leaves"));
+        let explicit = cli_app()
+            .try_get_matches_from(["beacon_node", "--allow-unbound-pq-aggregate-leaves"])
+            .unwrap();
+        assert!(explicit.get_flag("allow-unbound-pq-aggregate-leaves"));
+    }
 
     #[test]
     fn pq_transport_selection_reaches_network_config_and_survives_serialization() {

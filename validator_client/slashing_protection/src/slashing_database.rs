@@ -162,6 +162,14 @@ impl SlashingDatabase {
             [],
         )?;
 
+        txn.execute(
+            "CREATE TABLE IF NOT EXISTS xmss_signing_history (
+                validator_id INTEGER PRIMARY KEY REFERENCES validators(id),
+                genesis_validators_root BLOB NOT NULL CHECK(length(genesis_validators_root) = 32)
+            )",
+            [],
+        )?;
+
         Ok(())
     }
 

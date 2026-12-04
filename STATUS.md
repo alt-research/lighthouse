@@ -229,3 +229,12 @@ must be rebuilt before a post-fix network pass is recorded.
 
 See docs/reviews/pq-consolidation/STATUS.md and process-acceptance/ for scope
 and source identities. Network passes do not waive the remaining gates.
+
+## 2026-12-05: CL compatibility and signer follow-up
+
+Work is tracked in docs/reviews/pq-consolidation/FOLLOW-UP-PLAN.md. The selected
+SDK aggregate contract now requires an explicit experimental exception; PQ
+keystore signing requires network-bound durable XMSS history readiness. These
+local controls do not replace the upstream circuit/spec decision or a complete
+legacy fork/database migration. Current-head test/build/hosted outcomes remain
+separately source-scoped.

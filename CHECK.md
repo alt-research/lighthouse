@@ -96,10 +96,10 @@ and source identities. Network passes do not waive the remaining gates.
 
 ## 2026-12-05: Remaining PQ compatibility and signer gates
 
-- [ ] Reproduce current CL legacy-state and portable-build failures without changing captures or excluding tests.
+- [x] Reproduce current CL legacy-state and portable-build failures without changing captures or excluding tests.
 - [ ] Restore pre-PQ compatibility using the selected fork schemas while preserving PQ wire types and all integrated branches.
 - [ ] Resolve the actual portable SDK link failure and analyzer compiler compatibility, with executed regression controls.
-- [ ] Recheck current consensus/SDK leaf statement and reject unsupported security claims.
-- [ ] Enforce ERC-8519 imported/restored-key history requirements with durable tests.
+- [x] Recheck current consensus/SDK leaf statement and reject unsupported security claims.
+- [x] Enforce the local ERC-8519 imported/restored-key history contract with durable tests; interoperable handover provenance remains open.
 - [ ] Run affected tests, cargo check/build/lint and publish qualified updates to eth2030.
 - [ ] Update the development plan and source-bound evidence; retain unresolved upstream requirements explicitly.

@@ -8,6 +8,7 @@ mod signed_attestation;
 mod signed_block;
 mod slashing_database;
 pub mod test_utils;
+mod xmss_history;
 
 pub mod interchange {
     pub use eip_3076::{Interchange, InterchangeMetadata};
@@ -38,6 +39,8 @@ pub enum NotSafe {
     InvalidBlock(InvalidBlock),
     InvalidAttestation(InvalidAttestation),
     ConflictingXmssLeaf(u32),
+    MissingXmssSigningHistory(PublicKeyBytes),
+    XmssSigningHistoryNetworkMismatch(PublicKeyBytes),
     PermissionsError,
     IOError(ErrorKind),
     SQLError(String),

@@ -1,0 +1,14 @@
+{
+  "source": "18bef3d03c1d3304d36d97d7a7f2a503ffe0e4ef",
+  "run": "https://github.com/jiayaoqijia/lighthouse/actions/runs/47393398612",
+  "job": 145252488489,
+  "profile": "Linux x86_64 release network: portable + fake BLS/KZG, real XMSS/leanVM",
+  "link_passed": true,
+  "tests_executed": 125,
+  "passed": 102,
+  "failed": 23,
+  "filtered_out": 112,
+  "workflow_conclusion": "failure",
+  "failure_scope": "Pre-PQ BLS registry/state compatibility. This receipt closes the linker failure only.",
+  "raw_log_sha256": "43201285f65bf205695a9c871f56d208e80f58796e49a56c174ddb2d5976266c"
+}

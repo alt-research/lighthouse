@@ -49,3 +49,23 @@ scope and remaining gates. This merge is not qualified for an existing legacy
 Gloas/Heze database: upstream changes registry layouts globally. It also does not
 close the aggregate scheduled-leaf binding issues in leanVM #787 and
 consensus-specs #5829, PQ DC/DA, or independent-client network acceptance.
+
+## Explicit experimental and fresh-key choices
+
+The selected leanVM circuit proves `(pubkey, message)`, without the scheduled
+XMSS leaf. A PQ BN now refuses that contract by default. These local comparison
+fixtures explicitly pass `--allow-unbound-pq-aggregate-leaves`; this exception
+preserves the experimental wire profile and does not fix or qualify leaf
+binding. Do not use it to claim public consensus security. The independent
+wrong-leaf controls and upstream issues remain in the development plan.
+
+The fixtures generate fresh public test keys and explicitly pass
+`--initialize-unused-pq-keys` on VCs. This flag is an assertion that keys have
+never signed, not a recovery procedure. Ordinary `--init-slashing-protection`
+and BLS interchange no longer grant ERC-8519 keys XMSS history readiness. For
+recovery, stop and retire the previous signer and transfer its complete latest
+`slashing_protection.sqlite` together with the keystores. Preserve the entire
+DB with its readiness and leaf records; do not merge only BLS interchange or
+reuse an old backup. Restore with both initialization flags absent. The caller
+is responsible for complete, current history and exclusive use across machines.
+Older DBs without readiness need a separately reviewed migration.

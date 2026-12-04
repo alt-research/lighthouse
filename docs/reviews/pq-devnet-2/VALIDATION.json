@@ -1102,5 +1102,19 @@
     "ignored": 0,
     "separate_suite_counts_not_added_to_reference_totals": true
   },
-  "independent_replay": "independent-node-replay.json"
+  "independent_replay": "independent-node-replay.json",
+  "post_security": {
+    "source_revision": "5f17dae9ac7d83e596136e5723bee52075d70e72",
+    "audit": "passed, existing ignore only",
+    "workspace_all_targets": "passed",
+    "prover_tests_passed": 11,
+    "optimized_native_node_tests_passed": 4,
+    "release_report": "RELEASE.json",
+    "logs_sha256": {
+      "/tmp/lighthouse-pq-security-audit.log": "6a193f9e84bd5070c512f22c11c498dd9171d221f67460651bb71036495d28ae",
+      "/tmp/lighthouse-pq-security-check.log": "260edf26395e31dae40e2e15a3471d15116554dd58d6717543fbc0848b6f6a00",
+      "/tmp/lighthouse-pq-security-prover.log": "eec93d72275dc7d98fc080b605459e4e06c480e2d1b81e944746419637e88d05",
+      "/tmp/lighthouse-pq-security-node-release.log": "a0a73b9e6b6a42c5369c6ef24cff2425f8cfa550e7ccedbb8f57b8b275962e84"
+    }
+  }
 }

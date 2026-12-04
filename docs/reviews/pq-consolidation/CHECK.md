@@ -15,4 +15,4 @@ The user explicitly authorized consolidating every implementation into eth2030.
 - [x] Fix and exercise the pre-genesis payload-attestation busy loop found by actual process acceptance.
 
 - [x] Retain all 38 observed fork branch heads, explicitly separating archival ancestry from current executable profile compatibility.
-- [ ] Finish fixed-source three-profile network receipts and keep unresolved SDK/x86/legacy/history gates explicit.
+- [x] Finish fixed-source three-profile network receipts and keep unresolved SDK/x86/legacy/history gates explicit.

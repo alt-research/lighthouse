@@ -49,8 +49,8 @@ The exact-source binary is retained under target/review-artifacts/ec53e276a76b80
 `make cli-local` generated the paired help pages. Historical and mode-3 PROOF
 wire bridge tests both pass (two tests, five upstream cases each). The exporter
 now takes an exact revision and retains the historical default.
-Docker image construction and bounded process/network acceptance are still
-being completed. The workflow now runs
+Fixed-source image construction and all three bounded process/network controls
+now pass; the exact post-fix receipts are recorded below. The workflow now runs
 on pushes to eth2030 and exercises all profile/CLI guards, both admission
 paths, the independent vectors and native node/key cases with nonzero-test
 assertions. The existing full-suite legacy failures and Lockbud compiler
@@ -107,7 +107,38 @@ retained history and executable profile compatibility.
 
 Hosted b2ec66a73 test-suite failures have been inspected: old fixtures fail with
 BlsRegistryKeysUnavailable or boolean-255 state decoding. Lockbud selects Rust
-1.95 nightly while the client requires 1.99.1. The x86 portable network target
+1.95 nightly while the client requires 1.99.1. The x86 portable + fake_crypto network test target
 also fails to link selected SDK CPU-tier symbols under Rust 1.100.1. This is a
 separate unresolved build gate, not a passing transport test. No capture/root,
 analyzer allowlist, SDK revision or test exclusion was changed to hide these.
+
+## Fixed-source process acceptance and paired native EL
+
+The clean post-fix runtime is 836134f7d2ab52f5cc952cbb0ad83a3436983569.
+The native release digest is
+`f6e93fec34b42e874e3c33968e6d93eb24ef68d1c07d046595c378b52eaf2945`;
+Linux ARM64 image ID is
+`sha256:7924342295dd69aab2b5ad190e0065ca804f51f6db788d342d102dfa6632526e`.
+Each fixed gossipsub, Waggle and announce/pull run uses two BN/VC/geth pairs,
+128 validators and the actual selected SDK. Both nonoptimistic heads reach
+slot 33 with a common finalized epoch-2 checkpoint. Both VCs report zero
+pre-genesis clock errors. Exact arguments, images, keys, fork schedules,
+observations and log digests are in process-acceptance/*.json. These are
+three separate bounded executions, not scale or independent-client acceptance.
+
+A fourth execution pairs this same CL runtime with two native ETH2030 ELs
+at e60563b2e54c7f65e297c02a264a802b151dfba2. After connecting the package's
+explicit discovery flags to authenticated UDP discovery, both nonoptimistic
+heads reach slot 32 and the same finalized epoch-2 root. This additional
+gossipsub control retains the package's ordinary genesis and adds no optional
+PROOF/aggregation activation. Its receipt and reproducible recipe are in EL
+PR184, docs/reviews/post-merge-pq/NATIVE-PROCESS-ACCEPTANCE.json and
+NATIVE-CONTROL.md. It is one native-EL control, distinct from the three geth runs.
+
+Hosted WOOF component run 47377600912 succeeds at the exact runtime source
+836134f, including the actual encrypted admission, native node and scheduler
+regressions. The normal x86 real-crypto component job passes; the separate
+portable + fake_crypto link failure is not a general production-x86 failure.
+The full legacy suite and Lockbud failures above remain unresolved. Later
+commits retain archives and qualification documents only; source equivalence
+is checked before publication.

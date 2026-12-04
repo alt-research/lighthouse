@@ -81,3 +81,15 @@
 ## Gloas reference-vector source alignment (2026-11-22)
 
 The inherited v1.7.0-beta.4 fork vectors conflict with selected consensus reference2ea9d96a on the fork-slot availability and credential-first independent builder/validator onboarding updates. Production behavior matches the selected source. A separate review is generating source-pinned reference vectors and retaining actual BLS/full-state comparisons rather than reverting or skipping the normative behavior. [Checklist](docs/qualification/gloas-vector-source-alignment-20261122.md). Two independent reference runs produce344 byte-identical files, all152 actual Rust fork/transition cases pass with real BLS (149 positive post-states and3 invalid expected outcomes), and six admission/rollback controls pass. The fixed complete simulator run and hosted full-suite CI remain pending. Independent review: https://github.com/jiayaoqijia/lighthouse/pull/5 .
+
+## 2026-12-05: Fixed-source PQ network acceptance
+
+- [x] Retain all 38 observed fork branch heads in eth2030 ancestry, with obsolete AA formats explicitly archived.
+- [x] Execute all three fixed-source SDK transport profiles to common nonoptimistic finalized epoch 2.
+- [x] Qualify the post-fix scheduler with zero pre-genesis clock errors in all three controls.
+- [x] Pair the same CL runtime with two native ETH2030 ELs to common finalized epoch 2.
+- [x] Record exact-source release/image and successful hosted component checks.
+- [ ] Close upstream aggregate leaf binding, restored-key history transfer, legacy state compatibility, specific portable-test linking and Lockbud gates before public qualification.
+
+See docs/reviews/pq-consolidation/STATUS.md and process-acceptance/ for scope
+and source identities. Network passes do not waive the remaining gates.

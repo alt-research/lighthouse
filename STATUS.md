@@ -217,3 +217,15 @@ returned without sleeping, spinning the VC producer loop. Add a paused-clock
 regression and wait until the next clock boundary without signing before genesis.
 The original ec53 image run remains separately identified; new runtime artifacts
 must be rebuilt before a post-fix network pass is recorded.
+
+## 2026-12-05: Fixed-source PQ network acceptance
+
+- [x] Retain all 38 observed fork branch heads in eth2030 ancestry, with obsolete AA formats explicitly archived.
+- [x] Execute all three fixed-source SDK transport profiles to common nonoptimistic finalized epoch 2.
+- [x] Qualify the post-fix scheduler with zero pre-genesis clock errors in all three controls.
+- [x] Pair the same CL runtime with two native ETH2030 ELs to common finalized epoch 2.
+- [x] Record exact-source release/image and successful hosted component checks.
+- [ ] Close upstream aggregate leaf binding, restored-key history transfer, legacy state compatibility, specific portable-test linking and Lockbud gates before public qualification.
+
+See docs/reviews/pq-consolidation/STATUS.md and process-acceptance/ for scope
+and source identities. Network passes do not waive the remaining gates.

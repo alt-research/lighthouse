@@ -1,8 +1,8 @@
 {
-  "source_revision": "45032f025325b692c2352be8e91abd24ea53922f",
+  "source_revision": "3416d3c9ec7e884e04f872982d32f78bfdaf7480",
   "clean_before_and_after": true,
   "version": [
-    "Lighthouse v8.4.0-rc.0-45032f0",
+    "Lighthouse v8.4.0-rc.0-3416d3c",
     "BLS library: blst",
     "BLS hardware acceleration: true",
     "SHA256 hardware acceleration: false",
@@ -10,9 +10,9 @@
     "Profile: build",
     "Specs: mainnet (true), minimal (true), gnosis (false)"
   ],
-  "sha256": "90e02f66460906ef691e09f8a8bb5701fb831212ea5cb8667e7a38dc2c4f3b6c",
-  "build_log_sha256": "f99b4b9eccccf806295622df597b33d4d1c65c87cfe061f5f3d20388bea9e45f",
-  "retained_artifact": "/Users/fy/Projects/lighthouse-waggle/target/review-artifacts/45032f025325b692c2352be8e91abd24ea53922f/lighthouse",
+  "sha256": "dc2f7fed32c9bced8c6eb253a06b23fec366a2684d2865e4610f346a3c089ebc",
+  "build_log_sha256": "dc52f359dec374dc487d448828185972ab962fe06b3ee7546efba1904bb3b772",
+  "retained_artifact": "/Users/fy/Projects/lighthouse-waggle/target/review-artifacts/3416d3c9ec7e884e04f872982d32f78bfdaf7480/lighthouse",
   "build": "cargo +stable build --locked --release -p lighthouse --features spec-minimal",
   "cli_help_checks": [
     "beacon_node",

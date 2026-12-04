@@ -54,7 +54,7 @@ as a qualified artifact.
 The clean standalone release at 45032f025325b692c2352be8e91abd24ea53922f
 reports v8.4.0-rc.0-45032f0, SHA-256
 90e02f66460906ef691e09f8a8bb5701fb831212ea5cb8667e7a38dc2c4f3b6c.
-Both BN/VC help commands execute. RELEASE.json binds the fixed source and
+Both BN/VC help commands execute. RELEASE-45032f02.json binds the fixed source and
 clean worktree; the artifact is retained under target/review-artifacts.
 It is not a deployed/public network result.
 
@@ -84,3 +84,14 @@ A focused workflow now exercises these targets on both stacked transport PRs,
 checking named/nonzero results so optimized-only tests cannot silently run zero
 cases. Its YAML and seven shell blocks parse. Earlier artifacts predate this
 framing correction; a clean current source release is being built.
+
+## Final framed-transport release
+
+All current framing/sender/dependency fixes are included in clean source
+3416d3c9ec7e884e04f872982d32f78bfdaf7480. The executable reports
+v8.4.0-rc.0-3416d3c and SHA-256
+dc2f7fed32c9bced8c6eb253a06b23fec366a2684d2865e4610f346a3c089ebc.
+RELEASE.json binds that fixed source, clean worktree and retained executable;
+both BN/VC help commands execute. Documentation after that build does not
+relabel its source. The 0/0ms announce/pull branch remains the next profile
+qualification, and public/independent-client/legacy/SDK gates stay separate.

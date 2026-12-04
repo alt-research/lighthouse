@@ -147,3 +147,8 @@ The WOOF message cap now includes its unsigned-varint framing, as required by
 EIP-8529. Both boundary tests, all 145 network units, 64 transport cases and
 actual encrypted admission pass, with current compile/lint/policy checks. A
 focused workflow covers both stacked WOOF profiles and rejects zero-test runs.
+
+The final WOOF standalone release is fixed at clean 3416d3c9e, reports that
+revision and executes BN/VC help. Its full framing fix and source/log identities
+are recorded in the transport review. The announce/pull profile follows it
+as a separate stacked branch with the same verification rules.

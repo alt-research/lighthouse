@@ -95,5 +95,13 @@
     "native PROOF/EIP-8288 composition"
   ],
   "complete_frame_bound_mainnet": 28211,
-  "focused_ci": ".github/workflows/woof-protocol-components.yml"
+  "focused_ci": ".github/workflows/woof-protocol-components.yml",
+  "final_release_source": "3416d3c9ec7e884e04f872982d32f78bfdaf7480",
+  "final_upstream_recheck": {
+    "gossipsub": "4c2f21662396fee06302040813aa53812b96e59c",
+    "waggle": "54ccb90be1fe8e73de68ab1f0eec5dd5f81b3da2",
+    "announce_pull": "8b92b895b17b2a9f7054a95ce77bb8800692b677",
+    "eip_8529": "d8b7046df4a344907247bcc3c0c5fd82834cbf41",
+    "target_eth2030": "e021d1bb17c16579432aa402441c82ed375a93ef"
+  }
 }

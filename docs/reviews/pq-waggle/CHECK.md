@@ -20,3 +20,5 @@ EIP-8529 draft: kamilsa/EIPs@d8b7046df4a344907247bcc3c0c5fd82834cbf41.
 
 - [x] Account for protobuf unsigned-varint framing and exercise the exact codec at and above the whole-frame boundary.
 - [x] Add focused stacked-PR CI with named/nonzero executed-test checks.
+
+- [x] Build the final framed-transport source from a clean fixed revision, verify embedded version/BN/VC CLI, and publish draft PR #26.

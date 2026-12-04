@@ -34,3 +34,16 @@ stacked on #26 after #24. Documentation commits do not relabel the tested
 source or earlier base campaigns. This is fresh PQ genesis/datadirs only. Independent-client/public
 finality, scale/soak, legacy database upgrades, SDK aggregate scheduled-leaf
 binding and native PROOF/EIP-8288 composition remain unqualified.
+
+## SDK packaging follow-up
+
+This profile executes the complete-source packaging check at source 1e2b69162:
+original locked metadata and prover compilation pass offline before and after
+archive relocation. All 4,096 SDK Git tree files are retained and checked, with
+907 ordinary dependency directories. Packaging inputs and all Cargo manifests
+are byte-identical to WOOF e6aebcb98. The shared evidence in
+../pq-waggle/SOURCE_PACKAGING.json identifies the actual executed profile,
+lockfile, helper, SDK and log hashes; it does not count another transport run.
+The focused workflow's ripgrep prerequisite is fixed. Hosted Linux packaging
+and transport jobs remain pending, and legacy-state/Lockbud failures remain
+explicit. No release binary is relabeled by these tooling/documentation edits.

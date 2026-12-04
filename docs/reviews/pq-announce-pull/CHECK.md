@@ -11,3 +11,5 @@ Selected profile: sigp/lighthouse@8b92b895b17b2a9f7054a95ce77bb8800692b677.
 - [x] Build and execute a clean fixed-revision release; retain exact source/log/artifact identities.
 - [x] Submit English stacked PR #27; the cross-repository merge plan is updated in ETH2030 #183.
 - [x] Keep public/independent-client finality, legacy upgrades, SDK leaf binding and separate native PROOF/8288 gates explicit.
+- [x] Execute complete pinned SDK packaging with the original lockfile and prover compilation before/after archive relocation.
+- [ ] Complete new hosted Linux packaging and focused transport checks without waiving inherited legacy/analyzer failures.

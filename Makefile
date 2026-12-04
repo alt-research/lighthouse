@@ -403,9 +403,10 @@ install-deny:
 deny-CI:
 	cargo deny check bans sources
 
-# Runs `cargo vendor` to make sure dependencies can be vendored for packaging, reproducibility and archival purpose.
+# Keep shared-source SDK tiers intact and prove consumption with the original lockfile offline.
 vendor:
-	cargo vendor
+	python3 -m unittest scripts/tests/test_vendor_complete.py
+	python3 scripts/vendor-complete.py
 
 # Runs `cargo udeps` to check for unused dependencies
 udeps:

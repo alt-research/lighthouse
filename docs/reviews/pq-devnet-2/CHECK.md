@@ -21,3 +21,11 @@ Shared ancestor: `3777cfd74868563842b9a535e34498f82cb16fe1`.
 - [x] Patch Noise/curve audit findings without adding advisory ignores.
 - [x] Recheck real prover and four optimized node cases after dependency updates.
 - [x] Rebuild a clean patched revision and verify the embedded commit and CLI.
+
+## Selected SDK source packaging
+
+- [x] Preserve the complete pinned SDK Git tree: tier libraries share source outside their individual package directories.
+- [x] Vendor the remaining dependency graph without modifying the project lockfile or SDK source.
+- [x] Prove offline consumption with the original lockfile and a relocated, self-contained pinned SDK Git cache.
+- [x] Add an isolated fixture reproducing ordinary Cargo vendor failure and fail-closed missing-source controls.
+- [ ] Run real SDK offline library compilation, retain provenance and propagate the tooling to both transport branches.

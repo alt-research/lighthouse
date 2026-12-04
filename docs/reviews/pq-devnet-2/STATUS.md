@@ -202,3 +202,22 @@ locked workspace/all-target checks pass. The new clean release at
 c66b064d6 reports its own commit and executes both BN/VC help commands.
 RELEASE.json binds that final lockfile/source; previous artifact identities
 are retained in separate reports. WOOF frame/policy work is confined to #26.
+
+## Complete SDK source packaging
+
+Hosted check-code exposed a genuine source archival failure: leanVM tier
+manifests share code outside each package directory, so ordinary Cargo vendor
+omits their library targets. `make vendor` now runs an isolated regression
+fixture and the complete-source packaging helper. The SDK remains pinned at
+17cb5cc6 with all 4,096 original Git tree files and modes. The project lockfile
+is preserved byte for byte; only the temporary packaging workspace uses path
+patches, which are absent from the final offline graph.
+
+The real prover library compiles with `--frozen` before and after bundle
+relocation, using only its standalone SDK Git database and the ordinary
+vendored sources. The fixture also deletes the original Git repository/cache,
+tests actual compilation and rejects a missing bundled Git database. Details,
+input/log hashes and consumption commands are in SOURCE_PACKAGING.md and
+SOURCE_PACKAGING.json. Linux hosted validation of this new helper is pending;
+legacy state, analyzer and proof statement gates remain unchanged. This
+tooling change does not relabel the qualified c66b064d6 native executable.

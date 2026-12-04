@@ -157,3 +157,19 @@ artifact. A clean, sequential fixed-commit release build is now required after
 all source/test/documentation commits finish. Both optimized lint modes and the
 recorded native/reference regression results remain separate from this artifact
 identity check.
+
+The sequential clean release build is now verified at exact source
+68229237ed2c705f3686d5c643096ff29743e7eb. The binary reports that revision;
+its SHA-256 is 0d89f6fd54605c45de12c89b93604adea9c06d258e1ed87e0281ffa8de2696e9.
+The worktree stayed clean and HEAD stayed fixed before/after compilation.
+Beacon/validator CLI help checks pass. RELEASE.json binds this build; later
+commits containing this evidence do not relabel its tested source revision.
+No paired network is inferred from this artifact.
+
+A final official-note recheck adds two WOOF transport networks to the December 8
+launch plan. TRANSPORT_PLAN.md records the changed note hashes, exact EIP and
+implementation heads, and the remaining development/qualification sequence.
+This baseline is not claimed to cover all three transports. The latest hosted
+legacy backport audit also reports newly published curve25519-dalek/snow issues;
+compatible dependency fixes are being tested independently, without an audit
+ignore. The fixed artifact above predates that dependency remediation.

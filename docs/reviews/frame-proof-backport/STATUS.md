@@ -26,3 +26,6 @@ ETH2030 runtime sources from PR #183; its output is byte-identical to the fixtur
 A separately compiled PQ integration fails that same unchanged legacy capture,
 so the independent backport preserves a compatibility property the broad merge
 has not yet recovered. Native release/network qualification is not claimed.
+
+Published for review: https://github.com/jiayaoqijia/lighthouse/pull/25 .
+Hosted checks are tracked separately from the local results above.

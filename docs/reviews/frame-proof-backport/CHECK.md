@@ -6,4 +6,4 @@ Authority: EIP-8141 PROOF c7dc1a493dac3aa607ef9aea36e7bd38aff7c49a.
 - [x] Read the selected six-field transaction authority and existing parser.
 - [x] Backport only wire parsing and independent EL vectors.
 - [x] Run parser tests, legacy captured-state regression, cargo check and formatting.
-- [ ] Commit and submit an English PR targeting eth2030.
+- [x] Commit and submit an English PR targeting eth2030: [PR #25](https://github.com/jiayaoqijia/lighthouse/pull/25).

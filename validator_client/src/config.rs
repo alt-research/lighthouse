@@ -164,6 +164,8 @@ impl Config {
         validator_client_config: &ValidatorClient,
     ) -> Result<Config, String> {
         let mut config = Config::default();
+        config.validator_store.pq_aggregate_transport =
+            validator_client_config.pq_aggregate_transport;
         if let Some(families) = &validator_client_config.telemetry_events {
             if pq_measurement::client::event_families(families)? != "pq" {
                 return Err(

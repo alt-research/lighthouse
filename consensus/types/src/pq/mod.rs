@@ -4,6 +4,7 @@
 //! (e.g. `AttestationPq` in `attestation`). This module holds the types that are new in PQ.
 
 mod aggregate_header;
+mod aggregate_transport;
 mod aggregation_committee;
 mod preregistration;
 mod proof;
@@ -11,6 +12,7 @@ mod proof_chunk;
 mod voluntary_exit_request;
 
 pub use aggregate_header::{AggregateHeader, SignedAggregateHeader};
+pub use aggregate_transport::PqAggregateTransport;
 pub use aggregation_committee::{
     AggregationCommittee, AggregationCommitteeWindow, AggregationCommittees,
 };

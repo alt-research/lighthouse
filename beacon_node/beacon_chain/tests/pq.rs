@@ -31,6 +31,7 @@ async fn pq_rpc_envelope_rejects_wrong_leaf_and_imports_concurrently() {
     let spec = Arc::new(ForkName::Pq.make_genesis_spec(E::default_spec()));
     let harness = BeaconChainHarness::<EphemeralHarnessType<E>>::builder(E::default())
         .spec(spec.clone())
+        .pq_aggregate_transport(types::PqAggregateTransport::AnnouncePull)
         .deterministic_keypairs(E::slots_per_epoch() as usize)
         .fresh_ephemeral_store()
         .mock_execution_layer()
@@ -126,6 +127,7 @@ async fn pq_gossip_envelope_events_after_verification_before_import() {
     let spec = Arc::new(ForkName::Pq.make_genesis_spec(E::default_spec()));
     let harness = BeaconChainHarness::<EphemeralHarnessType<E>>::builder(E::default())
         .spec(spec.clone())
+        .pq_aggregate_transport(types::PqAggregateTransport::AnnouncePull)
         .deterministic_keypairs(E::slots_per_epoch() as usize)
         .fresh_ephemeral_store()
         .mock_execution_layer()
@@ -233,6 +235,7 @@ async fn pq_rpc_duplicate_preserves_valid_verdict_in_both_orders() {
     let spec = Arc::new(ForkName::Pq.make_genesis_spec(E::default_spec()));
     let harness = BeaconChainHarness::<EphemeralHarnessType<E>>::builder(E::default())
         .spec(spec)
+        .pq_aggregate_transport(types::PqAggregateTransport::AnnouncePull)
         .deterministic_keypairs(E::slots_per_epoch() as usize)
         .fresh_ephemeral_store()
         .mock_execution_layer()
@@ -337,6 +340,7 @@ async fn pq_reference_chain_finalizes_and_rejects_bad_authentication() {
     let validator_count = E::slots_per_epoch() as usize;
     let harness = BeaconChainHarness::<EphemeralHarnessType<E>>::builder(E::default())
         .spec(spec.into())
+        .pq_aggregate_transport(types::PqAggregateTransport::AnnouncePull)
         .deterministic_keypairs(validator_count)
         .fresh_ephemeral_store()
         .mock_execution_layer()

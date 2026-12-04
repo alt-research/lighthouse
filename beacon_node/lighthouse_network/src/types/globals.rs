@@ -230,6 +230,7 @@ impl<E: EthSpec> NetworkGlobals<E> {
     /// Returns the TopicConfig to compute the set of Gossip topics for a given fork
     pub fn as_topic_config(&self) -> TopicConfig {
         TopicConfig {
+            pq_aggregate_transport: self.config.pq_aggregate_transport,
             enable_light_client_server: self.config.enable_light_client_server,
             enable_execution_proof: self.config.enable_execution_proof,
             subscribe_all_subnets: self.config.subscribe_all_subnets,

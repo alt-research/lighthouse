@@ -3,6 +3,7 @@ name: test-suite
 on:
   push:
     branches:
+      - eth2030
       - stable
       - staging
       - trying

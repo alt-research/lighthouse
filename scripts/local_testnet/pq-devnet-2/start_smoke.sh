@@ -9,8 +9,15 @@
 set -Eeuo pipefail
 
 SCRIPT_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )"
-ENCLAVE_NAME=${ENCLAVE_NAME:-pq-devnet-2-smoke}
-NETWORK_PARAMS_FILE=${NETWORK_PARAMS_FILE:-$SCRIPT_DIR/smoke.yaml}
+PQ_AGGREGATE_TRANSPORT=${PQ_AGGREGATE_TRANSPORT:-gossipsub}
+case "$PQ_AGGREGATE_TRANSPORT" in
+    gossipsub) profile_file=smoke.yaml ;;
+    waggle) profile_file=waggle.yaml ;;
+    announce-pull) profile_file=announce-pull.yaml ;;
+    *) echo "PQ_AGGREGATE_TRANSPORT must be gossipsub, waggle or announce-pull" >&2; exit 1 ;;
+esac
+ENCLAVE_NAME=${ENCLAVE_NAME:-pq-devnet-2-$PQ_AGGREGATE_TRANSPORT-smoke}
+NETWORK_PARAMS_FILE=${NETWORK_PARAMS_FILE:-$SCRIPT_DIR/$profile_file}
 ETHEREUM_PACKAGE=github.com/ethpandaops/ethereum-package@85627e652359da1fb019c4a71861c4b5eb2a3bb6
 LH_IMAGE_NAME=lighthouse:pq-devnet-2-minimal
 
@@ -26,6 +33,14 @@ if ! docker image inspect "$LH_IMAGE_NAME" &> /dev/null; then
     echo "  docker build --build-arg FEATURES=spec-minimal -t $LH_IMAGE_NAME ."
     exit 1
 fi
+
+for client in bn vc; do
+    image_help=$(docker run --rm --entrypoint lighthouse "$LH_IMAGE_NAME" "$client" --help)
+    if [[ "$image_help" != *"--pq-aggregate-transport"* ]]; then
+        echo "Image $LH_IMAGE_NAME lacks the consolidated $client transport selector; rebuild it." >&2
+        exit 1
+    fi
+done
 
 kurtosis run --enclave "$ENCLAVE_NAME" "$ETHEREUM_PACKAGE" --args-file "$NETWORK_PARAMS_FILE"
 

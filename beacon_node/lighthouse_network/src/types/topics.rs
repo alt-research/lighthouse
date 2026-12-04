@@ -40,6 +40,7 @@ pub const LIGHT_CLIENT_OPTIMISTIC_UPDATE: &str = "light_client_optimistic_update
 
 #[derive(Debug)]
 pub struct TopicConfig {
+    pub pq_aggregate_transport: types::PqAggregateTransport,
     pub enable_light_client_server: bool,
     pub enable_execution_proof: bool,
     pub subscribe_all_subnets: bool,
@@ -58,11 +59,13 @@ pub fn core_topics_to_subscribe<E: EthSpec>(
         GossipKind::AttesterSlashing,
     ];
     let is_pq = fork_name == ForkName::Pq;
+    if !is_pq || !opts.pq_aggregate_transport.uses_waggle() {
+        topics.push(GossipKind::BeaconAggregateAndProof);
+    }
     if !is_pq {
         // [Modified in Pq:EIP8529] Aggregates are disseminated as their header and the chunks of
         // their proof over waggle (`WaggleKind::BeaconAggregateAndProof`), the gossipsub topic is
         // removed.
-        topics.push(GossipKind::BeaconAggregateAndProof);
         topics.push(GossipKind::VoluntaryExit);
     }
 
@@ -154,6 +157,7 @@ pub fn all_topics_at_fork<E: EthSpec>(fork: ForkName, spec: &ChainSpec) -> Vec<G
     // Compute the worst case of all forks
     let sampling_subnets = HashSet::from_iter(all_data_column_sidecar_subnets_from_spec(spec));
     let opts = TopicConfig {
+        pq_aggregate_transport: types::PqAggregateTransport::Gossipsub,
         enable_light_client_server: true,
         enable_execution_proof: true,
         subscribe_all_subnets: true,
@@ -654,6 +658,7 @@ mod tests {
 
     fn get_topic_config(sampling_subnets: &HashSet<DataColumnSubnetId>) -> TopicConfig {
         TopicConfig {
+            pq_aggregate_transport: types::PqAggregateTransport::AnnouncePull,
             enable_light_client_server: false,
             enable_execution_proof: false,
             subscribe_all_subnets: false,
@@ -758,6 +763,29 @@ mod tests {
             // Blocks stay on gossipsub.
             assert!(topics.contains(&GossipKind::BeaconBlock), "{fork}");
         }
+    }
+
+    #[test]
+    fn each_pq_profile_subscribes_to_exactly_one_aggregate_transport() {
+        use types::PqAggregateTransport::{AnnouncePull, Gossipsub, Waggle};
+        let spec = get_spec();
+        let sampling = get_sampling_subnets();
+        let mut config = get_topic_config(&sampling);
+        for transport in [Gossipsub, Waggle, AnnouncePull] {
+            config.pq_aggregate_transport = transport;
+            for fork in ForkName::list_all() {
+                let topics = core_topics_to_subscribe::<E>(fork, &config, &spec);
+                assert_eq!(
+                    topics.contains(&GossipKind::BeaconAggregateAndProof),
+                    fork != ForkName::Pq || !transport.uses_waggle()
+                );
+            }
+        }
+        // The decoding/peer-subscription allowlist covers the baseline as well.
+        assert!(
+            all_topics_at_fork::<E>(ForkName::Pq, &spec)
+                .contains(&GossipKind::BeaconAggregateAndProof)
+        );
     }
 
     #[test]

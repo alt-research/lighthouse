@@ -1767,10 +1767,8 @@ async fn verified_pq_gossip_aggregates_reach_proposal_pool() {
     use pq_prover::{ProverBackend, ReferenceBackend};
     use state_processing::pq::{self, LEAF_OFFSET_AGGREGATE_AND_PROOF};
     use std::borrow::Cow;
-    use tree_hash::TreeHash;
     use types::{
-        AggregateAndProofPq, AggregateHeader, Attestation, ForkName, MinimalEthSpec,
-        SignedAggregateAndProofPq,
+        AggregateAndProofPq, Attestation, ForkName, MinimalEthSpec, SignedAggregateAndProofPq,
     };
 
     type PqSpec = MinimalEthSpec;
@@ -1849,8 +1847,8 @@ async fn verified_pq_gossip_aggregates_reach_proposal_pool() {
             let signature = harness.sign_pq_test_message(
                 validator,
                 leaf,
-                AggregateHeader::from_aggregate_and_proof(&message)
-                    .tree_hash_root()
+                types::PqAggregateTransport::Gossipsub
+                    .aggregate_root(&message)
                     .signing_root(domain),
             );
             Box::new(SignedAggregateAndProof::Pq(SignedAggregateAndProofPq {
@@ -1868,6 +1866,23 @@ async fn verified_pq_gossip_aggregates_reach_proposal_pool() {
                 .unwrap();
         }
         if slot == Slot::new(1) {
+            // A valid XMSS signature for WOOF's header is invalid on the baseline network.
+            let wrong_profile = SignedAggregateAndProof::Pq(SignedAggregateAndProofPq {
+                message: aggregate.clone(),
+                signature: harness.sign_pq_test_message(
+                    validator,
+                    leaf,
+                    types::PqAggregateTransport::AnnouncePull
+                        .aggregate_root(&aggregate)
+                        .signing_root(domain),
+                ),
+            });
+            assert!(matches!(
+                harness
+                    .chain
+                    .verify_aggregated_attestation_for_gossip(&wrong_profile),
+                Err(beacon_chain::attestation_verification::Error::InvalidSignature)
+            ));
             let mut corrupt = aggregate.clone();
             corrupt.proof[0] ^= 1;
             let bad_id = MessageId::new(b"bad-pq-proof");
@@ -1986,13 +2001,16 @@ async fn pq_waggle_aggregates_reach_proposal_pool() {
     let spec = Arc::new(ForkName::Pq.make_genesis_spec(PqSpec::default_spec()));
     let harness = BeaconChainHarness::<EphemeralHarnessType<PqSpec>>::builder(PqSpec::default())
         .spec(spec.clone())
+        .pq_aggregate_transport(types::PqAggregateTransport::AnnouncePull)
         .deterministic_keypairs(PqSpec::slots_per_epoch() as usize)
         .fresh_ephemeral_store()
         .mock_execution_layer()
         .build();
+    let mut network_config = NetworkConfig::default();
+    network_config.pq_aggregate_transport = types::PqAggregateTransport::AnnouncePull;
     let network_globals = Arc::new(NetworkGlobals::new_test_globals(
         vec![],
-        Arc::new(NetworkConfig::default()),
+        Arc::new(network_config),
         spec.clone(),
     ));
     let (sync_tx, _sync_rx) = mpsc::unbounded_channel();
@@ -2082,6 +2100,19 @@ async fn pq_waggle_aggregates_reach_proposal_pool() {
             &signed,
         ));
         let id = AggregateId::from_header(&signed_header.message);
+        // A valid baseline aggregate signature cannot authenticate a WOOF header.
+        let mut wrong_profile = (*signed_header).clone();
+        wrong_profile.signature = harness.sign_pq_test_message(
+            validator,
+            leaf,
+            types::PqAggregateTransport::Gossipsub
+                .aggregate_root(&aggregate)
+                .signing_root(domain),
+        );
+        assert_eq!(
+            processor.process_waggle_aggregate_header(&wrong_profile),
+            AggregateHeaderVerdict::Rejected
+        );
         let (verdict_tx, mut verdict_rx) = oneshot::channel();
         processor
             .send_waggle_aggregate_header(signed_header.clone(), verdict_tx)

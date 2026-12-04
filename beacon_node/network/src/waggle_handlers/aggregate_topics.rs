@@ -68,6 +68,21 @@ impl<E: EthSpec> AggregateDisseminationSenders<E> {
     /// scheduled fork digests. These are all the topics we will ever subscribe to, as we never
     /// subscribe to the topics of forks that are over.
     pub fn new(fork_context: &ForkContext) -> (Self, AggregateDisseminationReceivers<E>) {
+        Self::with_transport(fork_context, types::PqAggregateTransport::default())
+    }
+
+    pub fn with_transport(
+        fork_context: &ForkContext,
+        transport: types::PqAggregateTransport,
+    ) -> (Self, AggregateDisseminationReceivers<E>) {
+        if !transport.uses_waggle() {
+            return (
+                Self::disabled(),
+                AggregateDisseminationReceivers {
+                    receivers: HashMap::new(),
+                },
+            );
+        }
         let spec = &fork_context.spec;
         let current_fork_epoch = fork_context.current_fork_epoch();
 
@@ -194,6 +209,7 @@ struct PendingTopic<E: EthSpec> {
 /// and which topics to unsubscribe from.
 pub struct AggregateDisseminationServices<T: BeaconChainTypes> {
     senders: AggregateDisseminationSenders<T::EthSpec>,
+    transport: types::PqAggregateTransport,
     /// The topics we did not subscribe to yet, by fork digest.
     pending: HashMap<ForkDigest, PendingTopic<T::EthSpec>>,
     /// The topics we are subscribed to, by fork digest. Dropping the sender of a topic ends its
@@ -209,6 +225,7 @@ impl<T: BeaconChainTypes> AggregateDisseminationServices<T> {
         senders: AggregateDisseminationSenders<T::EthSpec>,
         receivers: AggregateDisseminationReceivers<T::EthSpec>,
         network_beacon_processor: Arc<NetworkBeaconProcessor<T>>,
+        transport: types::PqAggregateTransport,
     ) -> Self {
         let pending = receivers
             .receivers
@@ -223,6 +240,7 @@ impl<T: BeaconChainTypes> AggregateDisseminationServices<T> {
             .collect();
         Self {
             senders,
+            transport,
             pending,
             subscribed: HashMap::new(),
             network_beacon_processor,
@@ -256,6 +274,7 @@ impl<T: BeaconChainTypes> AggregateDisseminationServices<T> {
             unsubscribe_recv,
             topic.peers,
             self.network_beacon_processor.clone(),
+            self.transport,
         );
         self.subscribed.insert(fork_digest, unsubscribe_send);
     }
@@ -386,7 +405,10 @@ mod tests {
         let pq_fork_digest = fork_context.context_bytes(Epoch::new(0));
         let bpo_fork_digest = fork_context.context_bytes(Epoch::new(BPO_EPOCH));
         assert_ne!(pq_fork_digest, bpo_fork_digest);
-        let (senders, mut receivers) = AggregateDisseminationSenders::<E>::new(&fork_context);
+        let (senders, mut receivers) = AggregateDisseminationSenders::<E>::with_transport(
+            &fork_context,
+            types::PqAggregateTransport::AnnouncePull,
+        );
 
         // The fork after Pq has no aggregate topic.
         assert_eq!(receivers.receivers.len(), 2);
@@ -432,10 +454,30 @@ mod tests {
     }
 
     #[test]
+    fn baseline_has_no_waggle_topics_and_both_woof_profiles_do() {
+        use types::PqAggregateTransport::{AnnouncePull, Gossipsub, Waggle};
+        let context = fork_context(0);
+        for transport in [Gossipsub, Waggle, AnnouncePull] {
+            let (senders, receivers) =
+                AggregateDisseminationSenders::<E>::with_transport(&context, transport);
+            assert_eq!(senders.has_topic(Epoch::new(0)), transport.uses_waggle());
+            assert_eq!(
+                senders.has_topic(Epoch::new(BPO_EPOCH)),
+                transport.uses_waggle()
+            );
+            assert!(!senders.has_topic(Epoch::new(HEZE_EPOCH)));
+            assert_eq!(receivers.receivers.is_empty(), !transport.uses_waggle());
+        }
+    }
+
+    #[test]
     fn fork_digests_that_are_over_have_no_topic() {
         let fork_context = fork_context(BPO_EPOCH + 5);
         let bpo_fork_digest = fork_context.context_bytes(Epoch::new(BPO_EPOCH));
-        let (senders, mut receivers) = AggregateDisseminationSenders::<E>::new(&fork_context);
+        let (senders, mut receivers) = AggregateDisseminationSenders::<E>::with_transport(
+            &fork_context,
+            types::PqAggregateTransport::AnnouncePull,
+        );
 
         assert_eq!(
             receivers.receivers.keys().collect::<Vec<_>>(),
@@ -466,7 +508,10 @@ mod tests {
         spec.blob_schedule = BlobSchedule::new(vec![]);
         let fork_context = ForkContext::new::<E>(slot(0), Hash256::repeat_byte(1), &spec);
         let pq_fork_digest = fork_context.context_bytes(Epoch::new(BPO_EPOCH));
-        let (senders, receivers) = AggregateDisseminationSenders::<E>::new(&fork_context);
+        let (senders, receivers) = AggregateDisseminationSenders::<E>::with_transport(
+            &fork_context,
+            types::PqAggregateTransport::AnnouncePull,
+        );
 
         assert_eq!(
             receivers.receivers.keys().collect::<Vec<_>>(),

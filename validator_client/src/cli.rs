@@ -30,6 +30,13 @@ pub struct ValidatorClient {
     pub telemetry_events: Option<String>,
     #[clap(
         long,
+        default_value = "gossipsub",
+        value_name = "TRANSPORT",
+        help = "PQ aggregate transport: gossipsub, waggle or announce-pull. Must match the beacon node."
+    )]
+    pub pq_aggregate_transport: types::PqAggregateTransport,
+    #[clap(
+        long,
         value_name = "NETWORK_ADDRESSES",
         value_delimiter = ',',
         help = "Comma-separated addresses to one or more beacon node HTTP APIs. \
@@ -581,6 +588,23 @@ pub struct ValidatorClient {
 mod pq_measurement_cli_tests {
     use super::*;
     use clap::CommandFactory;
+
+    #[test]
+    fn pq_transport_selection_accepts_exact_profiles() {
+        assert_eq!(
+            parse(["validator_client"]).unwrap().pq_aggregate_transport,
+            types::PqAggregateTransport::Gossipsub
+        );
+        assert_eq!(
+            lighthouse_validator_store::Config::default().pq_aggregate_transport,
+            types::PqAggregateTransport::Gossipsub
+        );
+        for profile in ["gossipsub", "waggle", "announce-pull"] {
+            let parsed = parse(["validator_client", "--pq-aggregate-transport", profile]).unwrap();
+            assert_eq!(parsed.pq_aggregate_transport.to_string(), profile);
+        }
+        assert!(parse(["validator_client", "--pq-aggregate-transport", "unknown"]).is_err());
+    }
 
     fn parse<const N: usize>(args: [&str; N]) -> Result<ValidatorClient, clap::Error> {
         let matches = ValidatorClient::command()

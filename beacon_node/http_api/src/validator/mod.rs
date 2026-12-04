@@ -1450,7 +1450,8 @@ pub fn post_validator_aggregate_and_proofs<T: BeaconChainTypes>(
                                     // disseminated over waggle, as their header and the chunks of
                                     // their proof. The signature that was just verified is over
                                     // that header.
-                                    SignedAggregateAndProof::Pq(aggregate) => {
+                                    SignedAggregateAndProof::Pq(aggregate)
+                                        if aggregate_dissemination.has_topic(aggregate.message.aggregate.data.target.epoch) => {
                                         match NewAggregate::new(aggregate) {
                                             Ok(new_aggregate) => {
                                                 new_aggregates.push((index, new_aggregate))

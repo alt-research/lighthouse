@@ -1,6 +1,8 @@
 name: WOOF protocol components
 
 on:
+  push:
+    branches: [eth2030]
   pull_request:
     branches:
       - eth2030
@@ -10,6 +12,8 @@ on:
       - 'beacon_node/beacon_chain/**'
       - 'beacon_node/lighthouse_network/**'
       - 'beacon_node/network/**'
+      - 'beacon_node/src/**'
+      - 'validator_client/src/**'
       - 'consensus/types/**'
       - 'validator_client/lighthouse_validator_store/**'
       - 'scripts/local_testnet/pq-devnet-2/**'
@@ -45,6 +49,14 @@ jobs:
           cargo test --locked -p types --test types_tests woof_vectors 2>&1 | tee woof-test-results/vectors.log
           rg -q 'test woof_vectors::mainnet_matches_independent_python ... ok' woof-test-results/vectors.log
           rg -q 'test woof_vectors::minimal_matches_independent_python ... ok' woof-test-results/vectors.log
+      - name: Check transport selection and paired client configuration
+        run: |
+          cargo test --locked -p types --lib aggregate_transport 2>&1 | tee woof-test-results/profiles.log
+          rg -q 'test result: ok. 1 passed; 0 failed; 0 ignored;' woof-test-results/profiles.log
+          cargo test --locked -p beacon_node --lib pq_transport_selection 2>&1 | tee woof-test-results/bn-cli.log
+          rg -q 'test result: ok. 1 passed; 0 failed; 0 ignored;' woof-test-results/bn-cli.log
+          cargo test --locked -p validator_client --lib pq_transport_selection 2>&1 | tee woof-test-results/vc-cli.log
+          rg -q 'test result: ok. 1 passed; 0 failed; 0 ignored;' woof-test-results/vc-cli.log
       - name: Check complete network units including framed size boundaries
         run: |
           cargo test --locked -p lighthouse_network --lib 2>&1 | tee woof-test-results/network-units.log
@@ -56,8 +68,8 @@ jobs:
           rg -q 'test result: ok. [1-9][0-9]* passed; 0 failed; 0 ignored;' woof-test-results/transport.log
       - name: Admit actual encrypted delivery with real XMSS and Reference proofs
         run: |
-          cargo test --locked --release -p network --lib --features spec-minimal pq_waggle_aggregates_reach_proposal_pool -- --nocapture --test-threads=1 2>&1 | tee woof-test-results/admission.log
-          rg -q 'test result: ok. 1 passed; 0 failed; 0 ignored;' woof-test-results/admission.log
+          cargo test --locked --release -p network --lib --features spec-minimal aggregates_reach_proposal_pool -- --nocapture --test-threads=1 2>&1 | tee woof-test-results/admission.log
+          rg -q 'test result: ok. 2 passed; 0 failed; 0 ignored;' woof-test-results/admission.log
       - name: Check native PQ nodes and validator key/cache behavior
         run: |
           cargo test --locked --release -p beacon_chain --test pq --features spec-minimal 2>&1 | tee woof-test-results/nodes.log

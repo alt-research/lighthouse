@@ -33,6 +33,9 @@ pub enum PqProverConfig {
 
 #[derive(Debug, PartialEq, Eq, Clone, Deserialize, Serialize)]
 pub struct ChainConfig {
+    /// Local aggregate transport and aggregator-signature statement.
+    #[serde(default)]
+    pub pq_aggregate_transport: types::PqAggregateTransport,
     /// In-process PQ prover. Reference is reserved for consensus tests.
     #[serde(default)]
     pub pq_prover: Option<PqProverConfig>,
@@ -178,6 +181,7 @@ impl Default for ChainConfig {
     fn default() -> Self {
         Self {
             pq_prover: None,
+            pq_aggregate_transport: types::PqAggregateTransport::default(),
             pq_aggregate_all: false,
             pq_measurement: false,
             pq_timing_output: None,

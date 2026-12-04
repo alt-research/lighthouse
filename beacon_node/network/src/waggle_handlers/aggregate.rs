@@ -50,6 +50,7 @@ const PUSH_PEERS: usize = 2;
 ///
 /// Pushes are what gets an aggregate to its first chunks everywhere, and what peers that withhold
 /// chunks can't stop. Later, most of what is pushed arrives where it was requested already.
+#[cfg(test)]
 const PUSH_PHASE: Duration = Duration::from_millis(0);
 
 /// How many times its share of our pushes of an aggregate a peer may get at most, where its share
@@ -63,6 +64,7 @@ const MAX_PUSH_SHARE: usize = 2;
 /// How long to wait after starting to track an aggregate before requesting the chunks we lack.
 /// Chunks are still being pushed to us in the meantime, and requesting them would waste the
 /// bandwidth of our peers.
+#[cfg(test)]
 const REQUEST_DELAY: Duration = Duration::from_millis(0);
 
 /// How long to wait for a requested chunk before requesting it again, possibly from another peer,
@@ -243,6 +245,7 @@ impl<E: EthSpec> NewAggregate<E> {
 pub struct AggregateDisseminationService<E: EthSpec, S: SlotClock, P: AggregateProcessor<E>> {
     /// The fork digest of the topic.
     fork_digest: ForkDigest,
+    transport: types::PqAggregateTransport,
     /// The epochs the fork digest of the topic applies to: from the first one, to before the
     /// second one, if another fork digest is scheduled.
     epochs: (Epoch, Option<Epoch>),
@@ -415,6 +418,7 @@ fn remove_peer_on_connection(peers: &mut TopicPeers, peer_id: PeerId, connection
 /// We hold its header if and only if we hold at least one of its chunks: a header is only kept
 /// if it arrived with a valid chunk, and a chunk can only be verified against the header.
 struct Aggregate<E: EthSpec> {
+    transport: types::PqAggregateTransport,
     id: AggregateId,
     /// The ID as the object ID of our messages about the aggregate, which share it.
     object_id: Bytes,
@@ -620,6 +624,7 @@ impl<T: BeaconChainTypes>
     /// The events of the topic arrive on `topic_events`. The service runs until `unsubscribe`
     /// resolves, and unsubscribes from the topic as it ends. `subscribed_peers` are the peers
     /// that subscribed to the topic before us, with the connections they did so on.
+    #[allow(clippy::too_many_arguments)]
     pub(crate) fn spawn(
         fork_digest: ForkDigest,
         epochs: (Epoch, Option<Epoch>),
@@ -628,6 +633,7 @@ impl<T: BeaconChainTypes>
         unsubscribe: oneshot::Receiver<()>,
         subscribed_peers: HashMap<PeerId, (ConnectionId, PieceSender)>,
         network_beacon_processor: Arc<NetworkBeaconProcessor<T>>,
+        transport: types::PqAggregateTransport,
     ) {
         let peers = subscribed_peers
             .into_iter()
@@ -644,6 +650,7 @@ impl<T: BeaconChainTypes>
         let chain = &network_beacon_processor.chain;
         let service = AggregateDisseminationService {
             fork_digest,
+            transport,
             epochs,
             message_recv,
             topic_events,
@@ -815,7 +822,7 @@ impl<E: EthSpec, S: SlotClock, P: AggregateProcessor<E>> AggregateDisseminationS
 
         let aggregate = self.aggregates.entry(id).or_insert_with(|| {
             metrics::inc_counter(&metrics::AGGREGATE_DISSEMINATION_AGGREGATES_TRACKED);
-            Aggregate::new(id)
+            Aggregate::with_transport(id, self.transport)
         });
         // A peer may have sent us the header already, which is still being verified. Ours is
         // valid, so what was held back can be handled now.
@@ -1101,7 +1108,8 @@ impl<E: EthSpec, S: SlotClock, P: AggregateProcessor<E>> AggregateDisseminationS
         };
         if known != Some(true) {
             header_roots.push(id.header_root);
-            self.aggregates.insert(id, Aggregate::new(id));
+            self.aggregates
+                .insert(id, Aggregate::with_transport(id, self.transport));
             metrics::inc_counter(&metrics::AGGREGATE_DISSEMINATION_AGGREGATES_TRACKED);
         }
 
@@ -1711,8 +1719,14 @@ fn time_to_next_tracking_window(slot_clock: &impl SlotClock, disparity: Duration
 }
 
 impl<E: EthSpec> Aggregate<E> {
+    #[cfg(test)]
     fn new(id: AggregateId) -> Self {
+        Self::with_transport(id, types::PqAggregateTransport::AnnouncePull)
+    }
+
+    fn with_transport(id: AggregateId, transport: types::PqAggregateTransport) -> Self {
         Aggregate {
+            transport,
             id,
             object_id: Bytes::from(id.as_ssz_bytes()),
             header: Header::Unknown,
@@ -1775,7 +1789,9 @@ impl<E: EthSpec> Aggregate<E> {
         if !self.requestable() {
             return None;
         }
-        let request_at = self.tracked_since.checked_add(REQUEST_DELAY)?;
+        let request_at = self
+            .tracked_since
+            .checked_add(self.transport.request_delay())?;
         if now < request_at {
             return Some(request_at);
         }
@@ -1994,7 +2010,7 @@ impl<E: EthSpec> Aggregate<E> {
         }
         // Past the time we push the chunks we received for, see `PUSH_PHASE`.
         if let Some(first_chunk_at) = self.first_chunk_at
-            && first_chunk_at.elapsed() >= PUSH_PHASE
+            && first_chunk_at.elapsed() >= self.transport.push_phase()
         {
             return;
         }
@@ -2194,7 +2210,8 @@ impl<E: EthSpec> Aggregate<E> {
     /// as well. While we hold no chunk, that is nothing, and the chunk we get brings the header.
     /// If a request can't be queued for the peer, it is tried again after `REQUEST_RETRY_DELAY`.
     fn request_missing_chunks(&mut self, peers: &mut TopicPeers, now: Instant) {
-        if !self.requestable() || now.saturating_duration_since(self.tracked_since) < REQUEST_DELAY
+        if !self.requestable()
+            || now.saturating_duration_since(self.tracked_since) < self.transport.request_delay()
         {
             return;
         }
@@ -3019,6 +3036,63 @@ mod tests {
     }
 
     #[test]
+    fn both_woof_profiles_enforce_their_relay_push_window() {
+        use types::PqAggregateTransport::{AnnouncePull, Waggle};
+        for transport in [Waggle, AnnouncePull] {
+            let mut aggregate = TestAggregate::default().held(&[0, 1]);
+            aggregate.transport = transport;
+            let mut peers = TopicPeers::new();
+            let (_, receiver) = add_peer(&mut peers);
+            aggregate.first_chunk_at = Some(Instant::now());
+            aggregate.push_chunk(0, &peers);
+            assert_eq!(
+                sent_chunks(&receiver),
+                if transport == Waggle { vec![0] } else { vec![] }
+            );
+            aggregate.first_chunk_at = Instant::now().checked_sub(transport.push_phase());
+            aggregate.push_chunk(1, &peers);
+            assert!(
+                receiver.try_recv().is_err(),
+                "relay pushed after its window: {transport}"
+            );
+        }
+    }
+
+    #[test]
+    fn both_woof_profiles_request_at_their_deadline_without_duplicate_requests() {
+        use types::PqAggregateTransport::{AnnouncePull, Waggle};
+        for transport in [Waggle, AnnouncePull] {
+            let mut aggregate = Aggregate::<E>::new(TestAggregate::default().id);
+            aggregate.transport = transport;
+            let mut peers = TopicPeers::new();
+            let (peer, receiver) = add_peer(&mut peers);
+            announced(&mut aggregate, peer, &[0]);
+            let start = aggregate.tracked_since;
+            if transport == Waggle {
+                aggregate.request_missing_chunks(&mut peers, start + Duration::from_millis(99));
+                assert!(receiver.try_recv().is_err());
+                assert_eq!(
+                    aggregate.next_request_at(start),
+                    start.checked_add(Duration::from_millis(100))
+                );
+            }
+            let deadline = start + transport.request_delay();
+            aggregate.request_missing_chunks(&mut peers, deadline);
+            let messages = sent(&receiver);
+            assert_eq!(messages.len(), 1, "no request at deadline: {transport}");
+            assert_eq!(
+                indices(&messages[0].metadata.as_ref().unwrap().request),
+                vec![0]
+            );
+            aggregate.request_missing_chunks(&mut peers, deadline);
+            assert!(
+                receiver.try_recv().is_err(),
+                "duplicate request: {transport}"
+            );
+        }
+    }
+
+    #[test]
     fn peers_get_at_most_twice_their_share_of_pushes() {
         let chunk_count = E::total_proof_chunks();
         // Few peers can each get every chunk.
@@ -3552,6 +3626,7 @@ mod tests {
             // The service is not run, so nothing is sent on these channels.
             let service = AggregateDisseminationService {
                 fork_digest: [0; 4],
+                transport: types::PqAggregateTransport::AnnouncePull,
                 epochs: (Epoch::new(0), None),
                 message_recv: mpsc::channel(1).1,
                 topic_events: async_channel::unbounded().1,

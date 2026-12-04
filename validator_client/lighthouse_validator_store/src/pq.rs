@@ -27,10 +27,9 @@ use tokio::{
 };
 use tracing::{debug, info, warn};
 use types::{
-    AggregateAndProofPq, AggregateHeader, Attestation, AttestationData, AttestationProof,
-    BeaconState, Domain, EthSpec, ForkName, Hash256, SignedAggregateAndProof,
-    SignedAggregateAndProofPq, SignedRoot, SingleAttestation, SingleAttestationPq, Slot, VrfProof,
-    XmssPublicKey, XmssSignature,
+    AggregateAndProofPq, Attestation, AttestationData, AttestationProof, BeaconState, Domain,
+    EthSpec, ForkName, Hash256, SignedAggregateAndProof, SignedAggregateAndProofPq, SignedRoot,
+    SingleAttestation, SingleAttestationPq, Slot, VrfProof, XmssPublicKey, XmssSignature,
 };
 use validator_store::{AttestationToSign, DoppelgangerStatus, DutyValidity, ValidatorStore};
 use xmss::{LeafIndex, SUBTREE_LEAVES};
@@ -1136,14 +1135,14 @@ impl<T: SlotClock + 'static, E: EthSpec> LighthouseValidatorStore<T, E> {
         // of the chunks of the proof in place of the proof, at the leaf and under the domain of
         // the `AggregateAndProof`. This one signature thereby commits to every chunk the beacon
         // node disseminates.
-        let header = AggregateHeader::from_aggregate_and_proof(&message);
+        let aggregate_root = self.pq_aggregate_transport.aggregate_root(&message);
         let leaf = pq::slot_leaf_index(slot, pq::LEAF_OFFSET_AGGREGATE_AND_PROOF)
             .map_err(pq_leaf_error)?;
         let signature = self
             .sign_pq(
                 pubkey,
                 leaf,
-                header.signing_root(domain),
+                aggregate_root.signing_root(domain),
                 None,
                 DutyValidity::CurrentSlot(slot),
             )

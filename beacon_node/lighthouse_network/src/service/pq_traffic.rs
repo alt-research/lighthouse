@@ -56,8 +56,10 @@ impl PqTraffic {
         config: &NetworkConfig,
     ) -> Result<Option<Self>, String> {
         let names = match pq_measurement::global() {
-            Some(_) => configured_topics(spec, forks),
-            None => vec![],
+            Some(_) if !config.pq_aggregate_transport.uses_waggle() => {
+                configured_topics(spec, forks)
+            }
+            _ => vec![],
         };
         let collector = match pq_measurement::global() {
             Some(recorder) if !names.is_empty() => {
@@ -82,7 +84,7 @@ impl PqTraffic {
             _ => None,
         };
         let categories = Arc::new(match pq_measurement::bandwidth_global() {
-            Some(_) => configured_categories::<E>(spec, forks),
+            Some(_) => configured_categories::<E>(spec, forks, config.pq_aggregate_transport),
             None => vec![],
         });
         let (gossip, p2p) = match pq_measurement::bandwidth_global() {
@@ -193,11 +195,18 @@ fn direction_of(direction: PayloadDirection) -> bandwidth::Direction {
 fn configured_categories<E: EthSpec>(
     spec: &ChainSpec,
     forks: &ForkContext,
+    transport: types::PqAggregateTransport,
 ) -> Vec<(String, usize)> {
     let mut result = Vec::new();
     for epoch in spec.all_digest_epochs() {
         let fork = spec.fork_name_at_epoch(epoch);
         for kind in crate::types::all_topics_at_fork::<E>(fork, spec) {
+            if fork == ForkName::Pq
+                && transport.uses_waggle()
+                && matches!(kind, GossipKind::BeaconAggregateAndProof)
+            {
+                continue;
+            }
             let category = match &kind {
                 GossipKind::Attestation(_) => 0,
                 GossipKind::BeaconAggregateAndProof => 1,
@@ -264,7 +273,11 @@ mod tests {
         let mut spec = ChainSpec::mainnet();
         spec.pq_fork_epoch = Some(Epoch::new(0));
         let forks = ForkContext::new::<MainnetEthSpec>(Slot::new(0), Hash256::ZERO, &spec);
-        let categories = configured_categories::<MainnetEthSpec>(&spec, &forks);
+        let categories = configured_categories::<MainnetEthSpec>(
+            &spec,
+            &forks,
+            types::PqAggregateTransport::AnnouncePull,
+        );
         assert!(categories.windows(2).all(|pair| pair[0].0 < pair[1].0));
         for category in 0..6 {
             // [Modified in Pq:EIP8529] Aggregates are disseminated over waggle, so they have no
@@ -275,6 +288,22 @@ mod tests {
                 "category{category}"
             );
         }
+        let baseline = configured_categories::<MainnetEthSpec>(
+            &spec,
+            &forks,
+            types::PqAggregateTransport::Gossipsub,
+        );
+        assert!(
+            baseline
+                .iter()
+                .any(|(name, c)| *c == 1 && name.contains("/beacon_aggregate_and_proof/"))
+        );
+        let waggle = configured_categories::<MainnetEthSpec>(
+            &spec,
+            &forks,
+            types::PqAggregateTransport::Waggle,
+        );
+        assert_eq!(waggle, categories);
         for (name, c) in &categories {
             if name.contains("/beacon_attestation_") {
                 assert_eq!(*c, 0);

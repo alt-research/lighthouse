@@ -47,6 +47,9 @@ pub type Error = ValidatorStoreError<SigningError>;
 
 #[derive(Debug, Default, Clone, Serialize, Deserialize)]
 pub struct Config {
+    /// Aggregator signature statement for the selected local PQ network.
+    #[serde(default)]
+    pub pq_aggregate_transport: types::PqAggregateTransport,
     /// Fallback fee recipient address.
     pub fee_recipient: Option<Address>,
     /// Fallback gas limit.
@@ -92,6 +95,7 @@ pub struct LighthouseValidatorStore<T, E> {
     builder_boost_factor: Option<u64>,
     task_executor: TaskExecutor,
     pq_keys: pq::Keys,
+    pq_aggregate_transport: types::PqAggregateTransport,
     _phantom: PhantomData<E>,
 }
 
@@ -125,6 +129,7 @@ impl<T: SlotClock + 'static, E: EthSpec> LighthouseValidatorStore<T, E> {
             builder_boost_factor: config.builder_boost_factor,
             task_executor,
             pq_keys: pq::Keys::new(config),
+            pq_aggregate_transport: config.pq_aggregate_transport,
             _phantom: PhantomData,
         }
     }

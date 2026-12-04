@@ -107,6 +107,7 @@ pub fn get_config<E: EthSpec>(
     let data_dir_ref = client_config.data_dir().clone();
 
     set_network_config(&mut client_config.network, cli_args, &data_dir_ref)?;
+    client_config.chain.pq_aggregate_transport = client_config.network.pq_aggregate_transport;
 
     let enable_partial_columns = parse_required::<bool>(cli_args, "enable-partial-columns")?;
 
@@ -1252,6 +1253,10 @@ pub fn set_network_config(
         config.target_peers = target_peers_str
             .parse::<usize>()
             .map_err(|_| format!("Invalid number of target peers: {}", target_peers_str))?;
+    }
+
+    if let Some(transport) = cli_args.get_one::<String>("pq-aggregate-transport") {
+        config.pq_aggregate_transport = transport.parse().map_err(str::to_owned)?;
     }
 
     if let Some(unknown_root_min_peers) =

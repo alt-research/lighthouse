@@ -279,6 +279,7 @@ pub struct Builder<T: BeaconChainTypes> {
     pq_keys: Option<Arc<Vec<PqGenesisKeys>>>,
     withdrawal_keypairs: Vec<Option<Keypair>>,
     chain_config: Option<ChainConfig>,
+    pq_aggregate_transport: Option<types::PqAggregateTransport>,
     store_config: Option<StoreConfig>,
     #[allow(clippy::type_complexity)]
     store: Option<Arc<HotColdDB<T::EthSpec, T::HotStore, T::ColdStore>>>,
@@ -493,6 +494,7 @@ where
             pq_keys: None,
             withdrawal_keypairs: vec![],
             chain_config: None,
+            pq_aggregate_transport: None,
             store_config: None,
             store: None,
             initial_mutator: None,
@@ -596,6 +598,12 @@ where
     pub fn override_store_mutator(mut self, mutator: BoxedMutator<E, Hot, Cold>) -> Self {
         assert!(self.store_mutator.is_some(), "store mutator not set");
         self.store_mutator = Some(mutator);
+        self
+    }
+
+    /// Select aggregate dissemination while preserving the harness's prover and mock EL setup.
+    pub fn pq_aggregate_transport(mut self, transport: types::PqAggregateTransport) -> Self {
+        self.pq_aggregate_transport = Some(transport);
         self
     }
 
@@ -734,7 +742,7 @@ where
 
         let validator_monitor_config = self.validator_monitor_config.unwrap_or_default();
 
-        let chain_config = self.chain_config.unwrap_or_else(|| {
+        let mut chain_config = self.chain_config.unwrap_or_else(|| {
             // The mock EL produces synthetic execution block hashes, which cannot survive a real
             // RLP block hash recompute. Tests that want the recompute pass an explicit config.
             ChainConfig {
@@ -745,6 +753,9 @@ where
                 ..ChainConfig::default()
             }
         });
+        if let Some(transport) = self.pq_aggregate_transport {
+            chain_config.pq_aggregate_transport = transport;
+        }
         let mut builder = BeaconChainBuilder::new(self.eth_spec_instance, kzg.clone())
             .custom_spec(spec.clone())
             .store(self.store.expect("cannot build without store"))

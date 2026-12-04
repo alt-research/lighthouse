@@ -216,11 +216,18 @@ impl<E: EthSpec> NetworkSenders<E> {
     /// Creates the channels to the network service and its derived services. `fork_context`
     /// determines the aggregate topics, each of which gets a channel to its dissemination service.
     pub fn new(fork_context: &ForkContext) -> (Self, NetworkReceivers<E>) {
+        Self::with_transport(fork_context, types::PqAggregateTransport::default())
+    }
+
+    pub fn with_transport(
+        fork_context: &ForkContext,
+        transport: types::PqAggregateTransport,
+    ) -> (Self, NetworkReceivers<E>) {
         let (network_send, network_recv) = mpsc::unbounded_channel::<NetworkMessage<E>>();
         let (validator_subscription_send, validator_subscription_recv) =
             mpsc::channel(VALIDATOR_SUBSCRIPTION_MESSAGE_QUEUE_SIZE);
         let (aggregate_dissemination, aggregate_dissemination_recv) =
-            AggregateDisseminationSenders::new(fork_context);
+            AggregateDisseminationSenders::with_transport(fork_context, transport);
         let senders = Self {
             network_send,
             validator_subscription_send,
@@ -320,6 +327,9 @@ impl<T: BeaconChainTypes> NetworkService<T> {
         ),
         String,
     > {
+        if beacon_chain.config.pq_aggregate_transport != config.pq_aggregate_transport {
+            return Err("PQ aggregate transport differs between chain verification and network configuration".into());
+        }
         let current_slot = beacon_chain
             .slot()
             .unwrap_or(beacon_chain.spec.genesis_slot);
@@ -332,7 +342,8 @@ impl<T: BeaconChainTypes> NetworkService<T> {
         ));
 
         // build the channels for external comms
-        let (network_senders, network_receivers) = NetworkSenders::new(&fork_context);
+        let (network_senders, network_receivers) =
+            NetworkSenders::with_transport(&fork_context, config.pq_aggregate_transport);
 
         #[cfg(feature = "disable-backfill")]
         warn!("Backfill is disabled. DO NOT RUN IN PRODUCTION");
@@ -474,6 +485,7 @@ impl<T: BeaconChainTypes> NetworkService<T> {
             network_senders.aggregate_dissemination(),
             aggregate_dissemination_recv,
             network_beacon_processor.clone(),
+            config.pq_aggregate_transport,
         );
 
         // create the network service and spawn the task
@@ -738,6 +750,14 @@ impl<T: BeaconChainTypes> NetworkService<T> {
     /// Subscribes to the waggle topics of the given fork digests, and hands their receivers to the
     /// services handling them.
     fn subscribe_waggle_topics(&mut self, fork_digests: &[[u8; 4]]) {
+        if !self
+            .network_globals
+            .config
+            .pq_aggregate_transport
+            .uses_waggle()
+        {
+            return;
+        }
         for &fork_digest in fork_digests {
             let Some(&fork_name) = self.fork_context.get_fork_from_context_bytes(fork_digest)
             else {

@@ -10,10 +10,10 @@ use pq_prover::Proof;
 use state_processing::{per_block_processing::errors::AttestationInvalid, pq};
 use tree_hash::TreeHash;
 use types::{
-    AggregateHeader, AttestationPq, AttestationRef, BeaconState, Domain, Epoch, EthSpec, ForkName,
-    Hash256, IndexedAttestation, IndexedAttestationPq, SignedAggregateAndProof,
-    SignedAggregateAndProofPq, SignedAggregateHeader, SignedRoot, SingleAttestation,
-    SingleAttestationPq, Slot, SubnetId, XmssSignature,
+    AttestationPq, AttestationRef, BeaconState, Domain, Epoch, EthSpec, ForkName, Hash256,
+    IndexedAttestation, IndexedAttestationPq, SignedAggregateAndProof, SignedAggregateAndProofPq,
+    SignedAggregateHeader, SignedRoot, SingleAttestation, SingleAttestationPq, Slot, SubnetId,
+    XmssSignature,
 };
 
 impl<'a, T: BeaconChainTypes> VerifiedUnaggregatedAttestation<'a, T> {
@@ -95,8 +95,10 @@ impl<'a, T: BeaconChainTypes> VerifiedAggregatedAttestation<'a, T> {
         // [Modified in EIP-8529] The aggregator signs the `AggregateHeader`, which commits to the
         // chunks of the proof. Computing the header from the proof also checks that the proof is
         // the one the signed `proof_chunks_root` commits to.
-        let header_root =
-            AggregateHeader::from_aggregate_and_proof(&aggregate.message).tree_hash_root();
+        let header_root = chain
+            .config
+            .pq_aggregate_transport
+            .aggregate_root(&aggregate.message);
         let indices = verify_pq_aggregator(
             chain,
             &state,

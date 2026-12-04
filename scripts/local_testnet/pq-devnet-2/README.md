@@ -13,6 +13,30 @@ validators and committee counts `[4, 2, 1]`. `start_smoke.sh` pins ethereum-pack
 ETH2030 native Frame execution. Follow the script's image build instructions;
 the config alone is not evidence that a network ran.
 
+The consolidated `eth2030` implementation selects all three transports in one
+binary. Set the same `--pq-aggregate-transport` on the BN and VC:
+
+| Value | Aggregate topic and signature | Push / request delay |
+| --- | --- | --- |
+| `gossipsub` (default) | Full aggregate on gossipsub; signature over the aggregate | Baseline |
+| `waggle` | WOOF chunks; signature over the commitment header | 250 / 100 ms |
+| `announce-pull` | WOOF chunks; signature over the commitment header | 0 / 0 ms |
+
+The profile is fixed at startup. The selector changes neither consensus-state
+containers nor the proof-before-admission checks. Each smoke configuration
+uses the same network and validator settings and explicitly selects the mode
+on both clients. Select a separate enclave for each run:
+
+```sh
+PQ_AGGREGATE_TRANSPORT=gossipsub ./scripts/local_testnet/pq-devnet-2/start_smoke.sh
+PQ_AGGREGATE_TRANSPORT=waggle ./scripts/local_testnet/pq-devnet-2/start_smoke.sh
+PQ_AGGREGATE_TRANSPORT=announce-pull ./scripts/local_testnet/pq-devnet-2/start_smoke.sh
+```
+
+The launcher checks that both client commands in the built image expose the
+selector. Retain image digests and actual per-run finality/transport logs when
+qualifying a deployment; native component tests do not provide that evidence.
+
 The native Frame parser accepts current six-field c7 PROOF bytes and historical
 seven-field bytes. It preserves raw transaction trie commitments. The EL must
 still explicitly select and activate a valid transaction/proof profile. Official

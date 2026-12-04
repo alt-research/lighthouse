@@ -1,0 +1,62 @@
+# Consolidated PQ devnet transport status
+
+The user authorized bringing every retained implementation into the actual
+`eth2030` target. The candidate descends from target `2c5c93039` and merges
+both feature-branch merge commits `a5dbbc769` and `5c286c6f8`. Its ancestry
+contains the complete baseline, WOOF, announce/pull and PROOF validation work.
+The earlier PRs #26/#27 were merged into feature branches after their parents
+had already entered eth2030; those PR states alone did not put the transports
+on the target.
+
+One binary now selects `gossipsub`, `waggle` or `announce-pull` with
+`--pq-aggregate-transport` on both BN and VC. Gossipsub remains the default.
+The baseline subscribes/publishes full aggregates and signs their SSZ root.
+WOOF subscribes/publishes committed chunks and signs the aggregate header.
+Both WOOF profiles retain the same validation, sender-ID ledger, proof-before-
+admission, framing, quota and reconnect rules, with 250/100ms and 0/0ms
+push/request timings respectively. Configuration is serialized explicitly;
+old configurations default to the baseline. Chain/network selection mismatch
+fails at startup. Gossip bandwidth accounting follows the selected transport.
+
+## Executed local verification
+
+- 67 actor/topic/peer tests, including explicit dual timing-policy and topic routing controls.
+- 146 network unit tests, including exact framed-codec bounds and transport-aware telemetry.
+- One transport/signing-root/serialization test and one CLI test for each client.
+- Three independent Python/Rust SSZ/chunk/Merkle/signing vector tests.
+- Two optimized production-admission tests: baseline gossip and actual encrypted WOOF delivery, real XMSS and Reference aggregate proofs. Each rejects the other transport's otherwise valid XMSS signing statement.
+- All four optimized native PQ node regressions pass, including finalization, invalid authentication and envelope duplicate handling.
+- All 21 optimized validator-store unit tests pass; zero doc-tests are not counted.
+- Locked workspace/all-target checks and both optimized lint presets pass.
+- All three YAML configurations parse and differ only in the paired transport flags; the launcher passes shell syntax validation.
+
+The test harness selects the transport without replacing its established
+Reference prover and mock-EL configuration. Preliminary setup runs that
+overrode those defaults failed; an initial command selecting the wrong test
+binary executed zero tests. Neither is counted as qualification. The actual
+`--test pq --features spec-minimal --release` target executes all four cases.
+The first telemetry test exposed the baseline aggregate category missing
+from the WOOF-only accounting assumptions; both selected category sets now
+have explicit checks.
+
+## Qualification boundaries
+
+Clean native release/image identities, actual target publication and bounded
+process/network acceptance are still being completed. The workflow now runs
+on pushes to eth2030 and exercises all profile/CLI guards, both admission
+paths, the independent vectors and native node/key cases with nonzero-test
+assertions. The existing full-suite legacy failures and Lockbud compiler
+incompatibility are not hidden or skipped.
+
+The official plan remains consensus-specs 66f143ec, ERC-8517 c431c065,
+ERC-8519 c3874cb5, leanVM 0.19.2 at 17cb5cc6 and telemetry efdd060b, with
+fresh PQ genesis/datadirs. SDK aggregate claims still omit the scheduled
+leaf required by the selected consensus statement (leanVM #787 and
+consensus-specs #5829); transport selection does not repair that circuit
+contract. Legacy state/database upgrades, independent-client finality,
+public admission and scale/soak remain distinct open gates.
+
+The EL PROOF draft separately advanced to 75fa26cc (mode 3). That additional
+EL transaction profile is not selected by the official all-geth aggregate-
+transport comparison. Its implementation and qualification are tracked in
+the EL repository; no combined PROOF/EIP-8288 or PQ DC/DA activation is invented.

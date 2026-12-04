@@ -236,6 +236,13 @@ pub fn cli_app() -> Command {
                 .display_order(0)
         )
         .arg(
+            Arg::new("pq-aggregate-transport")
+                .long("pq-aggregate-transport")
+                .value_parser(["gossipsub", "waggle", "announce-pull"])
+                .help("PQ aggregate transport. Defaults to gossipsub. Select the same profile on the validator client.")
+                .action(ArgAction::Set)
+        )
+        .arg(
             Arg::new("unknown-root-min-peers")
                 .long("unknown-root-min-peers")
                 .value_name("INTEGER")
@@ -1769,6 +1776,48 @@ pub fn cli_app() -> Command {
 #[cfg(test)]
 mod pq_measurement_cli_tests {
     use super::*;
+
+    #[test]
+    fn pq_transport_selection_reaches_network_config_and_survives_serialization() {
+        for profile in ["gossipsub", "waggle", "announce-pull"] {
+            let matches = cli_app()
+                .try_get_matches_from([
+                    "beacon_node",
+                    "--execution-endpoint",
+                    "http://localhost:8551",
+                    "--pq-aggregate-transport",
+                    profile,
+                ])
+                .unwrap();
+            let mut config = lighthouse_network::NetworkConfig::default();
+            let directory =
+                std::env::temp_dir().join(format!("lighthouse-pq-profile-{}", std::process::id()));
+            crate::config::set_network_config(&mut config, &matches, &directory).unwrap();
+            assert_eq!(config.pq_aggregate_transport.to_string(), profile);
+            let restored: lighthouse_network::NetworkConfig =
+                serde_json::from_str(&serde_json::to_string(&config).unwrap()).unwrap();
+            assert_eq!(
+                restored.pq_aggregate_transport,
+                config.pq_aggregate_transport
+            );
+        }
+        assert!(
+            cli_app()
+                .try_get_matches_from([
+                    "beacon_node",
+                    "--execution-endpoint",
+                    "http://localhost:8551",
+                    "--pq-aggregate-transport",
+                    "unknown",
+                ])
+                .is_err()
+        );
+        let old: lighthouse_network::NetworkConfig = serde_json::from_str("{}").unwrap();
+        assert_eq!(
+            old.pq_aggregate_transport,
+            types::PqAggregateTransport::Gossipsub
+        );
+    }
 
     #[test]
     fn events_do_not_enable_observer_or_subscriptions() {

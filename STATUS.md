@@ -191,3 +191,15 @@ at 737397bf8 reports the exact revision and executes BN/VC help; the source,
 retained executable, hash and build log are recorded in the profile review.
 Both WOOF parameter sets now have separate executed tests and fixed-revision
 artifacts, with public/independent-client/legacy/SDK gates still explicit.
+
+## Consolidated eth2030 transport implementation
+
+The user-authorized consolidation retains all baseline, WOOF and announce/pull
+ancestry and supplies three explicit BN/VC profiles in one binary. Baseline
+aggregate signatures/subscriptions and both WOOF timing policies are retained,
+with cross-profile signature rejection and transport-aware telemetry. Local
+67-case actor, 146-case network, 4-case native node, 21-case validator-store,
+3-case independent vector and 2-case admission campaigns pass, as do client
+configuration tests, all-target checks and both optimized lint presets.
+Clean artifact publication and process/network acceptance remain in progress.
+See docs/reviews/pq-consolidation/STATUS.md for exact scope and inherited gates.

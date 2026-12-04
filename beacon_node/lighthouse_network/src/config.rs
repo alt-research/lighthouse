@@ -67,6 +67,9 @@ pub struct Config {
     /// Number of distinct peers required to corroborate an unknown root before lookup sync.
     pub unknown_root_min_peers: usize,
 
+    /// Selected pq-devnet-2 aggregate transport; identical on the paired validator client.
+    pub pq_aggregate_transport: types::PqAggregateTransport,
+
     /// Discv5 configuration parameters.
     #[serde(skip)]
     pub discv5_config: discv5::Config,
@@ -354,6 +357,7 @@ impl Default for Config {
             enr_tcp6_port: None,
             target_peers: DEFAULT_TARGET_PEERS,
             unknown_root_min_peers: DEFAULT_UNKNOWN_ROOT_MIN_PEERS,
+            pq_aggregate_transport: types::PqAggregateTransport::default(),
             discv5_config,
             boot_nodes_enr: vec![],
             boot_nodes_multiaddr: vec![],

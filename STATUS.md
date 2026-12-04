@@ -95,3 +95,17 @@ The inherited v1.7.0-beta.4 fork vectors conflict with selected consensus refere
 ## 2026-11-23 eth2030 PR integration
 
 User-authorized Lighthouse-only integration is recorded in docs/qualification/eth2030-merge-20261123. PR4–12 are merged sequentially;1–3 were already contained and their duplicate reviews are closed. Final code head572fe1ff matches the qualified production source, format/all-target checks and500 scoped tests pass. Hosted integrated CI is a distinct pending gate, not a retrospective correction of old failed standalone CI or an original-incident/48h pass.
+
+
+## 2026-12-04 PQ devnet-2 integration candidate
+
+The user-confirmed target is this fork's `eth2030@e021d1bb`. The isolated
+`codex/pq-devnet-2-integration` branch merges upstream `4c2f2166`, retains the
+fork's recovery and Heze RPC paths, and adds current native PROOF wire support.
+Pinned official gossip cases now record 250 passes and 19 known skips with no
+failures; static SSZ records 7,011 passes and 369 unsupported helper cases.
+The selected 40-block node sequence was independently replayed with real XMSS
+at consensus-specs 66f143ec before updating its expected root. Full evidence,
+compatibility restrictions and outstanding paired-network gates are tracked in
+[the PQ integration review](docs/reviews/pq-devnet-2/STATUS.md). Existing legacy
+datadirs are not qualified for upstream's globally changed registry layouts.

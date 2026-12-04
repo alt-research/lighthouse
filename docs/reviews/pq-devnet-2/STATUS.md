@@ -150,3 +150,10 @@ mutation/signature assertions. Native regression results and every selected
 reference-handler report hash are retained in VALIDATION.json. The current
 PROOF and EIP-8288 draft heads were rechecked and remain c7dc1a49 and 87000095;
 no mixed stripped-witness transport is enabled.
+
+The first refreshed executable reported ebec3f6 because its build began while
+an ensuing commit hook was still running. It is not labeled as the final source
+artifact. A clean, sequential fixed-commit release build is now required after
+all source/test/documentation commits finish. Both optimized lint modes and the
+recorded native/reference regression results remain separate from this artifact
+identity check.

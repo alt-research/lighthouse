@@ -3,7 +3,8 @@ RUN apt-get update && apt-get -y upgrade && apt-get install -y cmake libclang-de
 ARG FEATURES
 ARG PROFILE=release
 ARG CARGO_USE_GIT_CLI=true
-ARG TARGET_CACHE_ID=lighthouse-target
+# Isolate targets compiled before the CPU-tier codegen policy change.
+ARG TARGET_CACHE_ID=lighthouse-target-cgu1
 ENV FEATURES=$FEATURES
 ENV PROFILE=$PROFILE
 ENV CARGO_NET_GIT_FETCH_WITH_CLI=$CARGO_USE_GIT_CLI

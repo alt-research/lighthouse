@@ -1,0 +1,237 @@
+{
+  "conclusion": "failure",
+  "failed": [
+    {
+      "id": 145291218911,
+      "name": "op-pool-tests"
+    },
+    {
+      "id": 145291219017,
+      "name": "state-transition-vectors-ubuntu"
+    },
+    {
+      "id": 145291219132,
+      "name": "fork-choice-tests"
+    },
+    {
+      "id": 145291219257,
+      "name": "beacon-chain-tests"
+    },
+    {
+      "id": 145291219351,
+      "name": "http-api-tests"
+    },
+    {
+      "id": 145291219391,
+      "name": "network-tests"
+    },
+    {
+      "id": 145291219564,
+      "name": "release-tests-ubuntu"
+    },
+    {
+      "id": 145291219751,
+      "name": "ef-tests-minimal-ubuntu"
+    },
+    {
+      "id": 145291219812,
+      "name": "basic-simulator-ubuntu"
+    },
+    {
+      "id": 145291219973,
+      "name": "spec-minimal-tests"
+    },
+    {
+      "id": 145291220085,
+      "name": "debug-tests-ubuntu"
+    },
+    {
+      "id": 145291220095,
+      "name": "fallback-simulator-ubuntu"
+    },
+    {
+      "id": 145291220414,
+      "name": "ef-tests-mainnet-ubuntu"
+    }
+  ],
+  "passed": [
+    "check-msrv",
+    "check-code",
+    "forbidden-files-check",
+    "lockbud",
+    "Check for 'skip-ci' label",
+    "cargo-sort",
+    "execution-engine-integration-ubuntu",
+    "cli-check",
+    "cargo-udeps",
+    "cargo-hack",
+    "compile-with-beta-compiler",
+    "slasher-tests"
+  ],
+  "running": [],
+  "status": "completed",
+  "source_revision": "3ba59e319b2f27d3a3281494370189828ba90b0b",
+  "url": "https://github.com/jiayaoqijia/lighthouse/actions/runs/47404453676",
+  "whole_suite_passed": false,
+  "failed_job_classification": [
+    {
+      "name": "op-pool-tests",
+      "bytes": 71913,
+      "symptoms": [
+        "thread 'release_tests::attester_slashings_capped_at_electra_limit' (7315) panicked at beacon_node/beacon_chain/src/test_utils.rs:344:14:",
+        "should generate interop state: \"Unable to initialize genesis state: BeaconStateError(BlsRegistryKeysUnavailable)\"",
+        "thread 'release_tests::cross_fork_attester_slashings' (7362) panicked at beacon_node/beacon_chain/src/test_utils.rs:344:14:",
+        "thread 'release_tests::cross_fork_proposer_slashings' (7371) panicked at beacon_node/beacon_chain/src/test_utils.rs:344:14:"
+      ],
+      "raw_log_sha256": "98832b1ef03c6bdd31aa6901f333c8802cf7d59a7204ca95bac4b6b34e04fa9b",
+      "job_url": "https://github.com/jiayaoqijia/lighthouse/actions/runs/47404453676/job/145291218911"
+    },
+    {
+      "name": "state-transition-vectors-ubuntu",
+      "bytes": 65746,
+      "symptoms": [
+        "thread 'exit::tests::invalid_bad_signature' (7221) panicked at beacon_node/beacon_chain/src/test_utils.rs:344:14:",
+        "should generate interop state: \"Unable to initialize genesis state: BeaconStateError(BlsRegistryKeysUnavailable)\"",
+        "thread 'exit::custom_tests::valid' (7214) panicked at beacon_node/beacon_chain/src/test_utils.rs:344:14:",
+        "thread 'exit::tests::invalid_duplicate' (7222) panicked at beacon_node/beacon_chain/src/test_utils.rs:344:14:"
+      ],
+      "raw_log_sha256": "cec2acff418a6e081ee1c224c08feb011aa9fabc6792144941eac37ed880f413",
+      "job_url": "https://github.com/jiayaoqijia/lighthouse/actions/runs/47404453676/job/145291219017"
+    },
+    {
+      "name": "fork-choice-tests",
+      "bytes": 130373,
+      "symptoms": [
+        "thread 'invalid_attestation_empty_bitfield' (7679) panicked at beacon_node/beacon_chain/src/test_utils.rs:344:14:",
+        "should generate interop state: \"Unable to initialize genesis state: BeaconStateError(BlsRegistryKeysUnavailable)\"",
+        "thread 'invalid_attestation_inconsistent_ffg_vote' (7669) panicked at beacon_node/beacon_chain/src/test_utils.rs:344:14:",
+        "thread 'dequeue_attestations_consecutive_slot_divergence' (7656) panicked at beacon_node/beacon_chain/src/test_utils.rs:344:14:"
+      ],
+      "raw_log_sha256": "d5edd941471d924f4a88d424cbbf771aead586803a0d00e888b7bfd3564918ba",
+      "job_url": "https://github.com/jiayaoqijia/lighthouse/actions/runs/47404453676/job/145291219132"
+    },
+    {
+      "name": "beacon-chain-tests",
+      "bytes": 447576,
+      "symptoms": [
+        "thread 'beacon_fork_choice_store::tests::signed_reference_committee_membership_survives_cold_restore_and_current_inputs' (8415) panicked at beacon_node/beacon_chain/src/beacon_fork_choice_store.rs:536:72:",
+        "called `Result::unwrap()` on an `Err` value: BytesInvalid(\"Out-of-range for boolean: 255\")",
+        "thread 'captured_partial_consumers::captured_gloas_rows_reach_real_state_validation_and_pending_availability' (8512) panicked at beacon_node/beacon_chain/src/captured_partial_consumers.rs:54:73:",
+        "thread 'builder::test::interop_state' (8504) panicked at beacon_node/beacon_chain/src/builder.rs:1740:13:"
+      ],
+      "raw_log_sha256": "5b12662e6dded4b9f34d1800f893bcdf5d8cfc9845b50d565cba4969560e9a5a",
+      "job_url": "https://github.com/jiayaoqijia/lighthouse/actions/runs/47404453676/job/145291219257"
+    },
+    {
+      "name": "http-api-tests",
+      "bytes": 75695,
+      "symptoms": [
+        "thread 'block_id::tests::get_blobs_follow_commitment_order_post_gloas' (9142) panicked at beacon_node/beacon_chain/src/test_utils.rs:344:14:",
+        "should generate interop state: \"Unable to initialize genesis state: BeaconStateError(BlsRegistryKeysUnavailable)\"",
+        "thread 'block_id::tests::get_blobs_by_versioned_hashes_post_gloas' (9170) panicked at beacon_node/beacon_chain/src/test_utils.rs:344:14:",
+        "thread 'broadcast_validation_tests::blinded_consensus_full_pass' (9167) panicked at beacon_node/beacon_chain/src/test_utils.rs:344:14:"
+      ],
+      "raw_log_sha256": "6364a5de9967f2f176fc98925806e2ad3f26ab856cc5776d00448a4d761438d7",
+      "job_url": "https://github.com/jiayaoqijia/lighthouse/actions/runs/47404453676/job/145291219351"
+    },
+    {
+      "name": "network-tests",
+      "bytes": 185426,
+      "symptoms": [
+        "thread 'network_beacon_processor::tests::import_gossip_block_acceptably_early' (8850) panicked at beacon_node/beacon_chain/src/test_utils.rs:1354:14:",
+        "called `Result::unwrap()` on an `Err` value: BeaconChain(SignatureSetError(BeaconStateError(BlsRegistryKeysUnavailable)))",
+        "thread 'network_beacon_processor::tests::aggregate_attestation_to_unknown_block_processed_after_gossip_block' (8790) panicked at beacon_node/beacon_chain/src/test_utils.rs:1354:14:",
+        "thread 'network_beacon_processor::tests::import_gossip_attestation' (8845) panicked at beacon_node/beacon_chain/src/test_utils.rs:1354:14:"
+      ],
+      "raw_log_sha256": "67f96d5aece4420c2de65c2488c1bb51fd062022a945be8406fb3850ef310682",
+      "job_url": "https://github.com/jiayaoqijia/lighthouse/actions/runs/47404453676/job/145291219391"
+    },
+    {
+      "name": "release-tests-ubuntu",
+      "bytes": 126447,
+      "symptoms": [
+        "thread 'compute_light_client_updates::tests::insufficient_participation_does_not_notify_a_nonexistent_update' (24317) panicked at beacon_node/client/src/light_client_updates_tests.rs:28:6:",
+        "called `Result::unwrap()` on an `Err` value: BytesInvalid(\"Out-of-range for boolean: 255\")",
+        "thread 'compute_light_client_updates::tests::queued_older_event_notifies_the_actual_canonical_update_root' (24320) panicked at beacon_node/client/src/light_client_updates_tests.rs:28:6:"
+      ],
+      "raw_log_sha256": "404bef3e0ca8cf52222c7c31e947aa10544a05ae0605d34d77ad6d502761a4b5",
+      "job_url": "https://github.com/jiayaoqijia/lighthouse/actions/runs/47404453676/job/145291219564"
+    },
+    {
+      "name": "ef-tests-minimal-ubuntu",
+      "bytes": 1117375,
+      "symptoms": [
+        "thread 'epoch_processing_builder_pending_payments' (8649) panicked at testing/ef_tests/src/handler.rs:156:72:",
+        "test should load: FailedToParseTest(\"Unable to parse SSZ at /home/runner/work/lighthouse/lighthouse/testing/ef_tests/consensus-spec-tests/tests/minimal/gloas/epoch_processing/builder_pending_payments/pyspec_tests/process_builder_pending_payments_equal_quorum/pre.ssz_snappy: BytesInvalid(\\\"Out-of-range for boolean: 255\\\")\")",
+        "thread 'epoch_processing_eth1_data_reset' (8660) panicked at testing/ef_tests/src/handler.rs:156:72:",
+        "test should load: FailedToParseTest(\"Unable to parse SSZ at /home/runner/work/lighthouse/lighthouse/testing/ef_tests/consensus-spec-tests/tests/minimal/phase0/epoch_processing/eth1_data_reset/pyspec_tests/eth1_vote_reset/pre.ssz_snappy: BytesInvalid(\\\"Out-of-range for boolean: 255\\\")\")"
+      ],
+      "raw_log_sha256": "e6d677a05e7086f9b78bd724ca072fd17bd047c2c8a95cd2e29fa2003d340f72",
+      "job_url": "https://github.com/jiayaoqijia/lighthouse/actions/runs/47404453676/job/145291219751"
+    },
+    {
+      "name": "basic-simulator-ubuntu",
+      "bytes": 65021,
+      "symptoms": [
+        "Simulation exited with error: Unable to initialize genesis state: BeaconStateError(BlsRegistryKeysUnavailable)"
+      ],
+      "raw_log_sha256": "bb93a49d4abf0bebbdc0554e852ecf3119438452397dfa8e9f27abee6a8ecccc",
+      "job_url": "https://github.com/jiayaoqijia/lighthouse/actions/runs/47404453676/job/145291219812"
+    },
+    {
+      "name": "spec-minimal-tests",
+      "bytes": 113444,
+      "symptoms": [
+        "thread 'interop::test::gloas_state_progressive_container_root' (16666) panicked at beacon_node/genesis/src/interop.rs:367:10:",
+        "should build state: \"Unable to initialize genesis state: BeaconStateError(BlsRegistryKeysUnavailable)\""
+      ],
+      "raw_log_sha256": "eb669db5a1043aee59eff31ba962fd224f33591a15af29848f8217f8c566e986",
+      "job_url": "https://github.com/jiayaoqijia/lighthouse/actions/runs/47404453676/job/145291219973"
+    },
+    {
+      "name": "debug-tests-ubuntu",
+      "bytes": 163170,
+      "symptoms": [
+        "thread 'compute_light_client_updates::tests::insufficient_participation_does_not_notify_a_nonexistent_update' (21267) panicked at beacon_node/client/src/light_client_updates_tests.rs:28:6:",
+        "called `Result::unwrap()` on an `Err` value: BytesInvalid(\"Out-of-range for boolean: 255\")",
+        "thread 'compute_light_client_updates::tests::queued_older_event_notifies_the_actual_canonical_update_root' (21263) panicked at beacon_node/client/src/light_client_updates_tests.rs:28:6:"
+      ],
+      "raw_log_sha256": "00c44bf5b0b4bace6a95ab924562c600df6e343a51b330ec94829732eefa705c",
+      "job_url": "https://github.com/jiayaoqijia/lighthouse/actions/runs/47404453676/job/145291220085"
+    },
+    {
+      "name": "fallback-simulator-ubuntu",
+      "bytes": 68142,
+      "symptoms": [
+        "thread 'main' (2489) panicked at testing/simulator/src/fallback_sim.rs:352:41:",
+        "called `Result::unwrap()` on an `Err` value: \"Unable to initialize genesis state: BeaconStateError(BlsRegistryKeysUnavailable)\""
+      ],
+      "raw_log_sha256": "ce2290cd9fba4bcfb5979e69cd23693077d804bf50c055b68b7f80f2db7fb29b",
+      "job_url": "https://github.com/jiayaoqijia/lighthouse/actions/runs/47404453676/job/145291220095"
+    },
+    {
+      "name": "ef-tests-mainnet-ubuntu",
+      "bytes": 202278,
+      "symptoms": [
+        "thread 'epoch_processing_builder_pending_payments' (8471) panicked at testing/ef_tests/src/handler.rs:156:72:",
+        "test should load: FailedToParseTest(\"Unable to parse SSZ at /home/runner/work/lighthouse/lighthouse/testing/ef_tests/consensus-spec-tests/tests/mainnet/gloas/epoch_processing/builder_pending_payments/pyspec_tests/process_builder_pending_payments_above_quorum/pre.ssz_snappy: BytesInvalid(\\\"Out-of-range for boolean: 255\\\")\")",
+        "thread 'epoch_processing_historical_summaries_update' (8474) panicked at testing/ef_tests/src/handler.rs:156:72:",
+        "test should load: FailedToParseTest(\"Unable to parse SSZ at /home/runner/work/lighthouse/lighthouse/testing/ef_tests/consensus-spec-tests/tests/mainnet/capella/epoch_processing/historical_summaries_update/pyspec_tests/historical_summaries_accumulator/pre.ssz_snappy: BytesInvalid(\\\"Out-of-range for boolean: 255\\\")\")"
+      ],
+      "raw_log_sha256": "6dd40d736205a39d9798216494487b4acae2f5f7cc657d8a7f5e90f41add12dd",
+      "job_url": "https://github.com/jiayaoqijia/lighthouse/actions/runs/47404453676/job/145291220414"
+    }
+  ],
+  "visible_shared_failures": [
+    "BlsRegistryKeysUnavailable in legacy genesis/signature sets",
+    "Legacy state SSZ layout decoding sees out-of-range boolean 255 or 25"
+  ],
+  "failed_tests_excluded_or_expected_roots_changed": false,
+  "network_profile": {
+    "linked": true,
+    "actual_tests_run": 125,
+    "passed": 102,
+    "failed": 23,
+    "existing_nextest_filtered_out": 112
+  }
+}

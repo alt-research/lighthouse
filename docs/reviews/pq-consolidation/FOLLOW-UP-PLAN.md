@@ -127,3 +127,17 @@ For the legacy type split, the fixed-size Validator changes from 121 bytes
 (BLS48) to 137 bytes (XMSS32 plus VRF32), and the Gloas Builder changes from
 93 bytes to 77 bytes. These must remain distinct fork schemas with independent
 roots, rather than being inferred from spare cache metadata.
+
+## Reused build caches
+
+The default Docker target cache now has a new policy generation
+(`lighthouse-target-cgu1`) so an existing pre-fix cache is not selected on the
+first build after the tier-wrapper change. TARGET_CACHE_ID remains overridable;
+the qualified 3ba59e319 image used its own explicitly fresh cache. For a reused
+local Cargo target, select a fresh CARGO_TARGET_DIR after changing wrapper-added
+compiler flags. Keep SDK/target features and real XMSS enabled.
+
+Pair step 3's CL preregistration consumer and fork transition with the EL
+request producer/Engine encoding at the same selected revision. Verify the
+first-parent pre-fork request root on both sides; the ordinary native EL
+process control does not qualify that additional composition.

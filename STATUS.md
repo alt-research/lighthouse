@@ -160,3 +160,20 @@ The final WOOF standalone release is fixed at clean 3416d3c9e, reports that
 revision and executes BN/VC help. Its full framing fix and source/log identities
 are recorded in the transport review. The announce/pull profile follows it
 as a separate stacked branch with the same verification rules.
+
+## 2026-12-04 WOOF announce/pull profile
+
+The separate 0/0ms profile follows selected upstream 8b92b895 on #26. Source
+comparison confirms the same production validation body apart from the two
+dissemination values/comments. All 64 actor/peer cases, 145 network units,
+three independent vector cases, real encrypted XMSS/Reference admission and
+compile/lint/policy checks pass. Four inherited nonzero-delay expectations
+were replaced with actual immediate-request/announcement behavior checks.
+[Profile qualification](docs/reviews/pq-announce-pull/STATUS.md) retains the
+release/public/legacy/SDK boundaries and exact campaign identities.
+
+The announce/pull candidate is published as draft PR #27. Its clean release
+at 737397bf8 reports the exact revision and executes BN/VC help; the source,
+retained executable, hash and build log are recorded in the profile review.
+Both WOOF parameter sets now have separate executed tests and fixed-revision
+artifacts, with public/independent-client/legacy/SDK gates still explicit.

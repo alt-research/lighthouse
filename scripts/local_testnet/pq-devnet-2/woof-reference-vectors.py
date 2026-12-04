@@ -18,7 +18,7 @@ from ssz.container import Container
 from ssz.uint import Uint8
 import snappy
 
-EIP_REVISION = "562417d2886dd49c24baaf282775f8cdc0d768b1"
+EIP_REVISION = "d8b7046df4a344907247bcc3c0c5fd82834cbf41"
 CONSENSUS_REVISION = "66f143ec87da07452e3059b0954584014043125e"
 TOTAL = 64
 MAX_PROOF = 1 << 20

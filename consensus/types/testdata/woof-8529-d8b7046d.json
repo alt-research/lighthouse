@@ -1,5 +1,5 @@
 {
-  "eip_revision": "562417d2886dd49c24baaf282775f8cdc0d768b1",
+  "eip_revision": "d8b7046df4a344907247bcc3c0c5fd82834cbf41",
   "consensus_revision": "66f143ec87da07452e3059b0954584014043125e",
   "pattern": "byte[i] = (i * 17 + 3) % 251",
   "proofs_are_real_starks": false,

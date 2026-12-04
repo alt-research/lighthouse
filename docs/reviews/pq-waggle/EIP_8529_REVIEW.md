@@ -1,7 +1,7 @@
 # Selected WOOF authority and merge boundaries
 
-Authority: all 391 lines of EIP-8529 draft
-`kamilsa/EIPs@562417d2886dd49c24baaf282775f8cdc0d768b1`, selected by
+Authority: all 392 lines of EIP-8529 draft
+`kamilsa/EIPs@d8b7046df4a344907247bcc3c0c5fd82834cbf41`, selected by
 the December 4 pq-devnet-2 launch note. This review does not treat an open draft
 as mainnet activation authority.
 
@@ -13,7 +13,7 @@ as mainnet activation authority.
 | Size checks before decompression | `max_waggle_message_size` and `decode_piece`; compressed and advertised uncompressed bounds are checked before allocation. Actor tests reject oversized, padded, malformed and oversized-header input. |
 | PQ topic replacement with fork-digest routing | `core_topics_to_subscribe`, `WaggleTopic`, `AggregateDisseminationSenders`; tests retain older gossip topics, remove the PQ aggregate gossip subscription and reject wrong epoch/digest routing. |
 | Header only with a valid chunk; committee membership and actual XMSS before forwarding | `check_piece`, `verify_header`, `on_header_verdict`, `hold_header`; header rejection, missing-header, mismatched root and out-of-range index controls. The explicit index bound precedes the low-six-bit Merkle helper. |
-| Bounded unverified IDs and first valid header per slot/aggregator | `track` and `hold_header`. The integration additionally bounds one sender's pending verification per slot/aggregator: changing roots cannot retain an unlimited number of outstanding XMSS jobs. A 128-root attack regression retains other peers' independent progress. |
+| Bounded unverified IDs and first valid header per slot/aggregator | `track` and `hold_header`. The latest draft rejects every sender ID change per slot/aggregator. `received_ids` retains the first eligible ID through the window, across reconnect, failed header verification and deletion of a conflicting aggregate. A 128-root attack regression retains other peers' independent progress. |
 | Proof authentication before Seen and pool admission | `process_complete` rejects noncanonical chunk boundaries before handing the proof to the processor. The complete aggregate verifier checks the committed root and selected proof backend before updating aggregator/attestation observation. Invalid proofs do not penalize forwarding peers. |
 | Monotonic have, disjoint requests, no duplicate peer chunk | `handle_metadata`, `check_piece`, `send_chunk`; actor controls cover withdrawal, conflicting requests, duplicates, invalid metadata with an independently valid chunk, quotas and backpressure. |
 | Ledgers survive reconnect through tracking window | `try_inform_new_peer` resets connection-local header/announcement status while retaining sent/received chunks. Reconnection tests reject sending a chunk twice and resend a header with the next unsent chunk. |

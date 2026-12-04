@@ -1,13 +1,13 @@
 # WOOF integration status
 
 This candidate extends yq's PQ baseline with sigp/lighthouse
-54ccb90be1fe8e73de68ab1f0eec5dd5f81b3da2, following all 391 lines of the
-selected EIP-8529 draft 562417d2. It retains the fork's recovery/Heze paths,
+54ccb90be1fe8e73de68ab1f0eec5dd5f81b3da2, following all 392 lines of the
+selected EIP-8529 draft d8b7046d. It retains the fork's recovery/Heze paths,
 uses one libp2p/prost-codec source at 3bf763f9, and pins Waggle b9181c6.
 Noise/curve dependencies are patched to snow 0.10.2/curve25519-dalek 5.1.0.
 
 Executed checks pass three independent Python/Rust mainnet/minimal vector
-tests, 63 Waggle actor/topic/peer tests, and the optimized full and minimal
+tests, 64 Waggle actor/topic/peer tests, and the optimized full and minimal
 lint presets. The vector fixture covers 0/1/63/64/65/200000/1048576-byte
 proofs, SSZ/signing roots, Merkle branches, raw Snappy pieces, and the exact
 6683/23276-byte mainnet bounds. Synthetic proofs/zero signatures in the
@@ -25,7 +25,9 @@ could evade the per-peer pre-verification tracking bound. The merge limits
 each sender to one pending header per slot/aggregator. A 128-root regression
 checks the bound and another peer's independent valid progress.
 
-Final all-target checks, fresh native node regressions and clean-revision
+The latest all-target check and both lint presets pass. All four optimized
+native PQ node regressions and all 21 optimized validator-store tests pass,
+including published XMSS/VRF vectors and cache recovery. Clean-revision
 release artifacts are being completed. The separate announce/pull branch
 will adopt upstream 8b92b895's 0/0ms parameters, with executed profile tests.
 
@@ -34,3 +36,15 @@ pre-PQ registry-layout incompatibility: fresh PQ genesis/datadirs only.
 Public/independent-client finality, scale/soak, scheduled-leaf binding in the
 aggregate SDK and separate native PROOF/8288 composition remain open gates.
 The selected authority/implementation matrix is EIP_8529_REVIEW.md.
+
+## Final draft recheck
+
+EIP-8529 changed at 12:34 UTC to d8b7046d, adding a mandatory rejection of
+conflicting AggregateIDs from one sender for a slot/aggregator. The wire and
+commitment algorithms are unchanged. The candidate now pins that latest
+392-line draft, retains the first eligible sender ID through the entire
+tracking window (including reconnect and aggregate deletion), and replaces
+the older latest-announcement policy. All 64 actor/topic/encrypted-peer cases, three independent vector cases, the
+workspace/all-targets check and both optimized lint presets pass against it.
+The obsolete in-progress release build was stopped and will not be reported
+as a qualified artifact.

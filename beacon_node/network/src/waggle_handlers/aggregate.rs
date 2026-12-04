@@ -279,6 +279,9 @@ pub struct AggregateDisseminationService<E: EthSpec, S: SlotClock, P: AggregateP
     aggregates: HashMap<AggregateId, Aggregate<E>>,
     /// Which aggregates we track of each aggregator, by the slot and the index of the aggregator.
     aggregators: HashMap<(Slot, u64), TrackedAggregates>,
+    /// First well-formed eligible ID received from each sender, retained through its window.
+    /// EIP-8529 d8b7046d rejects changing this ID, including after reconnect or header rejection.
+    received_ids: HashMap<(Slot, u64, PeerId), Hash256>,
     /// The verdicts on the headers the beacon processor is verifying, see `Header::Verifying`.
     header_verdicts: FuturesUnordered<BoxFuture<'static, (AggregateId, AggregateHeaderVerdict)>>,
     /// The outcomes of the reassembled aggregates the beacon processor is processing. `None` if
@@ -298,7 +301,7 @@ enum TrackedAggregates {
     /// The aggregates that peers announced, by header root, none of whose headers we hold. An
     /// honest aggregator signed at most one of them.
     ///
-    /// Each peer has a part in at most one of them, the latest it told us about, which bounds
+    /// Each peer has a part in at most one of them, the first eligible ID it sent, which bounds
     /// them by the number of our peers, see `AggregateDisseminationService::track`.
     Announced(Vec<Hash256>),
 }
@@ -661,6 +664,7 @@ impl<T: BeaconChainTypes>
             peers,
             aggregates: HashMap::new(),
             aggregators: HashMap::new(),
+            received_ids: HashMap::new(),
             header_verdicts: FuturesUnordered::new(),
             aggregate_outcomes: FuturesUnordered::new(),
         };
@@ -1021,7 +1025,7 @@ impl<E: EthSpec, S: SlotClock, P: AggregateProcessor<E>> AggregateDisseminationS
     ///
     /// Until we hold a header, peers can announce several aggregates of an aggregator at a slot,
     /// of which an honest one signed at most one. What we keep about them is bounded by letting
-    /// each peer have a part in one of them only, the latest it sent a message about. A peer that
+    /// each peer have a part in one of them only, the first ID that passed validation. A peer that
     /// makes up aggregates can so make us request a chunk of one of them at a time, from itself.
     fn track(&mut self, peer_id: PeerId, id: AggregateId) -> bool {
         // [IGNORE] The slot is not from the future, and the tracking window has not ended.
@@ -1032,22 +1036,8 @@ impl<E: EthSpec, S: SlotClock, P: AggregateProcessor<E>> AggregateDisseminationS
         }
 
         let key = (id.slot, id.aggregator_index);
-        // Keep the per-peer pre-verification bound while the processor is busy too.
-        // Otherwise a sender can rotate header roots with locally valid chunk branches,
-        // retaining every old aggregate and queuing unlimited XMSS verifications.
-        if let Some(TrackedAggregates::Announced(roots)) = self.aggregators.get(&key)
-            && roots.iter().any(|root| {
-                *root != id.header_root
-                    && self.aggregates.get(&AggregateId { header_root: *root, ..id })
-                        .is_some_and(|aggregate| matches!(aggregate.header,
-                            Header::Verifying { peer_id: verifying_peer, .. } if verifying_peer == peer_id))
-            })
-        {
-            return false;
-        }
         let known = match self.aggregators.get(&key) {
-            // [IGNORE] We do not hold the header of another aggregate of the slot and aggregator.
-            Some(TrackedAggregates::Held(header_root)) => return *header_root == id.header_root,
+            Some(TrackedAggregates::Held(header_root)) => Some(*header_root == id.header_root),
             Some(TrackedAggregates::Announced(header_roots)) => {
                 Some(header_roots.contains(&id.header_root))
             }
@@ -1081,6 +1071,31 @@ impl<E: EthSpec, S: SlotClock, P: AggregateProcessor<E>> AggregateDisseminationS
             }
         }
 
+        // [REJECT] The sender previously passed the ID checks for no other aggregate
+        // of this slot and aggregator. Record before header/chunk validation, as specified.
+        match self
+            .received_ids
+            .entry((id.slot, id.aggregator_index, peer_id))
+        {
+            Entry::Occupied(entry) if *entry.get() != id.header_root => {
+                self.penalize_peer(
+                    peer_id,
+                    None,
+                    PeerAction::LowToleranceError,
+                    "waggle_conflicting_aggregate_id",
+                );
+                return false;
+            }
+            Entry::Vacant(entry) => {
+                entry.insert(id.header_root);
+            }
+            Entry::Occupied(_) => {}
+        }
+        // [IGNORE] We do not hold the header of another aggregate of the slot and aggregator.
+        if let Some(TrackedAggregates::Held(header_root)) = self.aggregators.get(&key) {
+            return *header_root == id.header_root;
+        }
+
         let header_roots = match self
             .aggregators
             .entry(key)
@@ -1096,28 +1111,8 @@ impl<E: EthSpec, S: SlotClock, P: AggregateProcessor<E>> AggregateDisseminationS
             metrics::inc_counter(&metrics::AGGREGATE_DISSEMINATION_AGGREGATES_TRACKED);
         }
 
-        // The peer has a part in the latest aggregate of the slot and aggregator it told us
-        // about only. The aggregates no peer has a part in anymore are forgotten.
-        let aggregates = &mut self.aggregates;
-        header_roots.retain(|header_root| {
-            if *header_root == id.header_root {
-                return true;
-            }
-            let other_id = AggregateId {
-                header_root: *header_root,
-                ..id
-            };
-            let Some(other) = aggregates.get_mut(&other_id) else {
-                return false;
-            };
-            other.forget_peer(peer_id);
-            // An aggregate whose header is being verified is kept until the verdict is in.
-            let keep = !other.peers.is_empty() || matches!(other.header, Header::Verifying { .. });
-            if !keep {
-                aggregates.remove(&other_id);
-            }
-            keep
-        });
+        // Each sender contributes at most one root; its ID ledger is retained even if
+        // hold_header drops another aggregate or its transport connection ends.
         true
     }
 
@@ -1567,6 +1562,7 @@ impl<E: EthSpec, S: SlotClock, P: AggregateProcessor<E>> AggregateDisseminationS
             tracked
         });
         self.aggregators.retain(|(slot, _), _| is_tracked(slot));
+        self.received_ids.retain(|(slot, _, _), _| is_tracked(slot));
 
         // What we know about a peer and the aggregates we track is kept: if the peer comes
         // back, it must not be sent the chunks again that we sent it before.
@@ -1739,21 +1735,6 @@ impl<E: EthSpec> Aggregate<E> {
             complete_announced: false,
             first_chunk_at: None,
             request_retry_at: None,
-        }
-    }
-
-    /// Forgets what we know about `peer_id` and the aggregate, as the peer told us about another
-    /// aggregate of the slot and aggregator since.
-    fn forget_peer(&mut self, peer_id: PeerId) {
-        if self.peers.remove(&peer_id).is_none() {
-            return;
-        }
-        for chunk in &mut self.chunks {
-            if let Chunk::Unknown { requested } = chunk
-                && requested.is_some_and(|(requested_from, _)| requested_from == peer_id)
-            {
-                *requested = None;
-            }
         }
     }
 
@@ -3591,6 +3572,7 @@ mod tests {
                 peers: TopicPeers::new(),
                 aggregates: HashMap::new(),
                 aggregators: HashMap::new(),
+                received_ids: HashMap::new(),
                 header_verdicts: FuturesUnordered::new(),
                 aggregate_outcomes: FuturesUnordered::new(),
             };
@@ -4462,44 +4444,65 @@ mod tests {
     }
 
     #[tokio::test(start_paused = true)]
-    async fn a_peer_has_a_part_in_one_announced_aggregate_per_slot_and_aggregator() {
+    async fn first_eligible_sender_id_is_sticky_until_window_expires() {
         let mut rig = Rig::new();
         let real = TestAggregate::new(SLOT, AGGREGATOR, &[0, 1]);
-        let (liar, liar_receiver) = rig.add_peer();
-        let (honest, _honest_receiver) = rig.add_peer();
+        let (liar, _) = rig.add_peer();
+        let (honest, _) = rig.add_peer();
         let made_up = |byte| AggregateId {
             header_root: Hash256::repeat_byte(byte),
             ..real.id
         };
-
-        // A peer makes up aggregates of an eligible aggregator. We can't tell before we hold a
-        // header, so we track the latest one it told us about.
-        for byte in 1..=5 {
+        rig.receive(liar, made_up(1), Some(metadata(&[1], &[])), None);
+        for byte in 2..=128 {
             rig.receive(liar, made_up(byte), Some(metadata(&[1], &[])), None);
         }
         assert_eq!(rig.service.aggregates.len(), 1);
-        assert!(rig.tracks(made_up(5)));
-        // And request a chunk of it, from the peer.
-        tokio::time::advance(REQUEST_DELAY).await;
-        rig.service.request_missing_chunks(false);
-        assert_eq!(requested_chunks(&liar_receiver), vec![1]);
-
-        // The aggregate that honest peers announce is tracked along with it.
-        rig.receive(honest, real.id, Some(metadata(&[3], &[])), None);
-        assert_eq!(rig.service.aggregates.len(), 2);
-        // An aggregate is tracked for as long as a peer has a part in it.
-        rig.receive(liar, real.id, Some(metadata(&[4], &[])), None);
-        assert_eq!(rig.service.aggregates.len(), 1);
-        rig.receive(liar, made_up(6), Some(metadata(&[1], &[])), None);
-        assert_eq!(rig.service.aggregates.len(), 2);
-        assert!(rig.tracks(real.id));
-        assert!(!rig.aggregate(real.id).peers.contains_key(&liar));
-
-        // Once we hold a header, the made up ones are dropped.
+        assert!(rig.tracks(made_up(1)));
+        assert_eq!(rig.service.received_ids.len(), 1);
+        assert_eq!(
+            rig.reports(),
+            vec![(liar, "waggle_conflicting_aggregate_id"); 127]
+        );
+        // A different peer can supply the valid aggregate.
         rig.receive_first_chunk(honest, &real, 3).await;
-        assert_eq!(rig.service.aggregates.len(), 1);
-        // Announcing aggregates that don't exist is not penalized: we can't tell.
+        assert!(rig.holds_header(real.id));
+        assert!(!rig.tracks(made_up(1)));
+        // Dropping the old aggregate and reconnecting must not reset the first ID.
+        rig.service.peers.remove(&liar);
+        rig.service.clean_up();
+        rig.receive(liar, real.id, Some(metadata(&[3], &[])), None);
+        assert_eq!(
+            rig.reports(),
+            vec![(liar, "waggle_conflicting_aggregate_id")]
+        );
+        assert_eq!(rig.service.received_ids.len(), 2);
+        rig.clean_up_in_slot(SLOT + 3);
+        assert!(rig.service.received_ids.is_empty());
+        let next_slot = TestAggregate::new(SLOT + 3, AGGREGATOR, &[0]);
+        rig.receive(liar, next_slot.id, Some(metadata(&[1], &[])), None);
+        assert!(rig.tracks(next_slot.id));
+        assert_eq!(rig.service.received_ids.len(), 1);
         assert!(rig.reports().is_empty());
+    }
+
+    #[tokio::test]
+    async fn rejected_or_ignored_id_checks_do_not_claim_the_sender_identity() {
+        let mut rig = Rig::new();
+        let peer = PeerId::random();
+        let future = TestAggregate::new(SLOT + 100, AGGREGATOR, &[0]);
+        rig.receive(peer, future.id, Some(metadata(&[1], &[])), None);
+        assert!(rig.service.received_ids.is_empty());
+        let ineligible = TestAggregate::new(SLOT, AGGREGATOR, &[0]);
+        rig.processor.ineligible.lock().insert(AGGREGATOR);
+        rig.receive(peer, ineligible.id, Some(metadata(&[1], &[])), None);
+        assert!(rig.service.received_ids.is_empty());
+        rig.processor.ineligible.lock().clear();
+        let valid = TestAggregate::new(SLOT, AGGREGATOR, &[1]);
+        rig.receive(peer, valid.id, Some(metadata(&[1], &[])), None);
+        assert!(rig.tracks(valid.id));
+        assert_eq!(rig.service.received_ids.len(), 1);
+        assert_eq!(rig.reports(), vec![(peer, "waggle_ineligible_aggregator")]);
     }
 
     #[tokio::test(start_paused = true)]

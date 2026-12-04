@@ -114,8 +114,15 @@ datadirs are not qualified for upstream's globally changed registry layouts.
 
 The yq-derived candidate now merges the selected Waggle transport, with a single
 retained libp2p source and patched Noise dependencies. Independent codec vectors,
-63 actor/topic/peer cases, actual encrypted aggregate delivery with real XMSS
+64 actor/topic/peer cases, actual encrypted aggregate delivery with real XMSS
 admission, and both optimized lint presets pass. A pending-header state-bound
 regression closes a root-rotation queue amplification found during EIP review.
 [Transport review](docs/reviews/pq-waggle/STATUS.md) retains the remaining
 profile/build, legacy and independent-client gates.
+
+The final EIP-8529 d8b7046d update requires retaining the first eligible sender
+AggregateID through its tracking window, rather than only bounding pending
+verification. The WOOF candidate implements that rule with reconnect/deletion/
+expiry controls; 64 transport cases, three independent vector cases, four PQ
+node regressions, 21 validator-store cases, all-target check and both lint
+presets pass. The previous in-progress artifact was stopped on the spec update.

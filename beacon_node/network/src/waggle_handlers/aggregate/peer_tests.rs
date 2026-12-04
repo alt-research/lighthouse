@@ -118,7 +118,7 @@ async fn independent_python_pieces_cross_tcp_noise_waggle_both_directions() {
         let (a_to_b, b_to_a) = tokio::join!(a.subscribed(b.id), b.subscribed(a.id));
         tokio::join!(a.opened(b.id), b.opened(a.id));
         let vectors: serde_json::Value = serde_json::from_str(include_str!(
-            "../../../../../consensus/types/testdata/woof-8529-562417d2.json"
+            "../../../../../consensus/types/testdata/woof-8529-d8b7046d.json"
         ))
         .unwrap();
         let headers = vectors["presets"][0]["headers"].as_array().unwrap();

@@ -69,10 +69,10 @@ fn proof<E: EthSpec>(length: usize) -> AttestationProof<E> {
 
 fn check<E: EthSpec>(preset: &str) {
     let vectors: Vectors =
-        serde_json::from_str(include_str!("../testdata/woof-8529-562417d2.json")).unwrap();
+        serde_json::from_str(include_str!("../testdata/woof-8529-d8b7046d.json")).unwrap();
     assert_eq!(
         vectors.eip_revision,
-        "562417d2886dd49c24baaf282775f8cdc0d768b1"
+        "d8b7046df4a344907247bcc3c0c5fd82834cbf41"
     );
     assert_eq!(
         vectors.consensus_revision,

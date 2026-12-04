@@ -120,3 +120,11 @@ The baseline's encoding-macro parser is unified at existing Syn 2, with no
 dependency-policy exception. Locked workspace/policy checks and the final
 clean c66b064d6 native release pass; RELEASE.json preserves the exact artifact
 and retained executable path. WOOF remains the separate stacked PR #26.
+
+Complete pinned leanVM source packaging now passes local offline prover
+compilation before and after relocation with the original lockfile. The
+isolated fixture reproduces ordinary vendor failure, excludes dirty cached
+source, deletes the original repository/cache and rejects missing pinned Git
+objects. `make vendor` runs both checks; detailed provenance is retained in
+docs/reviews/pq-devnet-2/SOURCE_PACKAGING.json. Hosted Linux validation remains
+pending and does not waive existing legacy-state or Lockbud failures.

@@ -24,8 +24,8 @@ Shared ancestor: `3777cfd74868563842b9a535e34498f82cb16fe1`.
 
 ## Selected SDK source packaging
 
-- [ ] Preserve the complete pinned SDK Git tree: tier libraries share source outside their individual package directories.
-- [ ] Vendor the remaining dependency graph without modifying the project lockfile or SDK source.
-- [ ] Prove offline consumption with the original lockfile and a relocated, self-contained pinned SDK Git cache.
-- [ ] Add an isolated fixture reproducing ordinary Cargo vendor failure and fail-closed missing-source controls.
+- [x] Preserve the complete pinned SDK Git tree: tier libraries share source outside their individual package directories.
+- [x] Vendor the remaining dependency graph without modifying the project lockfile or SDK source.
+- [x] Prove offline consumption with the original lockfile and a relocated, self-contained pinned SDK Git cache.
+- [x] Add an isolated fixture reproducing ordinary Cargo vendor failure and fail-closed missing-source controls.
 - [ ] Run real SDK offline library compilation, retain provenance and propagate the tooling to both transport branches.

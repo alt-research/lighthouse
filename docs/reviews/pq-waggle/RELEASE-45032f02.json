@@ -1,0 +1,22 @@
+{
+  "source_revision": "45032f025325b692c2352be8e91abd24ea53922f",
+  "clean_before_and_after": true,
+  "version": [
+    "Lighthouse v8.4.0-rc.0-45032f0",
+    "BLS library: blst",
+    "BLS hardware acceleration: true",
+    "SHA256 hardware acceleration: false",
+    "Allocator: jemalloc (16K)",
+    "Profile: build",
+    "Specs: mainnet (true), minimal (true), gnosis (false)"
+  ],
+  "sha256": "90e02f66460906ef691e09f8a8bb5701fb831212ea5cb8667e7a38dc2c4f3b6c",
+  "build_log_sha256": "f99b4b9eccccf806295622df597b33d4d1c65c87cfe061f5f3d20388bea9e45f",
+  "retained_artifact": "/Users/fy/Projects/lighthouse-waggle/target/review-artifacts/45032f025325b692c2352be8e91abd24ea53922f/lighthouse",
+  "build": "cargo +stable build --locked --release -p lighthouse --features spec-minimal",
+  "cli_help_checks": [
+    "beacon_node",
+    "validator_client"
+  ],
+  "network_run": false
+}

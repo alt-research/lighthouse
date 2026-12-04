@@ -1,0 +1,38 @@
+{
+  "executed_profile": "announce/pull",
+  "executed_source_head": "1e2b69162440faf8d328e0db789097caf6af7a5a",
+  "equivalent_waggle_packaging_source_head": "e6aebcb98970a9ac188232d7a638a759fd562a18",
+  "scope": "original locked dependency graph and prover library packaging only; no new transport or binary qualification",
+  "identical_inputs": {
+    "Cargo.toml": "bd6b4ada61697c7e94b7ee280ab7832b3742e0916ff4044533e6f5a330378659",
+    "Cargo.lock": "636284446a348f1e6e021cf1b5e11cf7e173d8914b2617d91dd5a86e87b73a94",
+    ".cargo/config.toml": "37d169b891fb607cf1b9890ce86ee6cece10c05431bbe85b275b3bf9787cc4c4",
+    "Makefile": "a43b0adfe1935ea6ab291c68cbcdb364b1d0e56dc358d6d8f541ffaf3a9b8c85",
+    "scripts/leanvm-tier-rustc": "a2445ed75ebae8568aa140d95e8d5586b1fa53fde2790e5432d0ed7ce8496748",
+    "scripts/vendor-complete.py": "69e4e5c63952b93b9cc63583e989d9ae4138cb90ee4a0e8229bb2997646bd7f6",
+    "scripts/tests/test_vendor_complete.py": "eb0c68380b7c8adb57bc7e9a15871afdbc3d37a075a452b955c0fe59a0248e29"
+  },
+  "all_workspace_cargo_manifests_identical": true,
+  "cargo_version": "cargo 1.100.1 (3acc79c0c 2026-11-05)",
+  "sdk_commit": "17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b",
+  "sdk_tree": "04173161c792d75aacb670cce0736278b37d8e66",
+  "sdk_file_count": 4096,
+  "vendored_dependency_directories": 907,
+  "original_cargo_lock_sha256": "636284446a348f1e6e021cf1b5e11cf7e173d8914b2617d91dd5a86e87b73a94",
+  "bundle": "/tmp/lighthouse-woof-complete-vendor-final",
+  "provenance_sha256": "679c2ddc95f98dedca622453341341e6cf882f3b6296fa087a5080e60f23de79",
+  "log": "/tmp/lighthouse-woof-complete-vendor-final.log",
+  "log_sha256": "7494d021652343a74abb21b7417544fa319c3d6fbe02b078e29a9df137cc29c5",
+  "original_graph_metadata_frozen": true,
+  "prover_library_check_frozen": true,
+  "relocated_prover_library_check_frozen": true,
+  "lock_bytes_preserved": true,
+  "sdk_tree_hashes_verified": true,
+  "hosted_linux_new_helper": "pending",
+  "remaining_gates": [
+    "legacy state/database upgrades",
+    "SDK scheduled-leaf statement binding",
+    "Lockbud compiler compatibility",
+    "deployed independent-client finality and scale"
+  ]
+}

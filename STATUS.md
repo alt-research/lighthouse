@@ -128,3 +128,35 @@ source, deletes the original repository/cache and rejects missing pinned Git
 objects. `make vendor` runs both checks; detailed provenance is retained in
 docs/reviews/pq-devnet-2/SOURCE_PACKAGING.json. Hosted Linux validation remains
 pending and does not waive existing legacy-state or Lockbud failures.
+
+## 2026-12-04 WOOF transport integration
+
+The yq-derived candidate now merges the selected Waggle transport, with a single
+retained libp2p source and patched Noise dependencies. Independent codec vectors,
+64 actor/topic/peer cases, actual encrypted aggregate delivery with real XMSS
+admission, and both optimized lint presets pass. A pending-header state-bound
+regression closes a root-rotation queue amplification found during EIP review.
+[Transport review](docs/reviews/pq-waggle/STATUS.md) retains the remaining
+profile/build, legacy and independent-client gates.
+
+The final EIP-8529 d8b7046d update requires retaining the first eligible sender
+AggregateID through its tracking window, rather than only bounding pending
+verification. The WOOF candidate implements that rule with reconnect/deletion/
+expiry controls; 64 transport cases, three independent vector cases, four PQ
+node regressions, 21 validator-store cases, all-target check and both lint
+presets pass. The previous in-progress artifact was stopped on the spec update.
+
+WOOF draft PR #26 is published with a clean source-pinned 45032f0 release,
+separate checked-source/log hashes and explicit proof/backend boundaries.
+The encoding macro now selects existing Syn 2 within its supported range;
+Cargo deny policy and all 64 transport regressions pass without exceptions.
+
+The WOOF message cap now includes its unsigned-varint framing, as required by
+EIP-8529. Both boundary tests, all 145 network units, 64 transport cases and
+actual encrypted admission pass, with current compile/lint/policy checks. A
+focused workflow covers both stacked WOOF profiles and rejects zero-test runs.
+
+The final WOOF standalone release is fixed at clean 3416d3c9e, reports that
+revision and executes BN/VC help. Its full framing fix and source/log identities
+are recorded in the transport review. The announce/pull profile follows it
+as a separate stacked branch with the same verification rules.

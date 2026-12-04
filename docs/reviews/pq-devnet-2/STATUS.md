@@ -221,3 +221,8 @@ input/log hashes and consumption commands are in SOURCE_PACKAGING.md and
 SOURCE_PACKAGING.json. Linux hosted validation of this new helper is pending;
 legacy state, analyzer and proof statement gates remain unchanged. This
 tooling change does not relabel the qualified c66b064d6 native executable.
+
+The packaging helper is propagated to WOOF #26 and announce/pull #27. The
+focused transport CI also installs ripgrep explicitly; its earlier Linux run
+passed all three codec/vector cases before failing at the missing log-check
+tool. No transport assertion or admission check is removed.

@@ -1,0 +1,8 @@
+{
+  "qualified_runtime": "3ba59e319b2f27d3a3281494370189828ba90b0b",
+  "runtime_rust_and_compiler_wrapper_source_unchanged": true,
+  "sdk_pin_unchanged": true,
+  "publication_changes": "Review evidence, plans, analyzer qualification metadata, README and default Docker target-cache generation only",
+  "default_cache_build_check": "Passed with zero warnings; qualified runtime image already used an explicitly fresh cache",
+  "default_cache_check_log_sha256": "b607e6b517ff60ec9971f01d2a112680bc73d371d82955876a089c14fb216154"
+}

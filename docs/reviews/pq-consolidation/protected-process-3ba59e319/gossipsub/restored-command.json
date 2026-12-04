@@ -1,0 +1,25 @@
+{
+  "Image": "sha256:1eb8f7068898b66a9d310fb9bb344f6df124a4221a90eac55e082681db9cb3b7",
+  "Path": "lighthouse",
+  "Args": [
+    "vc",
+    "--debug-level=debug",
+    "--testnet-dir=/network-configs",
+    "--validators-dir=/validator-keys/pq-keys/keys",
+    "--secrets-dir=/validator-keys/pq-keys/secrets",
+    "--beacon-nodes=http://cl-1-lighthouse-geth:4000",
+    "--suggested-fee-recipient=0x8943545177806ED17B9F23F0a21ee5948eCaa776",
+    "--metrics",
+    "--metrics-address=0.0.0.0",
+    "--metrics-allow-origin=*",
+    "--metrics-port=8080",
+    "--gas-limit=200000000",
+    "--builder-proposals",
+    "--vrf-state-url=https://pq-keys.ethpandaops.io/public/v2/kurtosis/1000/04b1a557269e5e1b-3151908-validator.vrf",
+    "--xmss-cache-url=https://pq-keys.ethpandaops.io/public/v2/kurtosis/1000/04b1a557269e5e1b-3151908-validator.xmss",
+    "--pq-aggregate-transport=gossipsub",
+    "--telemetry-events=pq"
+  ],
+  "state": "exited",
+  "old_signer_retired": true
+}

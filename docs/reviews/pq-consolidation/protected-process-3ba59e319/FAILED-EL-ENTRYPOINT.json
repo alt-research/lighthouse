@@ -1,0 +1,12 @@
+{
+  "source_revision": "3ba59e319b2f27d3a3281494370189828ba90b0b",
+  "el_source_revision": "1ab9eae660d5f8c36f4bcb15078ccdfc686442d3",
+  "passed": false,
+  "wrong_image_id": "sha256:cbe1aac9d69a0c7652327f50850fecf56030712fecb9aebc751d3ff7d6c38561",
+  "wrong_main_package": "github.com/eth2030/eth2030/cmd/eth2030-geth",
+  "observed_error": "flag provided but not defined: -discovery.v4",
+  "resolution": "Build ./cmd/eth2030 with -tags goethkzg, check embedded main-package path and execute both discovery flags with --version before launching.",
+  "corrected_receipt": "native-el/QUALIFICATION.json",
+  "raw_launch_log_sha256": "8c2a841135814af86b01ce552938c7043e8e2a3d7d8232b129cf89a15fa523ca",
+  "original_failed_result_sha256": "d1d1f849c19172c6e06aa86774c2559952f430029e5b9d2952f21b7252248aa2"
+}

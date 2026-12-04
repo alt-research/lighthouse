@@ -1,11 +1,25 @@
 {
   "source_revision": "1ab9eae660d5f8c36f4bcb15078ccdfc686442d3",
+  "role": "native EL, not the geth-backed wrapper",
+  "main_package": "github.com/eth2030/eth2030/cmd/eth2030",
   "clean_before_and_after": true,
   "platform": "linux/arm64",
-  "binary_sha256": "fdf9ec54926326c6b6d167175323b01087e9f509d6f372cf02d9cab43473f39a",
-  "image_id": "sha256:cbe1aac9d69a0c7652327f50850fecf56030712fecb9aebc751d3ff7d6c38561",
-  "version": "eth2030-geth pq-followup (commit 1ab9eae660d5f8c36f4bcb15078ccdfc686442d3)",
-  "build": "env -u GOROOT CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -trimpath -buildvcs=true -ldflags \"-X main.commit=1ab9eae660d5f8c36f4bcb15078ccdfc686442d3 -X main.version=pq-followup\" -o eth2030 ./cmd/eth2030-geth",
-  "buildinfo_sha256": "8ff2ee664a460adde5aa99533b0fe96f20cc7908403a4df1c2d85c510d8b00e2",
-  "image_build_log_sha256": "48565194ec42c443cc8f1c4466d3200aaf3c4931728afc7fe2f72fc7718400fe"
+  "tags": [
+    "goethkzg"
+  ],
+  "binary_sha256": "94ec31cfce1d21f5dd1e93b1d49532d65f7a8cca77ca4e72499d57b7198a10c7",
+  "image_id": "sha256:61b25ab9740350feec69bd69be339ac0c7a75db32a2ef828468c0da719791ab2",
+  "version": "eth2030 v0.1.0-dev (commit 1ab9eae660d5f8c36f4bcb15078ccdfc686442d3)",
+  "build": "env -u GOROOT CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -trimpath -tags goethkzg -ldflags \"-X main.commit=1ab9eae660d5f8c36f4bcb15078ccdfc686442d3\" -o eth2030 ./cmd/eth2030",
+  "discovery_flag_binary_preflight": {
+    "arguments": [
+      "--discovery.v4=false",
+      "--discovery.v5=true",
+      "--version"
+    ],
+    "exit_code": 0
+  },
+  "buildinfo_sha256": "004188df2a840a312c63c62845d86460d5281a6b20d80267ed8971bfb688a767",
+  "image_build_log_sha256": "4fbe9780bad79c5a11e753d5ac5379fca9c69df1c751de3f864902d12edcb7bd",
+  "previous_wrong_entrypoint_retained": "FAILED-GETH-WRAPPER-BUILD-1ab9eae6.json"
 }

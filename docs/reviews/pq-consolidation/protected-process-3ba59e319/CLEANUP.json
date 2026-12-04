@@ -1,0 +1,13 @@
+{
+  "owned_enclaves_remaining": 0,
+  "owned_containers_remaining": 0,
+  "kurtosis_engine_stopped": true,
+  "colima_profile": "eth2030-pq",
+  "colima_stopped": true,
+  "docker_host": "unix:///tmp/eth2030-pq-docker.sock",
+  "images_and_build_caches_retained": true,
+  "copied_fixture_key_directories_removed": true,
+  "both_offline_history_databases_retained_outside_git": true,
+  "enclave_list_sha256": "5467fcbcff2dc3133f8f2d55427c627954f3d151459894aa79a57edc9b92cb6c",
+  "stop_log_sha256": "f981a482bb2655b1cc0fe56f64fbf30bd9124e2bedbe6fdad5003d1a465889d6"
+}

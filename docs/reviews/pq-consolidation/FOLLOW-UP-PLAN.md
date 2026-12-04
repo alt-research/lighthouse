@@ -141,3 +141,19 @@ Pair step 3's CL preregistration consumer and fork transition with the EL
 request producer/Engine encoding at the same selected revision. Verify the
 first-parent pre-fork request root on both sides; the ordinary native EL
 process control does not qualify that additional composition.
+
+## Current accepted process evidence and unresolved generator observation
+
+The protected-process-3ba59e319 receipts close the local process campaign: all
+three transport profiles and the exact current native EL pair finalize. Actual
+public genesis files and the complete before/after public leaf exports are
+retained. Keystore-only replacement refuses; a complete latest offline SQLite
+transfer retains all old leaves and resumes finality without initialization flags.
+Older used DB migration and authenticated remote retirement remain open.
+
+P1: repeat the anomalously slow external genesis generation with frozen public
+inputs, a source-identified generator and bounded diagnostic output. Preserve the
+controlled-cutoff record; SIGQUIT generated more than Kurtosis's 100 MiB single
+message limit and no usable stack was retained. The later successful generation
+has a different timestamp and is not root-cause closure. This occurred before
+CL/EL node startup and does not change the separate runtime test results.

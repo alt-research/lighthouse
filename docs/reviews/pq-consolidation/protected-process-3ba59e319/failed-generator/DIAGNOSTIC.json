@@ -1,0 +1,18 @@
+{
+  "source_revision": "3ba59e319b2f27d3a3281494370189828ba90b0b",
+  "genesis_generator_image": "sha256:34e8c995b970c292b44a55c5ffa63f2c939dc4f20a3b1cf2959c95225483f14a",
+  "passed": false,
+  "client_runtime_reached": false,
+  "observation": "External genesis generation continued at approximately four CPUs for over nine minutes, while previous complete network campaigns took about 6.5 minutes.",
+  "termination": "Owned generator received SIGQUIT at the diagnostic cutoff; not a natural client failure and not a passing retry.",
+  "secondary_error": "The diagnostic command output exceeded Kurtosis gRPC 100 MiB message size (113949825 bytes).",
+  "usable_go_stack_retained": false,
+  "root_cause_resolved": false,
+  "later_campaign": "All four successful v3 runs are separate; fixed normative profile and runtime image preserved, generation timestamps differ.",
+  "input_sha256": {
+    "config.yaml": "32d86f8749b6b3e884ae85db0ed4370b46421a529773f5657d15ae21aa8d29e2",
+    "genesis.json": "74a800de07ad8e57686cf54a2045e8e921ccb5801ce73ff26d08972e48c57003"
+  },
+  "launch_log_sha256": "924a69b40212797fe02f3dfaf12af042a784b8629af74dc256a39213ba3b5c0e",
+  "original_failed_result_sha256": "132252b6ab5ed415b5716123d9fde8629d12532dda4869d795f46c796648f2fa"
+}

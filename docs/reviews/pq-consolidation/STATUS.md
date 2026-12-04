@@ -1,5 +1,24 @@
 # Consolidated PQ devnet transport status
 
+## Qualified security/build follow-up (2026-12-05)
+
+The current runtime is 3ba59e319b2f27d3a3281494370189828ba90b0b. See
+BUILD-3ba59e319.json, TESTS-3ba59e319.json, COMPONENTS-CI-3ba59e319.json,
+analyzer/ and protected-process-3ba59e319/ for clean artifacts, 95 local passes,
+380 hosted component passing test events (including repeated transport profiles),
+actual analysis on macOS/Linux, all three transport networks and current native
+EL pairing. All four network controls reach common nonoptimistic finality.
+Offline restore additionally reaches epoch 4 with all 698 prior reservations
+retained and 317 new leaves. The keystore-only control refuses startup.
+
+SUITE-3ba59e319.json preserves the full normal CI result: build/tooling/CLI/
+Engine checks pass, while 13 tasks still fail on legacy BLS registry availability
+or unchanged SSZ captures. A cache-codec pass does not close full old-state or
+fork migration. SDK scheduled-leaf binding, authenticated complete-history
+handover and public/independent-client acceptance remain open in FOLLOW-UP-PLAN.md.
+The failed setup, wrong EL entrypoint build and unresolved external generator
+cutoff retain their own identities. Older records below keep their original scope.
+
 The user authorized bringing every retained implementation into the actual
 `eth2030` target. The candidate descends from target `2c5c93039` and merges
 both feature-branch merge commits `a5dbbc769` and `5c286c6f8`. Its ancestry

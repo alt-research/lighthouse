@@ -89,7 +89,7 @@ The inherited v1.7.0-beta.4 fork vectors conflict with selected consensus refere
 - [x] Qualify the post-fix scheduler with zero pre-genesis clock errors in all three controls.
 - [x] Pair the same CL runtime with two native ETH2030 ELs to common finalized epoch 2.
 - [x] Record exact-source release/image and successful hosted component checks.
-- [ ] Close upstream aggregate leaf binding, restored-key history transfer, legacy state compatibility, specific portable-test linking and Lockbud gates before public qualification.
+- [ ] Close upstream scheduled-leaf binding, interoperable restored-key handover and full legacy state/fork compatibility before public qualification; portable linking and analyzer gates are qualified in the follow-up.
 
 See docs/reviews/pq-consolidation/STATUS.md and process-acceptance/ for scope
 and source identities. Network passes do not waive the remaining gates.
@@ -109,6 +109,6 @@ and source identities. Network passes do not waive the remaining gates.
 - [x] Preserve all 38 current remote branch heads and publish runtime source 3ba59e319 to eth2030 without force.
 - [x] Build a clean source-identified CL image with an isolated target cache and a current PR184 native EL image.
 - [x] Recheck current consensus pq head, ERC-8519 blob and open SDK leaf-binding issues.
-- [ ] Execute all three protected CL transport profiles and the current native EL pair.
-- [ ] Reject keystore-only replacement, then restore complete offline history without initialization flags and retain all prior leaves.
-- [ ] Reconcile current hosted analyzer/component results and publish final process receipts.
+- [x] Execute all three protected CL transport profiles and the current native EL pair.
+- [x] Reject keystore-only replacement, then restore complete offline history without initialization flags; retain all 698 prior leaves and add 317.
+- [x] Reconcile hosted analyzer/component results and publish source-bound process receipts; normal legacy failures remain open.

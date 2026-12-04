@@ -1,25 +1,35 @@
-## 2026-12-05: PQ compatibility, build and signer controls
+## 2026-12-05: PQ compatibility, build and signer qualification
 
-Runtime source 3ba59e319 is published to eth2030 with all 38 currently observed
-fork branch heads retained. The merged source passes 95 focused real SDK,
-cache, signer/history, CLI and native-node tests, both optimized lint presets,
-workspace all-target check and a clean ARM64 Linux release image with a fresh
-target cache. Full local Lockbud analysis completes with seven nonzero critical
-crate records, the same 12 reviewed lock pairs and zero unreviewed findings.
-Three compiler-dependent report records are rebound; the original policy and
-compressed full analysis log are retained. Hosted outcomes are tracked separately.
+Runtime source 3ba59e319 is integrated into eth2030 with all 38 observed fork
+branch heads retained. Its 95 focused tests, both optimized lints, workspace
+all-target check, clean ARM64 Linux release and hosted WOOF component campaign
+pass. Full Lockbud analysis passes locally and on hosted Linux with seven
+nonzero critical crate records, the same 12 reviewed lock pairs and zero
+unreviewed findings. Original report policy and both raw analysis logs remain
+archived. Portable x86 linking is fixed; the ordinary network job executes
+125 tests (102 pass, 23 legacy BLS failures).
 
-The default PQ SDK policy refuses the circuit's missing scheduled-leaf binding.
-ERC-8519 signing requires durable per-key/network history at startup and in the
-atomic leaf reservation. Legacy 48-byte cache records preserve exact bytes;
-full pre-PQ Validator/Builder wire, state/diff and fork migration remain open.
-The ordered plan and source receipts are in docs/reviews/pq-consolidation/.
+All three protected transport networks finalize at epoch 2. The current native
+EL pair also finalizes with matching nonoptimistic checkpoints. Complete offline
+signer restore rejects keystore-only startup, retains all 698 previous leaves,
+adds 317 and resumes matching finalized epoch 4 without initialization flags.
+Actual public genesis files, history exports, artifacts and failed attempts are
+retained in docs/reviews/pq-consolidation/protected-process-3ba59e319/.
 
-Protected process requalification is running. The first network reaches common
-nonoptimistic finalized epoch 2. Its replacement-driver telemetry setup error
-is retained as a failed control, not a history rejection pass; the corrected
-recovery and complete profile campaign are being rerun. EL PR184 head 1ab9eae6
-has all 17 hosted checks successful and still requires repository review.
+The default node refuses the SDK's missing scheduled-leaf binding. ERC-8519
+local signing requires per-key/network history at startup and inside the atomic
+leaf reservation. Old 48-byte BLS cache records preserve exact bytes, while
+full legacy Validator/Builder state/diff/fork compatibility remains open. Full
+normal CI still has 13 legacy BLS/state-decoding failures, without changed roots
+or test exclusions. Upstream circuit binding and interoperable authenticated
+history handover also remain open. An anomalous external genesis generation
+was stopped diagnostically and remains an unresolved reproducibility item.
+
+EL PR184 head 1ab9eae6 has all 17 hosted checks successful and still requires
+repository review. The ordered implementation plan, full CI scope and exact
+qualified sources are in docs/reviews/pq-consolidation/. Publication commits
+retain runtime Rust/Go source; Docker's default cache generation is isolated
+from pre-fix CPU-tier artifacts and passes Docker's build check.
 
 ## Runtime correction and restarted48h qualification (2026-11-22)
 
@@ -248,7 +258,7 @@ must be rebuilt before a post-fix network pass is recorded.
 - [x] Qualify the post-fix scheduler with zero pre-genesis clock errors in all three controls.
 - [x] Pair the same CL runtime with two native ETH2030 ELs to common finalized epoch 2.
 - [x] Record exact-source release/image and successful hosted component checks.
-- [ ] Close upstream aggregate leaf binding, restored-key history transfer, legacy state compatibility, specific portable-test linking and Lockbud gates before public qualification.
+- [ ] Close upstream scheduled-leaf binding, interoperable restored-key handover and full legacy state/fork compatibility before public qualification; portable linking and analyzer gates are qualified in the follow-up.
 
 See docs/reviews/pq-consolidation/STATUS.md and process-acceptance/ for scope
 and source identities. Network passes do not waive the remaining gates.

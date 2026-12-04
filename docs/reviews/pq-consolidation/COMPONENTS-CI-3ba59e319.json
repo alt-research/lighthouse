@@ -1,0 +1,279 @@
+{
+  "source_revision": "3ba59e319b2f27d3a3281494370189828ba90b0b",
+  "url": "https://github.com/jiayaoqijia/lighthouse/actions/runs/47404453487",
+  "job_url": "https://github.com/jiayaoqijia/lighthouse/actions/runs/47404453487/job/145291165858",
+  "conclusion": "success",
+  "artifact_id": 15883216384,
+  "artifact_sha256": "1d8e51f9aeb3f79204ea71be46656d841adc6419e782c681bbcc7d4912dcb3b3",
+  "steps": [
+    {
+      "name": "Set up job",
+      "conclusion": "success"
+    },
+    {
+      "name": "Run actions/checkout@v7",
+      "conclusion": "success"
+    },
+    {
+      "name": "Install native build prerequisites",
+      "conclusion": "success"
+    },
+    {
+      "name": "Run moonrepo/setup-rust@v1",
+      "conclusion": "success"
+    },
+    {
+      "name": "Check locked network targets",
+      "conclusion": "success"
+    },
+    {
+      "name": "Check independent Python codec and commitment vectors",
+      "conclusion": "success"
+    },
+    {
+      "name": "Check historical and latest PROOF raw wire bridge",
+      "conclusion": "success"
+    },
+    {
+      "name": "Check transport selection and paired client configuration",
+      "conclusion": "success"
+    },
+    {
+      "name": "Check complete network units including framed size boundaries",
+      "conclusion": "success"
+    },
+    {
+      "name": "Check actor guards and encrypted independent-vector exchange",
+      "conclusion": "success"
+    },
+    {
+      "name": "Admit actual encrypted delivery with real XMSS and Reference proofs",
+      "conclusion": "success"
+    },
+    {
+      "name": "Link and exercise the portable network test profile",
+      "conclusion": "success"
+    },
+    {
+      "name": "Check SDK leaf policy and retained legacy cache records",
+      "conclusion": "success"
+    },
+    {
+      "name": "Check durable XMSS recovery history and explicit initialization",
+      "conclusion": "success"
+    },
+    {
+      "name": "Check pre-genesis payload scheduler does not spin",
+      "conclusion": "success"
+    },
+    {
+      "name": "Check native PQ nodes and validator key/cache behavior",
+      "conclusion": "success"
+    },
+    {
+      "name": "Run actions/upload-artifact@v4",
+      "conclusion": "success"
+    },
+    {
+      "name": "Post Run moonrepo/setup-rust@v1",
+      "conclusion": "success"
+    },
+    {
+      "name": "Post Run actions/checkout@v7",
+      "conclusion": "success"
+    },
+    {
+      "name": "Complete job",
+      "conclusion": "success"
+    }
+  ],
+  "logs": [
+    {
+      "name": "admission.log",
+      "sha256": "24619dc379c2d2327917c7e65f87692a290fc2809c802477f8d16815c5ca3bab",
+      "results": [
+        {
+          "passed": 2,
+          "failed": 0,
+          "ignored": 0
+        }
+      ]
+    },
+    {
+      "name": "history.log",
+      "sha256": "ceeadd0d2d4787a2805e79ecdda61d7ac25209b5a135304fd9990203ae7f6811",
+      "results": [
+        {
+          "passed": 47,
+          "failed": 0,
+          "ignored": 0
+        }
+      ]
+    },
+    {
+      "name": "bn-cli.log",
+      "sha256": "6e3cea8e22ddeb73984829596d955e09f9e677be53edd780b81d647dc60ab7fe",
+      "results": [
+        {
+          "passed": 1,
+          "failed": 0,
+          "ignored": 0
+        }
+      ]
+    },
+    {
+      "name": "history-cli.log",
+      "sha256": "862cfca87f42c01f964e471da74abb0c6eeb49e8b4013e536825317d30927209",
+      "results": [
+        {
+          "passed": 1,
+          "failed": 0,
+          "ignored": 0
+        }
+      ]
+    },
+    {
+      "name": "leaf-policy.log",
+      "sha256": "ccfc3867a268b190c951260301025f949ad175936f70da958b194d0b4f0cf865",
+      "results": [
+        {
+          "passed": 1,
+          "failed": 0,
+          "ignored": 0
+        }
+      ]
+    },
+    {
+      "name": "legacy-cache.log",
+      "sha256": "551180bb07049c72a9cc520b4ed508bf95aff0bd98acaffb010db25d5bb3b0ea",
+      "results": [
+        {
+          "passed": 4,
+          "failed": 0,
+          "ignored": 0
+        }
+      ]
+    },
+    {
+      "name": "network-units.log",
+      "sha256": "93d37d73fe65a7325de444951c11b5db85f66569d3d5c0050e94ab4a8f41b2c6",
+      "results": [
+        {
+          "passed": 146,
+          "failed": 0,
+          "ignored": 0
+        }
+      ]
+    },
+    {
+      "name": "nodes.log",
+      "sha256": "9335f3df2848a827f888ee95df0072b8eca7978a10188c675c13d3e9fea9bccd",
+      "results": [
+        {
+          "passed": 4,
+          "failed": 0,
+          "ignored": 0
+        }
+      ]
+    },
+    {
+      "name": "portable-network.log",
+      "sha256": "68e36cef87e981a8f9556dbbaa113ff895dcf32a8153b30c8b1c182f9c9dcbcd",
+      "results": [
+        {
+          "passed": 67,
+          "failed": 0,
+          "ignored": 0
+        }
+      ]
+    },
+    {
+      "name": "pregenesis.log",
+      "sha256": "8ee72cb18b17d795eb87192b61a44ff15363675ca15715e02c3115eac080c88a",
+      "results": [
+        {
+          "passed": 1,
+          "failed": 0,
+          "ignored": 0
+        }
+      ]
+    },
+    {
+      "name": "profiles.log",
+      "sha256": "5508caf9cb3036ddb3180f0ae4965e195428f3057a3a501920f924000faa30d6",
+      "results": [
+        {
+          "passed": 1,
+          "failed": 0,
+          "ignored": 0
+        }
+      ]
+    },
+    {
+      "name": "proof-bridge.log",
+      "sha256": "b482d03e4f96a2cd36318d2246d4ddca9737441c77f22c5072e719a739c1507b",
+      "results": [
+        {
+          "passed": 2,
+          "failed": 0,
+          "ignored": 0
+        }
+      ]
+    },
+    {
+      "name": "sdk-contract.log",
+      "sha256": "4cb83167c1bf33a7c6196f5e9737519ecf8d4b93e5d9be187717f24e15e778e2",
+      "results": [
+        {
+          "passed": 11,
+          "failed": 0,
+          "ignored": 0
+        }
+      ]
+    },
+    {
+      "name": "transport.log",
+      "sha256": "3077313c53d15ffbe13a4a330cab0c16e2898959ea57e937e299cd0f26a6baa2",
+      "results": [
+        {
+          "passed": 67,
+          "failed": 0,
+          "ignored": 0
+        }
+      ]
+    },
+    {
+      "name": "validator-store.log",
+      "sha256": "39c4123938aa307ce57f1aabc5d8a8839d86bef39b5fbfe88001c78cff79a6ba",
+      "results": [
+        {
+          "passed": 21,
+          "failed": 0,
+          "ignored": 0
+        }
+      ]
+    },
+    {
+      "name": "vc-cli.log",
+      "sha256": "f4f0818ecb49f6289904ff6cdbd55c4043be3683794421c9009c5ae9a7286097",
+      "results": [
+        {
+          "passed": 1,
+          "failed": 0,
+          "ignored": 0
+        }
+      ]
+    },
+    {
+      "name": "vectors.log",
+      "sha256": "cae6e3328f608cfcd2a0633bcb159baa9f0c43d098b2cdcca812e827be59ffae",
+      "results": [
+        {
+          "passed": 3,
+          "failed": 0,
+          "ignored": 0
+        }
+      ]
+    }
+  ]
+}

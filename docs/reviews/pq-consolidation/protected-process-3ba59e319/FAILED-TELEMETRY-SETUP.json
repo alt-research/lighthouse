@@ -1,0 +1,49 @@
+{
+  "source_revision": "3ba59e319b2f27d3a3281494370189828ba90b0b",
+  "passed": false,
+  "error": "Unable to initialize validator config: OTEL_RESOURCE_ATTRIBUTES must provide eth.node.id\n",
+  "failure_scope": "Replacement-driver telemetry configuration failed before history checking. Not counted as a history refusal or recovery pass.",
+  "network_observation_before_driver_error": [
+    {
+      "time": 1796412173,
+      "slot": 32,
+      "root": "0x6308b3cbfd7d444c2877880feec1ca7b0b8f4d3cb7365a785031a95cdc58a6f6",
+      "optimistic": false,
+      "finality": {
+        "previous_justified": {
+          "epoch": "2",
+          "root": "0x4d610091683a6bc278ae69f7d8e4f07f738e5a5a8dd550cf0e19ad81622b83f2"
+        },
+        "current_justified": {
+          "epoch": "3",
+          "root": "0x745aeeaca9505db38bdb4bd6c16ebe7d42cf5657142f9050c9f6f878e6dd0076"
+        },
+        "finalized": {
+          "epoch": "2",
+          "root": "0x4d610091683a6bc278ae69f7d8e4f07f738e5a5a8dd550cf0e19ad81622b83f2"
+        }
+      }
+    },
+    {
+      "time": 1796412173,
+      "slot": 32,
+      "root": "0x6308b3cbfd7d444c2877880feec1ca7b0b8f4d3cb7365a785031a95cdc58a6f6",
+      "optimistic": false,
+      "finality": {
+        "previous_justified": {
+          "epoch": "2",
+          "root": "0x4d610091683a6bc278ae69f7d8e4f07f738e5a5a8dd550cf0e19ad81622b83f2"
+        },
+        "current_justified": {
+          "epoch": "3",
+          "root": "0x745aeeaca9505db38bdb4bd6c16ebe7d42cf5657142f9050c9f6f878e6dd0076"
+        },
+        "finalized": {
+          "epoch": "2",
+          "root": "0x4d610091683a6bc278ae69f7d8e4f07f738e5a5a8dd550cf0e19ad81622b83f2"
+        }
+      }
+    }
+  ],
+  "original_result_sha256": "3302c0cb6de338bebd1d5fc3f15bcb7bee5fbabf790586fdffb4840445772d4a"
+}

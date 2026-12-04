@@ -1,0 +1,11 @@
+{
+  "source_revision": "1ab9eae660d5f8c36f4bcb15078ccdfc686442d3",
+  "clean_before_and_after": true,
+  "platform": "linux/arm64",
+  "binary_sha256": "fdf9ec54926326c6b6d167175323b01087e9f509d6f372cf02d9cab43473f39a",
+  "image_id": "sha256:cbe1aac9d69a0c7652327f50850fecf56030712fecb9aebc751d3ff7d6c38561",
+  "version": "eth2030-geth pq-followup (commit 1ab9eae660d5f8c36f4bcb15078ccdfc686442d3)",
+  "build": "env -u GOROOT CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -trimpath -buildvcs=true -ldflags \"-X main.commit=1ab9eae660d5f8c36f4bcb15078ccdfc686442d3 -X main.version=pq-followup\" -o eth2030 ./cmd/eth2030-geth",
+  "buildinfo_sha256": "8ff2ee664a460adde5aa99533b0fe96f20cc7908403a4df1c2d85c510d8b00e2",
+  "image_build_log_sha256": "48565194ec42c443cc8f1c4466d3200aaf3c4931728afc7fe2f72fc7718400fe"
+}

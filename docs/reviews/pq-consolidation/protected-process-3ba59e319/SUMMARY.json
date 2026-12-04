@@ -1,0 +1,34 @@
+{
+  "runtime_source": "3ba59e319b2f27d3a3281494370189828ba90b0b",
+  "campaigns": [
+    {
+      "profile": "gossipsub",
+      "passed": true,
+      "receipt": "gossipsub/QUALIFICATION.json",
+      "finalized_epoch": "2"
+    },
+    {
+      "profile": "waggle",
+      "passed": true,
+      "receipt": "waggle/QUALIFICATION.json",
+      "finalized_epoch": "2"
+    },
+    {
+      "profile": "announce-pull",
+      "passed": true,
+      "receipt": "announce-pull/QUALIFICATION.json",
+      "finalized_epoch": "2"
+    },
+    {
+      "profile": "native-el",
+      "passed": true,
+      "receipt": "native-el/QUALIFICATION.json",
+      "finalized_epoch": "2"
+    }
+  ],
+  "fixture_scope": "Disposable pregenerated public test keys; not production key-safety or global fresh-key certification",
+  "independent_client_acceptance": false,
+  "scale_acceptance": false,
+  "upstream_leaf_binding_fixed": false,
+  "interoperable_history_handover_qualified": false
+}

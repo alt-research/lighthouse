@@ -96,6 +96,56 @@ pub struct GossipVerifiedProposerPreferences {
     pub signed_preferences: Arc<SignedProposerPreferencesGloas>,
 }
 
+fn preference_dependency<T: BeaconChainTypes>(
+    proposal_epoch: types::Epoch,
+    dependent_root: types::Hash256,
+    ctx: &GossipVerificationContext<'_, T>,
+) -> Result<(types::Slot, types::Hash256), ProposerPreferencesError> {
+    let lookahead_epoch = proposal_epoch.saturating_sub(ctx.spec.min_seed_lookahead);
+    let head = ctx.canonical_head.cached_head();
+    let head_block_root = head.head_block_root();
+    let lookahead_start_slot = lookahead_epoch.start_slot(T::EthSpec::slots_per_epoch());
+    let dependent_slot = lookahead_start_slot.saturating_sub(1_u64);
+    let fork_choice_read = ctx.canonical_head.fork_choice_read_lock();
+    let live_block = fork_choice_read.get_block(&dependent_root);
+    let has_qualifying_child = fork_choice_read
+        .get_children(&dependent_root)
+        .iter()
+        .any(|child| child.slot > dependent_slot);
+    drop(fork_choice_read);
+
+    // Fork choice intentionally hides blocks before finality. An upcoming
+    // lookahead can still depend on such a canonical block, whose validated
+    // block/state remain in hot or cold storage.
+    let (dependent_block_slot, dependent_state_root) = if let Some(block) = live_block {
+        (block.slot, block.state_root)
+    } else {
+        let block = ctx
+            .store
+            .get_blinded_block(&dependent_root)
+            .map_err(BeaconChainError::DBError)?
+            .ok_or(ProposerPreferencesError::DependentRootUnknown { dependent_root })?;
+        (block.slot(), block.state_root())
+    };
+    if dependent_block_slot > dependent_slot {
+        return Err(ProposerPreferencesError::DependentRootTooRecent {
+            dependent_root,
+            block_slot: dependent_block_slot,
+            epoch_start_slot: lookahead_start_slot,
+        });
+    }
+    let canonical_dependent = head
+        .snapshot
+        .beacon_state
+        .get_block_root(dependent_slot)
+        .is_ok_and(|root| *root == dependent_root);
+    if !has_qualifying_child && dependent_root != head_block_root && !canonical_dependent {
+        return Err(ProposerPreferencesError::InvalidDependentRoot { dependent_root });
+    }
+
+    Ok((dependent_block_slot, dependent_state_root))
+}
+
 impl GossipVerifiedProposerPreferences {
     pub fn new<T: BeaconChainTypes>(
         signed_preferences: Arc<SignedProposerPreferencesGloas>,
@@ -123,47 +173,8 @@ impl GossipVerifiedProposerPreferences {
 
         let proposal_epoch = proposal_slot.epoch(T::EthSpec::slots_per_epoch());
 
-        let lookahead_epoch = proposal_epoch.saturating_sub(ctx.spec.min_seed_lookahead);
-        let head = ctx.canonical_head.cached_head();
-        let head_block_root = head.head_block_root();
-        let lookahead_start_slot = lookahead_epoch.start_slot(T::EthSpec::slots_per_epoch());
-        let dependent_slot = lookahead_start_slot.saturating_sub(1_u64);
-        let fork_choice_read = ctx.canonical_head.fork_choice_read_lock();
-        let live_block = fork_choice_read.get_block(&dependent_root);
-        let has_qualifying_child = fork_choice_read
-            .get_children(&dependent_root)
-            .iter()
-            .any(|child| child.slot > dependent_slot);
-        drop(fork_choice_read);
-
-        // Fork choice intentionally hides blocks before finality. An upcoming
-        // lookahead can still depend on such a canonical block, whose validated
-        // block/state remain in hot or cold storage.
-        let (dependent_block_slot, dependent_state_root) = if let Some(block) = live_block {
-            (block.slot, block.state_root)
-        } else {
-            let block = ctx
-                .store
-                .get_blinded_block(&dependent_root)
-                .map_err(BeaconChainError::DBError)?
-                .ok_or(ProposerPreferencesError::DependentRootUnknown { dependent_root })?;
-            (block.slot(), block.state_root())
-        };
-        if dependent_block_slot > dependent_slot {
-            return Err(ProposerPreferencesError::DependentRootTooRecent {
-                dependent_root,
-                block_slot: dependent_block_slot,
-                epoch_start_slot: lookahead_start_slot,
-            });
-        }
-        let canonical_dependent = head
-            .snapshot
-            .beacon_state
-            .get_block_root(dependent_slot)
-            .is_ok_and(|root| *root == dependent_root);
-        if !has_qualifying_child && dependent_root != head_block_root && !canonical_dependent {
-            return Err(ProposerPreferencesError::InvalidDependentRoot { dependent_root });
-        }
+        let (dependent_block_slot, dependent_state_root) =
+            preference_dependency(proposal_epoch, dependent_root, ctx)?;
 
         // Resolve the proposer for `proposal_slot` via the proposer shuffling cache.
         let proposer = with_proposer_cache(
@@ -266,23 +277,32 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
                 proposal_slot: slot,
             });
         }
-        let head = self.head_snapshot();
-        let head_state = &head.beacon_state;
-        let dependent_root = head_state.proposer_shuffling_decision_root_at_epoch(
-            epoch,
-            head.beacon_block_root,
-            &self.spec,
-        )?;
-        if dependent_root != message.dependent_root {
-            return Err(ProposerPreferencesError::InvalidDependentRoot {
-                dependent_root: message.dependent_root,
-            });
-        }
+        let dependent_root = message.dependent_root;
+        let ctx = self.proposer_preferences_gossip_verification_context();
+        let (dependent_block_slot, dependent_state_root) =
+            preference_dependency(epoch, dependent_root, &ctx)?;
+        let target_slot = epoch
+            .saturating_sub(self.spec.min_seed_lookahead)
+            .start_slot(T::EthSpec::slots_per_epoch());
+        let (state_root, dependent_state) = match self
+            .store
+            .get_advanced_hot_state(dependent_root, target_slot, dependent_state_root)
+            .map_err(BeaconChainError::DBError)?
+        {
+            Some(state) => state,
+            None => (
+                dependent_state_root,
+                self.store
+                    .get_state(&dependent_state_root, Some(dependent_block_slot), true)
+                    .map_err(BeaconChainError::DBError)?
+                    .ok_or(ProposerPreferencesError::DependentRootUnknown { dependent_root })?,
+            ),
+        };
         let proposer = self.with_proposer_cache(
             dependent_root,
             epoch,
             |proposers| proposers.get_slot::<T::EthSpec>(slot),
-            || Ok::<_, ProposerPreferencesError>((head.beacon_state_root(), head_state.clone())),
+            || Ok::<_, ProposerPreferencesError>((state_root, dependent_state.clone())),
         )?;
         if proposer.index as u64 != index {
             return Err(ProposerPreferencesError::InvalidProposalSlot {
@@ -290,7 +310,7 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
                 proposal_slot: slot,
             });
         }
-        let pubkey = head_state.get_validator(index as usize)?.pubkey;
+        let pubkey = dependent_state.get_validator(index as usize)?.pubkey;
         let domain = self.spec.get_domain(
             epoch,
             Domain::ProposerPreferences,

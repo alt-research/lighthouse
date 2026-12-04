@@ -69,6 +69,8 @@ struct SetupBlock {
     pending: bool,
     #[serde(default)]
     payload_status: Option<PayloadStatus>,
+    #[serde(default)]
+    late: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
@@ -373,12 +375,10 @@ impl<E: EthSpec> GossipTester<E> {
                 .spec(spec.clone())
                 .chain_config(beacon_chain::ChainConfig {
                     enable_partial_columns: case.meta.topic == Topic::PartialDataColumnSidecar,
-                    // Only the PQ reference fixture harness uses spec proof bytes
-                    // and synthetic EL hashes. Keep legacy snapshot validation intact.
+                    // PQ reference fixtures use the spec proof representation.
+                    // Their payload hashes still undergo ordinary CL validation.
                     pq_prover: (case.state.fork_name_unchecked() == ForkName::Pq)
                         .then_some(beacon_chain::chain_config::PqProverConfig::Reference),
-                    verify_envelope_payload_hash_on_cl: case.state.fork_name_unchecked()
-                        != ForkName::Pq,
                     ..Default::default()
                 })
                 .keypairs(vec![])
@@ -432,6 +432,26 @@ impl<E: EthSpec> GossipTester<E> {
         };
 
         Ok((harness, initial_block_index))
+    }
+
+    fn set_setup_timeliness(&self, root: Hash256, timely: bool) -> Result<(), Error> {
+        // Reference arrival-time facts are independent of the message clock.
+        // Production timing rules remain unchanged.
+        let mut fork_choice = self.harness.chain.canonical_head.fork_choice_write_lock();
+        let proto = fork_choice.proto_array_mut().core_proto_array_mut();
+        let index = *proto
+            .indices
+            .get(&root)
+            .ok_or_else(|| Error::InternalError("setup block missing from fork choice".into()))?;
+        let node = proto
+            .nodes
+            .get_mut(index)
+            .ok_or_else(|| Error::InternalError("setup block has no proto node".into()))?;
+        if let Ok(node) = node.as_v29_mut() {
+            node.block_timeliness_attestation_threshold = timely;
+            node.block_timeliness_ptc_threshold = timely;
+        }
+        Ok(())
     }
 
     fn set_finalized_checkpoint(&self, checkpoint: Option<Checkpoint>) {
@@ -510,6 +530,7 @@ impl<E: EthSpec> GossipTester<E> {
                 Error::FailedToParseTest(format!("unknown block file {}", setup_block.block))
             })?;
             self.import_setup_block(block.clone(), setup_block.payload_status)?;
+            self.set_setup_timeliness(block.canonical_root(), !setup_block.late)?;
             self.block_on_dangerous(self.harness.chain.recompute_head_at_current_slot())?;
             if let Some(payload) = &setup_block.payload {
                 self.import_setup_payload(&case.path, payload, setup_block.payload_status)?;

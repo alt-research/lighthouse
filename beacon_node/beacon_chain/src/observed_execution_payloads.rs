@@ -9,7 +9,12 @@ const PAYLOAD_GAS_LIMIT_CACHE_CAPACITY: usize = 1_024;
 
 /// Gas limits from execution payloads observed during gossip validation, import, or startup.
 pub struct ObservedExecutionPayloads {
-    gas_limits: RwLock<LruCache<ExecutionBlockHash, u64>>,
+    gas_limits: RwLock<LruCache<ExecutionBlockHash, PayloadGasLimit>>,
+}
+
+struct PayloadGasLimit {
+    gas_limit: u64,
+    seen: bool,
 }
 
 impl Default for ObservedExecutionPayloads {
@@ -22,13 +27,36 @@ impl Default for ObservedExecutionPayloads {
 
 impl ObservedExecutionPayloads {
     pub fn get_gas_limit(&self, block_hash: ExecutionBlockHash) -> Option<u64> {
-        self.gas_limits.read().peek(&block_hash).copied()
+        self.gas_limits
+            .read()
+            .peek(&block_hash)
+            .filter(|payload| payload.seen)
+            .map(|payload| payload.gas_limit)
+    }
+
+    /// A parent payload's gas limit is usable after import even when gossip has
+    /// not observed it. Import must not populate Seen for bid validation.
+    pub fn get_parent_gas_limit(&self, block_hash: ExecutionBlockHash) -> Option<u64> {
+        self.gas_limits
+            .read()
+            .peek(&block_hash)
+            .map(|payload| payload.gas_limit)
     }
 
     pub(crate) fn insert(&self, block_hash: ExecutionBlockHash, gas_limit: u64) {
+        self.insert_payload(block_hash, gas_limit, true);
+    }
+
+    pub(crate) fn insert_imported(&self, block_hash: ExecutionBlockHash, gas_limit: u64) {
+        self.insert_payload(block_hash, gas_limit, false);
+    }
+
+    fn insert_payload(&self, block_hash: ExecutionBlockHash, gas_limit: u64, seen: bool) {
         let mut gas_limits = self.gas_limits.write();
-        if !gas_limits.contains_key(&block_hash) {
-            gas_limits.insert(block_hash, gas_limit);
+        if let Some(payload) = gas_limits.get_mut(&block_hash) {
+            payload.seen |= seen;
+        } else {
+            gas_limits.insert(block_hash, PayloadGasLimit { gas_limit, seen });
         }
     }
 }
@@ -74,6 +102,20 @@ mod tests {
     use types::{ExecutionBlockHash, Hash256};
 
     use super::{ObservedExecutionPayloads, PAYLOAD_GAS_LIMIT_CACHE_CAPACITY};
+
+    #[test]
+    fn imported_parent_gas_does_not_consume_a_gossip_observation() {
+        let payloads = ObservedExecutionPayloads::default();
+        let hash = execution_block_hash(7);
+        payloads.insert_imported(hash, 30_000_000);
+        assert_eq!(payloads.get_parent_gas_limit(hash), Some(30_000_000));
+        assert_eq!(payloads.get_gas_limit(hash), None);
+        payloads.insert(hash, 30_000_000);
+        assert_eq!(payloads.get_gas_limit(hash), Some(30_000_000));
+        payloads.insert_imported(hash, 1);
+        assert_eq!(payloads.get_parent_gas_limit(hash), Some(30_000_000));
+        assert_eq!(payloads.get_gas_limit(hash), Some(30_000_000));
+    }
 
     #[test]
     fn evicts_oldest_payload_when_full() {

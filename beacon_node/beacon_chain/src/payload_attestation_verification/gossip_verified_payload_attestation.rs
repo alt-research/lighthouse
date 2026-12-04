@@ -195,6 +195,11 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
         }
         verify_propagation_slot_range(&self.slot_clock, slot, &self.spec)?;
         let root = message.data.beacon_block_root;
+        if self.canonical_head.block_failed_consensus(&root) {
+            return Err(Error::BlockFailedConsensus {
+                beacon_block_root: root,
+            });
+        }
         let block = self
             .canonical_head
             .fork_choice_read_lock()

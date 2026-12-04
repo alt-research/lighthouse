@@ -46,3 +46,20 @@ Fifteen load errors are pre-fork registry-layout incompatibility. PQ-specific
 gossip decoding and explicit reference-prover setup have now been adapted;
 their rerun is pending. Runtime cryptography is not disabled by that test-harness
 configuration. All-targets workspace check still passes after these changes.
+
+The second reference pass reduces failing cases from 160 to 56; the remaining
+load errors include the 15 legacy upgrade states and two newly specified late
+setup blocks. It exposes production PQ gaps: bid verification must use PQ
+preferences/XMSS, preference dependencies must retain branch-relative Gloas
+rules, and envelope/PTC rejection must retain known-consensus-failure checks.
+These fixes are implemented, including atomic gossip observation independent
+of durable RPC payload availability. Parent gas limits learned from an import
+are now distinct from Seen used for gossip bid validation. The reference
+harness keeps CL payload-hash checks enabled and honors explicit late metadata.
+All-targets workspace compilation passes; the new functional rerun is pending.
+
+Component execution at `7174a3ee9` passes 121 unit tests plus 53 keystore
+integration tests, including the ERC-8517/8519 vectors and the real in-process
+leanVM prove/merge/verify test. Three measurement tests are explicitly ignored.
+These component results do not establish aggregate scheduled-leaf binding or
+independent-client finality.

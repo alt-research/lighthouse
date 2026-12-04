@@ -264,6 +264,7 @@ impl TestContext {
             observed_execution_payloads: &self.observed_execution_payloads,
             gossip_verified_payload_bid_cache: &self.bid_cache,
             gossip_verified_proposer_preferences_cache: &self.preferences_cache,
+            pq_proposer_preferences: None,
             slot_clock: &self.slot_clock,
             spec: &self.spec,
             store: &self.store,

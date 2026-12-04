@@ -250,7 +250,7 @@ impl<T: BeaconChainTypes> GossipVerifiedEnvelope<T> {
             envelope.payload.transactions.len(),
             execution_bid.gas_limit(),
             ctx.observed_execution_payloads
-                .get_gas_limit(execution_bid.parent_block_hash()),
+                .get_parent_gas_limit(execution_bid.parent_block_hash()),
         )?;
 
         // Verify the envelope signature.

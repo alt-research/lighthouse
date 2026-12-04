@@ -60,13 +60,18 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
             let message = &envelope.message;
             let block_root = message.beacon_block_root;
             let slot = message.payload.slot_number;
-            let finalized = chain.canonical_head.cached_head().finalized_checkpoint().epoch.start_slot(T::EthSpec::slots_per_epoch());
+            if chain.canonical_head.block_failed_consensus(&block_root) {
+                return Err(EnvelopeError::BlockFailedConsensus { block_root });
+            }
+            let finalized = chain.canonical_head.fork_choice_read_lock().finalized_checkpoint().epoch.start_slot(T::EthSpec::slots_per_epoch());
             if source == EnvelopeSource::Gossip && slot < finalized {
                 return Err(EnvelopeError::PriorToFinalization { payload_slot: slot, latest_finalized_slot: finalized });
             }
             let proto_block = chain.canonical_head.fork_choice_read_lock().get_block(&block_root)
                 .ok_or(EnvelopeError::BlockRootUnknown { block_root })?;
-            if proto_block.payload_received {
+            if (source == EnvelopeSource::Rpc && proto_block.payload_received)
+                || (source == EnvelopeSource::Gossip && chain.observed_payload_envelopes
+                    .envelope_has_been_observed(proto_block.slot, block_root, message.builder_index)) {
                 return Err(EnvelopeError::EnvelopeAlreadySeen { block_root, builder_index: message.builder_index });
             }
             let Some(DatabaseBlock::Full(SignedBeaconBlock::Pq(block))) = chain.store.try_get_full_block(&block_root)? else {
@@ -80,7 +85,7 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
                 super::gossip_verified_envelope::verify_payload_transaction_count(
                     message.payload.transactions.len(),
                     bid.gas_limit,
-                    chain.observed_execution_payloads.get_gas_limit(bid.parent_block_hash),
+                    chain.observed_execution_payloads.get_parent_gas_limit(bid.parent_block_hash),
                 )?;
             }
             let snapshot = load_snapshot_from_state_root::<T>(block_root, block.message.state_root, &chain.store)?;
@@ -104,6 +109,13 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
                     max: chain.config.max_network_size,
                 });
             }
+            if source == EnvelopeSource::Gossip && !chain.observed_payload_envelopes
+                .observe_envelope_identity(slot, block_root, message.builder_index) {
+                return Err(EnvelopeError::EnvelopeAlreadySeen { block_root, builder_index: message.builder_index });
+            }
+            if source == EnvelopeSource::Gossip {
+                chain.observed_execution_payloads.insert(message.payload.block_hash, message.payload.gas_limit);
+            }
             if source == EnvelopeSource::Gossip && let Some(timestamp) = observed {
                 chain.envelope_times_cache.write().set_time_observed(block_root, slot, timestamp, None);
             }
@@ -114,7 +126,6 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
             // observation cache is pruned at finalization and suppresses concurrent/retried
             // notifications without preventing an otherwise valid import retry.
             if source == EnvelopeSource::Gossip
-                && chain.observed_payload_envelopes.observe_envelope_identity(slot, block_root, message.builder_index)
                 && let Some(event_handler) = chain.event_handler.as_ref()
                 && event_handler.has_execution_payload_gossip_subscribers()
             {

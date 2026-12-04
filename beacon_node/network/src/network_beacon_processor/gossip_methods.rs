@@ -4217,7 +4217,8 @@ impl<T: BeaconChainTypes> NetworkBeaconProcessor<T> {
                 MessageAcceptance::Accept
             }
             Err(
-                PayloadAttestationError::InvalidSignature
+                PayloadAttestationError::BlockFailedConsensus { .. }
+                | PayloadAttestationError::InvalidSignature
                 | PayloadAttestationError::NotInPTC { .. }
                 | PayloadAttestationError::UnknownValidatorIndex(_),
             ) => MessageAcceptance::Reject,

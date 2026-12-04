@@ -381,6 +381,10 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
 
         // Imported payload availability is persisted above. It does not add a
         // gossip observation to Seen; that belongs to gossip verification.
+        self.observed_execution_payloads.insert_imported(
+            signed_envelope.message.payload.block_hash,
+            signed_envelope.message.payload.gas_limit,
+        );
         cl_stage.finish("success", "none");
 
         // We're declaring the envelope "imported" at this point, since fork choice and the DB know

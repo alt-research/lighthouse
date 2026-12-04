@@ -48,3 +48,22 @@ the older latest-announcement policy. All 64 actor/topic/encrypted-peer cases, t
 workspace/all-targets check and both optimized lint presets pass against it.
 The obsolete in-progress release build was stopped and will not be reported
 as a qualified artifact.
+
+## Release and dependency-policy evidence
+
+The clean standalone release at 45032f025325b692c2352be8e91abd24ea53922f
+reports v8.4.0-rc.0-45032f0, SHA-256
+90e02f66460906ef691e09f8a8bb5701fb831212ea5cb8667e7a38dc2c4f3b6c.
+Both BN/VC help commands execute. RELEASE.json binds the fixed source and
+clean worktree; the artifact is retained under target/review-artifacts.
+It is not a deployed/public network result.
+
+Hosted backport check-code passed audit/lints but exposed the encoding macro's
+Syn 1 parser against the existing ban. Select the already locked Syn 2.0.119
+within that macro's declared >=1,<4 constraint, without changing deny.toml.
+The post-change bans/sources policy, workspace/all-target check and all 64
+transport cases pass. This one compile-time dependency edge follows the
+45032f0 artifact; the report is not relabeled as a build of the new lock.
+
+Published as draft [PR #26](https://github.com/jiayaoqijia/lighthouse/pull/26),
+stacked on #24. The independent legacy-compatible wire fix remains #25.

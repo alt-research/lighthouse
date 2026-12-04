@@ -132,3 +132,8 @@ verification. The WOOF candidate implements that rule with reconnect/deletion/
 expiry controls; 64 transport cases, three independent vector cases, four PQ
 node regressions, 21 validator-store cases, all-target check and both lint
 presets pass. The previous in-progress artifact was stopped on the spec update.
+
+WOOF draft PR #26 is published with a clean source-pinned 45032f0 release,
+separate checked-source/log hashes and explicit proof/backend boundaries.
+The encoding macro now selects existing Syn 2 within its supported range;
+Cargo deny policy and all 64 transport regressions pass without exceptions.

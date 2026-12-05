@@ -188,6 +188,20 @@ impl<T: BeaconChainTypes> ValidatorPubkeyCache<T> {
         self.indices.get(pubkey).copied()
     }
 
+    /// Exact records used by persistence and database invariant checks. A projected XMSS
+    /// identity cannot stand in for a legacy BLS or a migrated dual-identity record.
+    pub fn database_records(&self) -> impl Iterator<Item = DatabasePubkey> + '_ {
+        self.pubkeys
+            .iter()
+            .zip(&self.legacy_bls_pubkeys)
+            .zip(&self.pq_identities)
+            .map(|((&pubkey, legacy), &pq_identity)| DatabasePubkey {
+                pubkey,
+                legacy_bls_pubkey: legacy.as_ref().map(PublicKey::compress),
+                pq_identity,
+            })
+    }
+
     pub fn len(&self) -> usize {
         self.pubkeys.len()
     }
@@ -392,11 +406,29 @@ mod tests {
             .unwrap();
         let mut cache = ValidatorPubkeyCache::<T>::new(&legacy, store.clone()).unwrap();
         assert_eq!(cache.get_bls_index(&key.compress()), Some(0));
+        assert_eq!(
+            cache.database_records().next().unwrap().as_store_bytes(),
+            key.compress().as_ssz_bytes()
+        );
         let pq = state_with_keys(1);
         let ops = cache.import_new_pubkeys(&pq).unwrap();
         assert_eq!(ops.len(), 1);
         store.do_atomically_with_block_and_blobs_cache(ops).unwrap();
+        let expected = cache.database_records().next().unwrap().as_store_bytes();
+        assert_eq!(expected.len(), 84);
+        assert_eq!(
+            store
+                .get_item::<DatabasePubkey>(&DatabasePubkey::key_for_index(0))
+                .unwrap()
+                .unwrap()
+                .as_store_bytes(),
+            expected
+        );
         let mut restored = ValidatorPubkeyCache::<T>::load_from_store(store).unwrap();
+        assert_eq!(
+            restored.database_records().next().unwrap().as_store_bytes(),
+            expected
+        );
         assert_eq!(restored.get(0), Some(&XmssPublicKey::empty()));
         assert_eq!(restored.get_bls(0).unwrap(), &key);
         assert_eq!(restored.get_bls_index(&key.compress()), Some(0));

@@ -1,3 +1,10 @@
+## 2026-12-05: Remaining hosted store compatibility failures
+
+- [x] Compare invariant cache records using their exact BLS/PQ/dual persistence encodings.
+- [x] Restore lossless pre-PQ schema 32/33 migration with fail-closed PQ history checks.
+- [x] Correct the Fulu top-up fixture to use the full historical BLS key.
+- [ ] Replay all exposed minimal store failures and full hosted checks without skips or root changes.
+
 ## Runtime stall and truthful qualification gates (2026-11-22)
 
 - [x] Preserve failed03 raw records, independently authenticate its entire signed prefix, and scan the native/Geth execution prefix.

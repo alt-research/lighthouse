@@ -1,3 +1,21 @@
+## 2026-12-05: Exact cache invariants and legacy schema migration
+
+Hosted run 47477598725 passes all 565 ordinary Fulu chain cases, then exposes
+29 minimal store failures. Exact cache records now retain 48-byte BLS and
+84-byte migrated dual encodings in the invariant context instead of reconstructing
+32-byte projected records. Lossless BLS schema 32/33 migration is restored;
+PQ cache/authentication and retained hot/cold PQ history reject older readers
+before metadata changes. The Fulu top-up fixture now supplies its full BLS key.
+All 120 focused store/cache/schema cases pass with the CI Fulu, minimal,
+portable and LMDB feature composition. Existing roots and assertions remain.
+
+The independent current-reference consumer also had two remaining static
+registry routes pointing at PQ records. Both now select concrete legacy BLS
+records; its full unchanged vector replay is pending. The seventh hosted debug
+campaign passes 1,387 tests before one Gloas column RPC timeout (local identical
+test passes in 9.3 seconds); the remaining full hosted matrix is still open.
+No eth2030 merge has been performed.
+
 ## 2026-12-05: Remaining debug CLI fixture corrected
 
 Hosted run 47475775234 at 22ebc53f1 passes check-code, mainnet EF, minimal

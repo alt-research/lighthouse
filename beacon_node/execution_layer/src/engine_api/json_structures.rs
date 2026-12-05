@@ -573,6 +573,15 @@ pub enum RequestsError {
 #[serde(transparent)]
 pub struct JsonExecutionRequests(pub Vec<String>);
 
+impl JsonExecutionRequests {
+    pub fn into_requests_for_fork<E: EthSpec>(
+        self,
+        fork: ForkName,
+    ) -> Result<ExecutionRequests<E>, RequestsError> {
+        parse_execution_requests(self, fork)
+    }
+}
+
 impl<E: EthSpec> From<ExecutionRequests<E>> for JsonExecutionRequests {
     fn from(requests: ExecutionRequests<E>) -> Self {
         // Each element is a `RequestType`-prefixed, SSZ-encoded request list.
@@ -883,6 +892,25 @@ impl<E: EthSpec> TryFrom<JsonGetPayloadResponse<E>> for GetPayloadResponse<E> {
                 }))
             }
         }
+    }
+}
+
+impl<E: EthSpec> JsonGetPayloadResponseGloas<E> {
+    /// The JSON envelope is wire-identical; its request records are interpreted by fork.
+    pub fn into_eip8483(self) -> Result<GetPayloadResponseEip8483<E>, String> {
+        Ok(GetPayloadResponseEip8483 {
+            execution_payload: self
+                .execution_payload
+                .try_into()
+                .map_err(|e| format!("Failed to convert json payload: {e:?}"))?,
+            block_value: self.block_value,
+            blobs_bundle: self.blobs_bundle.into(),
+            should_override_builder: self.should_override_builder,
+            requests: self
+                .execution_requests
+                .try_into()
+                .map_err(|e| format!("Failed to decode EIP-8483 requests: {e:?}"))?,
+        })
     }
 }
 
@@ -1664,7 +1692,7 @@ mod tests {
             Err(RequestsError::InvalidPrefix(5))
         ));
         assert!(matches!(
-            parse_execution_requests::<Spec>(json.clone(), ForkName::Pq),
+            json.clone().into_requests_for_fork::<Spec>(ForkName::Pq),
             Err(RequestsError::InvalidPrefix(5))
         ));
         let mut reversed = json.clone();

@@ -1,3 +1,15 @@
+## 2026-12-05: Typed Engine response preservation
+
+The selected predecessor now keeps all seven request lists through Engine
+getPayloadV6 decoding, normalized payload contents and tuple conversions.
+Historical Gloas/Heze responses retain their existing types; old PQ request
+prefixes and roots remain unchanged. Eleven component checks pass, now also
+covering exact 132/100-byte Engine records, fork gating, ordering/truncation,
+actual validator/builder exit cleanup and normalized response preservation.
+Full beacon-chain envelope admission/persistence and block-production dispatch
+remain incomplete. The separate legacy CI branch is still under full hosted
+qualification and has not been merged to eth2030.
+
 ## 2026-12-05: Selected-profile EIP-8483 component checkpoint
 
 The isolated branch now decodes the full 48-field predecessor, consumes its

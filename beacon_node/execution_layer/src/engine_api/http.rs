@@ -1145,9 +1145,16 @@ impl HttpJsonRpc {
                         ENGINE_GET_PAYLOAD_TIMEOUT * self.execution_timeout_multiplier,
                     )
                     .await?;
-                JsonGetPayloadResponse::Gloas(response)
-                    .try_into()
-                    .map_err(Error::BadResponse)
+                if fork_name == ForkName::Eip8483 {
+                    response
+                        .into_eip8483()
+                        .map(GetPayloadResponse::Eip8483)
+                        .map_err(Error::BadResponse)
+                } else {
+                    JsonGetPayloadResponse::Gloas(response)
+                        .try_into()
+                        .map_err(Error::BadResponse)
+                }
             }
             _ => Err(Error::UnsupportedForkVariant(format!(
                 "called get_payload_v6 with {}",

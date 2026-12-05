@@ -148,7 +148,7 @@ mod tests {
     use crate::per_block_processing::{
         errors::BlockProcessingError, process_parent_execution_payload,
     };
-    use ssz::{Decode, Encode};
+    use ssz::Encode;
     use tree_hash::TreeHash;
     use types::{
         BeaconBlock, ExecutionBlockHash, ExecutionRequestsEip8483, ForkName, MinimalEthSpec, Slot,
@@ -249,6 +249,77 @@ mod tests {
             Err(BlockProcessingError::NonEmptyParentExecutionRequests)
         );
         assert_eq!(state.as_ssz_bytes(), before);
+    }
+
+    #[test]
+    fn actual_exit_paths_remove_only_their_own_registrations() {
+        use crate::{
+            AllCaches, common::initiate_validator_exit,
+            per_block_processing::process_operations::process_builder_exit_requests,
+        };
+        let (pre, spec) = predecessor();
+        let mut state = upgrade_state_to_eip8483(&pre, &spec).unwrap();
+        state.build_all_caches(&spec).unwrap();
+        state.finalized_checkpoint_mut().epoch = types::Epoch::new(1);
+        let builder_key = *state.get_bls_builder_pubkey_bytes(0).unwrap();
+        let other_builder_key = *state.get_bls_builder_pubkey_bytes(1).unwrap();
+        let address = state.get_builder(0).unwrap().execution_address;
+        let predecessor = state.as_eip8483_mut().unwrap();
+        for index in [0, 1] {
+            predecessor
+                .validator_pq_registrations
+                .push(types::ValidatorPqRegistration {
+                    validator_index: index,
+                    pq_data: Default::default(),
+                })
+                .unwrap();
+        }
+        for key in [builder_key, other_builder_key] {
+            predecessor
+                .builder_pq_registrations
+                .push(types::BuilderPqRegistration {
+                    builder_pubkey: key,
+                    pq_data: Default::default(),
+                })
+                .unwrap();
+        }
+        initiate_validator_exit(&mut state, 0, &spec).unwrap();
+        process_builder_exit_requests(
+            &mut state,
+            &[types::BuilderExitRequest {
+                source_address: address,
+                pubkey: builder_key,
+            }],
+            &spec,
+        )
+        .unwrap();
+        let predecessor = state.as_eip8483().unwrap();
+        assert_eq!(predecessor.validator_pq_registrations.len(), 1);
+        assert_eq!(
+            predecessor
+                .validator_pq_registrations
+                .get(0)
+                .unwrap()
+                .validator_index,
+            1
+        );
+        assert_eq!(predecessor.builder_pq_registrations.len(), 1);
+        assert_eq!(
+            predecessor
+                .builder_pq_registrations
+                .get(0)
+                .unwrap()
+                .builder_pubkey,
+            other_builder_key
+        );
+        assert_ne!(
+            predecessor.validators.get(0).unwrap().exit_epoch,
+            spec.far_future_epoch
+        );
+        assert_ne!(
+            predecessor.builders.get(0).unwrap().withdrawable_epoch,
+            spec.far_future_epoch
+        );
     }
 
     #[test]

@@ -351,10 +351,8 @@ pub struct ProposeBlindedBlockResponse {
 }
 
 #[superstruct(
-    variants(Bellatrix, Capella, Deneb, Electra, Fulu, Gloas, Heze),
+    variants(Bellatrix, Capella, Deneb, Electra, Fulu, Gloas, Eip8483, Heze),
     variant_attributes(derive(Clone, Debug, PartialEq),),
-    map_into(ExecutionPayload),
-    map_ref_into(ExecutionPayloadRef),
     cast_error(ty = "Error", expr = "Error::IncorrectStateVariant"),
     partial_getter_error(ty = "Error", expr = "Error::IncorrectStateVariant")
 )]
@@ -373,14 +371,17 @@ pub struct GetPayloadResponse<E: EthSpec> {
     pub execution_payload: ExecutionPayloadElectra<E>,
     #[superstruct(only(Fulu), partial_getter(rename = "execution_payload_fulu"))]
     pub execution_payload: ExecutionPayloadFulu<E>,
-    #[superstruct(only(Gloas), partial_getter(rename = "execution_payload_gloas"))]
+    #[superstruct(
+        only(Gloas, Eip8483),
+        partial_getter(rename = "execution_payload_gloas")
+    )]
     pub execution_payload: ExecutionPayloadGloas<E>,
     #[superstruct(only(Heze), partial_getter(rename = "execution_payload_heze"))]
     pub execution_payload: ExecutionPayloadHeze<E>,
     pub block_value: Uint256,
-    #[superstruct(only(Deneb, Electra, Fulu, Gloas, Heze))]
+    #[superstruct(only(Deneb, Electra, Fulu, Gloas, Eip8483, Heze))]
     pub blobs_bundle: BlobsBundle<E>,
-    #[superstruct(only(Deneb, Electra, Fulu, Gloas, Heze), partial_getter(copy))]
+    #[superstruct(only(Deneb, Electra, Fulu, Gloas, Eip8483, Heze), partial_getter(copy))]
     pub should_override_builder: bool,
     #[superstruct(
         only(Electra, Fulu),
@@ -389,6 +390,8 @@ pub struct GetPayloadResponse<E: EthSpec> {
     pub requests: types::ExecutionRequestsElectra<E>,
     #[superstruct(only(Gloas, Heze), partial_getter(rename = "execution_requests_gloas"))]
     pub requests: types::ExecutionRequestsGloas<E>,
+    #[superstruct(only(Eip8483), partial_getter(rename = "execution_requests_eip8483"))]
+    pub requests: types::ExecutionRequestsEip8483<E>,
 }
 
 impl<E: EthSpec> GetPayloadResponse<E> {
@@ -407,17 +410,31 @@ impl<E: EthSpec> GetPayloadResponse<E> {
 
 impl<'a, E: EthSpec> From<GetPayloadResponseRef<'a, E>> for ExecutionPayloadRef<'a, E> {
     fn from(response: GetPayloadResponseRef<'a, E>) -> Self {
-        map_get_payload_response_ref_into_execution_payload_ref!(&'a _, response, |inner, cons| {
-            cons(&inner.execution_payload)
-        })
+        match response {
+            GetPayloadResponseRef::Bellatrix(inner) => Self::Bellatrix(&inner.execution_payload),
+            GetPayloadResponseRef::Capella(inner) => Self::Capella(&inner.execution_payload),
+            GetPayloadResponseRef::Deneb(inner) => Self::Deneb(&inner.execution_payload),
+            GetPayloadResponseRef::Electra(inner) => Self::Electra(&inner.execution_payload),
+            GetPayloadResponseRef::Fulu(inner) => Self::Fulu(&inner.execution_payload),
+            GetPayloadResponseRef::Gloas(inner) => Self::Gloas(&inner.execution_payload),
+            GetPayloadResponseRef::Eip8483(inner) => Self::Gloas(&inner.execution_payload),
+            GetPayloadResponseRef::Heze(inner) => Self::Heze(&inner.execution_payload),
+        }
     }
 }
 
 impl<E: EthSpec> From<GetPayloadResponse<E>> for ExecutionPayload<E> {
     fn from(response: GetPayloadResponse<E>) -> Self {
-        map_get_payload_response_into_execution_payload!(response, |inner, cons| {
-            cons(inner.execution_payload)
-        })
+        match response {
+            GetPayloadResponse::Bellatrix(inner) => Self::Bellatrix(inner.execution_payload),
+            GetPayloadResponse::Capella(inner) => Self::Capella(inner.execution_payload),
+            GetPayloadResponse::Deneb(inner) => Self::Deneb(inner.execution_payload),
+            GetPayloadResponse::Electra(inner) => Self::Electra(inner.execution_payload),
+            GetPayloadResponse::Fulu(inner) => Self::Fulu(inner.execution_payload),
+            GetPayloadResponse::Gloas(inner) => Self::Gloas(inner.execution_payload),
+            GetPayloadResponse::Eip8483(inner) => Self::Gloas(inner.execution_payload),
+            GetPayloadResponse::Heze(inner) => Self::Heze(inner.execution_payload),
+        }
     }
 }
 
@@ -466,6 +483,12 @@ impl<E: EthSpec> From<GetPayloadResponse<E>>
                 inner.block_value,
                 Some(inner.blobs_bundle),
                 Some(ExecutionRequests::Gloas(inner.requests)),
+            ),
+            GetPayloadResponse::Eip8483(inner) => (
+                ExecutionPayload::Gloas(inner.execution_payload),
+                inner.block_value,
+                Some(inner.blobs_bundle),
+                Some(ExecutionRequests::Eip8483(inner.requests)),
             ),
             GetPayloadResponse::Heze(inner) => (
                 ExecutionPayload::Heze(inner.execution_payload),
@@ -936,5 +959,43 @@ impl ClientVersionV1 {
             .copy_from_slice(&graffiti_string.as_bytes()[..bytes_to_copy]);
 
         Graffiti::from(graffiti_bytes)
+    }
+}
+
+#[cfg(test)]
+mod eip8483_getpayload_tests {
+    use super::*;
+    use ssz::Encode;
+    use types::{BuilderPqRegistrationRequest, ExecutionRequestsEip8483, Spec};
+
+    #[test]
+    fn typed_response_keeps_registration_records_through_payload_normalization() {
+        let mut requests = ExecutionRequestsEip8483::<Spec>::default();
+        requests.builder_pq_registrations =
+            ssz_types::ProgressiveVariableList::new(vec![BuilderPqRegistrationRequest {
+                source_address: Address::repeat_byte(1),
+                builder_pubkey: bls::PublicKeyBytes::deserialize(&[2; 48]).unwrap(),
+                pq_data: alloy_primitives::FixedBytes::from([3; 32]),
+            }])
+            .unwrap();
+        let typed = GetPayloadResponseEip8483 {
+            execution_payload: ExecutionPayloadGloas::default(),
+            block_value: Uint256::ZERO,
+            blobs_bundle: BlobsBundle::default(),
+            should_override_builder: false,
+            requests: requests.clone(),
+        };
+        let (_, _, _, wire_requests): (ExecutionPayload<Spec>, _, _, _) =
+            GetPayloadResponse::Eip8483(typed.clone()).into();
+        assert_eq!(
+            wire_requests.unwrap(),
+            ExecutionRequests::Eip8483(requests.clone())
+        );
+        let proposal = crate::BlockProposalContentsGloas::try_from(typed).unwrap();
+        assert_eq!(proposal.execution_requests, requests.common_requests());
+        assert_eq!(
+            proposal.eip8483_requests.unwrap().as_ssz_bytes(),
+            requests.as_ssz_bytes()
+        );
     }
 }

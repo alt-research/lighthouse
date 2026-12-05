@@ -152,3 +152,9 @@ and source identities. Network passes do not waive the remaining gates.
 - [ ] Replay the unchanged full hosted CI matrix after passing all focused chain cases and all 114 Gloas network cases.
 - [ ] Recheck existing independent PQ root fixtures and exact-source builds before integration.
 - [ ] Keep current Heze/EIP-8483/PQ profile work isolated until independently qualified; preserve historical profiles and all existing implementations.
+
+## Typed EIP-8483 Engine response preservation
+
+- [x] Retain all seven request lists through getPayloadV6 decoding and normalized payload conversion.
+- [x] Execute exact Engine record, fork-gating, ordering/truncation, actual exit cleanup and response-preservation controls (11 component tests total).
+- [ ] Carry extended requests through envelope admission, DA caches, durable storage and API/P2P streaming before node qualification.

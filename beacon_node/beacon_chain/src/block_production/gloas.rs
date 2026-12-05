@@ -1061,6 +1061,7 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
             payload,
             payload_value,
             execution_requests,
+            eip8483_requests,
             blob_kzg_commitments,
             blobs_and_proofs,
             should_override_builder,

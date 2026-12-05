@@ -1,3 +1,11 @@
+## 2026-12-05: Explicit Heze-based reference compatibility
+
+- [ ] Keep the historical FOCIL Heze and selected PQ types unchanged; introduce separate wire schemas for upstream 2f2bf7128c.
+- [ ] Match Heze/EIP-8483/PQ gapped state/body/request/indexed-attestation layouts against independently generated complete SSZ/root fixtures.
+- [ ] Reuse authenticated registration migration only through explicit adapters that retain all legacy input data.
+- [ ] Verify latest Heze pending-deposit and first-FULL-parent differences without overwriting historical vectors.
+- [ ] Integrate the new profile into node/API/Engine dispatch and qualify it separately before activation or merge.
+
 ## 2026-12-05: Native predecessor node checkpoint
 
 - [x] Preserve complete EIP-8483 requests through native production, BLS signing and network/API codecs.

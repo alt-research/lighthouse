@@ -13,13 +13,15 @@ use store::{HotColdDB, KeyValueStore, StoreConfig};
 use tree_hash::TreeHash;
 use types::*;
 
+mod current_activation_support;
+
 type E = MinimalEthSpec;
 type Harness = BeaconChainHarness<DiskHarnessType<E>>;
 type Store = Arc<HotColdDB<E, BeaconNodeBackend, BeaconNodeBackend>>;
 
-fn config() -> ChainConfig {
+fn config(native: bool) -> ChainConfig {
     ChainConfig {
-        verify_envelope_payload_hash_on_cl: false, // The mock EL uses synthetic block hashes.
+        verify_envelope_payload_hash_on_cl: native, // Only the mock EL uses synthetic hashes.
         pq_prover: Some(PqProverConfig::InProcess {
             threads: 0,
             allow_unbound_leaves: false,
@@ -48,38 +50,19 @@ fn open_store(path: &std::path::Path, spec: Arc<ChainSpec>) -> Store {
 /// honest scheduled signing, real leanVM aggregates and durable native envelopes.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn current_heze_registration_and_pq_activation_with_real_sdk_and_restart() {
+    let native_binary = std::env::var_os("CURRENT_NATIVE_EL_BINARY").map(std::path::PathBuf::from);
+    let native_mode = native_binary.is_some();
     let mut spec = ForkName::Gloas.make_genesis_spec(E::default_spec());
     spec.consensus_profile = ConsensusProfile::Heze2f2bf712;
     spec.heze_fork_epoch = Some(Epoch::new(1));
     spec.eip8483_fork_epoch = Some(Epoch::new(2));
     spec.pq_fork_epoch = Some(Epoch::new(4));
     spec.min_genesis_active_validator_count = 8;
+    if native_mode {
+        spec.deposit_chain_id = 1337;
+        spec.deposit_network_id = 1337;
+    }
     let spec = Arc::new(spec);
-    let directory = tempfile::tempdir().unwrap();
-    let store = open_store(directory.path(), spec.clone());
-    let harness = Harness::builder(E::default())
-        .spec(spec.clone())
-        .deterministic_keypairs(8)
-        .with_genesis_state_builder(|builder| {
-            builder.set_withdrawal_credentials_fn(Box::new(|_, _, spec| {
-                let mut credentials = [0; 32];
-                credentials[0] = spec.compounding_withdrawal_prefix_byte;
-                credentials[12..].fill(51);
-                Hash256::from(credentials)
-            }))
-        })
-        .fresh_disk_store(store.clone())
-        .mock_execution_layer()
-        .mock_execution_layer_all_payloads_valid()
-        .chain_config(config())
-        .build();
-    harness
-        .mock_execution_layer
-        .as_ref()
-        .unwrap()
-        .server
-        .execution_block_generator()
-        .set_generate_blobs(false);
     let keys = tokio::task::spawn_blocking(|| {
         (0..8)
             .map(|index| {
@@ -90,9 +73,11 @@ async fn current_heze_registration_and_pq_activation_with_real_sdk_and_restart()
     .await
     .unwrap();
     let backend = InProcessBackend::new_current(0, 2).unwrap();
+    let keypairs = beacon_chain::test_utils::generate_deterministic_keypairs(8);
+    let mut calldata = vec![];
     let mut registrations = ExecutionRequestsEip8483Current::<E>::default();
     for (index, key) in keys.iter().enumerate() {
-        let bls = harness.validator_keypairs[index].pk.compress();
+        let bls = keypairs[index].pk.compress();
         let mut chain = [0; 32];
         chain[24..].copy_from_slice(&spec.deposit_chain_id.to_be_bytes());
         let message = xmss::registration::message(&chain, &bls.serialize(), &key.xmss.public_key());
@@ -105,6 +90,10 @@ async fn current_heze_registration_and_pq_activation_with_real_sdk_and_restart()
         ));
         let mut material = key.xmss.public_key().as_bytes().to_vec();
         material.extend_from_slice(key.vrf.root().as_slice());
+        let mut call = bls.serialize().to_vec();
+        call.extend_from_slice(&material);
+        call.extend_from_slice(pop.as_bytes());
+        calldata.push(hex::encode(call));
         registrations
             .validator_pq_registrations
             .push(ValidatorPqRegistrationRequest {
@@ -113,6 +102,49 @@ async fn current_heze_registration_and_pq_activation_with_real_sdk_and_restart()
                 pq_data: material.as_slice().try_into().unwrap(),
             })
             .unwrap();
+    }
+    let mut native = match native_binary {
+        Some(binary) => {
+            Some(current_activation_support::NativeExecution::start(binary, &spec, calldata).await)
+        }
+        None => None,
+    };
+    let owner = native
+        .as_ref()
+        .map(|node| node.owner)
+        .unwrap_or(Address::repeat_byte(51));
+    let header = match &native {
+        Some(node) => Some(node.genesis_header().await),
+        None => None,
+    };
+    let directory = tempfile::tempdir().unwrap();
+    let store = open_store(directory.path(), spec.clone());
+    let builder = Harness::builder(E::default())
+        .spec(spec.clone())
+        .keypairs(keypairs)
+        .with_genesis_state_builder(|builder| {
+            builder
+                .set_opt_execution_payload_header(header)
+                .set_withdrawal_credentials_fn(Box::new(move |_, _, spec| {
+                    let mut credentials = [0; 32];
+                    credentials[0] = spec.compounding_withdrawal_prefix_byte;
+                    credentials[12..].copy_from_slice(owner.as_slice());
+                    Hash256::from(credentials)
+                }))
+        })
+        .fresh_disk_store(store.clone())
+        .chain_config(config(native_mode));
+    let harness = match &native {
+        Some(node) => builder.execution_layer(Some(node.layer())).build(),
+        None => builder
+            .mock_execution_layer()
+            .mock_execution_layer_all_payloads_valid()
+            .build(),
+    };
+    if let Some(mock) = &harness.mock_execution_layer {
+        mock.server
+            .execution_block_generator()
+            .set_generate_blobs(false);
     }
     let capture = std::env::var_os("CURRENT_ACTIVATION_CAPTURE_DIR").map(std::path::PathBuf::from);
     if let Some(path) = &capture {
@@ -148,13 +180,11 @@ async fn current_heze_registration_and_pq_activation_with_real_sdk_and_restart()
             ForkName::PqCurrent => ExecutionRequests::PqCurrent(Default::default()),
             _ => panic!("unexpected scheduled fork {fork}"),
         };
-        harness
-            .mock_execution_layer
-            .as_ref()
-            .unwrap()
-            .server
-            .execution_block_generator()
-            .set_next_execution_requests(requests);
+        if let Some(mock) = &harness.mock_execution_layer {
+            mock.server
+                .execution_block_generator()
+                .set_next_execution_requests(requests);
+        }
         let (block, envelope) = if fork == ForkName::PqCurrent {
             let contents = Box::pin(harness.chain.produce_block_pq(
                 slot,
@@ -308,6 +338,21 @@ async fn current_heze_registration_and_pq_activation_with_real_sdk_and_restart()
                 matches!(harness.chain.process_verified_current_envelope(verified).await.unwrap(), AvailabilityProcessingStatus::Imported(_, imported) if imported == root)
             );
         }
+        if let Some(node) = &native {
+            if number == 2 {
+                node.check_registration_receipts().await;
+            }
+            if number == 16 {
+                let ExecutionRequestsRef::Eip8483Current(requests) = signed.execution_requests()
+                else {
+                    panic!("native EIP-8483 requests");
+                };
+                assert_eq!(requests.validator_pq_registrations.len(), 8);
+                for request in &requests.validator_pq_registrations {
+                    assert_eq!(request.source_address, owner);
+                }
+            }
+        }
         harness.chain.recompute_head_at_current_slot().await;
         assert_eq!(harness.chain.head_beacon_block_root(), root);
         assert_eq!(
@@ -424,11 +469,12 @@ async fn current_heze_registration_and_pq_activation_with_real_sdk_and_restart()
             "source": String::from_utf8(source.stdout).unwrap().trim(),
             "consensus_source": "2f2bf7128c2431f947d4c605fbeda819b9301212",
             "leanvm_source": pq_prover::LEANVM_REV,
-            "profile": "heze-2f2bf7128c", "execution_layer": "mock",
+            "profile": "heze-2f2bf7128c", "execution_layer": if native_mode { "native eth2030" } else { "mock" },
+            "execution_source": native.as_ref().map(|node| node.source.as_str()),
             "blocks": roots.len(), "included_pq_attestations": included,
             "finalized_epoch": state.finalized_checkpoint().epoch.as_u64(),
             "head": format!("{:#x}", harness.chain.head_beacon_block_root()),
-            "scope": "native CL activation/SDK/finality/disk restart; not native CL/EL pairing",
+            "scope": if native_mode { "native CL/EL PoP activation/SDK/finality/both disk restarts" } else { "native CL activation/SDK/finality/disk restart; not native CL/EL pairing" },
         });
         std::fs::write(
             path.join("manifest.json"),
@@ -455,15 +501,43 @@ async fn current_heze_registration_and_pq_activation_with_real_sdk_and_restart()
     .await
     .expect("old node must release the database before reopen");
     let reopened = open_store(directory.path(), spec.clone());
-    let resumed = Harness::builder(E::default())
+    let execution_head = match &native {
+        Some(node) => Some(
+            node.rpc("eth_getBlockByNumber", serde_json::json!(["latest", false]))
+                .await["hash"]
+                .clone(),
+        ),
+        None => None,
+    };
+    if let Some(node) = &mut native {
+        node.restart().await;
+    }
+    let builder = Harness::builder(E::default())
         .spec(spec)
         .deterministic_keypairs(8)
         .resumed_disk_store(reopened)
         .testing_slot_clock(clock)
-        .mock_execution_layer()
-        .mock_execution_layer_all_payloads_valid()
-        .chain_config(config())
-        .build();
+        .chain_config(config(native_mode));
+    let resumed = match &native {
+        Some(node) => builder.execution_layer(Some(node.layer())).build(),
+        None => builder
+            .mock_execution_layer()
+            .mock_execution_layer_all_payloads_valid()
+            .build(),
+    };
+    if let Some(node) = &native {
+        assert_eq!(
+            Some(
+                node.rpc("eth_getBlockByNumber", serde_json::json!(["latest", false]))
+                    .await["hash"]
+                    .clone()
+            ),
+            execution_head
+        );
+    }
+    if let (Some(node), Some(path)) = (&native, &capture) {
+        node.capture(path);
+    }
     assert_eq!(resumed.chain.head_beacon_block_root(), final_root);
     assert_eq!(resumed.get_current_state().as_ssz_bytes(), final_state);
     for root in roots.iter().skip(7) {

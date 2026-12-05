@@ -68,6 +68,11 @@ impl<E: EthSpec> InteropGenesisBuilder<E> {
         self.set_withdrawal_credentials_fn(Box::new(alternating_eth1_withdrawal_credentials_fn))
     }
 
+    /// Optional explicit execution genesis, preserved by the node test harness.
+    pub fn execution_payload_header(&self) -> Option<&ExecutionPayloadHeader<E>> {
+        self.execution_payload_header.as_ref()
+    }
+
     pub fn set_execution_payload_header(
         self,
         execution_payload_header: ExecutionPayloadHeader<E>,

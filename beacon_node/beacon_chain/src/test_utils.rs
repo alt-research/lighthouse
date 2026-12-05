@@ -321,7 +321,10 @@ impl<E: EthSpec> Builder<EphemeralHarnessType<E>> {
 
         let mutator = move |builder: BeaconChainBuilder<_>| {
             let spec = builder.get_spec();
-            let header = generate_genesis_header::<E>(spec);
+            let header = genesis_state_builder
+                .execution_payload_header()
+                .cloned()
+                .or_else(|| generate_genesis_header::<E>(spec));
             let builder_with_header =
                 genesis_state_builder.set_opt_execution_payload_header(header.clone());
             let eth1_block_hash = Hash256::from_slice(DEFAULT_ETH1_BLOCK_HASH);
@@ -452,7 +455,10 @@ impl<E: EthSpec> Builder<DiskHarnessType<E>> {
         });
 
         let mutator = move |builder: BeaconChainBuilder<_>| {
-            let header = generate_genesis_header::<E>(builder.get_spec());
+            let header = genesis_state_builder
+                .execution_payload_header()
+                .cloned()
+                .or_else(|| generate_genesis_header::<E>(builder.get_spec()));
             let genesis_state = genesis_state_builder
                 .set_opt_execution_payload_header(header)
                 .build_genesis_state(

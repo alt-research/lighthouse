@@ -896,3 +896,27 @@ reorg acceptance and exact-head hosted CI remain open before publishing/merging
 the CL PR. Existing fixture roots and all 40 remote branch ancestries are retained.
 
 The unchanged release campaign exposed eight test compilation errors behind its release-only cfg. Legacy Electra deposit controls now unwrap their existing Eth1 fields explicitly; slashing mutation helpers handle the appended current variant. All assertions and fixture roots remain unchanged. A complete rerun is required.
+
+### Actual native CL/EL composition
+
+The first actual pairing campaign passes (115.70 seconds, one test, zero ignores).
+Eight real SDK validator PoPs are signed at leaf zero and submitted as ordinary
+fee-paying EIP-1559 transactions to the native ETH2030 predeploy. The unchanged
+native contract verifies them; exact anonymous registration records and the
+Amsterdam EIP-7708 transfer records are checked. Engine API transports the
+requests at EIP-8483 activation, the CL applies their native parent effects,
+and all eight keys migrate at PQ activation. Eighty actual blocks include real
+SDK aggregates and reach quorum finality. Both clients close/reopen their disk
+databases and retain the expected CL head/state/envelope history and EL hash.
+CL-side payload hash recomputation remains enabled for this actual EL mode.
+
+The test supports independently labelled mock and native modes. WOOF retains
+both and builds the native EL from the exact green PR186 source
+b4c6806913440f7b13a2dc771052513815e3c556. Captures include native genesis, EL logs,
+binary SHA-256, all CL blocks/post-states and source-labelled manifests. The
+native fixture uses only disposable test keys and isolated temporary datadirs.
+
+Owned-builder composition, whole-pair canonical reorg, final full regressions,
+source-bound hosted CI and normal merge remain open. A newly found current
+profile bid head-reorg gate is being repaired against current Gloas p2p rules;
+legacy test-only fallible Eth1 reads retain their original assertions.

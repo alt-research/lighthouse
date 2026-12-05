@@ -111,6 +111,28 @@ jobs:
           cargo test --locked --release -p beacon_chain --test current_activation --features spec-minimal 2>&1 | tee woof-test-results/current-activation.log
           rg -q 'test current_heze_registration_and_pq_activation_with_real_sdk_and_restart ... ok' woof-test-results/current-activation.log
           rg -q 'test result: ok. 1 passed; 0 failed; 0 ignored;' woof-test-results/current-activation.log
+      - uses: actions/checkout@v7
+        with:
+          repository: fyInALT/eth2030
+          ref: b4c6806913440f7b13a2dc771052513815e3c556
+          path: .ci/native-el
+          persist-credentials: false
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: .ci/native-el/pkg/go.mod
+          cache-dependency-path: .ci/native-el/pkg/go.sum
+      - name: Build pinned native EIP-8483 execution client
+        working-directory: .ci/native-el/pkg
+        run: go build -buildvcs=true -o "$RUNNER_TEMP/eth2030-heze" ./cmd/eth2030
+      - name: Check actual EL PoP transactions across Heze and PQ with both disk restarts
+        env:
+          CURRENT_NATIVE_EL_REPOSITORY: ${{ github.workspace }}/.ci/native-el
+          CURRENT_NATIVE_EL_BINARY: ${{ runner.temp }}/eth2030-heze
+          CURRENT_ACTIVATION_CAPTURE_DIR: ${{ github.workspace }}/woof-test-results/native-current-pair
+        run: |
+          cargo test --locked --release -p beacon_chain --test current_activation --features spec-minimal 2>&1 | tee woof-test-results/native-current-pair.log
+          rg -q 'test current_heze_registration_and_pq_activation_with_real_sdk_and_restart ... ok' woof-test-results/native-current-pair.log
+          rg -q 'test result: ok. 1 passed; 0 failed; 0 ignored;' woof-test-results/native-current-pair.log
       - name: Check native PQ nodes and validator key/cache behavior
         run: |
           cargo test --locked --release -p beacon_chain --test pq --features spec-minimal 2>&1 | tee woof-test-results/nodes.log

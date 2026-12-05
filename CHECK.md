@@ -356,3 +356,12 @@ separate open gates.
 ### Release compatibility regression
 
 - [ ] Rerun the unchanged full release campaign after adapting fallible legacy Eth1 accessors and exhaustive current slashing mutation helpers; preserve every assertion.
+
+### Actual execution-client composition
+
+- [x] Run eight real SDK leaf-zero PoP transactions through the native EL registration contracts before activation.
+- [x] Check the exact EIP-7708 transfer and EIP-8483 anonymous registration records; no synthetic registration injection in native mode.
+- [x] Receive registrations through Engine API, cross Gloas/Heze/EIP-8483/PQ over 80 blocks, include real SDK aggregates and finalize.
+- [x] Restart both native clients and restore the exact CL head/state/envelope history and EL canonical hash.
+- [x] Add a mandatory separately captured native-pair run to WOOF without removing the mock or historical tests.
+- [ ] Extend composition to an owned builder and qualify canonical reorg; complete the remaining release and hosted gates.

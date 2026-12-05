@@ -1,3 +1,9 @@
+## 2026-12-05: Lossless BLS schema-34 compatibility
+
+- [ ] Permit metadata-only BLS 32/33/34 round trips when no incompatible retained history exists.
+- [ ] Reject native predecessor summaries and retained hot/cold EIP-8483 or PQ history before changing any schema metadata.
+- [ ] Verify exact BLS bytes, failed-migration metadata and all preexisting schema guards without skips.
+
 ## 2026-12-05: Actual predecessor fork and light-client harness
 
 - [x] Reproduce the real Gloas-to-EIP-8483 control rejecting the harness's five-list envelope projection.

@@ -75,6 +75,7 @@ fn build_chain(
                 Some(Hash256::ZERO),
                 Some(ExecutionRequestsRef::Gloas(&execution_requests)),
             )
+            .unwrap()
             .0;
             Some(SignedExecutionPayloadEnvelopeGloas {
                 message: ExecutionPayloadEnvelopeGloas {
@@ -150,6 +151,7 @@ fn mock_envelopes_with_pruned_payloads(
 
 fn payload_body(payload: &ExecutionPayloadGloas<E>) -> ExecutionPayloadBodyV2<E> {
     ExecutionPayloadBodyV2 {
+        dependency_proof: None,
         transactions: payload.transactions.clone(),
         withdrawals: Some(payload.withdrawals.clone()),
         block_access_list: Some(payload.block_access_list.clone()),
@@ -767,12 +769,14 @@ fn reconstruct_pq_envelope_with_complete_execution_requests() {
         ExecutionPayloadRef::Gloas(payload),
         parent,
         Some(ExecutionRequestsRef::Pq(requests)),
-    );
+    )
+    .unwrap();
     let (projected_hash, _) = execution_layer::calculate_execution_block_hash(
         ExecutionPayloadRef::Gloas(payload),
         parent,
         Some(ExecutionRequestsRef::Gloas(&requests.common_requests())),
-    );
+    )
+    .unwrap();
     assert_ne!(pq_hash, projected_hash);
     envelope.message.payload.block_hash = pq_hash;
     let body = payload_body(&envelope.message.payload);
@@ -832,6 +836,7 @@ fn native_eip8483_envelope() -> types::SignedExecutionPayloadEnvelopeEip8483<E> 
         Some(message.parent_beacon_block_root),
         Some(ExecutionRequestsRef::Eip8483(&message.execution_requests)),
     )
+    .unwrap()
     .0;
     types::SignedExecutionPayloadEnvelopeEip8483 {
         message,

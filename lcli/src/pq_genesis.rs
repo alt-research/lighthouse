@@ -54,10 +54,12 @@ pub fn cli() -> Command {
 
 fn build<E: EthSpec>(input: Input<E>, spec: &ChainSpec) -> Result<BeaconState<E>, String> {
     spec.validate_consensus_profile()?;
-    if spec.consensus_profile != ConsensusProfile::HezeFe2a31bd
-        || spec.fork_name_at_slot::<E>(spec.genesis_slot) != ForkName::PqCurrent
+    if !matches!(
+        spec.consensus_profile,
+        ConsensusProfile::HezeFe2a31bd | ConsensusProfile::Pq8288Genesis
+    ) || spec.fork_name_at_slot::<E>(spec.genesis_slot) != ForkName::PqCurrent
     {
-        return Err("pq-genesis requires heze-fe2a31bd53 with PQ active at genesis".into());
+        return Err("pq-genesis requires explicit latest integrated Heze/PQ at genesis".into());
     }
     if input.execution_payload_header.block_hash.0 == Hash256::ZERO
         || input.execution_payload_header.block_hash.0 != input.eth1_block_hash
@@ -155,8 +157,10 @@ mod tests {
     }
 
     fn input() -> Input<E> {
-        let mut header = ExecutionPayloadHeaderFulu::default();
-        header.block_hash = Hash256::repeat_byte(42).into();
+        let header = ExecutionPayloadHeaderFulu {
+            block_hash: Hash256::repeat_byte(42).into(),
+            ..Default::default()
+        };
         Input {
             genesis_time: 1_800_000_000,
             eth1_block_hash: header.block_hash.0,
@@ -186,6 +190,33 @@ mod tests {
         let restored = BeaconState::<E>::from_ssz_bytes(&bytes, &spec).unwrap();
         assert_eq!(restored.as_ssz_bytes(), bytes);
         validate_pq_rotation_genesis(&restored, &spec).unwrap();
+    }
+
+    #[test]
+    fn private_pq8288_genesis_binds_distinct_profile_and_real_el_hash() {
+        let mut spec = spec();
+        spec.consensus_profile = ConsensusProfile::Pq8288Genesis;
+        spec.pq_fork_version = [0x82, 0x88, 0, 1];
+        let state = build(input(), &spec).unwrap();
+        assert_eq!(state.fork().current_version, [0x82, 0x88, 0, 1]);
+        // fe2a31bd genesis has an empty bid. Its parent and latest_block_hash
+        // retain the actual EL genesis hash.
+        assert_eq!(
+            *state.latest_block_hash().unwrap(),
+            input().execution_payload_header.block_hash
+        );
+        let bid = state.latest_execution_payload_bid_gloas().unwrap();
+        assert_eq!(
+            bid.parent_block_hash,
+            input().execution_payload_header.block_hash
+        );
+        assert_eq!(bid.block_hash, types::ExecutionBlockHash::default());
+        assert_eq!(
+            BeaconState::<E>::from_ssz_bytes(&state.as_ssz_bytes(), &spec)
+                .unwrap()
+                .as_ssz_bytes(),
+            state.as_ssz_bytes()
+        );
     }
 
     #[test]

@@ -867,6 +867,7 @@ impl<E: EthSpec> ExecutionBlockGenerator<E> {
                     excess_blob_gas: 0,
                     block_access_list: ProgressiveVariableList::empty(),
                     slot_number: pa.slot_number.into(),
+                    dependency_proof: None,
                 }),
                 _ => unreachable!(),
             },
@@ -961,6 +962,7 @@ impl<E: EthSpec> ExecutionBlockGenerator<E> {
                 Some(attributes.parent_beacon_block_root),
                 Some(execution_requests_ref),
             )
+            .map_err(|error| format!("invalid generated execution payload: {error:?}"))?
             .0
         } else {
             ExecutionBlockHash::from_root(execution_payload.tree_hash_root())

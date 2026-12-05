@@ -84,6 +84,7 @@ pub enum EnvelopeProcessingError {
     },
     /// The envelope was deemed invalid by the execution engine.
     ExecutionInvalid,
+    PrivateProofProfileMismatch,
 }
 
 impl From<BeaconStateError> for EnvelopeProcessingError {
@@ -206,6 +207,11 @@ pub fn verify_current_execution_payload_envelope<E: EthSpec>(
     block_state_root: Hash256,
     spec: &ChainSpec,
 ) -> Result<(), EnvelopeProcessingError> {
+    if signed_envelope.payload().dependency_proof.is_some()
+        != spec.consensus_profile.is_private_pq8288()
+    {
+        return Err(EnvelopeProcessingError::PrivateProofProfileMismatch);
+    }
     macro_rules! verify_bls {
         ($envelope:expr, $fork:ident) => {{
             if state.fork_name_unchecked() != types::ForkName::$fork {
@@ -285,6 +291,9 @@ fn verify_execution_payload_envelope_fields<E: EthSpec>(
     block_state_root: Hash256,
     spec: &ChainSpec,
 ) -> Result<(), EnvelopeProcessingError> {
+    if payload.dependency_proof.is_some() != spec.consensus_profile.is_private_pq8288() {
+        return Err(EnvelopeProcessingError::PrivateProofProfileMismatch);
+    }
     if let Some(index) = payload
         .transactions
         .iter()
@@ -501,5 +510,44 @@ mod tests {
             ),
             "expected ParentBeaconBlockRootMismatch, got: {result:?}"
         );
+    }
+}
+
+#[cfg(test)]
+mod private_8288_profile_tests {
+    use super::*;
+    use types::{ConsensusProfile, Eth1Data, ForkName, MinimalEthSpec};
+
+    #[test]
+    fn private_8288_proof_presence_is_checked_before_any_envelope_state_fields() {
+        type E = MinimalEthSpec;
+        let mut spec = ForkName::Gloas.make_genesis_spec(E::default_spec());
+        let state = BeaconState::<E>::new(0, Eth1Data::default(), &spec);
+        let mut payload = ExecutionPayloadGloas::<E> {
+            dependency_proof: Some(types::DependencyProof8288::empty()),
+            ..Default::default()
+        };
+        let verify = |payload: &ExecutionPayloadGloas<E>, spec: &ChainSpec| {
+            verify_execution_payload_envelope_fields(
+                &state,
+                payload,
+                0,
+                Hash256::default(),
+                Hash256::default(),
+                Hash256::default(),
+                Hash256::default(),
+                spec,
+            )
+        };
+        assert!(matches!(
+            verify(&payload, &spec),
+            Err(EnvelopeProcessingError::PrivateProofProfileMismatch)
+        ));
+        spec.consensus_profile = ConsensusProfile::Pq8288Genesis;
+        payload.dependency_proof = None;
+        assert!(matches!(
+            verify(&payload, &spec),
+            Err(EnvelopeProcessingError::PrivateProofProfileMismatch)
+        ));
     }
 }

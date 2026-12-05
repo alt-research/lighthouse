@@ -140,7 +140,7 @@ impl<'block, E: EthSpec> NewPayloadRequest<'block, E> {
             payload,
             parent_beacon_block_root,
             self.execution_requests_ref(),
-        );
+        )?;
 
         if header_hash != self.block_hash() {
             return Err(Error::BlockHashMismatch {

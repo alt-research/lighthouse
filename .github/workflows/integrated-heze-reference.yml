@@ -65,5 +65,30 @@ jobs:
           print(f'All {len(expected)} immutable oracle files match independently')
           PYCOMPARE
           git diff --exit-code -- "$fixture"
+      - name: Independently reproduce private genesis composition vectors
+        env:
+          FE2_SPEC_ROOT: ${{ github.workspace }}/.ci/integrated-heze-spec
+          PYTHONPATH: ${{ github.workspace }}/.ci/integrated-heze-spec/tests/core/pyspec:${{ github.workspace }}/.ci/integrated-heze-spec
+        run: |
+          fixture=consensus/state_processing/tests/fixtures/pq8288-genesis-private
+          output="$RUNNER_TEMP/private-pq8288-oracles"
+          python "$fixture/generate.py" --output "$output"
+          cp "$fixture/generate-codec-vectors.py" "$fixture/generate-header-vectors.py" "$output/"
+          python "$output/generate-codec-vectors.py"
+          python "$output/generate-header-vectors.py"
+          python - "$fixture" "$output" <<'PYCOMPARE'
+          import pathlib, sys
+          frozen, generated = map(pathlib.Path, sys.argv[1:])
+          suffixes = {'.ssz', '.root', '.json'}
+          expected = {p.relative_to(frozen) for p in frozen.rglob('*') if p.suffix in suffixes}
+          actual = {p.relative_to(generated) for p in generated.rglob('*') if p.suffix in suffixes}
+          if expected != actual:
+              raise SystemExit(f'Private oracle inventory differs: missing={expected - actual}, extra={actual - expected}')
+          for path in sorted(expected):
+              if (frozen / path).read_bytes() != (generated / path).read_bytes():
+                  raise SystemExit(f'Independent private oracle differs: {path}')
+          print(f'All {len(expected)} immutable private oracle files match independently')
+          PYCOMPARE
+          git diff --exit-code -- "$fixture"
       - name: Consume every historical and integrated profile oracle with real crypto
         run: cargo test --locked --release -p current_profile -p types --features portable

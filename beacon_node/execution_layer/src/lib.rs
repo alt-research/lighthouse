@@ -64,6 +64,7 @@ mod keccak;
 mod metrics;
 pub mod payload_cache;
 mod payload_status;
+mod pq8288;
 pub mod test_utils;
 pub mod versioned_hashes;
 
@@ -626,6 +627,14 @@ pub struct ExecutionLayer<E: EthSpec> {
 impl<E: EthSpec> ExecutionLayer<E> {
     /// Instantiate `Self` with an Execution engine specified in `Config`, using JSON-RPC via HTTP.
     pub fn from_config(config: Config, executor: TaskExecutor) -> Result<Self, Error> {
+        Self::from_config_with_profile(config, executor, types::ConsensusProfile::Historical)
+    }
+
+    pub fn from_config_with_profile(
+        config: Config,
+        executor: TaskExecutor,
+        profile: types::ConsensusProfile,
+    ) -> Result<Self, Error> {
         let Config {
             execution_endpoint: url,
             builder_url,
@@ -679,7 +688,8 @@ impl<E: EthSpec> ExecutionLayer<E> {
                 .map_err(|e| Error::InvalidJWTSecret(format!("{:?}", e)))?;
             debug!(endpoint = %execution_url, jwt_path = ?secret_file.as_path(),"Loaded execution endpoint");
             let api = HttpJsonRpc::new_with_auth(execution_url, auth, execution_timeout_multiplier)
-                .map_err(Error::ApiError)?;
+                .map_err(Error::ApiError)?
+                .with_consensus_profile(profile);
             Engine::new(api, executor.clone())
         };
 
@@ -1800,7 +1810,10 @@ impl<E: EthSpec> ExecutionLayer<E> {
         hashes: Vec<ExecutionBlockHash>,
     ) -> Result<Vec<Option<ExecutionPayloadBodyV2<E>>>, Error> {
         let capabilities = self.get_engine_capabilities(None).await?;
-        if !capabilities.get_payload_bodies_by_hash_v2 {
+        if (self.engine().api.is_private_pq8288() && !capabilities.get_payload_bodies_by_hash_v3)
+            || (!self.engine().api.is_private_pq8288()
+                && !capabilities.get_payload_bodies_by_hash_v2)
+        {
             return Err(Error::PayloadBodiesByHashV2NotSupported);
         }
 
@@ -2255,6 +2268,7 @@ mod test {
             ..Default::default()
         };
         let expected_body = ExecutionPayloadBodyV2 {
+            dependency_proof: None,
             transactions: payload.transactions.clone(),
             withdrawals: Some(payload.withdrawals.clone()),
             block_access_list: Some(payload.block_access_list.clone()),

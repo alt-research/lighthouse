@@ -49,6 +49,7 @@ pub enum Error {
     },
     PayloadBodyMissingWithdrawals(ExecutionBlockHash),
     PayloadBodyMissingBlockAccessList(ExecutionBlockHash),
+    InvalidDependencyProof(String),
     SummaryBlockRootMismatch {
         requested: Hash256,
         summary: Hash256,
@@ -367,6 +368,7 @@ fn reconstruct_envelope_from_body<E: EthSpec>(
             .ok_or(Error::PayloadBodyMissingBlockAccessList(
                 expected_payload_hash,
             ))?;
+    let dependency_proof = payload_body.dependency_proof;
     let envelope = native_envelope(
         summary.into_envelope_from_payload_body(
             payload_body.transactions,
@@ -375,11 +377,21 @@ fn reconstruct_envelope_from_body<E: EthSpec>(
         ),
         authentication,
     );
+    if dependency_proof
+        .as_ref()
+        .is_some_and(|proof| envelope.payload().dependency_proof.as_ref() != Some(proof))
+    {
+        return Err(Error::InvalidDependencyProof(
+            "retained authentication/proof response mismatch".into(),
+        )
+        .into());
+    }
     let (computed_payload_hash, _) = execution_layer::calculate_execution_block_hash(
         ExecutionPayloadRef::Gloas(envelope.payload()),
         Some(envelope.parent_beacon_block_root()),
         Some(envelope.execution_requests()),
-    );
+    )
+    .map_err(|error| Error::InvalidDependencyProof(format!("{error:?}")))?;
     if expected_payload_hash != computed_payload_hash {
         return Err(Error::ComputedPayloadHashMismatch {
             expected: expected_payload_hash,

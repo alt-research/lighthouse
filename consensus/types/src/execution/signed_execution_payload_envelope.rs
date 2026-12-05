@@ -795,6 +795,7 @@ impl<E: EthSpec> ExecutionPayloadHeaderGloas<E> {
             excess_blob_gas: self.excess_blob_gas,
             block_access_list,
             slot_number: self.slot_number,
+            dependency_proof: None,
         }
     }
 }

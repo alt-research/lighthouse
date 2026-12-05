@@ -1089,3 +1089,42 @@ or ignores. The fresh-genesis lcli binary and the real Lighthouse CLI-help build
 also pass; generated help is unchanged. WOOF now explicitly checks the three
 new public-material genesis controls. These passes do not yet include the
 private 8288 dependency-proof payload extension, which is still being wired.
+
+## 2026-12-06: Explicit private 8288/PQ genesis composition checkpoint
+
+The private `pq8288-87000095-sighash-v1` profile keeps integrated Heze/PQ schemas
+and requires direct PQ genesis with a distinct private PQ version 0x82880001.
+A private payload appends ByteList[1048576] dependency_proof as progressive field
+19. Absent proof preserves the exact original 19-field SSZ and root; available
+empty proof has the new schema. The native PQ authentication sidecar retains
+proof bytes separately from the prunable shared body, with a new local storage
+union selector; all old selectors and summary/body encodings remain unchanged.
+
+The CL derives exact stripped dependencies from canonical included mode-3 frame
+bytes, resolves zero messages through the canonical signature hash, sorts and
+deduplicates message/key pairs and appends the two EL RLP commitments. Invalid
+stripped conditions fail before block-hash comparison. This does not substitute
+for the EL's cryptographic aggregate verification. Explicit profile guards reject
+missing private proof data and proof presence on older consensus profiles.
+
+The production execution client selects provisional newPayloadV7 (four params),
+getPayloadV8 and body-ByHashV3 only for this profile, requires its method pair,
+keeps forkchoice V4 even when the EL also advertises V5, and preserves all older
+method selection. The lcli public-material genesis builder accepts the private
+profile and retains the real EL genesis in latest_block_hash and the empty bid's
+parent, as the official fe2a31bd genesis helper requires.
+
+Independent Python generation matches all 19 new immutable private SSZ/root,
+RLP and Keccak vector files, and a source-pinned CI step reproduces their full
+inventory without replacing fixtures. Full types/current-profile tests pass
+(441 unit, 11 integration, 23 current-profile cases), all 59 execution-layer unit
+tests pass, the four genesis CLI tests pass and all-target cargo checks and strict
+workspace Clippy pass for mainnet and minimal. No historical expected root or
+fixture was changed, and no new skip/ignore/lint allowance was added.
+
+Actual CL/EL/VC process finality, rotation/transports, restart and sync remain
+mandatory. The latest PQ request families 0x07/0x08/0x09 already exist in CL but
+still need native EL preregistration/exit admission and dequeue support; retain
+this as an explicit release gap rather than equating an empty genesis network
+with complete PQ support. The standalone SDK/node tests are not relabeled as
+composed-network acceptance.

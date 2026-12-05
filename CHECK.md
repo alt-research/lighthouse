@@ -456,3 +456,19 @@ This rule must be explicit in the composed profile; older identities stay intact
 - [x] Preserve the old PQ HTTP test and add latest `heze-fe2a31bd53` PQ-at-genesis coverage; all five lifecycle controls pass.
 - [x] Build the actual lcli binary, exercise pq-genesis help, and run the required Lighthouse CLI-help generation without global installation.
 - [x] Require fresh public-material latest-genesis controls in WOOF CI.
+
+## Private genesis composition: pq8288-87000095-sighash-v1
+
+The user explicitly selected the private canonical signature-hash identity.
+Preserve every historical/current fixture and expected root. This composition
+starts at PQ genesis and uses a distinct private PQ fork version 0x82880001.
+
+- [x] Add explicit profile/fork validation and retain the integrated Heze lineage.
+- [x] Carry the bounded proof ByteList in private payload SSZ and JSON; preserve the exact old encoding when absent.
+- [x] Bind private payload proof presence to the active profile and verify both derived EL commitments during block-hash checks.
+- [x] Select provisional Engine newPayloadV7/getPayloadV8/bodyV3 for this profile only.
+- [x] Add independent private SSZ/EL header vectors without changing existing roots.
+- [ ] Run actual SDK nodes/validators to common nonoptimistic finality, restart and catch-up.
+- [ ] Pass local builds, affected tests and exact-head hosted checks before normal merge.
+
+- [ ] Finish EL validator/builder preregistration and voluntary-exit request contracts (tags 0x07/0x08/0x09), including actual XMSS ownership verification and no post-PQ legacy registrations.

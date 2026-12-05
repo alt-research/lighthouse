@@ -59,6 +59,8 @@ pub enum ConsensusProfile {
     Heze2f2bf712,
     #[serde(rename = "heze-fe2a31bd53")]
     HezeFe2a31bd,
+    #[serde(rename = "pq8288-87000095-sighash-v1")]
+    Pq8288Genesis,
 }
 
 impl ConsensusProfile {
@@ -87,7 +89,11 @@ impl ConsensusProfile {
     }
 
     pub fn is_integrated_heze(&self) -> bool {
-        *self == Self::HezeFe2a31bd
+        matches!(self, Self::HezeFe2a31bd | Self::Pq8288Genesis)
+    }
+
+    pub fn is_private_pq8288(&self) -> bool {
+        *self == Self::Pq8288Genesis
     }
 
     /// Public version metadata only. Runtime data retains its exact native schema.
@@ -103,7 +109,9 @@ impl ConsensusProfile {
         match self {
             Self::Historical => None,
             Self::Heze2f2bf712 => Some("2f2bf7128c2431f947d4c605fbeda819b9301212"),
-            Self::HezeFe2a31bd => Some("fe2a31bd5314a673b4fcb21ae8b6a353ca824f35"),
+            Self::HezeFe2a31bd | Self::Pq8288Genesis => {
+                Some("fe2a31bd5314a673b4fcb21ae8b6a353ca824f35")
+            }
         }
     }
 }
@@ -464,6 +472,15 @@ impl ChainSpec {
             && scheduled(self.eip8483_fork_epoch).is_some()
         {
             return Err("Integrated Heze has no independent EIP-8483 fork".into());
+        }
+        if self.consensus_profile.is_private_pq8288()
+            && (self.pq_fork_epoch != Some(Epoch::new(0))
+                || self.heze_fork_epoch != Some(Epoch::new(0))
+                || self.pq_fork_version != [0x82, 0x88, 0x00, 0x01])
+        {
+            return Err(
+                "Private PQ8288 requires PQ/Heze genesis and private PQ version 0x82880001".into(),
+            );
         }
         let mut forks = vec![
             (

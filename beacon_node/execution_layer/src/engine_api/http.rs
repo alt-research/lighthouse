@@ -40,6 +40,7 @@ pub const ENGINE_NEW_PAYLOAD_V2: &str = "engine_newPayloadV2";
 pub const ENGINE_NEW_PAYLOAD_V3: &str = "engine_newPayloadV3";
 pub const ENGINE_NEW_PAYLOAD_V4: &str = "engine_newPayloadV4";
 pub const ENGINE_NEW_PAYLOAD_V5: &str = "engine_newPayloadV5";
+pub const ENGINE_NEW_PAYLOAD_V7_PQ8288: &str = "engine_newPayloadV7";
 pub const ENGINE_NEW_PAYLOAD_V6: &str = "engine_newPayloadV6";
 pub const ENGINE_NEW_PAYLOAD_TIMEOUT: Duration = Duration::from_secs(8);
 
@@ -49,6 +50,7 @@ pub const ENGINE_GET_PAYLOAD_V3: &str = "engine_getPayloadV3";
 pub const ENGINE_GET_PAYLOAD_V4: &str = "engine_getPayloadV4";
 pub const ENGINE_GET_PAYLOAD_V5: &str = "engine_getPayloadV5";
 pub const ENGINE_GET_PAYLOAD_V6: &str = "engine_getPayloadV6";
+pub const ENGINE_GET_PAYLOAD_V8: &str = "engine_getPayloadV8";
 pub const ENGINE_GET_PAYLOAD_TIMEOUT: Duration = Duration::from_secs(2);
 
 pub const ENGINE_FORKCHOICE_UPDATED_V1: &str = "engine_forkchoiceUpdatedV1";
@@ -60,6 +62,7 @@ pub const ENGINE_FORKCHOICE_UPDATED_TIMEOUT: Duration = Duration::from_secs(8);
 
 pub const ENGINE_GET_PAYLOAD_BODIES_BY_HASH_V1: &str = "engine_getPayloadBodiesByHashV1";
 pub const ENGINE_GET_PAYLOAD_BODIES_BY_HASH_V2: &str = "engine_getPayloadBodiesByHashV2";
+pub const ENGINE_GET_PAYLOAD_BODIES_BY_HASH_V3: &str = "engine_getPayloadBodiesByHashV3";
 pub const ENGINE_GET_PAYLOAD_BODIES_TIMEOUT: Duration = Duration::from_secs(10);
 
 pub const ENGINE_EXCHANGE_CAPABILITIES: &str = "engine_exchangeCapabilities";
@@ -88,6 +91,7 @@ pub static LIGHTHOUSE_CAPABILITIES: &[&str] = &[
     ENGINE_NEW_PAYLOAD_V3,
     ENGINE_NEW_PAYLOAD_V4,
     ENGINE_NEW_PAYLOAD_V5,
+    ENGINE_NEW_PAYLOAD_V7_PQ8288,
     ENGINE_NEW_PAYLOAD_V6,
     ENGINE_GET_PAYLOAD_V1,
     ENGINE_GET_PAYLOAD_V2,
@@ -95,6 +99,7 @@ pub static LIGHTHOUSE_CAPABILITIES: &[&str] = &[
     ENGINE_GET_PAYLOAD_V4,
     ENGINE_GET_PAYLOAD_V5,
     ENGINE_GET_PAYLOAD_V6,
+    ENGINE_GET_PAYLOAD_V8,
     ENGINE_FORKCHOICE_UPDATED_V1,
     ENGINE_FORKCHOICE_UPDATED_V2,
     ENGINE_FORKCHOICE_UPDATED_V3,
@@ -102,6 +107,7 @@ pub static LIGHTHOUSE_CAPABILITIES: &[&str] = &[
     ENGINE_FORKCHOICE_UPDATED_V5,
     ENGINE_GET_PAYLOAD_BODIES_BY_HASH_V1,
     ENGINE_GET_PAYLOAD_BODIES_BY_HASH_V2,
+    ENGINE_GET_PAYLOAD_BODIES_BY_HASH_V3,
     ENGINE_GET_CLIENT_VERSION_V1,
     ENGINE_GET_BLOBS_V2,
     ENGINE_GET_BLOBS_V3,
@@ -620,6 +626,7 @@ impl<T: Clone> CachedResponse<T> {
 }
 
 pub struct HttpJsonRpc {
+    private_pq8288: bool,
     pub client: Client,
     pub url: SensitiveUrl,
     pub execution_timeout_multiplier: u32,
@@ -640,6 +647,7 @@ impl HttpJsonRpc {
             engine_capabilities_cache: Mutex::new(None),
             engine_version_cache: Mutex::new(None),
             auth: None,
+            private_pq8288: false,
         })
     }
 
@@ -655,7 +663,18 @@ impl HttpJsonRpc {
             engine_capabilities_cache: Mutex::new(None),
             engine_version_cache: Mutex::new(None),
             auth: Some(auth),
+            private_pq8288: false,
         })
+    }
+
+    /// Set the immutable private genesis protocol before sharing the client.
+    pub fn is_private_pq8288(&self) -> bool {
+        self.private_pq8288
+    }
+
+    pub fn with_consensus_profile(mut self, profile: types::ConsensusProfile) -> Self {
+        self.private_pq8288 = profile.is_private_pq8288();
+        self
     }
 
     pub async fn rpc_request<D: DeserializeOwned>(
@@ -924,6 +943,21 @@ impl HttpJsonRpc {
         &self,
         new_payload_request_gloas: NewPayloadRequestGloas<'_, E>,
     ) -> Result<PayloadStatusV1, Error> {
+        if new_payload_request_gloas
+            .execution_payload
+            .dependency_proof
+            .is_some()
+            != self.private_pq8288
+        {
+            return Err(Error::BadResponse(
+                "PQ8288 payload/profile proof mismatch".into(),
+            ));
+        }
+        let method = if self.private_pq8288 {
+            ENGINE_NEW_PAYLOAD_V7_PQ8288
+        } else {
+            ENGINE_NEW_PAYLOAD_V5
+        };
         let params = json!([
             JsonExecutionPayload::Gloas(
                 new_payload_request_gloas
@@ -940,7 +974,7 @@ impl HttpJsonRpc {
 
         let response: JsonPayloadStatusV1 = self
             .rpc_request(
-                ENGINE_NEW_PAYLOAD_V5,
+                method,
                 params,
                 ENGINE_NEW_PAYLOAD_TIMEOUT * self.execution_timeout_multiplier,
             )
@@ -1132,6 +1166,16 @@ impl HttpJsonRpc {
         fork_name: ForkName,
         payload_id: PayloadId,
     ) -> Result<GetPayloadResponse<E>, Error> {
+        if self.private_pq8288 && fork_name != ForkName::PqCurrent {
+            return Err(Error::UnsupportedForkVariant(
+                "private PQ8288 requires PQ from genesis".into(),
+            ));
+        }
+        let method = if self.private_pq8288 {
+            ENGINE_GET_PAYLOAD_V8
+        } else {
+            ENGINE_GET_PAYLOAD_V6
+        };
         let params = json!([JsonPayloadIdRequest::from(payload_id)]);
 
         match fork_name {
@@ -1146,11 +1190,16 @@ impl HttpJsonRpc {
             | ForkName::PqCurrent => {
                 let response: JsonGetPayloadResponseGloas<E> = self
                     .rpc_request(
-                        ENGINE_GET_PAYLOAD_V6,
+                        method,
                         params,
                         ENGINE_GET_PAYLOAD_TIMEOUT * self.execution_timeout_multiplier,
                     )
                     .await?;
+                if response.execution_payload.dependency_proof.is_some() != self.private_pq8288 {
+                    return Err(Error::BadResponse(
+                        "built payload has wrong PQ8288 proof presence".into(),
+                    ));
+                }
                 if fork_name == ForkName::HezeCurrent {
                     return response
                         .into_heze_current()
@@ -1361,6 +1410,19 @@ impl HttpJsonRpc {
         block_hashes: Vec<ExecutionBlockHash>,
     ) -> Result<Vec<Option<ExecutionPayloadBodyV2<E>>>, Error> {
         let params = json!([block_hashes]);
+        if self.private_pq8288 {
+            let response: Vec<Option<crate::json_structures::JsonExecutionPayloadBodyV3<E>>> = self
+                .rpc_request(
+                    ENGINE_GET_PAYLOAD_BODIES_BY_HASH_V3,
+                    params,
+                    ENGINE_GET_PAYLOAD_BODIES_TIMEOUT * self.execution_timeout_multiplier,
+                )
+                .await?;
+            return Ok(response
+                .into_iter()
+                .map(|body| body.map(TryInto::try_into).transpose())
+                .collect::<Result<_, _>>()?);
+        }
 
         let response: Vec<Option<JsonExecutionPayloadBodyV2<E>>> = self
             .rpc_request(
@@ -1393,6 +1455,7 @@ impl HttpJsonRpc {
             new_payload_v3: capabilities.contains(ENGINE_NEW_PAYLOAD_V3),
             new_payload_v4: capabilities.contains(ENGINE_NEW_PAYLOAD_V4),
             new_payload_v5: capabilities.contains(ENGINE_NEW_PAYLOAD_V5),
+            new_payload_v7_pq8288: capabilities.contains(ENGINE_NEW_PAYLOAD_V7_PQ8288),
             new_payload_v6: capabilities.contains(ENGINE_NEW_PAYLOAD_V6),
             forkchoice_updated_v1: capabilities.contains(ENGINE_FORKCHOICE_UPDATED_V1),
             forkchoice_updated_v2: capabilities.contains(ENGINE_FORKCHOICE_UPDATED_V2),
@@ -1401,6 +1464,8 @@ impl HttpJsonRpc {
             forkchoice_updated_v5: capabilities.contains(ENGINE_FORKCHOICE_UPDATED_V5),
             get_payload_bodies_by_hash_v1: capabilities
                 .contains(ENGINE_GET_PAYLOAD_BODIES_BY_HASH_V1),
+            get_payload_bodies_by_hash_v3: capabilities
+                .contains(ENGINE_GET_PAYLOAD_BODIES_BY_HASH_V3),
             get_payload_bodies_by_hash_v2: capabilities
                 .contains(ENGINE_GET_PAYLOAD_BODIES_BY_HASH_V2),
             get_payload_v1: capabilities.contains(ENGINE_GET_PAYLOAD_V1),
@@ -1409,6 +1474,7 @@ impl HttpJsonRpc {
             get_payload_v4: capabilities.contains(ENGINE_GET_PAYLOAD_V4),
             get_payload_v5: capabilities.contains(ENGINE_GET_PAYLOAD_V5),
             get_payload_v6: capabilities.contains(ENGINE_GET_PAYLOAD_V6),
+            get_payload_v8: capabilities.contains(ENGINE_GET_PAYLOAD_V8),
             get_client_version_v1: capabilities.contains(ENGINE_GET_CLIENT_VERSION_V1),
             get_blobs_v2: capabilities.contains(ENGINE_GET_BLOBS_V2),
             get_blobs_v3: capabilities.contains(ENGINE_GET_BLOBS_V3),
@@ -1554,7 +1620,11 @@ impl HttpJsonRpc {
                 }
             }
             NewPayloadRequest::Gloas(new_payload_request_gloas) => {
-                if engine_capabilities.new_payload_v5 {
+                if (self.private_pq8288
+                    && engine_capabilities.new_payload_v7_pq8288
+                    && engine_capabilities.get_payload_v8)
+                    || (!self.private_pq8288 && engine_capabilities.new_payload_v5)
+                {
                     self.new_payload_v5_gloas(new_payload_request_gloas).await
                 } else {
                     Err(Error::RequiredMethodUnsupported("engine_newPayloadV5"))
@@ -1616,7 +1686,11 @@ impl HttpJsonRpc {
             | ForkName::HezeCurrent
             | ForkName::Eip8483Current
             | ForkName::PqCurrent => {
-                if engine_capabilities.get_payload_v6 {
+                if (self.private_pq8288
+                    && engine_capabilities.get_payload_v8
+                    && engine_capabilities.new_payload_v7_pq8288)
+                    || (!self.private_pq8288 && engine_capabilities.get_payload_v6)
+                {
                     self.get_payload_v6(fork_name, payload_id).await
                 } else {
                     Err(Error::RequiredMethodUnsupported("engine_getPayloadV6"))
@@ -1638,6 +1712,24 @@ impl HttpJsonRpc {
         custody_columns: Option<&[ColumnIndex]>,
     ) -> Result<ForkchoiceUpdatedResponse, Error> {
         let engine_capabilities = self.get_engine_capabilities(None).await?;
+        if self.private_pq8288 {
+            if maybe_payload_attributes
+                .as_ref()
+                .is_some_and(|attributes| !matches!(attributes, PayloadAttributes::V4(_)))
+            {
+                return Err(Error::UnsupportedForkVariant(
+                    "private PQ8288 requires Amsterdam V4 attributes".into(),
+                ));
+            }
+            if !engine_capabilities.forkchoice_updated_v4 {
+                return Err(Error::RequiredMethodUnsupported(
+                    "engine_forkchoiceUpdatedV4",
+                ));
+            }
+            return self
+                .forkchoice_updated_v4(forkchoice_state, maybe_payload_attributes, custody_columns)
+                .await;
+        }
         if let Some(payload_attributes) = maybe_payload_attributes.as_ref() {
             match payload_attributes {
                 PayloadAttributes::V1(_) | PayloadAttributes::V2(_) => {
@@ -2659,5 +2751,144 @@ mod test {
                 },
             )
             .await;
+    }
+}
+
+#[cfg(test)]
+mod private_pq8288_tests {
+    use super::*;
+    use crate::auth::JwtKey;
+    use crate::test_utils::{DEFAULT_ENGINE_CAPABILITIES, DEFAULT_JWT_SECRET, MockServer};
+    use types::{ConsensusProfile, ExecutionRequestsPqCurrent, ExecutionRequestsRef, Spec};
+
+    fn client(server: &MockServer<Spec>, echo: bool, private: bool) -> HttpJsonRpc {
+        let url = if echo {
+            format!("{}/echo", server.url())
+        } else {
+            server.url()
+        };
+        HttpJsonRpc::new_with_auth(
+            SensitiveUrl::parse(&url).unwrap(),
+            Auth::new(JwtKey::from_slice(&DEFAULT_JWT_SECRET).unwrap(), None, None).unwrap(),
+            None,
+        )
+        .unwrap()
+        .with_consensus_profile(if private {
+            ConsensusProfile::Pq8288Genesis
+        } else {
+            ConsensusProfile::HezeFe2a31bd
+        })
+    }
+    fn last(server: &MockServer<Spec>) -> serde_json::Value {
+        serde_json::from_slice(&server.last_echo_request()).unwrap()
+    }
+    fn payload() -> types::ExecutionPayloadGloas<Spec> {
+        types::ExecutionPayloadGloas {
+            dependency_proof: Some(types::DependencyProof8288::empty()),
+            ..Default::default()
+        }
+    }
+
+    #[tokio::test]
+    async fn private_8288_engine_uses_four_parameter_v7_and_v8_and_v4_forkchoice() {
+        let server = MockServer::unit_testing();
+        let api = client(&server, true, true);
+        let payload = payload();
+        let requests = ExecutionRequestsPqCurrent::default();
+        let request = NewPayloadRequestGloas {
+            execution_payload: &payload,
+            versioned_hashes: vec![],
+            parent_beacon_block_root: Hash256::ZERO,
+            execution_requests: ExecutionRequestsRef::PqCurrent(&requests),
+        };
+        let _ = api.new_payload_v5_gloas(request).await;
+        let sent = last(&server);
+        assert_eq!(sent["method"], "engine_newPayloadV7");
+        assert_eq!(sent["params"].as_array().unwrap().len(), 4);
+        assert_eq!(sent["params"][0]["dependencyProof"], "0x");
+        let _ = api
+            .get_payload_v6::<Spec>(ForkName::PqCurrent, [0; 8])
+            .await;
+        assert_eq!(last(&server)["method"], "engine_getPayloadV8");
+        let mut capabilities = DEFAULT_ENGINE_CAPABILITIES;
+        capabilities.forkchoice_updated_v5 = true;
+        *api.engine_capabilities_cache.lock().await = Some(CachedResponse::new(capabilities));
+        let state = ForkchoiceState {
+            head_block_hash: ExecutionBlockHash::default(),
+            safe_block_hash: ExecutionBlockHash::default(),
+            finalized_block_hash: ExecutionBlockHash::default(),
+        };
+        let _ = api.forkchoice_updated(state, None, None).await;
+        assert_eq!(last(&server)["method"], "engine_forkchoiceUpdatedV4");
+    }
+
+    #[tokio::test]
+    async fn private_8288_engine_requires_explicit_profile_and_both_method_capabilities() {
+        let server = MockServer::unit_testing();
+        let payload = payload();
+        let requests = ExecutionRequestsPqCurrent::default();
+        let request = || {
+            NewPayloadRequest::Gloas(NewPayloadRequestGloas {
+                execution_payload: &payload,
+                versioned_hashes: vec![],
+                parent_beacon_block_root: Hash256::ZERO,
+                execution_requests: ExecutionRequestsRef::PqCurrent(&requests),
+            })
+        };
+        let old = client(&server, true, false);
+        assert!(matches!(
+            old.new_payload_v5_gloas(request().as_gloas().unwrap().clone())
+                .await,
+            Err(Error::BadResponse(_))
+        ));
+        let private = client(&server, true, true);
+        for (new, get) in [(false, false), (true, false), (false, true)] {
+            let mut capabilities = DEFAULT_ENGINE_CAPABILITIES;
+            capabilities.new_payload_v7_pq8288 = new;
+            capabilities.get_payload_v8 = get;
+            *private.engine_capabilities_cache.lock().await =
+                Some(CachedResponse::new(capabilities));
+            assert!(matches!(
+                private.new_payload(request()).await,
+                Err(Error::RequiredMethodUnsupported(_))
+            ));
+            assert!(matches!(
+                private
+                    .get_payload::<Spec>(ForkName::PqCurrent, [0; 8])
+                    .await,
+                Err(Error::RequiredMethodUnsupported(_))
+            ));
+        }
+    }
+
+    #[tokio::test]
+    async fn private_8288_body_v3_distinguishes_empty_and_unavailable_proof() {
+        for proof in [json!("0x"), serde_json::Value::Null] {
+            let server = MockServer::unit_testing();
+            let api = client(&server, false, true);
+            server.push_preloaded_response(json!({"id": STATIC_ID, "jsonrpc": JSONRPC_VERSION, "result": [{"transactions": [], "withdrawals": [], "blockAccessList": "0xc0", "dependencyProof": proof}]}));
+            let response = api
+                .get_payload_bodies_by_hash_v2::<Spec>(vec![ExecutionBlockHash::default()])
+                .await
+                .unwrap();
+            let body = response[0].as_ref().unwrap();
+            assert_eq!(body.dependency_proof.is_some(), !proof.is_null());
+            if let Some(bytes) = &body.dependency_proof {
+                assert!(bytes.is_empty());
+            }
+        }
+        let server = MockServer::unit_testing();
+        let api = client(&server, false, true);
+        server.push_preloaded_response(
+            json!([{"transactions": [], "withdrawals": [], "blockAccessList": "0xc0"}]),
+        );
+        assert!(
+            api.get_payload_bodies_by_hash_v2::<Spec>(vec![ExecutionBlockHash::default()])
+                .await
+                .is_err()
+        );
+        let echo = client(&server, true, true);
+        let _ = echo.get_payload_bodies_by_hash_v2::<Spec>(vec![]).await;
+        assert_eq!(last(&server)["method"], "engine_getPayloadBodiesByHashV3");
     }
 }

@@ -637,7 +637,8 @@ mod payload_hash_tests {
             ExecutionPayloadRef::Gloas(&payload),
             Some(parent_beacon_block_root),
             Some(ExecutionRequestsRef::Gloas(&requests)),
-        );
+        )
+        .unwrap();
         payload.block_hash = block_hash;
 
         SignedExecutionPayloadEnvelopeGloas {
@@ -696,7 +697,8 @@ mod payload_hash_tests {
             Some(ExecutionRequestsRef::Gloas(
                 &envelope.message.execution_requests,
             )),
-        );
+        )
+        .unwrap();
         assert!(verify_envelope_payload_hash(&envelope, &heze).is_ok());
         assert!(verify_envelope_payload_hash(&envelope, &make_block(slot)).is_err());
     }
@@ -737,7 +739,8 @@ mod payload_hash_tests {
             Some(ExecutionRequestsRef::Gloas(
                 &envelope.message.execution_requests,
             )),
-        );
+        )
+        .unwrap();
         block
             .body
             .signed_execution_payload_bid

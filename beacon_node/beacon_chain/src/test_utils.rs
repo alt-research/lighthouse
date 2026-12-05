@@ -3735,6 +3735,9 @@ where
                 Some(types::CurrentEnvelopeAuth::Pq(auth)) => {
                     types::ExecutionRequestsRef::PqCurrent(&auth.0)
                 }
+                Some(types::CurrentEnvelopeAuth::Pq8288(auth)) => {
+                    types::ExecutionRequestsRef::PqCurrent(&auth.0)
+                }
                 None => match &eip8483_requests {
                     Some(requests) => types::ExecutionRequestsRef::Eip8483(requests),
                     None => types::ExecutionRequestsRef::Gloas(

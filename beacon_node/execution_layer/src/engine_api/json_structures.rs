@@ -138,6 +138,13 @@ pub struct JsonExecutionPayload<E: EthSpec> {
     #[superstruct(only(Gloas, Heze))]
     #[serde(with = "serde_utils::u64_hex_be")]
     pub slot_number: u64,
+    #[superstruct(only(Gloas))]
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        with = "types::dependency_proof8288_json"
+    )]
+    pub dependency_proof: Option<types::DependencyProof8288>,
 }
 
 impl<E: EthSpec> From<ExecutionPayloadBellatrix<E>> for JsonExecutionPayloadBellatrix<E> {
@@ -287,6 +294,7 @@ impl<E: EthSpec> TryFrom<ExecutionPayloadGloas<E>> for JsonExecutionPayloadGloas
             excess_blob_gas: payload.excess_blob_gas,
             block_access_list: payload.block_access_list,
             slot_number: payload.slot_number.into(),
+            dependency_proof: payload.dependency_proof,
         })
     }
 }
@@ -495,6 +503,7 @@ impl<E: EthSpec> TryFrom<JsonExecutionPayloadGloas<E>> for ExecutionPayloadGloas
             excess_blob_gas: payload.excess_blob_gas,
             block_access_list: payload.block_access_list,
             slot_number: payload.slot_number.into(),
+            dependency_proof: payload.dependency_proof,
         })
     }
 }
@@ -1580,6 +1589,7 @@ impl<E: EthSpec> TryFrom<JsonExecutionPayloadBodyV2<E>> for ExecutionPayloadBody
                 })
                 .transpose()?,
             block_access_list: value.block_access_list.map(|list| list.0),
+            dependency_proof: None,
         })
     }
 }
@@ -2450,5 +2460,22 @@ impl<E: EthSpec> JsonGetPayloadResponseGloas<E> {
                 .try_into()
                 .map_err(|e| format!("Failed to decode current-profile requests: {e:?}"))?,
         })
+    }
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(bound = "E: EthSpec", rename_all = "camelCase")]
+pub struct JsonExecutionPayloadBodyV3<E: EthSpec> {
+    #[serde(flatten)]
+    pub body: JsonExecutionPayloadBodyV2<E>,
+    #[serde(with = "types::dependency_proof8288_json")]
+    pub dependency_proof: Option<types::DependencyProof8288>,
+}
+impl<E: EthSpec> TryFrom<JsonExecutionPayloadBodyV3<E>> for ExecutionPayloadBodyV2<E> {
+    type Error = ssz_types::Error;
+    fn try_from(value: JsonExecutionPayloadBodyV3<E>) -> Result<Self, Self::Error> {
+        let mut body: Self = value.body.try_into()?;
+        body.dependency_proof = value.dependency_proof;
+        Ok(body)
     }
 }

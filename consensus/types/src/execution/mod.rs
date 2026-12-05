@@ -2,6 +2,8 @@ mod eth1_data;
 mod execution_block_header;
 #[macro_use]
 mod execution_payload;
+mod pq8288_payload;
+pub use pq8288_payload::{DependencyProof8288, optional_proof_json as dependency_proof8288_json};
 mod bls_to_execution_change;
 mod dumb_macros;
 mod execution_payload_bid;

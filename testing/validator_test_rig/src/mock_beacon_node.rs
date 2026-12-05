@@ -270,6 +270,12 @@ impl<E: EthSpec> MockBeaconNode<E> {
 
         let (payload_included, data) = match response {
             ProduceBlockV4Response::BlockOnly(block) => (false, serde_json::json!(block)),
+            ProduceBlockV4Response::HezeCurrentBlockAndEnvelope(contents) => {
+                (true, serde_json::json!(contents))
+            }
+            ProduceBlockV4Response::Eip8483CurrentBlockAndEnvelope(contents) => {
+                (true, serde_json::json!(contents))
+            }
             ProduceBlockV4Response::Eip8483BlockAndEnvelope(contents) => {
                 (true, serde_json::json!(contents))
             }
@@ -278,7 +284,7 @@ impl<E: EthSpec> MockBeaconNode<E> {
             }
         };
         let body = serde_json::json!({
-            "version": fork_name.to_string(),
+            "version": fork_name.wire_name(),
             "consensus_block_value": "0",
             "execution_payload_value": "0",
             "execution_payload_included": payload_included,
@@ -293,7 +299,7 @@ impl<E: EthSpec> MockBeaconNode<E> {
             ))
             .match_header("accept", "application/json")
             .with_status(200)
-            .with_header("Eth-Consensus-Version", &fork_name.to_string())
+            .with_header("Eth-Consensus-Version", &fork_name.wire_name())
             .with_header("Eth-Consensus-Block-Value", "0")
             .with_header("Eth-Execution-Payload-Value", "0")
             .with_header(
@@ -319,6 +325,12 @@ impl<E: EthSpec> MockBeaconNode<E> {
         let (payload_included, ssz_bytes) = match response {
             ProduceBlockV4Response::BlockOnly(block) => (false, block.as_ssz_bytes()),
             ProduceBlockV4Response::BlockAndEnvelope(contents) => (true, contents.as_ssz_bytes()),
+            ProduceBlockV4Response::HezeCurrentBlockAndEnvelope(contents) => {
+                (true, contents.as_ssz_bytes())
+            }
+            ProduceBlockV4Response::Eip8483CurrentBlockAndEnvelope(contents) => {
+                (true, contents.as_ssz_bytes())
+            }
             ProduceBlockV4Response::Eip8483BlockAndEnvelope(contents) => {
                 (true, contents.as_ssz_bytes())
             }
@@ -333,7 +345,7 @@ impl<E: EthSpec> MockBeaconNode<E> {
             .match_header("accept", "application/octet-stream")
             .with_status(200)
             // These headers are required for v4 get validator block endpoint: https://github.com/ethereum/beacon-APIs/pull/580
-            .with_header("Eth-Consensus-Version", &fork_name.to_string())
+            .with_header("Eth-Consensus-Version", &fork_name.wire_name())
             .with_header("Eth-Consensus-Block-Value", "0")
             .with_header("Eth-Execution-Payload-Value", "0")
             .with_header(
@@ -376,7 +388,7 @@ impl<E: EthSpec> MockBeaconNode<E> {
         let path_pattern = Regex::new(r"^/eth/v1/validator/payload_attestation_data$").unwrap();
 
         let body = serde_json::json!({
-        "version": fork_name.to_string(),
+        "version": fork_name.wire_name(),
         "data": data,
         });
 
@@ -523,7 +535,7 @@ impl<E: EthSpec> MockBeaconNode<E> {
                 "POST",
                 Matcher::Regex(r"^/eth/v1/validator/builder_preferences$".to_string()),
             )
-            .match_header("Eth-Consensus-Version", fork_name.to_string().as_str())
+            .match_header("Eth-Consensus-Version", fork_name.wire_name().as_str())
             .with_status(200)
             .with_body_from_request(move |request| {
                 let body = request.body().expect("Failed to get request body");

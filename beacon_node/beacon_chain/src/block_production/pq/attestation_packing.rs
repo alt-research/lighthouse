@@ -61,6 +61,34 @@ impl<'a, E: EthSpec> ProposalView<'a, E> {
         })
     }
 
+    pub(crate) fn new_for_requests(
+        state: &'a BeaconState<E>,
+        spec: &'a ChainSpec,
+        parent_requests: Option<&types::ExecutionRequests<E>>,
+    ) -> Result<Self, BeaconChainError> {
+        match parent_requests {
+            None => Self::new(state, spec, None),
+            Some(types::ExecutionRequests::Pq(requests)) => Self::new(state, spec, Some(requests)),
+            Some(requests @ types::ExecutionRequests::PqCurrent(_)) => {
+                let mut post_parent = state.clone();
+                state_processing::per_block_processing::apply_parent_execution_payload_current(
+                    &mut post_parent,
+                    requests,
+                    spec,
+                )
+                .map_err(BeaconChainError::PrepareProposerFailed)?;
+                Ok(Self {
+                    pre_parent: state,
+                    post_parent,
+                    spec,
+                })
+            }
+            _ => Err(BeaconChainError::BeaconStateError(
+                types::BeaconStateError::IncorrectStateVariant,
+            )),
+        }
+    }
+
     pub(crate) fn with_reward_cache(mut self) -> Result<Self, BeaconChainError> {
         initialize_epoch_cache(&mut self.post_parent, self.spec)?;
         Ok(self)

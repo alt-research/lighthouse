@@ -360,7 +360,8 @@ impl<E: EthSpec> ProductionValidatorClient<E> {
                 url.clone(),
                 beacon_node_http_client,
                 timeouts,
-            ))
+            )
+            .with_consensus_profile(context.eth2_config.spec.consensus_profile))
         };
 
         let beacon_nodes: Vec<BeaconNodeHttpClient> = config

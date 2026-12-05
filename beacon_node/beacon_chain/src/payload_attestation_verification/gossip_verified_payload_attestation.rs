@@ -14,7 +14,7 @@ use state_processing::builder_deposits_cache::OnboardBuildersCache;
 use state_processing::per_block_processing::signature_sets::indexed_payload_attestation_signature_set_from_pubkeys;
 use std::borrow::Cow;
 use types::{
-    ChainSpec, Domain, EthSpec, ForkName, Hash256, IndexedPayloadAttestation, PTC,
+    ChainSpec, Domain, EthSpec, Hash256, IndexedPayloadAttestation, PTC,
     PayloadAttestationMessageGloas, PayloadAttestationMessagePq, SignedRoot, Slot,
 };
 
@@ -190,7 +190,7 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
     ) -> Result<PqPayloadVote<T::EthSpec>, Error> {
         let slot = message.data.slot;
         let validator_index = message.validator_index;
-        if self.spec.fork_name_at_slot::<T::EthSpec>(slot) != ForkName::Pq {
+        if !self.spec.fork_name_at_slot::<T::EthSpec>(slot).pq_enabled() {
             return Err(Error::PreGloasSlot { slot });
         }
         verify_propagation_slot_range(&self.slot_clock, slot, &self.spec)?;
@@ -248,13 +248,16 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
             &state.fork(),
             state.genesis_validators_root(),
         );
-        let leaf = state_processing::pq::slot_leaf_index(
-            slot,
-            state_processing::pq::LEAF_OFFSET_PTC_ATTESTER,
-        )
+        let leaf = state_processing::pq::verification_leaf_index(&state, || {
+            state_processing::pq::slot_leaf_index(
+                slot,
+                state_processing::pq::LEAF_OFFSET_PTC_ATTESTER,
+            )
+        })
         .map_err(BeaconChainError::from)?;
         let _timer = metrics::start_timer(&metrics::PQ_XMSS_VERIFY_SECONDS);
-        if !state_processing::pq::verify_signature(
+        if !state_processing::pq::verify_state_signature(
+            &state,
             &validator.pubkey,
             leaf,
             message.data.signing_root(domain),

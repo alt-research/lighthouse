@@ -11,7 +11,7 @@ use pq_measurement::traffic::{Collector, CopyBasis, Direction, Encoding, Limits,
 use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 use strum::IntoEnumIterator;
-use types::{ChainSpec, EthSpec, ForkContext, ForkName};
+use types::{ChainSpec, EthSpec, ForkContext};
 
 pub(super) struct PqTraffic {
     collector: Option<Arc<Collector>>,
@@ -201,7 +201,7 @@ fn configured_categories<E: EthSpec>(
     for epoch in spec.all_digest_epochs() {
         let fork = spec.fork_name_at_epoch(epoch);
         for kind in crate::types::all_topics_at_fork::<E>(fork, spec) {
-            if fork == ForkName::Pq
+            if fork.pq_enabled()
                 && transport.uses_waggle()
                 && matches!(kind, GossipKind::BeaconAggregateAndProof)
             {
@@ -230,7 +230,7 @@ fn configured_categories<E: EthSpec>(
 fn configured_topics(spec: &ChainSpec, forks: &ForkContext) -> Vec<String> {
     let mut names = spec
         .all_digest_epochs()
-        .filter(|epoch| spec.fork_name_at_epoch(*epoch) == ForkName::Pq)
+        .filter(|epoch| spec.fork_name_at_epoch(*epoch).pq_enabled())
         .map(|epoch| {
             GossipTopic::new(
                 GossipKind::BeaconAggregateAndProof,

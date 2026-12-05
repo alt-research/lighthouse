@@ -605,7 +605,11 @@ impl<T: SlotClock> BeaconNodeFallback<T> {
             .into_iter()
             .enumerate()
             .map(|(index, url)| {
-                CandidateBeaconNode::new(BeaconNodeHttpClient::new(url, timeouts.clone()), index)
+                CandidateBeaconNode::new(
+                    BeaconNodeHttpClient::new(url, timeouts.clone())
+                        .with_consensus_profile(self.spec.consensus_profile),
+                    index,
+                )
             })
             .collect();
 

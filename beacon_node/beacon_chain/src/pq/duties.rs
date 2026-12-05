@@ -13,7 +13,7 @@ use std::{
     time::Duration,
 };
 use tokio::sync::Notify;
-use types::{Epoch, EthSpec, ForkName, RelativeEpoch, Slot};
+use types::{Epoch, EthSpec, RelativeEpoch, Slot};
 
 #[derive(Default)]
 pub(super) struct LocalDuties {
@@ -30,7 +30,7 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
             return;
         };
         let slots_per_epoch = T::EthSpec::slots_per_epoch();
-        if self.spec.fork_name_at_slot::<T::EthSpec>(slot) != ForkName::Pq
+        if !self.spec.fork_name_at_slot::<T::EthSpec>(slot).pq_enabled()
             || slot < current
             || slot > current.saturating_add(slots_per_epoch.saturating_mul(2))
             || committee as usize >= T::EthSpec::max_committees_per_slot_pq()
@@ -158,7 +158,10 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
                     continue;
                 };
                 if duty.slot >= clock_slot
-                    && self.spec.fork_name_at_slot::<T::EthSpec>(duty.slot) == ForkName::Pq
+                    && self
+                        .spec
+                        .fork_name_at_slot::<T::EthSpec>(duty.slot)
+                        .pq_enabled()
                     && let Ok(Some(position)) =
                         pq::aggregator_position(&state, duty.slot, duty.index, validator)
                     && let Some(window) = self.pq_committee_window_at(duty.slot, position)
@@ -194,7 +197,7 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
             // The following proposal's reservation can start before this target snapshots.
             for offset in 0..=MIN_ATTESTATION_INCLUSION_DELAY_PQ.saturating_add(1) {
                 let slot = clock_slot.saturating_add(offset);
-                if self.spec.fork_name_at_slot::<T::EthSpec>(slot) != ForkName::Pq {
+                if !self.spec.fork_name_at_slot::<T::EthSpec>(slot).pq_enabled() {
                     continue;
                 }
                 let Some(vote_slot) = slot

@@ -58,6 +58,16 @@ impl Ord for ForkName {
 }
 
 impl ForkName {
+    /// Canonical public API name; the selected ChainSpec resolves its internal lineage.
+    pub fn wire_name(self) -> String {
+        match self {
+            Self::HezeCurrent => "heze".into(),
+            Self::Eip8483Current => "eip8483".into(),
+            Self::PqCurrent => "pq".into(),
+            other => other.to_string(),
+        }
+    }
+
     pub fn list_all() -> Vec<ForkName> {
         vec![
             ForkName::Base,
@@ -440,7 +450,7 @@ impl Display for ForkName {
 
 impl From<ForkName> for String {
     fn from(fork: ForkName) -> String {
-        fork.to_string()
+        fork.wire_name()
     }
 }
 

@@ -1,0 +1,162 @@
+[
+  {
+    "slot": 16,
+    "committee": 0,
+    "indices": [
+      42,
+      61,
+      41,
+      9
+    ]
+  },
+  {
+    "slot": 16,
+    "committee": 1,
+    "indices": [
+      4,
+      20,
+      25,
+      13
+    ]
+  },
+  {
+    "slot": 17,
+    "committee": 0,
+    "indices": [
+      58,
+      46,
+      35,
+      17
+    ]
+  },
+  {
+    "slot": 17,
+    "committee": 1,
+    "indices": [
+      1,
+      54,
+      6,
+      51
+    ]
+  },
+  {
+    "slot": 18,
+    "committee": 0,
+    "indices": [
+      36,
+      16,
+      59,
+      52
+    ]
+  },
+  {
+    "slot": 18,
+    "committee": 1,
+    "indices": [
+      53,
+      40,
+      37,
+      28
+    ]
+  },
+  {
+    "slot": 19,
+    "committee": 0,
+    "indices": [
+      5,
+      7,
+      27,
+      11
+    ]
+  },
+  {
+    "slot": 19,
+    "committee": 1,
+    "indices": [
+      21,
+      18,
+      45,
+      24
+    ]
+  },
+  {
+    "slot": 20,
+    "committee": 0,
+    "indices": [
+      56,
+      2,
+      48,
+      26
+    ]
+  },
+  {
+    "slot": 20,
+    "committee": 1,
+    "indices": [
+      22,
+      43,
+      30,
+      39
+    ]
+  },
+  {
+    "slot": 21,
+    "committee": 0,
+    "indices": [
+      0,
+      57,
+      38,
+      29
+    ]
+  },
+  {
+    "slot": 21,
+    "committee": 1,
+    "indices": [
+      19,
+      15,
+      60,
+      3
+    ]
+  },
+  {
+    "slot": 22,
+    "committee": 0,
+    "indices": [
+      50,
+      55,
+      23,
+      44
+    ]
+  },
+  {
+    "slot": 22,
+    "committee": 1,
+    "indices": [
+      8,
+      14,
+      33,
+      62
+    ]
+  },
+  {
+    "slot": 23,
+    "committee": 0,
+    "indices": [
+      47,
+      63,
+      31,
+      34
+    ]
+  },
+  {
+    "slot": 23,
+    "committee": 1,
+    "indices": [
+      12,
+      49,
+      32,
+      10
+    ]
+  }
+]

@@ -2854,7 +2854,7 @@ impl<E: EthSpec> BeaconState<E> {
         iter: impl IntoIterator<Item = V>,
     ) -> Result<(), BeaconStateError> {
         let entries = iter.into_iter().map(Into::into).collect::<Vec<_>>();
-        if let Self::Pq(s) = self {
+        if self.fork_name_unchecked().pq_enabled() {
             let values = entries
                 .into_iter()
                 .map(|v| match v {
@@ -2863,7 +2863,12 @@ impl<E: EthSpec> BeaconState<E> {
                     _ => Err(BeaconStateError::IncorrectStateVariant),
                 })
                 .collect::<Result<Vec<_>, _>>()?;
-            s.validators = ProgressiveList::try_from_iter(values)?;
+            let values = ProgressiveList::try_from_iter(values)?;
+            match self {
+                Self::Pq(s) => s.validators = values,
+                Self::PqCurrent(s) => s.validators = values,
+                _ => return Err(BeaconStateError::IncorrectStateVariant),
+            }
         } else {
             let values = entries
                 .into_iter()

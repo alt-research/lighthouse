@@ -56,8 +56,12 @@ pub struct PeerScoreSettings<E: EthSpec> {
 
 impl<E: EthSpec> PeerScoreSettings<E> {
     pub fn new(chain_spec: &ChainSpec, mesh_n: usize) -> PeerScoreSettings<E> {
+        Self::new_at_slot(chain_spec, mesh_n, chain_spec.genesis_slot)
+    }
+
+    pub fn new_at_slot(chain_spec: &ChainSpec, mesh_n: usize, current_slot: Slot) -> Self {
         let slot = chain_spec.get_slot_duration();
-        let pq = chain_spec.fork_name_at_slot::<E>(chain_spec.genesis_slot) == types::ForkName::Pq;
+        let pq = chain_spec.fork_name_at_slot::<E>(current_slot).pq_enabled();
         let (attestation_subnet_count, max_committees_per_slot, target_aggregators_per_committee) =
             if pq {
                 (
@@ -96,6 +100,10 @@ impl<E: EthSpec> PeerScoreSettings<E> {
             attestation_subnet_count,
             phantom: PhantomData,
         }
+    }
+
+    pub fn for_slot(&self, chain_spec: &ChainSpec, current_slot: Slot) -> Self {
+        Self::new_at_slot(chain_spec, self.mesh_n, current_slot)
     }
 
     pub fn get_peer_score_params(
@@ -397,6 +405,35 @@ mod tests {
 
     fn epoch_slot(epoch: u64) -> Slot {
         Epoch::new(epoch).start_slot(E::slots_per_epoch())
+    }
+
+    #[test]
+    fn scoring_changes_to_pq_geometry_at_the_scheduled_current_activation() {
+        let mut spec = ForkName::Gloas.make_genesis_spec(E::default_spec());
+        spec.consensus_profile = types::ConsensusProfile::Heze2f2bf712;
+        spec.heze_fork_epoch = Some(Epoch::new(1));
+        spec.eip8483_fork_epoch = Some(Epoch::new(2));
+        spec.pq_fork_epoch = Some(Epoch::new(3));
+        let before = PeerScoreSettings::<E>::new_at_slot(&spec, 8, epoch_slot(3) - 1);
+        let after = PeerScoreSettings::<E>::new_at_slot(&spec, 8, epoch_slot(3));
+        assert_eq!(
+            before.attestation_subnet_count(),
+            spec.attestation_subnet_count
+        );
+        assert_eq!(
+            after.attestation_subnet_count(),
+            spec.attestation_subnet_count_pq
+        );
+        assert!(before.pq_spec.is_none());
+        assert!(after.pq_spec.is_some());
+        let (aggregators, committees) = after
+            .expected_aggregator_count_per_slot(128, epoch_slot(3))
+            .unwrap();
+        assert_eq!(
+            committees,
+            E::get_pq_committee_count_per_slot(128, Epoch::new(3), &spec).unwrap()
+        );
+        assert_eq!(aggregators, committees as f64 * 4.0);
     }
 
     #[test]

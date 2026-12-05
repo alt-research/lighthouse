@@ -850,10 +850,16 @@ pub fn mock_execution_layer_from_parts<E: EthSpec>(
         HARNESS_GENESIS_TIME
             + (spec.get_slot_duration().as_secs()) * E::slots_per_epoch() * epoch.as_u64()
     });
-    let heze_time = spec.heze_fork_epoch.map(|epoch| {
-        HARNESS_GENESIS_TIME
-            + (spec.get_slot_duration().as_secs()) * E::slots_per_epoch() * epoch.as_u64()
-    });
+    // The mock's Heze Engine fork is historical FOCIL (FCU V5). Current Heze
+    // inherits Gloas FCU V4 and must not activate that incompatible API family.
+    let heze_time = spec
+        .is_heze_scheduled()
+        .then_some(spec.heze_fork_epoch)
+        .flatten()
+        .map(|epoch| {
+            HARNESS_GENESIS_TIME
+                + (spec.get_slot_duration().as_secs()) * E::slots_per_epoch() * epoch.as_u64()
+        });
 
     let kzg = get_kzg(&spec);
 

@@ -19,7 +19,7 @@ pub fn get_aggregate_attestation<T: BeaconChainTypes>(
     accept_header: Option<Accept>,
 ) -> Result<Response, warp::reject::Rejection> {
     let fork_name = chain.spec.fork_name_at_slot::<T::EthSpec>(slot);
-    if fork_name == types::ForkName::Pq {
+    if fork_name.pq_enabled() {
         if endpoint_version != V2 {
             return Err(unsupported_version_rejection(endpoint_version));
         }

@@ -1314,11 +1314,14 @@ mod test {
         chain_spec.electra_fork_epoch = Some(Epoch::new(5));
         chain_spec.fulu_fork_epoch = Some(Epoch::new(6));
         chain_spec.gloas_fork_epoch = Some(Epoch::new(7));
-        chain_spec.pq_fork_epoch = Some(Epoch::new(8));
-        chain_spec.heze_fork_epoch = Some(Epoch::new(9));
+        chain_spec.eip8483_fork_epoch = Some(Epoch::new(8));
+        chain_spec.pq_fork_epoch = Some(Epoch::new(9));
+        chain_spec.heze_fork_epoch = Some(Epoch::new(10));
 
-        // check that we have all forks covered
-        assert!(chain_spec.fork_epoch(ForkName::latest()).is_some());
+        // Historical and current lineage coverage is checked separately below.
+        assert!(chain_spec.fork_epoch(ForkName::Heze).is_some());
+        let current = ForkName::PqCurrent.make_genesis_spec(E::default_spec());
+        assert!(current.fork_epoch(ForkName::latest()).is_some());
         chain_spec
     }
 
@@ -1328,7 +1331,7 @@ mod test {
 
         let spec = &spec_with_all_forks_enabled::<E>();
         let sig = Signature::empty();
-        let blocks = vec![
+        let mut blocks = vec![
             SignedBeaconBlock::<E>::from_block(
                 BeaconBlock::Base(BeaconBlockBase::empty(spec)),
                 sig.clone(),
@@ -1374,6 +1377,24 @@ mod test {
                 .unwrap(),
         ];
 
+        blocks.push(SignedBeaconBlock::with_empty_signature(
+            BeaconBlock::Eip8483(crate::BeaconBlockEip8483::empty(spec)),
+        ));
+        for fork in [
+            ForkName::HezeCurrent,
+            ForkName::Eip8483Current,
+            ForkName::PqCurrent,
+        ] {
+            blocks.push(SignedBeaconBlock::with_empty_signature(BeaconBlock::empty(
+                &fork.make_genesis_spec(E::default_spec()),
+            )));
+        }
+        assert_eq!(blocks.len(), ForkName::list_all().len());
+        assert!(ForkName::list_all().iter().all(|fork| {
+            blocks
+                .iter()
+                .any(|block| block.fork_name_unchecked() == *fork)
+        }));
         for block in blocks {
             let encoded = ssz_tagged_signed_beacon_block::encode::as_ssz_bytes(&block);
             let decoded = ssz_tagged_signed_beacon_block::decode::from_ssz_bytes::<E, _>(&encoded)

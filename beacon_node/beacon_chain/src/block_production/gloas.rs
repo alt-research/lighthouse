@@ -126,7 +126,7 @@ pub struct LocalBuildResult<E: EthSpec> {
 
 impl<T: BeaconChainTypes> BeaconChain<T> {
     /// Blocking-worker-only lookup of exact parent authentication, including fork-boundary upcasts.
-    pub(super) fn load_current_parent_requests(
+    pub(crate) fn load_current_parent_requests(
         &self,
         parent_root: Hash256,
         summary: &SignedExecutionPayloadEnvelopeSummary<T::EthSpec>,

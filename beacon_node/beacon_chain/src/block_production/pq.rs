@@ -30,7 +30,7 @@ use types::{
 
 pub struct PqBlockContents<E: EthSpec> {
     pub block: BeaconBlock<E>,
-    pub envelope: ExecutionPayloadEnvelopePq<E>,
+    pub envelope: types::ExecutionPayloadEnvelope<E>,
     pub kzg_proofs: KzgProofs<E>,
     pub blobs: BlobsList<E>,
     pub payload_value: Uint256,
@@ -63,14 +63,6 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
                         .canonical_head
                         .fork_choice_read_lock()
                         .should_build_on_full(&parent_root, parent_payload_status, slot)?;
-                    let parent_requests = if should_build_on_full {
-                        parent_envelope
-                            .as_ref()
-                            .map(|envelope| (&envelope.execution_requests).into())
-                            .ok_or(BlockProductionError::MissingParentExecutionPayload)?
-                    } else {
-                        ExecutionRequestsPq::default()
-                    };
                     complete_state_advance(
                         &mut state,
                         state_root,
@@ -78,28 +70,58 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
                         chain.builder_onboarding_cache.as_deref(),
                         &chain.spec,
                     )?;
+                    let fork = state.fork_name_unchecked();
+                    let parent_requests = if fork == ForkName::PqCurrent {
+                        if should_build_on_full {
+                            chain.load_current_parent_requests(
+                                parent_root,
+                                parent_envelope
+                                    .as_deref()
+                                    .ok_or(BlockProductionError::MissingParentExecutionPayload)?,
+                                fork,
+                            )?
+                        } else {
+                            types::ExecutionRequests::PqCurrent(Default::default())
+                        }
+                    } else {
+                        types::ExecutionRequests::Pq(if should_build_on_full {
+                            parent_envelope
+                                .as_ref()
+                                .map(|envelope| (&envelope.execution_requests).into())
+                                .ok_or(BlockProductionError::MissingParentExecutionPayload)?
+                        } else {
+                            ExecutionRequestsPq::default()
+                        })
+                    };
                     state.build_all_committee_caches(&chain.spec)?;
                     state.apply_pending_mutations()?;
                     let proposer_index = state.get_beacon_proposer_index(slot, &chain.spec)?;
                     let key = state.get_validator(proposer_index)?;
-                    if state.fork_name_unchecked() != ForkName::Pq
+                    if !state.fork_name_unchecked().pq_enabled()
                         || !pq::is_valid_vrf_proof(&randao_reveal, slot, key.vrf_root)
                     {
                         return Err(BlockProductionError::InvalidBlockVariant(
                             "Invalid PQ RANDAO reveal or fork".into(),
                         ));
                     }
-                    let mut block = BeaconBlockPq::empty(&chain.spec);
-                    block.slot = slot;
-                    block.proposer_index = proposer_index as u64;
-                    block.parent_root = parent_root;
-                    block.body.eth1_data = state.eth1_data()?.clone();
-                    block.body.randao_reveal = randao_reveal;
-                    block.body.graffiti = graffiti;
-                    block.body.proposer_slashings = ssz_types::ProgressiveVariableList::new(
-                        chain.op_pool.get_pq_proposer_slashings(&state, &chain.spec),
-                    )
-                    .map_err(BlockProductionError::SszTypesError)?;
+                    let mut block = if fork == ForkName::PqCurrent {
+                        BeaconBlock::PqCurrent(types::BeaconBlockPqCurrent::empty(&chain.spec))
+                    } else {
+                        BeaconBlock::Pq(BeaconBlockPq::empty(&chain.spec))
+                    };
+                    *block.slot_mut() = slot;
+                    *block.proposer_index_mut() = proposer_index as u64;
+                    *block.parent_root_mut() = parent_root;
+                    if fork == ForkName::Pq {
+                        *block.body_mut().eth1_data_mut()? = state.eth1_data()?.clone();
+                    }
+                    *block.body_mut().randao_reveal_pq_mut()? = randao_reveal;
+                    *block.body_mut().graffiti_mut() = graffiti;
+                    *block.body_mut().proposer_slashings_pq_mut()? =
+                        ssz_types::ProgressiveVariableList::new(
+                            chain.op_pool.get_pq_proposer_slashings(&state, &chain.spec),
+                        )
+                        .map_err(BlockProductionError::SszTypesError)?;
                     Ok((
                         state,
                         block,
@@ -142,12 +164,12 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
             .as_ref()
             .ok_or(BlockProductionError::ExecutionLayerMissing)?;
         let gas_limit = execution_layer
-            .get_proposer_gas_limit(block.proposer_index)
+            .get_proposer_gas_limit(block.proposer_index())
             .await;
         let build_execution_payload = async {
             let chain = Arc::clone(self);
             let payload_state = Arc::clone(&state);
-            let (parent_root, proposer) = (block.parent_root, block.proposer_index);
+            let (parent_root, proposer) = (block.parent_root(), block.proposer_index());
             let handle = self
                 .task_executor
                 .spawn_blocking_handle(
@@ -196,7 +218,7 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
             pq_measurement::duty::details(
                 &pq_measurement::duty::proposal_key(slot.as_u64()),
                 json!({
-                    "selection_time":selection_time.unwrap_or_else(||recorder.point()),"parent_root":format!("{:#x}",block.parent_root),
+                    "selection_time":selection_time.unwrap_or_else(||recorder.point()),"parent_root":format!("{:#x}",block.parent_root()),
                     "selected_operations":pq_measurement::duty::result(&proof).into_iter().collect::<Vec<_>>(),
                     "reused_messages":pq_measurement::duty::message(&proof).into_iter().collect::<Vec<_>>(),"attestation_records":attestations.len(),
                     "claims_by_slot":claims.into_iter().map(|(slot,claims)|json!({"slot":slot,"claims":claims})).collect::<Vec<_>>()
@@ -209,13 +231,21 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
             blob_kzg_commitments,
             blobs_and_proofs,
             execution_requests,
+            current_requests,
             ..
         } = payload?.contents;
-        let execution_requests = ExecutionRequestsPq::from(&execution_requests);
-        block.body.signed_execution_payload_bid = SignedExecutionPayloadBidPq {
+        let execution_requests = if state.fork_name_unchecked() == ForkName::PqCurrent {
+            match current_requests {
+                Some(requests @ types::ExecutionRequests::PqCurrent(_)) => requests,
+                _ => return Err(BlockProductionError::MissingExecutionRequests),
+            }
+        } else {
+            types::ExecutionRequests::Pq(ExecutionRequestsPq::from(&execution_requests))
+        };
+        *block.body_mut().signed_execution_payload_bid_pq_mut()? = SignedExecutionPayloadBidPq {
             message: ExecutionPayloadBidGloas {
                 parent_block_hash: parent_hash,
-                parent_block_root: block.parent_root,
+                parent_block_root: block.parent_root(),
                 block_hash: payload.block_hash,
                 prev_randao: payload.prev_randao,
                 fee_recipient: Address::ZERO,
@@ -229,20 +259,28 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
             },
             signature: XmssSignature::empty(),
         };
-        block.body.attestations = ssz_types::ProgressiveVariableList::new(attestations)
-            .map_err(BlockProductionError::SszTypesError)?;
-        block.body.proof = proof;
-        block.body.parent_execution_requests = parent_requests;
+        *block.body_mut().attestations_pq_mut()? =
+            ssz_types::ProgressiveVariableList::new(attestations)
+                .map_err(BlockProductionError::SszTypesError)?;
+        *block.body_mut().proof_mut()? = proof;
+        match parent_requests {
+            types::ExecutionRequests::Pq(requests) => {
+                *block.body_mut().parent_execution_requests_pq_mut()? = requests
+            }
+            types::ExecutionRequests::PqCurrent(requests) => {
+                *block
+                    .body_mut()
+                    .parent_execution_requests_pq_current_mut()? = requests
+            }
+            _ => return Err(BlockProductionError::MissingExecutionRequests),
+        }
 
         let chain = Arc::clone(self);
         self.task_executor
             .spawn_blocking_handle(
                 move || {
                     let mut state = Arc::unwrap_or_clone(state);
-                    let signed = SignedBeaconBlock::from_block(
-                        BeaconBlock::Pq(block),
-                        XmssSignature::empty(),
-                    )?;
+                    let signed = SignedBeaconBlock::from_block(block, XmssSignature::empty())?;
                     let block_size = signed.ssz_bytes_len();
                     metrics::observe(&metrics::BLOCK_SIZE, block_size as f64);
                     if block_size > chain.config.max_network_size {
@@ -258,14 +296,49 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
                     )?;
                     let (mut block, _) = signed.deconstruct();
                     *block.state_root_mut() = state.update_tree_hash_cache()?;
-                    let envelope = ExecutionPayloadEnvelopePq {
-                        payload,
-                        execution_requests,
-                        builder_index: BUILDER_INDEX_SELF_BUILD,
-                        beacon_block_root: block.canonical_root(),
-                        parent_beacon_block_root: block.parent_root(),
+                    let envelope = match execution_requests {
+                        types::ExecutionRequests::Pq(execution_requests) => {
+                            types::ExecutionPayloadEnvelope::Pq(ExecutionPayloadEnvelopePq {
+                                payload,
+                                execution_requests,
+                                builder_index: BUILDER_INDEX_SELF_BUILD,
+                                beacon_block_root: block.canonical_root(),
+                                parent_beacon_block_root: block.parent_root(),
+                            })
+                        }
+                        types::ExecutionRequests::PqCurrent(execution_requests) => {
+                            types::ExecutionPayloadEnvelope::PqCurrent(
+                                types::ExecutionPayloadEnvelopePqCurrent {
+                                    payload,
+                                    execution_requests,
+                                    builder_index: BUILDER_INDEX_SELF_BUILD,
+                                    beacon_block_root: block.canonical_root(),
+                                    parent_beacon_block_root: block.parent_root(),
+                                },
+                            )
+                        }
+                        _ => return Err(BlockProductionError::MissingExecutionRequests),
                     };
                     let (blobs, kzg_proofs) = blobs_and_proofs;
+                    if let types::ExecutionPayloadEnvelope::PqCurrent(native) = &envelope {
+                        let projected = types::ExecutionPayloadEnvelopeGloas {
+                            payload: native.payload.clone(),
+                            execution_requests: native.execution_requests.common_requests(),
+                            builder_index: native.builder_index,
+                            beacon_block_root: native.beacon_block_root,
+                            parent_beacon_block_root: native.parent_beacon_block_root,
+                        };
+                        let mut pending = chain.pending_payload_envelopes.write();
+                        pending.prune(slot);
+                        pending.insert(crate::pending_payload_envelopes::PendingEnvelopeData {
+                            envelope: Arc::new(projected),
+                            eip8483_requests: None,
+                            current_requests: Some(Arc::new(types::ExecutionRequests::PqCurrent(
+                                native.execution_requests.clone(),
+                            ))),
+                            blobs: Some(Arc::new(blobs.clone())),
+                        });
+                    }
                     metrics::inc_counter(&metrics::BLOCK_PRODUCTION_SUCCESSES);
                     Ok(PqBlockContents {
                         block,
@@ -287,7 +360,7 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
     async fn pq_proposal_attestations(
         self: &Arc<Self>,
         state: Arc<BeaconState<T::EthSpec>>,
-        parent_requests: Option<ExecutionRequestsPq<T::EthSpec>>,
+        parent_requests: Option<types::ExecutionRequests<T::EthSpec>>,
         ready: Option<Arc<PreparedAttestations<T::EthSpec>>>,
     ) -> (Vec<AttestationPq<T::EthSpec>>, AttestationProof<T::EthSpec>) {
         let slot = state.slot();
@@ -306,7 +379,7 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
         let Some(validation) = self.task_executor.spawn_blocking_handle(
             move || {
                 if let Some(ready) = ready.as_deref()
-                    && let Ok(view) = ProposalView::new(&state, &chain.spec, parent_requests.as_ref())
+                    && let Ok(view) = ProposalView::new_for_requests(&state, &chain.spec, parent_requests.as_ref())
                     && view.bundle_is_valid(&ready.attestations, &ready.statements)
                 {
                     debug!(%slot, records = ready.attestations.len(), "Using prepared PQ proposal proof");
@@ -329,7 +402,7 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
                 let Some(provers) = &chain.pq_provers else {
                     return Ok(Default::default());
                 };
-                let view = ProposalView::new(&state, &chain.spec, parent_requests.as_ref())?
+                let view = ProposalView::new_for_requests(&state, &chain.spec, parent_requests.as_ref())?
                     .with_reward_cache()?;
                 let candidates = chain.op_pool.pq_attestation_candidates(
                     slot.saturating_sub(MIN_ATTESTATION_INCLUSION_DELAY_PQ),

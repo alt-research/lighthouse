@@ -1,5 +1,5 @@
 use super::errors::{AttesterSlashingInvalid as Invalid, BlockOperationError};
-use super::is_valid_indexed_attestation::is_valid_indexed_attestation;
+use super::is_valid_indexed_attestation::is_valid_indexed_attestation_with_backend;
 use crate::per_block_processing::VerifySignatures;
 use std::collections::BTreeSet;
 use types::*;
@@ -22,6 +22,17 @@ pub fn verify_attester_slashing<E: EthSpec>(
     verify_signatures: VerifySignatures,
     spec: &ChainSpec,
 ) -> Result<Vec<u64>> {
+    verify_attester_slashing_with_backend(state, attester_slashing, verify_signatures, spec, None)
+}
+
+/// Node admission must verify opaque proofs with the configured backend.
+pub fn verify_attester_slashing_with_backend<E: EthSpec>(
+    state: &BeaconState<E>,
+    attester_slashing: AttesterSlashingRef<'_, E>,
+    verify_signatures: VerifySignatures,
+    spec: &ChainSpec,
+    backend: Option<&dyn pq_prover::ProverBackend>,
+) -> Result<Vec<u64>> {
     let attestation_1 = attester_slashing.attestation_1();
     let attestation_2 = attester_slashing.attestation_2();
 
@@ -32,10 +43,22 @@ pub fn verify_attester_slashing<E: EthSpec>(
         Invalid::NotSlashable
     );
 
-    is_valid_indexed_attestation(state, attestation_1, verify_signatures, spec)
-        .map_err(|e| error(Invalid::IndexedAttestation1Invalid(e)))?;
-    is_valid_indexed_attestation(state, attestation_2, verify_signatures, spec)
-        .map_err(|e| error(Invalid::IndexedAttestation2Invalid(e)))?;
+    is_valid_indexed_attestation_with_backend(
+        state,
+        attestation_1,
+        verify_signatures,
+        spec,
+        backend,
+    )
+    .map_err(|e| error(Invalid::IndexedAttestation1Invalid(e)))?;
+    is_valid_indexed_attestation_with_backend(
+        state,
+        attestation_2,
+        verify_signatures,
+        spec,
+        backend,
+    )
+    .map_err(|e| error(Invalid::IndexedAttestation2Invalid(e)))?;
 
     get_slashable_indices(state, attester_slashing)
 }

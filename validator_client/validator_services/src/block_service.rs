@@ -293,6 +293,12 @@ struct LocalPayloadContents<E: EthSpec> {
     blobs: BlobsList<E>,
 }
 
+struct CurrentLocalPayloadContents<E: EthSpec> {
+    envelope: types::ExecutionPayloadEnvelope<E>,
+    kzg_proofs: KzgProofs<E>,
+    blobs: BlobsList<E>,
+}
+
 /// What to do about the execution payload envelope once the block is published.
 enum EnvelopeAction<E: EthSpec> {
     /// Nothing to publish: pre-Gloas or an external builder.
@@ -302,6 +308,7 @@ enum EnvelopeAction<E: EthSpec> {
     /// Sign and publish the envelope returned with the block.
     Local(Box<LocalPayloadContents<E>>),
     Eip8483Local(Box<eth2::types::Eip8483BlockAndEnvelope<E>>),
+    CurrentLocal(Box<CurrentLocalPayloadContents<E>>),
 }
 
 impl<E: EthSpec> EnvelopeAction<E> {
@@ -313,6 +320,33 @@ impl<E: EthSpec> EnvelopeAction<E> {
         slot: Slot,
     ) -> (BeaconBlock<E>, Self) {
         match (include_payload, response) {
+            (true, ProduceBlockV4Response::HezeCurrentBlockAndEnvelope(contents)) => (
+                contents.block,
+                Self::CurrentLocal(Box::new(CurrentLocalPayloadContents {
+                    envelope: types::ExecutionPayloadEnvelope::HezeCurrent(
+                        contents.execution_payload_envelope,
+                    ),
+                    kzg_proofs: contents.kzg_proofs,
+                    blobs: contents.blobs,
+                })),
+            ),
+            (false, ProduceBlockV4Response::HezeCurrentBlockAndEnvelope(contents)) => {
+                (contents.block, Self::Skip)
+            }
+            (true, ProduceBlockV4Response::Eip8483CurrentBlockAndEnvelope(contents)) => (
+                contents.block,
+                Self::CurrentLocal(Box::new(CurrentLocalPayloadContents {
+                    envelope: types::ExecutionPayloadEnvelope::Eip8483Current(
+                        contents.execution_payload_envelope,
+                    ),
+                    kzg_proofs: contents.kzg_proofs,
+                    blobs: contents.blobs,
+                })),
+            ),
+            (false, ProduceBlockV4Response::Eip8483CurrentBlockAndEnvelope(contents)) => {
+                (contents.block, Self::Skip)
+            }
+
             (true, ProduceBlockV4Response::Eip8483BlockAndEnvelope(contents)) => (
                 contents.block.clone(),
                 Self::Eip8483Local(Box::new(contents)),
@@ -411,6 +445,7 @@ impl<E: EthSpec> EnvelopeAction<E> {
             Self::Eip8483Local(contents) => {
                 Some(contents.execution_payload_envelope.payload.tree_hash_root())
             }
+            Self::CurrentLocal(contents) => Some(contents.envelope.payload().tree_hash_root()),
             Self::Fetch(_) | Self::Skip => None,
         }
     }
@@ -475,7 +510,7 @@ impl<S: ValidatorStore + 'static, T: SlotClock + 'static> BlockService<S, T> {
         deadline: Option<Duration>,
     ) {
         if pq_measurement::global().is_some()
-            && self.chain_spec.fork_name_at_slot::<S::E>(slot) == ForkName::Pq
+            && self.chain_spec.fork_name_at_slot::<S::E>(slot).pq_enabled()
         {
             pq_measurement::duty::complete(
                 &pq_measurement::duty::proposal_key(slot.as_u64()),
@@ -702,12 +737,28 @@ impl<S: ValidatorStore + 'static, T: SlotClock + 'static> BlockService<S, T> {
         Ok(Some(signed_block))
     }
 
+    // Keep profile-specific HTTP/production futures off the caller's async stack.
+    // This also bounds legacy duty/test frames when new wire variants are appended.
+    async fn get_validator_block_and_publish_block(
+        self,
+        slot: Slot,
+        validator_pubkey: PublicKeyBytes,
+        builder_boost_factor: Option<u64>,
+    ) -> Result<(), BlockError> {
+        Box::pin(self.get_validator_block_and_publish_block_inner(
+            slot,
+            validator_pubkey,
+            builder_boost_factor,
+        ))
+        .await
+    }
+
     #[instrument(
         name = "lh_block_proposal_duty_cycle",
         skip_all,
         fields(%slot, ?validator_pubkey)
     )]
-    async fn get_validator_block_and_publish_block(
+    async fn get_validator_block_and_publish_block_inner(
         self,
         slot: Slot,
         validator_pubkey: PublicKeyBytes,
@@ -717,6 +768,11 @@ impl<S: ValidatorStore + 'static, T: SlotClock + 'static> BlockService<S, T> {
             &validator_metrics::BLOCK_SERVICE_TIMES,
             &[validator_metrics::BEACON_BLOCK],
         );
+        if self.chain_spec.fork_name_at_slot::<S::E>(slot) == ForkName::PqCurrent {
+            return self
+                .produce_and_publish_pq_current_block(slot, validator_pubkey)
+                .await;
+        }
         if self.chain_spec.fork_name_at_slot::<S::E>(slot) == ForkName::Pq {
             return self
                 .produce_and_publish_pq_block(slot, validator_pubkey)
@@ -1007,6 +1063,19 @@ impl<S: ValidatorStore + 'static, T: SlotClock + 'static> BlockService<S, T> {
                     )
                     .await?;
             }
+            EnvelopeAction::CurrentLocal(contents) => {
+                if *contents.envelope.beacon_block_root() != signed_block_root {
+                    return Ok(());
+                }
+                self_ref
+                    .sign_and_publish_current_local_payload_envelope(
+                        &proposer_fallback,
+                        &signed_block,
+                        *contents,
+                        &validator_pubkey,
+                    )
+                    .await?;
+            }
             EnvelopeAction::Eip8483Local(contents) => {
                 if contents.execution_payload_envelope.beacon_block_root != signed_block_root {
                     return Ok(());
@@ -1044,6 +1113,143 @@ impl<S: ValidatorStore + 'static, T: SlotClock + 'static> BlockService<S, T> {
             }
         }
 
+        Ok(())
+    }
+
+    async fn produce_and_publish_pq_current_block(
+        &self,
+        slot: Slot,
+        pubkey: PublicKeyBytes,
+    ) -> Result<(), BlockError> {
+        let freshness = PqDuty::new(
+            true,
+            DutyValidity::CurrentSlot(slot),
+            self.slot_clock.as_ref(),
+            "block",
+        );
+        let freshness = &freshness;
+        self.check_pq_proposer(slot, &pubkey, freshness)?;
+        let reveal = freshness
+            .wait(
+                self.slot_clock.as_ref(),
+                self.validator_store.randao_vrf_proof(pubkey, slot),
+            )
+            .await
+            .map_err(|error| self.pq_duty_error(slot, error))?
+            .map_err(|error| {
+                if matches!(error, ValidatorStoreError::ExpiredDuty { .. }) {
+                    return self.pq_duty_error(slot, error);
+                }
+                self.measurement_proposal_terminal(slot, "failed", "backend_error", None);
+                BlockError::Recoverable(format!("Unable to produce PQ VRF proof: {error:?}"))
+            })?;
+        self.check_pq_proposer(slot, &pubkey, freshness)?;
+        let graffiti = determine_graffiti(
+            &pubkey,
+            self.graffiti_file.clone(),
+            self.validator_store.graffiti(&pubkey),
+            self.graffiti,
+        );
+        let fallback = ProposerFallback {
+            beacon_nodes: self.beacon_nodes.clone(),
+            proposer_nodes: self.proposer_nodes.clone(),
+        };
+        let reveal = &reveal;
+        let contents = self
+            .beacon_nodes
+            .first_success(|node| async move {
+                self.check_pq_proposer(slot, &pubkey, freshness)?;
+                node.post_validator_blocks_pq_current::<S::E>(slot, reveal, graffiti.as_ref())
+                    .await
+                    .map_err(|error| {
+                        BlockError::Recoverable(format!("Unable to produce PQ block: {error:?}"))
+                    })
+            })
+            .await
+            .map_err(|error| {
+                if let Err(expired) = freshness.check(self.slot_clock.as_ref()) {
+                    return self.pq_duty_error(slot, expired);
+                }
+                self.measurement_proposal_terminal(slot, "failed", "other", None);
+                BlockError::from(error)
+            })?;
+        self.check_pq_proposer(slot, &pubkey, freshness)?;
+        let eth2::types::PqCurrentBlockAndEnvelope {
+            block,
+            execution_payload_envelope,
+            kzg_proofs,
+            blobs,
+        } = contents;
+        let block = types::BeaconBlock::PqCurrent(block);
+        if block.slot() != slot
+            || Some(block.proposer_index()) != self.validator_store.validator_index(&pubkey)
+            || block.canonical_root() != execution_payload_envelope.beacon_block_root
+        {
+            self.measurement_proposal_terminal(slot, "failed", "invalid", None);
+            return Err(BlockError::Recoverable(
+                "Beacon node returned a mismatched PQ block or envelope".into(),
+            ));
+        }
+        let payload_root = execution_payload_envelope.payload.tree_hash_root();
+        let block_root = self
+            .sign_and_publish_block(
+                &fallback,
+                slot,
+                graffiti,
+                &pubkey,
+                UnsignedBlock::Full(eth2::types::FullBlockContents::Block(block)),
+                Some(payload_root),
+                None,
+                Some(freshness),
+            )
+            .await?
+            .as_ref()
+            .map(signed_block_root);
+        if block_root != Some(execution_payload_envelope.beacon_block_root) {
+            return Ok(());
+        }
+        // The block was submitted: envelope expiry must not relabel that block as unpublished.
+        let envelope_expired = |error| {
+            warn!(%slot, ?error, "Skipping expired PQ envelope after block publication");
+            BlockError::Irrecoverable(format!("PQ envelope no longer valid: {error:?}"))
+        };
+        freshness
+            .check(self.slot_clock.as_ref())
+            .map_err(envelope_expired)?;
+        let signed_execution_payload_envelope = freshness
+            .wait(
+                self.slot_clock.as_ref(),
+                self.validator_store
+                    .sign_pq_current_execution_payload_envelope(pubkey, execution_payload_envelope),
+            )
+            .await
+            .map_err(envelope_expired)?
+            .map_err(|error| {
+                BlockError::Irrecoverable(format!("Unable to sign PQ envelope: {error:?}"))
+            })?;
+        let contents = eth2::types::PqCurrentSignedEnvelopeContents {
+            signed_execution_payload_envelope,
+            kzg_proofs,
+            blobs,
+        };
+        let contents = &contents;
+        fallback
+            .request_proposers_first(|node| async move {
+                freshness
+                    .check(self.slot_clock.as_ref())
+                    .map_err(envelope_expired)?;
+                node.post_beacon_execution_payload_envelope_pq_current(contents)
+                    .await
+                    .map_err(|error| {
+                        BlockError::Recoverable(format!("Unable to publish PQ envelope: {error:?}"))
+                    })
+            })
+            .await?;
+        info!(
+            slot = slot.as_u64(),
+            beacon_block_root = %contents.signed_execution_payload_envelope.message.beacon_block_root,
+            "Successfully published signed execution payload envelope"
+        );
         Ok(())
     }
 
@@ -1190,6 +1396,103 @@ impl<S: ValidatorStore + 'static, T: SlotClock + 'static> BlockService<S, T> {
     /// Stateful publication must return to the node that supplied the cached envelope:
     /// other nodes may have the block but cannot attach its producer-local blob data.
     #[instrument(skip_all)]
+    async fn fetch_sign_and_publish_current_payload_envelope(
+        &self,
+        proposer_fallback: &ProposerFallback<T>,
+        slot: Slot,
+        signed_block: &SignedBlock<S::E>,
+        validator_pubkey: &PublicKeyBytes,
+    ) -> Result<(), BlockError> {
+        let beacon_block_root = signed_block_root(signed_block);
+        info!(
+            slot = slot.as_u64(),
+            %beacon_block_root,
+            "Fetching execution payload envelope"
+        );
+
+        // Fetch the envelope from the beacon node.
+        let (provider, envelope) = proposer_fallback
+            .request_proposers_last(|beacon_node| async move {
+                let envelope = beacon_node
+                    .get_validator_execution_payload_envelopes_current::<S::E>(slot, beacon_block_root)
+                    .await
+                    .map_err(|e| {
+                        BlockError::Recoverable(format!(
+                            "Error fetching execution payload envelope: {e:?}"
+                        ))
+                    })?.data;
+                if *envelope.beacon_block_root() != beacon_block_root
+                    || envelope.payload().slot_number != slot
+                    || *envelope.builder_index() != BUILDER_INDEX_SELF_BUILD
+                {
+                    return Err(BlockError::Recoverable(
+                        "Cached execution payload envelope does not match requested self-build slot/root".into(),
+                    ));
+                }
+                Ok::<_, BlockError>((beacon_node, envelope))
+            })
+            .await?;
+
+        info!(
+            slot = slot.as_u64(),
+            beacon_block_root = %envelope.beacon_block_root(),
+            "Received execution payload envelope, signing"
+        );
+
+        // An unsigned-block cache does not imply that this BN has imported its signed
+        // form. Re-submit the exact already-signed block here before the envelope,
+        // instead of relying on gossip from the independent block-broadcast provider.
+        self.publish_signed_block_contents(signed_block, provider.clone(), None)
+            .await?;
+
+        // Sign the envelope
+        let signed_envelope = self
+            .validator_store
+            .sign_current_bls_execution_payload_envelope(*validator_pubkey, envelope)
+            .await
+            .map_err(|e| {
+                BlockError::Recoverable(format!(
+                    "Error signing execution payload envelope: {:?}",
+                    e
+                ))
+            })?;
+
+        info!(
+            slot = slot.as_u64(),
+            "Signed execution payload envelope, publishing"
+        );
+
+        let fork_name = self.chain_spec.fork_name_at_slot::<S::E>(slot);
+
+        // Preserve the existing bounded two attempts, both at the cache provider.
+        // A different node can only accept the stateless full-contents form.
+        let publish = || async {
+            provider
+                .post_beacon_execution_payload_envelopes_current_ssz(
+                    &signed_envelope,
+                    fork_name,
+                    None,
+                )
+                .await
+                .map_err(|error| {
+                    BlockError::Recoverable(format!(
+                        "Error publishing execution payload envelope: {error:?}"
+                    ))
+                })
+        };
+        if publish().await.is_err() {
+            publish().await?;
+        }
+
+        info!(
+            slot = slot.as_u64(),
+            beacon_block_root = %signed_envelope.beacon_block_root(),
+            "Successfully published signed execution payload envelope"
+        );
+
+        Ok(())
+    }
+
     async fn fetch_sign_and_publish_eip8483_payload_envelope(
         &self,
         proposer_fallback: &ProposerFallback<T>,
@@ -1300,6 +1603,20 @@ impl<S: ValidatorStore + 'static, T: SlotClock + 'static> BlockService<S, T> {
         signed_block: &SignedBlock<S::E>,
         validator_pubkey: &PublicKeyBytes,
     ) -> Result<(), BlockError> {
+        if self
+            .chain_spec
+            .fork_name_at_slot::<S::E>(slot)
+            .is_current_profile()
+        {
+            return self
+                .fetch_sign_and_publish_current_payload_envelope(
+                    proposer_fallback,
+                    slot,
+                    signed_block,
+                    validator_pubkey,
+                )
+                .await;
+        }
         if self.chain_spec.fork_name_at_slot::<S::E>(slot) == ForkName::Eip8483 {
             return self
                 .fetch_sign_and_publish_eip8483_payload_envelope(
@@ -1393,6 +1710,46 @@ impl<S: ValidatorStore + 'static, T: SlotClock + 'static> BlockService<S, T> {
             "Successfully published signed execution payload envelope"
         );
 
+        Ok(())
+    }
+
+    async fn sign_and_publish_current_local_payload_envelope(
+        &self,
+        proposer_fallback: &ProposerFallback<T>,
+        signed_block: &SignedBlock<S::E>,
+        contents: CurrentLocalPayloadContents<S::E>,
+        validator_pubkey: &PublicKeyBytes,
+    ) -> Result<(), BlockError> {
+        if *contents.envelope.beacon_block_root() != signed_block_root(signed_block) {
+            return Err(BlockError::Recoverable(
+                "Current envelope differs from signed block".into(),
+            ));
+        }
+        let envelope = self
+            .validator_store
+            .sign_current_bls_execution_payload_envelope(*validator_pubkey, contents.envelope)
+            .await
+            .map_err(|error| {
+                BlockError::Recoverable(format!("Current envelope signing: {error:?}"))
+            })?;
+        let contents = eth2::types::CurrentSignedEnvelopeContents {
+            signed_execution_payload_envelope: envelope,
+            kzg_proofs: contents.kzg_proofs,
+            blobs: contents.blobs,
+        };
+        let contents = &contents;
+        proposer_fallback
+            .request_proposers_first(|beacon_node| async move {
+                self.publish_signed_block_contents(signed_block, beacon_node.clone(), None)
+                    .await?;
+                beacon_node
+                    .post_beacon_execution_payload_envelope_current(contents)
+                    .await
+                    .map_err(|error| {
+                        BlockError::Recoverable(format!("Current envelope publication: {error:?}"))
+                    })
+            })
+            .await?;
         Ok(())
     }
 

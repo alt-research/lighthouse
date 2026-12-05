@@ -66,7 +66,7 @@ pub fn get_validator_execution_payload_envelopes<T: BeaconChainTypes>(
                         Some(Accept::Ssz) => Builder::new()
                             .status(200)
                             .header("Content-Type", "application/octet-stream")
-                            .header("Eth-Consensus-Version", fork_name.to_string())
+                            .header("Eth-Consensus-Version", fork_name.wire_name())
                             .body(envelope.as_ssz_bytes())
                             .map(|res| res.into_response())
                             .map_err(|e| {
@@ -83,7 +83,7 @@ pub fn get_validator_execution_payload_envelopes<T: BeaconChainTypes>(
                             Builder::new()
                                 .status(200)
                                 .header("Content-Type", "application/json")
-                                .header("Eth-Consensus-Version", fork_name.to_string())
+                                .header("Eth-Consensus-Version", fork_name.wire_name())
                                 .body(serde_json::to_string(&json_response).map_err(|e| {
                                     warp_utils::reject::custom_server_error(format!(
                                         "Failed to serialize response: {e}"

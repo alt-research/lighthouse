@@ -56,7 +56,7 @@ use tokio::sync::mpsc;
 use tracing::{Span, debug, debug_span, error, warn};
 use types::{
     BlobSidecar, ChainSpec, ColumnIndex, DataColumnSidecar, DataColumnSidecarList, Epoch, EthSpec,
-    ForkContext, ForkName, Hash256, SignedBeaconBlock, SignedExecutionPayloadEnvelope, Slot,
+    ForkContext, Hash256, SignedBeaconBlock, SignedExecutionPayloadEnvelope, Slot,
 };
 
 pub mod custody;
@@ -724,16 +724,16 @@ impl<T: BeaconChainTypes> SyncNetworkContext<T> {
                 self.fork_context
                     .spec
                     .fork_name_at_slot::<T::EthSpec>(block.slot)
-                    == ForkName::Pq
+                    .pq_enabled()
             });
         if known_pq_block {
             return match self.chain.store.try_get_full_block(&block_root) {
-                Ok(Some(DatabaseBlock::Full(block @ SignedBeaconBlock::Pq(_)))) => {
-                    Ok(LookupRequestResult::NoRequestNeeded(
-                        "PQ block already imported",
-                        Arc::new(block),
-                    ))
-                }
+                Ok(Some(DatabaseBlock::Full(
+                    block @ (SignedBeaconBlock::Pq(_) | SignedBeaconBlock::PqCurrent(_)),
+                ))) => Ok(LookupRequestResult::NoRequestNeeded(
+                    "PQ block already imported",
+                    Arc::new(block),
+                )),
                 Ok(_) => Err(RpcRequestSendError::InternalError(format!(
                     "Imported PQ lookup block {block_root} is missing from the local store"
                 ))),

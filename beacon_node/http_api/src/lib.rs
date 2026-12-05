@@ -893,7 +893,7 @@ pub async fn serve<T: BeaconChainTypes>(
                 task_spawner.spawn_async_with_rejection(Priority::P0, async move {
                     let request = PublishBlockRequest::<T::EthSpec>::context_deserialize(
                         &value,
-                        consensus_version,
+                        chain.spec.resolve_wire_fork(consensus_version),
                     )
                     .map_err(|e| {
                         warp_utils::reject::custom_bad_request(format!("invalid JSON: {e:?}"))
@@ -932,7 +932,7 @@ pub async fn serve<T: BeaconChainTypes>(
                 task_spawner.spawn_async_with_rejection(Priority::P0, async move {
                     let block_contents = PublishBlockRequest::<T::EthSpec>::from_ssz_bytes(
                         &block_bytes,
-                        consensus_version,
+                        chain.spec.resolve_wire_fork(consensus_version),
                     )
                     .map_err(|e| {
                         warp_utils::reject::custom_bad_request(format!("invalid SSZ: {e:?}"))
@@ -975,7 +975,7 @@ pub async fn serve<T: BeaconChainTypes>(
                 task_spawner.spawn_async_with_rejection(Priority::P0, async move {
                     let request = PublishBlockRequest::<T::EthSpec>::context_deserialize(
                         &value,
-                        consensus_version,
+                        chain.spec.resolve_wire_fork(consensus_version),
                     )
                     .map_err(|e| {
                         warp_utils::reject::custom_bad_request(format!("invalid JSON: {e:?}"))
@@ -1018,7 +1018,7 @@ pub async fn serve<T: BeaconChainTypes>(
                 task_spawner.spawn_async_with_rejection(Priority::P0, async move {
                     let block_contents = PublishBlockRequest::<T::EthSpec>::from_ssz_bytes(
                         &block_bytes,
-                        consensus_version,
+                        chain.spec.resolve_wire_fork(consensus_version),
                     )
                     .map_err(|e| {
                         warp_utils::reject::custom_bad_request(format!("invalid SSZ: {e:?}"))
@@ -1127,7 +1127,7 @@ pub async fn serve<T: BeaconChainTypes>(
                     let blinded_block =
                         SignedBlindedBeaconBlock::<T::EthSpec>::context_deserialize(
                             &blinded_block_json,
-                            consensus_version,
+                            chain.spec.resolve_wire_fork(consensus_version),
                         )
                         .map(Arc::new)
                         .map_err(|e| {

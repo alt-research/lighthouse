@@ -28,9 +28,7 @@ use lighthouse_network::service::api_types::CustodyBackfillBatchId;
 use logging::crit;
 use std::sync::Arc;
 use tracing::{debug, debug_span, error, info, instrument, warn};
-use types::{
-    BlockImportSource, DataColumnSidecarList, Epoch, ExecutionBlockHash, ForkName, Hash256,
-};
+use types::{BlockImportSource, DataColumnSidecarList, Epoch, ExecutionBlockHash, Hash256};
 
 /// Id associated to a batch processing request, either a sync batch or a parent lookup.
 #[derive(Clone, Debug, PartialEq)]
@@ -869,7 +867,10 @@ impl<T: BeaconChainTypes> NetworkBeaconProcessor<T> {
                     .fork_choice_read_lock()
                     .get_block(&parent_root)
                     .is_some_and(|parent| {
-                        self.chain.spec.fork_name_at_slot::<T::EthSpec>(parent.slot) == ForkName::Pq
+                        self.chain
+                            .spec
+                            .fork_name_at_slot::<T::EthSpec>(parent.slot)
+                            .pq_enabled()
                             && parent_block_hash.is_some()
                             && parent_block_hash == parent.execution_payload_block_hash
                             && !parent.payload_received

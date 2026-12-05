@@ -322,3 +322,23 @@ and source identities. Network passes do not waive the remaining gates.
 EL registration PR186 is based on PR184 without dropping any implementation. Its
 pre-PR nine-job CI is green; upstream real-PROOF families and normal review are
 separate open gates.
+
+### Current producer and proof admission follow-up
+
+- [x] Implement native current PQ production/VC publication and canonical metadata contexts.
+- [x] Pass seven new independent full epoch/queue oracles without replacing existing roots.
+- [x] Verify real current indexed slashing proofs with the configured node backend and preserve trusted replay semantics.
+- [x] Audit shared PQ gossip/duty/subnet/lookup gates while retaining schema-specific historical dispatch.
+- [ ] Finish builder PoP CLI/recovery and native current HTTP/gossip acceptance.
+- [ ] Complete all unchanged debug/release/chain/HTTP/network/EF campaigns and lint.
+- [ ] Qualify paired current Heze/EIP-8483/PQ activation, replay/reorg/restart before publishing the CL PR.
+- [x] Observe all 17 EL PR186 checks green; normal required review is still outstanding.
+
+### Default-stack and native HTTP repair campaign
+
+- [x] Pass the real builder keystore/history/PoP control (including offline restore).
+- [x] Pass all 182 focused repairs after the first unchanged full Debug run, without stack-size changes.
+- [x] Pass current EIP-8483 native HTTP production/publication/history with complete requests.
+- [x] Re-audit all 40 remote CL heads and unchanged existing vectors.
+- [ ] Finish current PQ native HTTP lifecycle and rerun the entire Debug campaign.
+- [ ] Complete full release/all-target lint and native activation/reorg/restart/EL pairing, then hosted CI and normal merge.

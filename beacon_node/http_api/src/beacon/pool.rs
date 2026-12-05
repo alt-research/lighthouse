@@ -266,9 +266,12 @@ pub fn get_beacon_pool_proposer_slashings<T: BeaconChainTypes>(
         .then(
             |task_spawner: TaskSpawner<T::EthSpec>, chain: Arc<BeaconChain<T>>| {
                 task_spawner.blocking_json_task(Priority::P1, move || {
-                    let slashings = if chain.spec.fork_name_at_slot::<T::EthSpec>(
-                        chain.canonical_head.cached_head().head_slot(),
-                    ) == ForkName::Pq
+                    let slashings = if chain
+                        .spec
+                        .fork_name_at_slot::<T::EthSpec>(
+                            chain.canonical_head.cached_head().head_slot(),
+                        )
+                        .pq_enabled()
                     {
                         chain
                             .op_pool
@@ -673,7 +676,7 @@ pub fn post_beacon_pool_payload_attestations<T: BeaconChainTypes>(
              fork_name: Option<ForkName>,
              network_tx: UnboundedSender<NetworkMessage<T::EthSpec>>| {
                 task_spawner.blocking_json_task(Priority::P0, move || {
-                    if fork_name == Some(ForkName::Pq) {
+                    if fork_name.is_some_and(|fork| fork.pq_enabled()) {
                         let messages = messages
                             .into_iter()
                             .map(|message| match message {
@@ -725,7 +728,7 @@ pub fn post_beacon_pool_payload_attestations_ssz<T: BeaconChainTypes>(
              chain: Arc<BeaconChain<T>>,
              network_tx: UnboundedSender<NetworkMessage<T::EthSpec>>| {
                 task_spawner.blocking_json_task(Priority::P0, move || {
-                    if fork_name == Some(ForkName::Pq) {
+                    if fork_name.is_some_and(|fork| fork.pq_enabled()) {
                         let item_len = <PayloadAttestationMessagePq as Encode>::ssz_fixed_len();
                         if !body_bytes.len().is_multiple_of(item_len) {
                             return Err(warp_utils::reject::custom_bad_request("invalid PQ payload attestation list length".into()));

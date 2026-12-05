@@ -15,7 +15,7 @@ pub(super) fn pq_genesis_keys<E: EthSpec>(
     keypairs: &[Keypair],
     spec: &ChainSpec,
 ) -> Option<Arc<Vec<PqGenesisKeys>>> {
-    (spec.fork_name_at_slot::<E>(spec.genesis_slot) == ForkName::Pq).then(|| {
+    (spec.fork_name_at_slot::<E>(spec.genesis_slot).pq_enabled()).then(|| {
         Arc::new(
             keypairs
                 .par_iter()
@@ -129,6 +129,14 @@ impl<E: EthSpec, Hot: ItemStore, Cold: ItemStore>
     ) -> SignedBeaconBlock<E> {
         let keys = self.pq_keys.as_ref().expect("PQ harness keys");
         sign_pq_block(block, state, leaf, keys, &self.spec)
+    }
+
+    /// Use the same cached disposable interop VRF tree as the genesis registry.
+    pub fn pq_randao_reveal(&self, validator_index: usize, slot: Slot) -> VrfProof {
+        self.pq_keys.as_ref().expect("PQ harness keys")[validator_index]
+            .vrf
+            .proof(slot)
+            .expect("PQ test VRF")
     }
 
     pub fn sign_pq_test_message(

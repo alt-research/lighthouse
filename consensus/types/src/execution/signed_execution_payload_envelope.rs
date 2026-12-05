@@ -69,6 +69,15 @@ pub struct SignedExecutionPayloadEnvelope<E: EthSpec> {
 }
 
 impl<E: EthSpec> SignedExecutionPayloadEnvelope<E> {
+    pub fn current_fork_name(&self) -> Option<ForkName> {
+        match self {
+            Self::HezeCurrent(_) => Some(ForkName::HezeCurrent),
+            Self::Eip8483Current(_) => Some(ForkName::Eip8483Current),
+            Self::PqCurrent(_) => Some(ForkName::PqCurrent),
+            _ => None,
+        }
+    }
+
     pub fn builder_index(&self) -> u64 {
         match self {
             Self::Gloas(envelope) => envelope.message.builder_index,

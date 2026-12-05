@@ -15,7 +15,7 @@ use std::{
     sync::Arc,
     time::{Duration, Instant},
 };
-use types::{EthSpec, ForkName, RelativeEpoch, Slot};
+use types::{EthSpec, RelativeEpoch, Slot};
 
 #[derive(Default)]
 struct CommitteeDraws(BTreeMap<(u64, u64), u64>);
@@ -139,8 +139,10 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
                                 "prover_unavailable"
                             };
                             if usable
-                                && chain.spec.fork_name_at_slot::<T::EthSpec>(anchor)
-                                    == ForkName::Pq
+                                && chain
+                                    .spec
+                                    .fork_name_at_slot::<T::EthSpec>(anchor)
+                                    .pq_enabled()
                             {
                                 let owner = Arc::clone(&chain);
                                 let Some(work) = chain.task_executor.spawn_blocking_handle(
@@ -431,7 +433,7 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
                 });
                 let usable = candidate.as_ref().filter(|bundle| {
                     context.as_ref().is_some_and(|(state, parent)| {
-                        ProposalView::new(state, &chain.spec, parent.as_ref()).is_ok_and(|view| {
+                        ProposalView::new_for_requests(state, &chain.spec, parent.as_ref()).is_ok_and(|view| {
                             view.bundle_is_valid(&bundle.attestations, &bundle.statements)
                         })
                     })

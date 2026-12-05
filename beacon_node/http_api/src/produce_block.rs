@@ -74,7 +74,7 @@ pub async fn produce_block_v4<T: BeaconChainTypes>(
             "include_payload query parameter is required".to_string(),
         )
     })?;
-    if fork_name == ForkName::Pq {
+    if fork_name.pq_enabled() {
         let proof = query
             .randao_reveal
             .strip_prefix("0x")
@@ -104,11 +104,6 @@ pub async fn produce_block_v4<T: BeaconChainTypes>(
             blobs,
             payload_value,
         } = contents;
-        let BeaconBlock::Pq(block) = block else {
-            return Err(warp_utils::reject::custom_server_error(
-                "unexpected block fork".into(),
-            ));
-        };
         let metadata = ProduceBlockV4Metadata {
             consensus_version: fork_name,
             consensus_block_value: Uint256::ZERO,
@@ -116,19 +111,47 @@ pub async fn produce_block_v4<T: BeaconChainTypes>(
             execution_payload_included: include_payload,
             builder_url: None,
         };
-        let response = if include_payload {
-            pq_block_reply(
-                api_types::PqBlockAndEnvelope {
-                    block,
-                    execution_payload_envelope: envelope,
-                    kzg_proofs,
-                    blobs,
-                },
-                metadata,
-                accept_header,
-            )?
-        } else {
-            pq_block_reply(block, metadata, accept_header)?
+        let response = match (block, envelope) {
+            (BeaconBlock::Pq(block), types::ExecutionPayloadEnvelope::Pq(envelope)) => {
+                if include_payload {
+                    pq_block_reply(
+                        api_types::PqBlockAndEnvelope {
+                            block,
+                            execution_payload_envelope: envelope,
+                            kzg_proofs,
+                            blobs,
+                        },
+                        metadata,
+                        accept_header,
+                    )?
+                } else {
+                    pq_block_reply(block, metadata, accept_header)?
+                }
+            }
+            (
+                BeaconBlock::PqCurrent(block),
+                types::ExecutionPayloadEnvelope::PqCurrent(envelope),
+            ) => {
+                if include_payload {
+                    pq_block_reply(
+                        api_types::PqCurrentBlockAndEnvelope {
+                            block,
+                            execution_payload_envelope: envelope,
+                            kzg_proofs,
+                            blobs,
+                        },
+                        metadata,
+                        accept_header,
+                    )?
+                } else {
+                    pq_block_reply(block, metadata, accept_header)?
+                }
+            }
+            _ => {
+                return Err(warp_utils::reject::custom_server_error(
+                    "unexpected PQ block/envelope fork".into(),
+                ));
+            }
         };
         return Ok(response);
     }
@@ -184,6 +207,57 @@ pub async fn produce_block_v4<T: BeaconChainTypes>(
             warp_utils::reject::custom_bad_request(format!("failed to fetch a block: {:?}", e))
         })?;
 
+    if fork_name.is_current_profile()
+        && let Some((_, kzg_proofs, blobs)) = payload_contents.as_ref().filter(|_| include_payload)
+    {
+        let native = chain
+            .pending_payload_envelopes
+            .read()
+            .get_native_by_block_root(block.canonical_root())
+            .ok_or_else(|| {
+                warp_utils::reject::custom_server_error(
+                    "Missing native current production envelope".into(),
+                )
+            })?;
+        let metadata = ProduceBlockV4Metadata {
+            consensus_version: fork_name,
+            consensus_block_value: Uint256::from(consensus_block_value)
+                * Uint256::from(1_000_000_000u64),
+            execution_payload_value,
+            execution_payload_included: true,
+            builder_url: builder_url.as_ref().map(ToString::to_string),
+        };
+        return match native {
+            types::ExecutionPayloadEnvelope::HezeCurrent(execution_payload_envelope) => {
+                eip8483_block_reply(
+                    api_types::HezeCurrentBlockAndEnvelope {
+                        block,
+                        execution_payload_envelope,
+                        kzg_proofs: kzg_proofs.clone(),
+                        blobs: blobs.as_ref().clone(),
+                    },
+                    metadata,
+                    accept_header,
+                )
+            }
+            types::ExecutionPayloadEnvelope::Eip8483Current(execution_payload_envelope) => {
+                eip8483_block_reply(
+                    api_types::Eip8483CurrentBlockAndEnvelope {
+                        block,
+                        execution_payload_envelope,
+                        kzg_proofs: kzg_proofs.clone(),
+                        blobs: blobs.as_ref().clone(),
+                    },
+                    metadata,
+                    accept_header,
+                )
+            }
+            _ => Err(warp_utils::reject::custom_server_error(
+                "Wrong native current production envelope".into(),
+            )),
+        };
+    }
+
     if chain.spec.fork_name_at_slot::<T::EthSpec>(slot) == ForkName::Eip8483
         && let Some((_, kzg_proofs, blobs)) = payload_contents.as_ref().filter(|_| include_payload)
     {
@@ -235,6 +309,7 @@ fn eip8483_block_reply(
     metadata: ProduceBlockV4Metadata,
     accept: Option<api_types::Accept>,
 ) -> Result<Response, warp::Rejection> {
+    let fork = metadata.consensus_version;
     let included = metadata.execution_payload_included;
     let consensus_value = metadata.consensus_block_value;
     let builder_url = metadata.builder_url.clone();
@@ -247,13 +322,13 @@ fn eip8483_block_reply(
             .map_err(|error| warp_utils::reject::custom_server_error(error.to_string()))?
     } else {
         warp::reply::json(&ForkVersionedResponse {
-            version: ForkName::Eip8483,
+            version: fork,
             metadata,
             data,
         })
         .into_response()
     };
-    let response = add_consensus_version_header(response, ForkName::Eip8483);
+    let response = add_consensus_version_header(response, fork);
     let response = add_consensus_block_value_header(response, consensus_value);
     let response = add_execution_payload_value_header(response, payload_value);
     let response = add_execution_payload_included_header(response, included);
@@ -265,6 +340,7 @@ fn pq_block_reply(
     metadata: ProduceBlockV4Metadata,
     accept: Option<api_types::Accept>,
 ) -> Result<Response, warp::Rejection> {
+    let fork = metadata.consensus_version;
     let included = metadata.execution_payload_included;
     let payload_value = metadata.execution_payload_value;
     let response = if accept == Some(api_types::Accept::Ssz) {
@@ -275,13 +351,13 @@ fn pq_block_reply(
             .map_err(|error| warp_utils::reject::custom_server_error(error.to_string()))?
     } else {
         warp::reply::json(&ForkVersionedResponse {
-            version: ForkName::Pq,
+            version: fork,
             metadata,
             data,
         })
         .into_response()
     };
-    let response = add_consensus_version_header(response, ForkName::Pq);
+    let response = add_consensus_version_header(response, fork);
     let response = add_consensus_block_value_header(response, Uint256::ZERO);
     let response = add_execution_payload_value_header(response, payload_value);
     Ok(add_execution_payload_included_header(response, included))

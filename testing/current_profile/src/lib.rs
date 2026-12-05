@@ -576,4 +576,204 @@ mod tests {
         };
         assert_eq!(root, native.tree_hash_root());
     }
+    #[test]
+    fn complete_epochs_match_independent_heze_admission_and_pq_churn_oracles() {
+        let directory = vectors().parent().unwrap().join("heze-epochs-2f2bf7128c");
+        for (name, fork) in [
+            ("new-bls-before-fork", ForkName::HezeCurrent),
+            ("existing-bls-invalid-signature", ForkName::HezeCurrent),
+            ("new-execution-valid", ForkName::HezeCurrent),
+            ("new-execution-invalid", ForkName::HezeCurrent),
+            ("new-compounding-valid", ForkName::HezeCurrent),
+            ("pq-legacy-topup-churn", ForkName::PqCurrent),
+            ("pq-new-legacy-churn", ForkName::PqCurrent),
+        ] {
+            let pre = std::fs::read(directory.join(format!("{name}.pre.ssz"))).unwrap();
+            let expected = std::fs::read(directory.join(format!("{name}.post.ssz"))).unwrap();
+            let expected_root =
+                std::fs::read_to_string(directory.join(format!("{name}.post.root"))).unwrap();
+            let spec = fork.make_genesis_spec(E::default_spec());
+            let mut state = BeaconState::<E>::from_ssz_bytes_by_fork(&pre, fork).unwrap();
+            state.build_caches(&spec).unwrap();
+            state_processing::per_epoch_processing::process_epoch(&mut state, &spec).unwrap();
+            assert_eq!(
+                format!("{:#x}", state.canonical_root().unwrap()),
+                expected_root.trim(),
+                "{name}"
+            );
+            assert!(
+                state.as_ssz_bytes() == expected,
+                "{name}: complete epoch bytes differ"
+            );
+        }
+    }
+
+    #[test]
+    fn current_carried_leaf_does_not_inherit_the_historical_schedule() {
+        use types::*;
+        let current =
+            BeaconState::<E>::from_ssz_bytes_by_fork(&capture("mixed.pq"), ForkName::PqCurrent)
+                .unwrap();
+        let historical = BeaconState::<E>::new(
+            0,
+            Eth1Data::default(),
+            &ForkName::Pq.make_genesis_spec(E::default_spec()),
+        );
+        let key = xmss::XmssSecretKey::from_seed(&[87; 32]);
+        let message = Hash256::repeat_byte(21);
+        let signature = key.sign(&message.0, 1).unwrap();
+        assert!(state_processing::pq::verify_state_signature(
+            &current,
+            &key.public_key(),
+            999,
+            message,
+            &signature
+        ));
+        assert!(!state_processing::pq::verify_state_signature(
+            &historical,
+            &key.public_key(),
+            999,
+            message,
+            &signature
+        ));
+        assert_eq!(
+            state_processing::pq::verification_leaf_index(&current, || panic!(
+                "current verification must not evaluate the old schedule"
+            ))
+            .unwrap(),
+            0
+        );
+        let mut wrong = signature.as_bytes().to_vec();
+        wrong[20] ^= 1;
+        let wrong = XmssSignature::from_bytes(&wrong).unwrap();
+        assert!(!state_processing::pq::verify_state_signature(
+            &current,
+            &key.public_key(),
+            1,
+            message,
+            &wrong
+        ));
+    }
+    #[test]
+    fn current_sdk_slashing_proofs_use_the_configured_backend_and_reject_wrong_claims() {
+        use pq_prover::{InProcessBackend, ProverBackend};
+        use state_processing::SigVerifiedOp;
+        use types::*;
+        let spec = ForkName::PqCurrent.make_genesis_spec(E::default_spec());
+        let mut state =
+            BeaconState::<E>::from_ssz_bytes_by_fork(&capture("mixed.pq"), ForkName::PqCurrent)
+                .unwrap();
+        let key = xmss::XmssSecretKey::from_seed(&[91; 32]);
+        state.get_validator_mut(0).unwrap().pubkey = key.public_key();
+        let backend = InProcessBackend::new_current(0, 2).unwrap();
+        let make = |root| {
+            let data = AttestationData {
+                slot: state.slot(),
+                beacon_block_root: Hash256::repeat_byte(root),
+                target: Checkpoint {
+                    epoch: state.current_epoch(),
+                    root: Hash256::repeat_byte(7),
+                },
+                ..Default::default()
+            };
+            let statement =
+                state_processing::pq::attestation_statement(&state, &data, &[0], &spec).unwrap();
+            let signature = key.sign(&statement.message, u32::from(root)).unwrap();
+            let proof = backend.prove(&[statement], &[vec![signature]]).unwrap();
+            IndexedAttestationPqCurrent::<E> {
+                attesting_indices: vec![0].try_into().unwrap(),
+                data,
+                proof: proof.into_bytes().try_into().unwrap(),
+            }
+        };
+        let slashing = AttesterSlashing::PqCurrent(AttesterSlashingPqCurrent {
+            attestation_1: make(1),
+            attestation_2: make(2),
+        });
+        assert!(
+            SigVerifiedOp::validate_with_pq_backend(slashing.clone(), &state, &spec, &backend)
+                .is_ok()
+        );
+        assert!(
+            SigVerifiedOp::validate_with_pq_backend(
+                slashing.clone(),
+                &state,
+                &spec,
+                &pq_prover::CurrentReferenceBackend
+            )
+            .is_err()
+        );
+        let mut wrong_claim = slashing.clone();
+        let AttesterSlashing::PqCurrent(inner) = &mut wrong_claim else {
+            unreachable!()
+        };
+        inner.attestation_1.data.beacon_block_root = Hash256::repeat_byte(19);
+        assert!(
+            SigVerifiedOp::validate_with_pq_backend(wrong_claim, &state, &spec, &backend).is_err()
+        );
+        let mut wrong_key = state.clone();
+        wrong_key.get_validator_mut(0).unwrap().pubkey =
+            xmss::XmssSecretKey::from_seed(&[92; 32]).public_key();
+        assert!(
+            SigVerifiedOp::validate_with_pq_backend(slashing.clone(), &wrong_key, &spec, &backend)
+                .is_err()
+        );
+        let mut invalid = slashing;
+        let AttesterSlashing::PqCurrent(inner) = &mut invalid else {
+            unreachable!()
+        };
+        inner.attestation_2.proof = vec![255; 64].try_into().unwrap();
+        assert!(SigVerifiedOp::validate_with_pq_backend(invalid, &state, &spec, &backend).is_err());
+    }
+    #[test]
+    fn current_attester_committees_and_native_indexed_context_match_official_geometry() {
+        use types::*;
+        let directory = vectors().parent().unwrap().join("heze-epochs-2f2bf7128c");
+        let bytes = std::fs::read(directory.join("pq-legacy-topup-churn.pre.ssz")).unwrap();
+        let mut state =
+            BeaconState::<E>::from_ssz_bytes_by_fork(&bytes, ForkName::PqCurrent).unwrap();
+        let spec = ForkName::PqCurrent.make_genesis_spec(E::default_spec());
+        state.build_caches(&spec).unwrap();
+        let committees: serde_json::Value =
+            serde_json::from_slice(&std::fs::read(directory.join("committees.json")).unwrap())
+                .unwrap();
+        for case in committees.as_array().unwrap() {
+            let slot = Slot::new(case["slot"].as_u64().unwrap());
+            let index = case["committee"].as_u64().unwrap();
+            let expected: Vec<usize> = case["indices"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|i| usize::try_from(i.as_u64().unwrap()).unwrap())
+                .collect();
+            assert_eq!(
+                state.get_beacon_committee(slot, index).unwrap().committee,
+                expected
+            );
+            let mut attestation = Attestation::<E>::empty_for_signing(
+                index,
+                expected.len(),
+                slot,
+                Hash256::ZERO,
+                Checkpoint::default(),
+                Checkpoint {
+                    epoch: state.current_epoch(),
+                    root: Hash256::ZERO,
+                },
+                false,
+                &spec,
+            )
+            .unwrap();
+            let Attestation::Pq(inner) = &mut attestation else {
+                panic!("native PQ attestation required")
+            };
+            inner.aggregation_bits.set(0, true).unwrap();
+            let mut context = state_processing::ConsensusContext::new(slot);
+            let indexed = context
+                .get_indexed_attestation(&state, attestation.to_ref())
+                .unwrap();
+            assert!(matches!(indexed, IndexedAttestationRef::PqCurrent(_)));
+            assert_eq!(indexed.attesting_indices_to_vec(), vec![expected[0] as u64]);
+        }
+    }
 }

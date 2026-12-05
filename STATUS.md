@@ -823,3 +823,53 @@ new ignore or expected-root change was introduced. Current scoped all-target
 checks and the two complete-request Engine normalization controls pass. These
 checks retain their bounded component scope; complete current-node activation
 and the final full CI campaign remain open.
+
+### Current producer, client and queue follow-up
+
+The native current PQ producer now retains all ten request lists and publishes
+its own block/envelope types. The VC signs the complete native envelope root;
+current BLS modular production also retains Heze/EIP-8483 request schemas.
+Canonical API fork names are resolved using the explicitly configured profile,
+including JSON metadata, SSZ headers and event context. Application data is not
+rewritten. Current PQ networking/duties/subnets/lookup repair now use PQ
+capabilities rather than testing the historical fork selector only.
+
+Sixteen independent runtime tests pass, including seven NEW complete official
+Heze/PQ epoch captures (full bytes and roots), fresh PQ genesis through two epochs,
+carried-leaf signatures, strict historical/PoP controls, and actual leanVM indexed
+slashing proofs with wrong-key/message/proof rejection. No earlier capture or
+expected root was modified. Node admission verifies current indexed proofs with
+its selected backend before using the existing NoVerification transition/replay
+contract. Historical reference proof behavior remains intact.
+
+The offline builder PoP command is implemented with checked ERC-8519 role/network
+and derived-public-key checks, the VC's keystore lock, complete genesis-bound
+signing history and committed permanent leaf-zero reservation. Its recovery/CLI
+acceptance and the full workspace campaigns are still being run. Current paired
+CL/EL activation, reorg/restart, exact-head hosted CI and normal merge remain open.
+EL PR186 now has all 17 checks green at b4c6806913440f7b13a2dc771052513815e3c556;
+normal merge is blocked by the upstream required-review policy, and auto-merge
+is disabled. No administrative override was used.
+
+### Regression repair and native HTTP checkpoint
+
+The first unchanged full Debug campaign ran 1,559 cases: 1,533 passed and 26
+failed, with 9 inherited ignores. Twenty-three failures exposed single-lineage
+fixture inventories; three exposed oversized VC async frames. The inventories
+now cover both explicit lineages and preserve all original cases. Production VC
+composition moves its large inner future to the heap without increasing stack
+limits. All 182 targeted repair/network/state-diff cases pass on the default
+Debug stack; the next complete campaign remains required. The 573 cases outside
+that focused filter were not counted as verified by the targeted run.
+
+The builder CLI/recovery control passes with real leanXMSS. Current EIP-8483
+HTTP production, JSON/SSZ publication, full request-root commitments and native
+historical reads pass through actual node handlers. The current PQ lifecycle
+control found a missing unsigned-envelope cache entry; production now retains
+its native ten-list requests there, and that control is being rerun. The mock's
+historical FOCIL Engine API activation is gated by the actual historical profile;
+current Heze inherits the Gloas API family. Complete API, activation and CI
+qualification are not yet claimed.
+
+A fresh ancestry audit retains all 40 remote CL branch heads. No pre-existing
+fixture bytes, expected roots or test functions are removed or replaced.

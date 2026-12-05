@@ -1048,7 +1048,7 @@ impl<'de, E: EthSpec> ContextDeserialize<'de, ForkName> for PqAggregate<E> {
         deserializer: D,
         fork: ForkName,
     ) -> Result<Self, D::Error> {
-        if fork != ForkName::Pq {
+        if !fork.pq_enabled() {
             return Err(serde::de::Error::custom(
                 "PQ aggregate response must specify the PQ fork",
             ));
@@ -1082,6 +1082,30 @@ pub struct ValidatorBlocksV4Query {
     pub skip_randao_verification: SkipRandaoVerification,
     pub include_payload: Option<bool>,
     pub graffiti_policy: Option<GraffitiPolicy>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Encode, Decode)]
+#[serde(bound = "E: EthSpec")]
+pub struct PqCurrentBlockAndEnvelope<E: EthSpec> {
+    pub block: types::BeaconBlockPqCurrent<E>,
+    pub execution_payload_envelope: types::ExecutionPayloadEnvelopePqCurrent<E>,
+    pub kzg_proofs: KzgProofs<E>,
+    #[serde(with = "ssz_types::serde_utils::list_of_hex_fixed_vec")]
+    pub blobs: BlobsList<E>,
+}
+
+impl<'de, E: EthSpec> ContextDeserialize<'de, ForkName> for PqCurrentBlockAndEnvelope<E> {
+    fn context_deserialize<D: serde::Deserializer<'de>>(
+        deserializer: D,
+        fork: ForkName,
+    ) -> Result<Self, D::Error> {
+        if fork != ForkName::PqCurrent {
+            return Err(serde::de::Error::custom(
+                "PQ block response must specify the PQ fork",
+            ));
+        }
+        Self::deserialize(deserializer)
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Encode, Decode)]
@@ -1130,6 +1154,15 @@ pub struct Eip8483CurrentSignedEnvelopeContents<E: EthSpec> {
 #[serde(bound = "E: EthSpec")]
 pub struct PqCurrentSignedEnvelopeContents<E: EthSpec> {
     pub signed_execution_payload_envelope: types::SignedExecutionPayloadEnvelopePqCurrent<E>,
+    pub kzg_proofs: KzgProofs<E>,
+    #[serde(with = "ssz_types::serde_utils::list_of_hex_fixed_vec")]
+    pub blobs: BlobsList<E>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Encode)]
+#[serde(bound = "E: EthSpec")]
+pub struct CurrentSignedEnvelopeContents<E: EthSpec> {
+    pub signed_execution_payload_envelope: types::SignedExecutionPayloadEnvelope<E>,
     pub kzg_proofs: KzgProofs<E>,
     #[serde(with = "ssz_types::serde_utils::list_of_hex_fixed_vec")]
     pub blobs: BlobsList<E>,
@@ -2282,6 +2315,154 @@ pub struct ProduceBlockV4Metadata {
 
 #[derive(Debug, Clone, PartialEq, Serialize, Encode)]
 #[serde(bound = "E: EthSpec")]
+pub struct HezeCurrentBlockAndEnvelope<E: EthSpec> {
+    pub block: BeaconBlock<E>,
+    pub execution_payload_envelope: types::ExecutionPayloadEnvelopeHezeCurrent<E>,
+    pub kzg_proofs: KzgProofs<E>,
+    #[serde(with = "ssz_types::serde_utils::list_of_hex_fixed_vec")]
+    pub blobs: BlobsList<E>,
+}
+
+impl<'de, E: EthSpec> ContextDeserialize<'de, ForkName> for HezeCurrentBlockAndEnvelope<E> {
+    fn context_deserialize<D>(deserializer: D, context: ForkName) -> Result<Self, D::Error>
+    where
+        D: Deserializer<'de>,
+    {
+        if context != ForkName::HezeCurrent {
+            return Err(serde::de::Error::custom(
+                "current envelope response fork mismatch",
+            ));
+        }
+        #[derive(Deserialize)]
+        #[serde(bound = "E: EthSpec")]
+        struct Helper<E: EthSpec> {
+            block: serde_json::Value,
+            execution_payload_envelope: types::ExecutionPayloadEnvelopeHezeCurrent<E>,
+            kzg_proofs: KzgProofs<E>,
+            #[serde(with = "ssz_types::serde_utils::list_of_hex_fixed_vec")]
+            blobs: BlobsList<E>,
+        }
+        let helper = Helper::<E>::deserialize(deserializer).map_err(serde::de::Error::custom)?;
+
+        let block = BeaconBlock::context_deserialize(helper.block, context)
+            .map_err(serde::de::Error::custom)?;
+
+        Ok(Self {
+            block,
+            execution_payload_envelope: helper.execution_payload_envelope,
+            kzg_proofs: helper.kzg_proofs,
+            blobs: helper.blobs,
+        })
+    }
+}
+
+impl<E: EthSpec> HezeCurrentBlockAndEnvelope<E> {
+    /// SSZ decode with fork variant passed in explicitly (the `block` field is fork-versioned).
+    pub fn from_ssz_bytes_for_fork(bytes: &[u8], fork_name: ForkName) -> Result<Self, DecodeError> {
+        if fork_name != ForkName::HezeCurrent {
+            return Err(DecodeError::BytesInvalid(
+                "current envelope response fork mismatch".into(),
+            ));
+        }
+        let mut builder = ssz::SszDecoderBuilder::new(bytes);
+
+        builder.register_anonymous_variable_length_item()?;
+        builder.register_type::<types::ExecutionPayloadEnvelopeHezeCurrent<E>>()?;
+        builder.register_type::<KzgProofs<E>>()?;
+        builder.register_type::<BlobsList<E>>()?;
+
+        let mut decoder = builder.build()?;
+        let block = decoder
+            .decode_next_with(|bytes| BeaconBlock::from_ssz_bytes_for_fork(bytes, fork_name))?;
+        let execution_payload_envelope = decoder.decode_next()?;
+        let kzg_proofs = decoder.decode_next()?;
+        let blobs = decoder.decode_next()?;
+
+        Ok(Self {
+            block,
+            execution_payload_envelope,
+            kzg_proofs,
+            blobs,
+        })
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Encode)]
+#[serde(bound = "E: EthSpec")]
+pub struct Eip8483CurrentBlockAndEnvelope<E: EthSpec> {
+    pub block: BeaconBlock<E>,
+    pub execution_payload_envelope: types::ExecutionPayloadEnvelopeEip8483Current<E>,
+    pub kzg_proofs: KzgProofs<E>,
+    #[serde(with = "ssz_types::serde_utils::list_of_hex_fixed_vec")]
+    pub blobs: BlobsList<E>,
+}
+
+impl<'de, E: EthSpec> ContextDeserialize<'de, ForkName> for Eip8483CurrentBlockAndEnvelope<E> {
+    fn context_deserialize<D>(deserializer: D, context: ForkName) -> Result<Self, D::Error>
+    where
+        D: Deserializer<'de>,
+    {
+        if context != ForkName::Eip8483Current {
+            return Err(serde::de::Error::custom(
+                "current envelope response fork mismatch",
+            ));
+        }
+        #[derive(Deserialize)]
+        #[serde(bound = "E: EthSpec")]
+        struct Helper<E: EthSpec> {
+            block: serde_json::Value,
+            execution_payload_envelope: types::ExecutionPayloadEnvelopeEip8483Current<E>,
+            kzg_proofs: KzgProofs<E>,
+            #[serde(with = "ssz_types::serde_utils::list_of_hex_fixed_vec")]
+            blobs: BlobsList<E>,
+        }
+        let helper = Helper::<E>::deserialize(deserializer).map_err(serde::de::Error::custom)?;
+
+        let block = BeaconBlock::context_deserialize(helper.block, context)
+            .map_err(serde::de::Error::custom)?;
+
+        Ok(Self {
+            block,
+            execution_payload_envelope: helper.execution_payload_envelope,
+            kzg_proofs: helper.kzg_proofs,
+            blobs: helper.blobs,
+        })
+    }
+}
+
+impl<E: EthSpec> Eip8483CurrentBlockAndEnvelope<E> {
+    /// SSZ decode with fork variant passed in explicitly (the `block` field is fork-versioned).
+    pub fn from_ssz_bytes_for_fork(bytes: &[u8], fork_name: ForkName) -> Result<Self, DecodeError> {
+        if fork_name != ForkName::Eip8483Current {
+            return Err(DecodeError::BytesInvalid(
+                "current envelope response fork mismatch".into(),
+            ));
+        }
+        let mut builder = ssz::SszDecoderBuilder::new(bytes);
+
+        builder.register_anonymous_variable_length_item()?;
+        builder.register_type::<types::ExecutionPayloadEnvelopeEip8483Current<E>>()?;
+        builder.register_type::<KzgProofs<E>>()?;
+        builder.register_type::<BlobsList<E>>()?;
+
+        let mut decoder = builder.build()?;
+        let block = decoder
+            .decode_next_with(|bytes| BeaconBlock::from_ssz_bytes_for_fork(bytes, fork_name))?;
+        let execution_payload_envelope = decoder.decode_next()?;
+        let kzg_proofs = decoder.decode_next()?;
+        let blobs = decoder.decode_next()?;
+
+        Ok(Self {
+            block,
+            execution_payload_envelope,
+            kzg_proofs,
+            blobs,
+        })
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Encode)]
+#[serde(bound = "E: EthSpec")]
 pub struct Eip8483BlockAndEnvelope<E: EthSpec> {
     pub block: BeaconBlock<E>,
     pub execution_payload_envelope: types::ExecutionPayloadEnvelopeEip8483<E>,
@@ -2417,6 +2598,8 @@ pub enum ProduceBlockV4Response<E: EthSpec> {
     BlockOnly(BeaconBlock<E>),
     BlockAndEnvelope(BlockAndEnvelope<E>),
     Eip8483BlockAndEnvelope(Eip8483BlockAndEnvelope<E>),
+    HezeCurrentBlockAndEnvelope(HezeCurrentBlockAndEnvelope<E>),
+    Eip8483CurrentBlockAndEnvelope(Eip8483CurrentBlockAndEnvelope<E>),
 }
 
 impl<E: EthSpec> ProduceBlockV4Response<E> {
@@ -2425,6 +2608,8 @@ impl<E: EthSpec> ProduceBlockV4Response<E> {
             ProduceBlockV4Response::BlockOnly(block) => block,
             ProduceBlockV4Response::BlockAndEnvelope(contents) => &contents.block,
             ProduceBlockV4Response::Eip8483BlockAndEnvelope(contents) => &contents.block,
+            ProduceBlockV4Response::HezeCurrentBlockAndEnvelope(contents) => &contents.block,
+            ProduceBlockV4Response::Eip8483CurrentBlockAndEnvelope(contents) => &contents.block,
         }
     }
 
@@ -2433,6 +2618,8 @@ impl<E: EthSpec> ProduceBlockV4Response<E> {
             ProduceBlockV4Response::BlockOnly(block) => block,
             ProduceBlockV4Response::BlockAndEnvelope(contents) => contents.block,
             ProduceBlockV4Response::Eip8483BlockAndEnvelope(contents) => contents.block,
+            ProduceBlockV4Response::HezeCurrentBlockAndEnvelope(contents) => contents.block,
+            ProduceBlockV4Response::Eip8483CurrentBlockAndEnvelope(contents) => contents.block,
         }
     }
 }
@@ -3340,6 +3527,10 @@ mod test {
             ExecutionPayload::Gloas(ExecutionPayloadGloas::<Spec>::arbitrary(&mut u).unwrap()),
             ExecutionPayload::Gloas(ExecutionPayloadGloas::<Spec>::arbitrary(&mut u).unwrap()),
             ExecutionPayload::Heze(ExecutionPayloadHeze::<Spec>::arbitrary(&mut u).unwrap()),
+            // Current Heze/EIP-8483/PQ use the unmodified Gloas payload schema.
+            ExecutionPayload::Gloas(ExecutionPayloadGloas::<Spec>::arbitrary(&mut u).unwrap()),
+            ExecutionPayload::Gloas(ExecutionPayloadGloas::<Spec>::arbitrary(&mut u).unwrap()),
+            ExecutionPayload::Gloas(ExecutionPayloadGloas::<Spec>::arbitrary(&mut u).unwrap()),
         ];
         let merged_forks = &ForkName::list_all()[2..];
         assert_eq!(
@@ -3349,7 +3540,9 @@ mod test {
         );
 
         for (payload, &fork_name) in payloads.into_iter().zip(merged_forks) {
-            let wire_fork = if matches!(fork_name, ForkName::Eip8483 | ForkName::Pq) {
+            let wire_fork = if fork_name.is_current_profile()
+                || matches!(fork_name, ForkName::Eip8483 | ForkName::Pq)
+            {
                 ForkName::Gloas
             } else {
                 fork_name
@@ -3437,6 +3630,36 @@ mod test {
                     blobs_bundle,
                 }
             },
+            {
+                let execution_payload = ExecutionPayload::Gloas(
+                    ExecutionPayloadGloas::<Spec>::arbitrary(&mut u).unwrap(),
+                );
+                let blobs_bundle = BlobsBundle::<Spec>::arbitrary(&mut u).unwrap();
+                ExecutionPayloadAndBlobs {
+                    execution_payload,
+                    blobs_bundle,
+                }
+            },
+            {
+                let execution_payload = ExecutionPayload::Gloas(
+                    ExecutionPayloadGloas::<Spec>::arbitrary(&mut u).unwrap(),
+                );
+                let blobs_bundle = BlobsBundle::<Spec>::arbitrary(&mut u).unwrap();
+                ExecutionPayloadAndBlobs {
+                    execution_payload,
+                    blobs_bundle,
+                }
+            },
+            {
+                let execution_payload = ExecutionPayload::Gloas(
+                    ExecutionPayloadGloas::<Spec>::arbitrary(&mut u).unwrap(),
+                );
+                let blobs_bundle = BlobsBundle::<Spec>::arbitrary(&mut u).unwrap();
+                ExecutionPayloadAndBlobs {
+                    execution_payload,
+                    blobs_bundle,
+                }
+            },
         ];
         let blob_forks = &ForkName::list_all()[4..];
 
@@ -3447,7 +3670,9 @@ mod test {
         );
 
         for (payload, &fork_name) in payloads.into_iter().zip(blob_forks) {
-            let wire_fork = if matches!(fork_name, ForkName::Eip8483 | ForkName::Pq) {
+            let wire_fork = if fork_name.is_current_profile()
+                || matches!(fork_name, ForkName::Eip8483 | ForkName::Pq)
+            {
                 ForkName::Gloas
             } else {
                 fork_name

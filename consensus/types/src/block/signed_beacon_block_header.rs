@@ -55,7 +55,7 @@ pub struct SignedBeaconBlockHeader {
 
 impl ForkVersionDecode for SignedBeaconBlockHeader {
     fn from_ssz_bytes_by_fork(bytes: &[u8], fork: ForkName) -> Result<Self, ssz::DecodeError> {
-        if fork == ForkName::Pq {
+        if fork.pq_enabled() {
             SignedBeaconBlockHeaderPq::from_ssz_bytes(bytes).map(Self::Pq)
         } else {
             SignedBeaconBlockHeaderBase::from_ssz_bytes(bytes).map(Self::Base)
@@ -68,7 +68,7 @@ impl<'de> ContextDeserialize<'de, ForkName> for SignedBeaconBlockHeader {
         deserializer: D,
         fork: ForkName,
     ) -> Result<Self, D::Error> {
-        if fork == ForkName::Pq {
+        if fork.pq_enabled() {
             SignedBeaconBlockHeaderPq::deserialize(deserializer).map(Self::Pq)
         } else {
             SignedBeaconBlockHeaderBase::deserialize(deserializer).map(Self::Base)

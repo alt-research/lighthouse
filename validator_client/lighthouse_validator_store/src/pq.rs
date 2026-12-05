@@ -28,7 +28,7 @@ use tokio::{
 use tracing::{debug, info, warn};
 use types::{
     AggregateAndProofPq, Attestation, AttestationData, AttestationProof, BeaconState, Domain,
-    EthSpec, ForkName, Hash256, SignedAggregateAndProof, SignedAggregateAndProofPq, SignedRoot,
+    EthSpec, Hash256, SignedAggregateAndProof, SignedAggregateAndProofPq, SignedRoot,
     SingleAttestation, SingleAttestationPq, Slot, VrfProof, XmssPublicKey, XmssSignature,
 };
 use validator_store::{AttestationToSign, DoppelgangerStatus, DutyValidity, ValidatorStore};
@@ -515,7 +515,7 @@ impl<T: SlotClock + 'static, E: EthSpec> LighthouseValidatorStore<T, E> {
 
     fn pq_xmss_window(&self) -> Option<PreparationWindow> {
         let slot = self.slot_clock.now_or_genesis()?;
-        if self.spec.fork_name_at_slot::<E>(slot) != ForkName::Pq {
+        if !self.spec.fork_name_at_slot::<E>(slot).pq_enabled() {
             return None;
         }
         PreparationWindow::new::<E>(slot).ok()
@@ -1132,7 +1132,7 @@ impl<T: SlotClock + 'static, E: EthSpec> LighthouseValidatorStore<T, E> {
                         data,
                     } = attestation;
                     let epoch = data.target.epoch;
-                    if store.spec.fork_name_at_epoch(epoch) != ForkName::Pq
+                    if !store.spec.fork_name_at_epoch(epoch).pq_enabled()
                         || data.slot.epoch(E::slots_per_epoch()) != epoch
                         || data.index > 1
                     {
@@ -1194,7 +1194,7 @@ impl<T: SlotClock + 'static, E: EthSpec> LighthouseValidatorStore<T, E> {
         };
         let slot = aggregate.data.slot;
         let epoch = slot.epoch(E::slots_per_epoch());
-        if self.spec.fork_name_at_epoch(epoch) != ForkName::Pq
+        if !self.spec.fork_name_at_epoch(epoch).pq_enabled()
             || aggregate.data.target.epoch != epoch
             || aggregate.get_committee_indices().len() != 1
             || proof.is_empty()

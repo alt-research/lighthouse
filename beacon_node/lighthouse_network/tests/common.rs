@@ -33,21 +33,37 @@ pub fn spec_with_all_forks_enabled() -> ChainSpec {
     chain_spec.heze_fork_epoch = Some(Epoch::new(10));
 
     // check that we have all forks covered
-    assert!(
-        ForkName::list_all()
-            .iter()
-            .all(|fork| chain_spec.fork_epoch(*fork).is_some())
-    );
+    assert!(ForkName::list_all().iter().all(|fork| {
+        chain_spec.fork_epoch(*fork).is_some()
+            || current_profile_spec(&chain_spec)
+                .fork_epoch(*fork)
+                .is_some()
+    }));
     chain_spec
+}
+
+/// Separate fork lineages cannot be scheduled together in one profile.
+pub fn current_profile_spec(spec: &ChainSpec) -> ChainSpec {
+    let mut spec = spec.clone();
+    spec.consensus_profile = types::ConsensusProfile::Heze2f2bf712;
+    spec.heze_fork_epoch = Some(Epoch::new(8));
+    spec.eip8483_fork_epoch = Some(Epoch::new(9));
+    spec.pq_fork_epoch = Some(Epoch::new(10));
+    spec
 }
 
 /// Returns a dummy fork context
 pub fn fork_context(fork_name: ForkName, spec: &ChainSpec) -> ForkContext {
+    let spec = if fork_name.is_current_profile() && spec.consensus_profile.is_historical() {
+        current_profile_spec(spec)
+    } else {
+        spec.clone()
+    };
     let current_epoch = spec.fork_epoch(fork_name);
     let current_slot = current_epoch
         .unwrap_or_else(|| panic!("expect fork {fork_name} to be scheduled"))
         .start_slot(E::slots_per_epoch());
-    ForkContext::new::<E>(current_slot, Hash256::zero(), spec)
+    ForkContext::new::<E>(current_slot, Hash256::zero(), &spec)
 }
 
 pub struct Libp2pInstance(

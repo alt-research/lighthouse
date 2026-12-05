@@ -10,8 +10,8 @@ use std::collections::{HashMap, hash_map::Entry};
 use tree_hash::TreeHash;
 use types::{
     AbstractExecPayload, AttestationRef, BeaconState, BeaconStateError, ChainSpec, Epoch, EthSpec,
-    Hash256, IndexedAttestation, IndexedAttestationPq, IndexedAttestationRef,
-    IndexedPayloadAttestation, PayloadAttestation, SignedBeaconBlock, Slot,
+    Hash256, IndexedAttestation, IndexedAttestationPq, IndexedAttestationPqCurrent,
+    IndexedAttestationRef, IndexedPayloadAttestation, PayloadAttestation, SignedBeaconBlock, Slot,
 };
 
 #[derive(Debug, PartialEq, Clone)]
@@ -195,13 +195,23 @@ impl<E: EthSpec> ConsensusContext<E> {
                 Entry::Vacant(vacant) => {
                     let indices =
                         crate::common::get_attesting_indices_from_state(state, attestation)?;
-                    let indexed_attestation = IndexedAttestation::Pq(IndexedAttestationPq {
-                        attesting_indices: ssz_types::ProgressiveVariableList::new(indices)
-                            .map_err(BeaconStateError::SszTypesError)?,
-                        data: attn.data.clone(),
-                        // Block attestations are collectively authenticated by process_stark.
-                        proof: Default::default(),
-                    });
+                    let attesting_indices = ssz_types::ProgressiveVariableList::new(indices)
+                        .map_err(BeaconStateError::SszTypesError)?;
+                    // Block attestations are collectively authenticated by process_stark.
+                    let indexed_attestation =
+                        if state.fork_name_unchecked() == types::ForkName::PqCurrent {
+                            IndexedAttestation::PqCurrent(IndexedAttestationPqCurrent {
+                                attesting_indices,
+                                data: attn.data.clone(),
+                                proof: Default::default(),
+                            })
+                        } else {
+                            IndexedAttestation::Pq(IndexedAttestationPq {
+                                attesting_indices,
+                                data: attn.data.clone(),
+                                proof: Default::default(),
+                            })
+                        };
                     Ok(vacant.insert(indexed_attestation))
                 }
             },

@@ -104,7 +104,7 @@ use task_executor::JoinHandle;
 use tracing::{Instrument, Span, debug, debug_span, error, info_span, instrument};
 use types::{
     BeaconBlockRef, BeaconState, BeaconStateError, BlobsList, ChainSpec, ColumnIndex,
-    DataColumnSidecarList, Epoch, EthSpec, ExecutionBlockHash, ForkName, FullPayload, Hash256,
+    DataColumnSidecarList, Epoch, EthSpec, ExecutionBlockHash, FullPayload, Hash256,
     InconsistentFork, KzgProofs, RelativeEpoch, SignedBeaconBlock, SignedBeaconBlockHeader,
     SignedBeaconBlockHeaderBase, Slot, data::DataColumnSidecarError,
 };
@@ -722,7 +722,7 @@ pub fn signature_verify_chain_segment<T: BeaconChainTypes>(
     }
 
     // verify signatures
-    if state.fork_name_unchecked() == ForkName::Pq {
+    if state.fork_name_unchecked().pq_enabled() {
         for svb in &mut signature_verified_blocks {
             verify_pq_proposer_signature(
                 &state,
@@ -961,6 +961,8 @@ impl<T: BeaconChainTypes> GossipVerifiedBlock<T> {
         let body = block.message().body();
         if let types::BeaconBlockBodyRef::Pq(body) = body {
             verify_pq_block_operation_lengths(body)?;
+        } else if let types::BeaconBlockBodyRef::PqCurrent(body) = body {
+            verify_pq_current_block_operation_lengths(body)?;
         } else if let Ok(parent_execution_requests) = body.parent_execution_requests() {
             verify_operation_list_lengths(body).map_err(BlockError::PerBlockProcessingError)?;
             verify_execution_request_list_lengths(parent_execution_requests)
@@ -1090,7 +1092,34 @@ impl<T: BeaconChainTypes> GossipVerifiedBlock<T> {
         let expected_proposer = proposer.index;
         let fork = proposer.fork;
 
-        let signature_is_valid = if let SignedBeaconBlock::Pq(pq_block) = block.as_ref() {
+        let signature_is_valid = if let SignedBeaconBlock::PqCurrent(pq_block) = block.as_ref() {
+            if opt_parent.is_none() {
+                opt_parent = Some(load_parent(block.clone(), chain)?.0);
+            }
+            let parent = opt_parent
+                .as_mut()
+                .ok_or(BeaconStateError::IncorrectStateVariant)?;
+            let state = cheap_state_advance_to_obtain_committees::<_, BlockError>(
+                &mut parent.pre_state,
+                parent.beacon_state_root,
+                block.slot(),
+                chain.builder_onboarding_cache.as_deref(),
+                &chain.spec,
+            )?;
+            // Report malformed proposer indices as a peer-invalid block, not an internal state
+            // lookup error (which gossip treats as Ignore).
+            if pq_block.message.proposer_index >= state.validators().len() as u64 {
+                return Err(BlockError::UnknownValidator(
+                    pq_block.message.proposer_index,
+                ));
+            }
+            state_processing::pq::verify_current_proposer_signature(
+                &state,
+                pq_block,
+                block_root,
+                &chain.spec,
+            )?
+        } else if let SignedBeaconBlock::Pq(pq_block) = block.as_ref() {
             if opt_parent.is_none() {
                 opt_parent = Some(load_parent(block.clone(), chain)?.0);
             }
@@ -1276,7 +1305,7 @@ impl<T: BeaconChainTypes> SignatureVerifiedBlock<T> {
         let mut consensus_context =
             ConsensusContext::new(block.slot()).set_current_block_root(block_root);
 
-        if state.fork_name_unchecked() == ForkName::Pq {
+        if state.fork_name_unchecked().pq_enabled() {
             // PQ body authentication is performed during the state transition.
             verify_pq_proposer_signature(
                 &state,
@@ -1367,7 +1396,10 @@ impl<T: BeaconChainTypes> SignatureVerifiedBlock<T> {
         // Gossip verification has already checked the proposer index. Use it to check the RANDAO
         // signature.
         let mut consensus_context = from.consensus_context;
-        let result = if matches!(block.as_ref(), SignedBeaconBlock::Pq(_)) {
+        let result = if matches!(
+            block.as_ref(),
+            SignedBeaconBlock::Pq(_) | SignedBeaconBlock::PqCurrent(_)
+        ) {
             Ok(())
         } else {
             let mut signature_verifier = get_signature_verifier(&state, &chain.spec);
@@ -1814,15 +1846,25 @@ impl<T: BeaconChainTypes> ExecutionPendingBlock<T> {
 
         let core_timer = metrics::start_timer(&metrics::BLOCK_PROCESSING_CORE);
 
-        if let SignedBeaconBlock::Pq(block) = block.as_block() {
-            verify_pq_block_operation_lengths(&block.message.body)?;
+        let pq_body = match block.as_block() {
+            SignedBeaconBlock::Pq(block) => {
+                verify_pq_block_operation_lengths(&block.message.body)?;
+                Some((&block.message.body.attestations, &block.message.body.proof))
+            }
+            SignedBeaconBlock::PqCurrent(block) => {
+                verify_pq_current_block_operation_lengths(&block.message.body)?;
+                Some((&block.message.body.attestations, &block.message.body.proof))
+            }
+            _ => None,
+        };
+        if let Some((attestations, proof)) = pq_body {
             let backend = &chain
                 .pq_provers
                 .as_ref()
                 .ok_or(BeaconChainError::MissingPqProver)?
                 .block;
             let mut statements = Vec::new();
-            for attestation in &block.message.body.attestations {
+            for attestation in attestations {
                 statements.extend(state_processing::pq::attestation_statements(
                     &state,
                     attestation,
@@ -1838,10 +1880,7 @@ impl<T: BeaconChainTypes> ExecutionPendingBlock<T> {
                     .sum::<usize>() as f64,
             );
             if !backend
-                .verify(
-                    &statements,
-                    &pq_prover::Proof::from_bytes(block.message.body.proof.to_vec()),
-                )
+                .verify(&statements, &pq_prover::Proof::from_bytes(proof.to_vec()))
                 .map_err(BeaconChainError::PqProverError)?
             {
                 return Err(BlockError::InvalidSignature(
@@ -1849,15 +1888,35 @@ impl<T: BeaconChainTypes> ExecutionPendingBlock<T> {
                 ));
             }
             drop(timer);
-            for attestation in &block.message.body.attestations {
+            for attestation in attestations {
                 metrics::observe(
                     &metrics::PQ_ATTESTATION_INCLUSION_DELAY,
                     block
-                        .message
-                        .slot
+                        .as_block()
+                        .slot()
                         .as_u64()
                         .saturating_sub(attestation.data.slot.as_u64()) as f64,
                 );
+            }
+        }
+
+        if let SignedBeaconBlock::PqCurrent(current) = block.as_block() {
+            let backend = &chain
+                .pq_provers
+                .as_ref()
+                .ok_or(BeaconChainError::MissingPqProver)?
+                .aggregate;
+            for (index, slashing) in current.message.body.attester_slashings.iter().enumerate() {
+                state_processing::per_block_processing::verify_attester_slashing_with_backend(
+                    &state,
+                    types::AttesterSlashingRef::PqCurrent(slashing),
+                    state_processing::VerifySignatures::True,
+                    &chain.spec,
+                    Some(backend.as_ref()),
+                )
+                .map_err(|error| {
+                    BlockError::PerBlockProcessingError(error.into_with_index(index))
+                })?;
             }
         }
 
@@ -2383,16 +2442,13 @@ fn verify_pq_proposer_signature<E: EthSpec>(
     context: &mut ConsensusContext<E>,
     spec: &ChainSpec,
 ) -> Result<(), BlockError> {
-    let SignedBeaconBlock::Pq(block) = signed_block else {
-        return Err(BeaconStateError::IncorrectStateVariant.into());
-    };
     let expected = context
         .get_proposer_index_from_epoch_state(state, spec)
         .map_err(BlockProcessingError::from)
         .map_err(BlockError::PerBlockProcessingError)?;
-    if block.message.proposer_index != expected {
+    if signed_block.message().proposer_index() != expected {
         return Err(BlockError::IncorrectBlockProposer {
-            block: block.message.proposer_index,
+            block: signed_block.message().proposer_index(),
             local_shuffling: expected,
         });
     }
@@ -2400,13 +2456,38 @@ fn verify_pq_proposer_signature<E: EthSpec>(
         .get_current_block_root(signed_block)
         .map_err(BlockProcessingError::from)
         .map_err(BlockError::PerBlockProcessingError)?;
-    if state_processing::pq::verify_proposer_signature(state, block, object_root, spec)? {
+    let valid = match signed_block {
+        SignedBeaconBlock::Pq(block) => {
+            state_processing::pq::verify_proposer_signature(state, block, object_root, spec)?
+        }
+        SignedBeaconBlock::PqCurrent(block) => {
+            state_processing::pq::verify_current_proposer_signature(
+                state,
+                block,
+                object_root,
+                spec,
+            )?
+        }
+        _ => return Err(BeaconStateError::IncorrectStateVariant.into()),
+    };
+    if valid {
         Ok(())
     } else {
         Err(BlockError::InvalidSignature(
             InvalidSignature::ProposerSignature,
         ))
     }
+}
+
+fn verify_pq_current_block_operation_lengths<E: EthSpec>(
+    body: &types::BeaconBlockBodyPqCurrent<E, types::FullPayload<E>>,
+) -> Result<(), BlockError> {
+    verify_operation_list_lengths(types::BeaconBlockBodyRef::PqCurrent(body))
+        .map_err(BlockError::PerBlockProcessingError)?;
+    state_processing::per_block_processing::verify_pq_current_execution_request_list_lengths(
+        &body.parent_execution_requests,
+    )
+    .map_err(BlockError::PerBlockProcessingError)
 }
 
 fn verify_pq_block_operation_lengths<E: EthSpec>(

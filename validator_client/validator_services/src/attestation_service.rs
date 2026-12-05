@@ -267,7 +267,7 @@ impl<S: ValidatorStore + 'static, T: SlotClock + 'static> AttestationService<S, 
         let slot = self.slot_clock.now().ok_or("Failed to read slot clock")?;
 
         let freshness = PqDuty::new(
-            self.chain_spec.fork_name_at_slot::<S::E>(slot) == types::ForkName::Pq,
+            self.chain_spec.fork_name_at_slot::<S::E>(slot).pq_enabled(),
             DutyValidity::CurrentSlot(slot),
             &self.slot_clock,
             "attestation",
@@ -375,8 +375,7 @@ impl<S: ValidatorStore + 'static, T: SlotClock + 'static> AttestationService<S, 
 
         // PQ aggregate timers must not wait for the last local validator to finish signing.
         // The data is already known; proving is scheduled independently by the beacon node.
-        let pq_aggregate_data = (self.chain_spec.fork_name_at_slot::<S::E>(slot)
-            == types::ForkName::Pq)
+        let pq_aggregate_data = (self.chain_spec.fork_name_at_slot::<S::E>(slot).pq_enabled())
             .then(|| attestation_data.clone());
 
         // Sign and publish attestations.
@@ -481,7 +480,7 @@ impl<S: ValidatorStore + 'static, T: SlotClock + 'static> AttestationService<S, 
                         let production_instant = if attestation_service
                             .chain_spec
                             .fork_name_at_slot::<S::E>(slot)
-                            == types::ForkName::Pq
+                            .pq_enabled()
                         {
                             let delay = aggregate_delay(
                                 duration_to_next_slot,
@@ -600,7 +599,7 @@ impl<S: ValidatorStore + 'static, T: SlotClock + 'static> AttestationService<S, 
         attestation_data: AttestationData,
     ) -> Result<(), String> {
         let freshness = PqDuty::new(
-            self.chain_spec.fork_name_at_slot::<S::E>(slot) == types::ForkName::Pq,
+            self.chain_spec.fork_name_at_slot::<S::E>(slot).pq_enabled(),
             DutyValidity::CurrentSlot(slot),
             &self.slot_clock,
             "attestation",
@@ -773,7 +772,7 @@ impl<S: ValidatorStore + 'static, T: SlotClock + 'static> AttestationService<S, 
             .fork_name_at_slot::<S::E>(attestation_data.slot);
 
         let freshness = PqDuty::new(
-            fork_name == types::ForkName::Pq,
+            fork_name.pq_enabled(),
             DutyValidity::CurrentSlot(attestation_data.slot),
             &self.slot_clock,
             "aggregate",
@@ -809,7 +808,7 @@ impl<S: ValidatorStore + 'static, T: SlotClock + 'static> AttestationService<S, 
                     &validator_metrics::ATTESTATION_SERVICE_TIMES,
                     &[validator_metrics::AGGREGATES_HTTP_GET],
                 );
-                if fork_name == types::ForkName::Pq {
+                if fork_name.pq_enabled() {
                     let result = beacon_node
                         .get_validator_pq_aggregate_at(
                             attestation_data.slot,

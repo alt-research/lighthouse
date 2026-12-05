@@ -34,7 +34,11 @@ fn matches_schema<E: EthSpec>(update: &LightClientUpdate<E>, spec: &ChainSpec) -
     update.map_with_fork_name(|schema| {
         schema == fork
             || (schema == ForkName::Altair && fork == ForkName::Bellatrix)
-            || (schema == ForkName::Gloas && fork == ForkName::Eip8483)
+            || (schema == ForkName::Gloas
+                && matches!(
+                    fork,
+                    ForkName::Eip8483 | ForkName::HezeCurrent | ForkName::Eip8483Current
+                ))
     })
 }
 
@@ -95,12 +99,22 @@ mod tests {
         let stored = encode(&update);
         assert_eq!(&stored[..6], b"LCUP\x01\x05");
         assert_eq!(&stored[6..], wire);
-        for fork in [ForkName::Gloas, ForkName::Eip8483] {
+        for fork in [
+            ForkName::Gloas,
+            ForkName::Eip8483,
+            ForkName::HezeCurrent,
+            ForkName::Eip8483Current,
+        ] {
             let spec = fork.make_genesis_spec(E::default_spec());
             assert_eq!(decode::<E>(&wire, &spec).unwrap(), update);
             assert_eq!(decode::<E>(&stored, &spec).unwrap(), update);
         }
-        for fork in [ForkName::Fulu, ForkName::Pq, ForkName::Heze] {
+        for fork in [
+            ForkName::Fulu,
+            ForkName::Pq,
+            ForkName::Heze,
+            ForkName::PqCurrent,
+        ] {
             let spec = fork.make_genesis_spec(E::default_spec());
             assert!(decode::<E>(&stored, &spec).is_err());
         }

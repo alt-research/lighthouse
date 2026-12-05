@@ -3824,7 +3824,7 @@ pub fn migrate_database<E: EthSpec, Hot: ItemStore, Cold: ItemStore>(
     let header = finalized_state.latest_block_header();
     let retain_pq_block_state = header.slot < finalized_state.slot()
         && header.slot < anchor_info.state_upper_limit
-        && store.spec.fork_name_at_slot::<E>(header.slot) == ForkName::Pq;
+        && store.spec.fork_name_at_slot::<E>(header.slot).pq_enabled();
     let retained_state = if retain_pq_block_state {
         let state_root = header.state_root;
         if let Some(state) = store.get_hot_state(&state_root, false)? {

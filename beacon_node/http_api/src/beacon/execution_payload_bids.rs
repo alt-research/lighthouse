@@ -43,7 +43,7 @@ pub(crate) fn post_beacon_execution_payload_bids_ssz<T: BeaconChainTypes>(
                 task_spawner.blocking_response_task(Priority::P0, move || {
                     let bid = SignedExecutionPayloadBid::<T::EthSpec>::from_ssz_bytes_by_fork(
                         &body_bytes,
-                        consensus_version,
+                        chain.spec.resolve_wire_fork(consensus_version),
                     )
                     .map_err(|e| {
                         warp_utils::reject::custom_bad_request(format!("invalid SSZ: {e:?}"))
@@ -81,7 +81,7 @@ pub(crate) fn post_beacon_execution_payload_bids<T: BeaconChainTypes>(
                 task_spawner.blocking_response_task(Priority::P0, move || {
                     let bid = SignedExecutionPayloadBid::<T::EthSpec>::context_deserialize(
                         &value,
-                        consensus_version,
+                        chain.spec.resolve_wire_fork(consensus_version),
                     )
                     .map_err(|e| {
                         warp_utils::reject::custom_bad_request(format!("invalid JSON: {e:?}"))

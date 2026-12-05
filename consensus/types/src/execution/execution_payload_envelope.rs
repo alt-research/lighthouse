@@ -273,8 +273,11 @@ impl<E: EthSpec> ForkVersionDecode for ExecutionPayloadEnvelope<E> {
             ForkName::PqCurrent => {
                 ExecutionPayloadEnvelopePqCurrent::from_ssz_bytes(bytes).map(Self::PqCurrent)
             }
-            ForkName::Gloas | ForkName::Heze | ForkName::HezeCurrent => {
+            ForkName::Gloas | ForkName::Heze => {
                 ExecutionPayloadEnvelopeGloas::from_ssz_bytes(bytes).map(Self::Gloas)
+            }
+            ForkName::HezeCurrent => {
+                ExecutionPayloadEnvelopeHezeCurrent::from_ssz_bytes(bytes).map(Self::HezeCurrent)
             }
             ForkName::Eip8483 => {
                 ExecutionPayloadEnvelopeEip8483::from_ssz_bytes(bytes).map(Self::Eip8483)
@@ -300,7 +303,7 @@ impl<'de, E: EthSpec> ContextDeserialize<'de, ForkName> for ExecutionPayloadEnve
             ForkName::PqCurrent => {
                 ExecutionPayloadEnvelopePqCurrent::deserialize(deserializer).map(Self::PqCurrent)
             }
-            ForkName::Gloas | ForkName::Heze | ForkName::HezeCurrent => {
+            ForkName::Gloas | ForkName::Heze => {
                 ExecutionPayloadEnvelopeGloas::deserialize(deserializer).map(Self::Gloas)
             }
             ForkName::Eip8483 => {

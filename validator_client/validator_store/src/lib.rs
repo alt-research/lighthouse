@@ -307,6 +307,18 @@ pub trait ValidatorStore: Send + Sync {
         Output = Result<SignedExecutionPayloadEnvelopeGloas<Self::E>, Error<Self::Error>>,
     > + Send;
 
+    fn sign_current_bls_execution_payload_envelope(
+        &self,
+        _validator_pubkey: PublicKeyBytes,
+        _envelope: types::ExecutionPayloadEnvelope<Self::E>,
+    ) -> impl Future<
+        Output = Result<types::SignedExecutionPayloadEnvelope<Self::E>, Error<Self::Error>>,
+    > + Send {
+        std::future::ready(Err(Error::Middleware(
+            "Current BLS envelope signer unavailable".into(),
+        )))
+    }
+
     /// Sign the complete predecessor envelope with its seven-list request commitment.
     fn sign_eip8483_execution_payload_envelope(
         &self,
@@ -317,6 +329,21 @@ pub trait ValidatorStore: Send + Sync {
     > + Send {
         std::future::ready(Err(Error::Middleware(
             "EIP-8483 envelope signer unavailable".into(),
+        )))
+    }
+
+    fn sign_pq_current_execution_payload_envelope(
+        &self,
+        _validator_pubkey: PublicKeyBytes,
+        _envelope: types::ExecutionPayloadEnvelopePqCurrent<Self::E>,
+    ) -> impl Future<
+        Output = Result<
+            types::SignedExecutionPayloadEnvelopePqCurrent<Self::E>,
+            Error<Self::Error>,
+        >,
+    > + Send {
+        std::future::ready(Err(Error::Middleware(
+            "PQ envelope signer unavailable".into(),
         )))
     }
 

@@ -1721,7 +1721,7 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
     pub fn validator_index(&self, pubkey: &XmssPublicKey) -> Result<Option<usize>, Error> {
         let head = self.canonical_head.cached_head();
         let state = &head.snapshot.beacon_state;
-        if state.fork_name_unchecked() == ForkName::Pq {
+        if state.fork_name_unchecked().pq_enabled() {
             return Ok(state.find_validator_index(pubkey)?);
         }
         let pubkey_cache = self.validator_pubkey_cache.read();
@@ -1765,7 +1765,7 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
     pub fn validator_pubkey(&self, validator_index: usize) -> Result<Option<XmssPublicKey>, Error> {
         let head = self.canonical_head.cached_head();
         let state = &head.snapshot.beacon_state;
-        if state.fork_name_unchecked() == ForkName::Pq {
+        if state.fork_name_unchecked().pq_enabled() {
             return Ok(state
                 .validators()
                 .get(validator_index)
@@ -1824,7 +1824,7 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
         epoch: Epoch,
         validator_indices: &[usize],
     ) -> Result<HashMap<usize, PublicKeyBytes>, Error> {
-        if self.spec.fork_name_at_epoch(epoch) != ForkName::Pq {
+        if !self.spec.fork_name_at_epoch(epoch).pq_enabled() {
             return self.validator_bls_pubkey_bytes_many(validator_indices);
         }
         let head = self.head_snapshot();
@@ -1936,7 +1936,7 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
         let duties = validator_indices
             .iter()
             .map(|&validator_index| -> Result<Option<PtcDuty>, Error> {
-                let pubkey = if self.spec.fork_name_at_epoch(epoch) == ForkName::Pq {
+                let pubkey = if self.spec.fork_name_at_epoch(epoch).pq_enabled() {
                     state
                         .validators()
                         .get(validator_index as usize)
@@ -2917,16 +2917,26 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
     {
         let _timer = metrics::start_timer(&metrics::ATTESTATION_PROCESSING_APPLY_TO_OP_POOL);
 
-        if let (AttestationRef::Pq(attestation), IndexedAttestation::Pq(indexed)) = (
-            verified_attestation.attestation(),
-            verified_attestation.indexed_attestation(),
-        ) {
+        let indexed = match verified_attestation.indexed_attestation() {
+            IndexedAttestation::Pq(indexed) => Some((
+                indexed.attesting_indices.iter().copied().collect(),
+                indexed.proof.clone(),
+            )),
+            IndexedAttestation::PqCurrent(indexed) => Some((
+                indexed.attesting_indices.iter().copied().collect(),
+                indexed.proof.clone(),
+            )),
+            _ => None,
+        };
+        if let (AttestationRef::Pq(attestation), Some((attesting_indices, proof))) =
+            (verified_attestation.attestation(), indexed)
+        {
             if let Some(statement) = verified_attestation.pq_statement() {
                 let epoch = self.epoch()?;
                 let entry = Arc::new(operation_pool::CompactIndexedAttestationPq {
                     attestation: attestation.clone(),
-                    attesting_indices: indexed.attesting_indices.iter().copied().collect(),
-                    proof: indexed.proof.clone(),
+                    attesting_indices,
+                    proof,
                     statement: statement.clone(),
                 });
                 let insertion = self
@@ -3174,7 +3184,11 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
         slashing: ProposerSlashingPq,
     ) -> Result<bool, Error> {
         let header = &slashing.signed_header_1.message;
-        if self.spec.fork_name_at_slot::<T::EthSpec>(header.slot) != ForkName::Pq {
+        if !self
+            .spec
+            .fork_name_at_slot::<T::EthSpec>(header.slot)
+            .pq_enabled()
+        {
             return Err(BeaconStateError::IncorrectStateVariant.into());
         }
         if self
@@ -3214,6 +3228,30 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
         attester_slashing: AttesterSlashing<T::EthSpec>,
     ) -> Result<ObservationOutcome<AttesterSlashing<T::EthSpec>, T::EthSpec>, Error> {
         let wall_clock_state = self.wall_clock_state()?;
+
+        if wall_clock_state.fork_name_unchecked() == types::ForkName::PqCurrent {
+            let backend = &self
+                .pq_provers
+                .as_ref()
+                .ok_or(Error::MissingPqProver)?
+                .aggregate;
+            return Ok(self
+                .observed_attester_slashings
+                .lock()
+                .verify_and_observe_parametric(
+                    attester_slashing,
+                    |op| {
+                        state_processing::SigVerifiedOp::validate_with_pq_backend(
+                            op,
+                            &wall_clock_state,
+                            &self.spec,
+                            backend.as_ref(),
+                        )
+                    },
+                    &wall_clock_state,
+                    &self.spec,
+                )?);
+        }
 
         Ok(self.observed_attester_slashings.lock().verify_and_observe(
             attester_slashing,
@@ -4815,7 +4853,7 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
         // is so we don't have to think about lock ordering with respect to the fork choice lock.
         // There are a bunch of places where we lock both fork choice and the pubkey cache and it
         // would be difficult to check that they all lock fork choice first.
-        let mut ops = if state.fork_name_unchecked() == ForkName::Pq {
+        let mut ops = if state.fork_name_unchecked().pq_enabled() {
             // PQ verification and validator queries resolve keys in their own states. A
             // deposit on another branch can assign a different key to the same index.
             vec![]
@@ -5819,7 +5857,28 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
                     .ok_or(Error::MissingExecutionPayloadEnvelope(parent_block_root))?,
             };
 
-            if advanced_state.fork_name_unchecked() == ForkName::Pq {
+            if advanced_state.fork_name_unchecked().is_current_profile() {
+                let summary = self
+                    .store
+                    .get_payload_envelope_summary(&parent_block_root)?
+                    .ok_or(Error::MissingExecutionPayloadEnvelope(parent_block_root))?;
+                let full = self
+                    .load_current_parent_requests(
+                        parent_block_root,
+                        &summary,
+                        advanced_state.fork_name_unchecked(),
+                    )
+                    .map_err(|error| {
+                        Error::DBInconsistent(format!(
+                            "current withdrawal parent authentication: {error:?}"
+                        ))
+                    })?;
+                state_processing::per_block_processing::apply_parent_execution_payload_current(
+                    &mut advanced_state,
+                    &full,
+                    &self.spec,
+                )
+            } else if advanced_state.fork_name_unchecked() == ForkName::Pq {
                 state_processing::per_block_processing::apply_parent_execution_payload_pq(
                     &mut advanced_state,
                     &(&execution_requests).into(),

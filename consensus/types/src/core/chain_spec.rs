@@ -60,6 +60,18 @@ pub enum ConsensusProfile {
 }
 
 impl ConsensusProfile {
+    pub fn resolve_wire_fork(self, fork: ForkName) -> ForkName {
+        if self.is_historical() {
+            return fork;
+        }
+        match fork {
+            ForkName::Heze => ForkName::HezeCurrent,
+            ForkName::Eip8483 => ForkName::Eip8483Current,
+            ForkName::Pq => ForkName::PqCurrent,
+            other => other,
+        }
+    }
+
     pub fn is_historical(&self) -> bool {
         *self == Self::Historical
     }
@@ -408,15 +420,7 @@ impl ChainSpec {
     /// Validate the complete current fork lineage before constructing any runtime state.
     /// Resolve canonical API names only under this explicitly selected lineage.
     pub fn resolve_wire_fork(&self, fork: ForkName) -> ForkName {
-        if self.consensus_profile.is_historical() {
-            return fork;
-        }
-        match fork {
-            ForkName::Heze => ForkName::HezeCurrent,
-            ForkName::Eip8483 => ForkName::Eip8483Current,
-            ForkName::Pq => ForkName::PqCurrent,
-            other => other,
-        }
+        self.consensus_profile.resolve_wire_fork(fork)
     }
 
     pub fn validate_consensus_profile(&self) -> Result<(), String> {
@@ -1207,7 +1211,7 @@ impl ChainSpec {
 
     /// Spec: `get_aggregate_attestation_due_ms`. Returns the epoch-appropriate threshold.
     pub fn get_aggregate_attestation_due<E: EthSpec>(&self, slot: Slot) -> Duration {
-        if self.fork_name_at_slot::<E>(slot) == ForkName::Pq {
+        if self.fork_name_at_slot::<E>(slot).pq_enabled() {
             return self.get_pq_aggregate_due(0);
         }
         if self.fork_name_at_slot::<E>(slot).gloas_enabled() {

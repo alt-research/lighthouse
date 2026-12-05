@@ -185,7 +185,7 @@ pub fn get_beacon_state_validator_identities<T: BeaconChainTypes>(
                                 })
                             })
                             .collect::<Vec<_>>();
-                        if state.fork_name_unchecked() == types::ForkName::Pq {
+                        if state.fork_name_unchecked().pq_enabled() {
                             api_types::ValidatorIdentities::Pq(
                                 entries
                                     .into_iter()

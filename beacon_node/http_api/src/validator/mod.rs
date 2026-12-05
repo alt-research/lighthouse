@@ -810,7 +810,10 @@ pub fn post_validator_register_validator<T: BeaconChainTypes>(
                             .now_or_genesis()
                             .ok_or(BeaconChainError::UnableToReadSlot)
                             .map_err(warp_utils::reject::unhandled_error)?;
-                        if chain.spec.fork_name_at_slot::<T::EthSpec>(current_slot) == ForkName::Pq
+                        if chain
+                            .spec
+                            .fork_name_at_slot::<T::EthSpec>(current_slot)
+                            .pq_enabled()
                             && !register_val_data.is_empty()
                         {
                             return Err(crate::validators::bls_id_unsupported());
@@ -1497,7 +1500,7 @@ pub fn post_validator_aggregate_and_proofs<T: BeaconChainTypes>(
                             // identical aggregates, especially if they're using the same beacon
                             // node.
                             Err(AttestationError::AttestationSupersetKnown(_)) => {
-                                if pq_measurement::global().is_some() && fork_name == ForkName::Pq {
+                                if pq_measurement::global().is_some() && fork_name.pq_enabled() {
                                     let slot = aggregate.message().aggregate().data().slot.as_u64();
                                     let validator = aggregate.message().aggregator_index();
                                     if let Some(committee) = aggregate.message().aggregate().committee_index() {
@@ -1644,7 +1647,7 @@ pub fn post_validator_proposer_preferences<T: BeaconChainTypes>(
              chain: Arc<BeaconChain<T>>,
              network_tx: UnboundedSender<NetworkMessage<T::EthSpec>>| {
                 task_spawner.blocking_response_task(Priority::P0, move || {
-                    if fork_name == ForkName::Pq {
+                    if chain.spec.resolve_wire_fork(fork_name).pq_enabled() {
                         let preferences = preferences
                             .into_iter()
                             .map(|item| match item {
@@ -1697,7 +1700,7 @@ pub fn post_validator_proposer_preferences_ssz<T: BeaconChainTypes>(
              chain: Arc<BeaconChain<T>>,
              network_tx: UnboundedSender<NetworkMessage<T::EthSpec>>| {
                 task_spawner.blocking_response_task(Priority::P0, move || {
-                    if fork_name == ForkName::Pq {
+                    if chain.spec.resolve_wire_fork(fork_name).pq_enabled() {
                         let preferences =
                             Vec::<SignedProposerPreferencesPq>::from_ssz_bytes(&body_bytes)
                                 .map_err(|error| {
@@ -1911,7 +1914,7 @@ pub fn post_validator_inclusion_list<T: BeaconChainTypes>(
              network_tx: UnboundedSender<NetworkMessage<T::EthSpec>>| {
                 task_spawner.blocking_response_task(Priority::P0, move || {
                     not_synced_filter?;
-                    ensure_post_heze_consensus_version(fork_name)?;
+                    ensure_post_heze_consensus_version(chain.spec.resolve_wire_fork(fork_name))?;
                     publish_inclusion_list(&chain, &network_tx, request_body.data)?;
                     Ok(warp::reply())
                 })
@@ -1947,7 +1950,7 @@ pub fn post_validator_inclusion_list_ssz<T: BeaconChainTypes>(
              network_tx: UnboundedSender<NetworkMessage<T::EthSpec>>| {
                 task_spawner.blocking_response_task(Priority::P0, move || {
                     not_synced_filter?;
-                    ensure_post_heze_consensus_version(fork_name)?;
+                    ensure_post_heze_consensus_version(chain.spec.resolve_wire_fork(fork_name))?;
                     let signed_inclusion_list = SignedInclusionList::from_ssz_bytes(&body_bytes)
                         .map_err(|e| {
                             warp_utils::reject::custom_bad_request(format!("invalid SSZ: {e:?}"))

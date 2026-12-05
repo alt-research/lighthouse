@@ -54,6 +54,19 @@ pub fn verify_current_signature(
     xmss::verify(public_key, signature.leaf_index(), &message.0, signature)
 }
 
+/// Only historical verification derives a duty leaf. Current consensus verifies the
+/// carried leaf, so an overflowing historical schedule cannot reject a current signature.
+pub fn verification_leaf_index<E: EthSpec>(
+    state: &BeaconState<E>,
+    historical: impl FnOnce() -> Result<u64, ArithError>,
+) -> Result<u64, ArithError> {
+    if state.fork_name_unchecked() == ForkName::PqCurrent {
+        Ok(0)
+    } else {
+        historical()
+    }
+}
+
 /// Select verification semantics from the actual persisted state, never a caller flag.
 pub fn verify_state_signature<E: EthSpec>(
     state: &BeaconState<E>,

@@ -11,9 +11,9 @@ use state_processing::{per_block_processing::errors::AttestationInvalid, pq};
 use tree_hash::TreeHash;
 use types::{
     AttestationPq, AttestationRef, BeaconState, Domain, Epoch, EthSpec, ForkName, Hash256,
-    IndexedAttestation, IndexedAttestationPq, SignedAggregateAndProof, SignedAggregateAndProofPq,
-    SignedAggregateHeader, SignedRoot, SingleAttestation, SingleAttestationPq, Slot, SubnetId,
-    XmssSignature,
+    IndexedAttestation, IndexedAttestationPq, IndexedAttestationPqCurrent, SignedAggregateAndProof,
+    SignedAggregateAndProofPq, SignedAggregateHeader, SignedRoot, SingleAttestation,
+    SingleAttestationPq, Slot, SubnetId, XmssSignature,
 };
 
 impl<'a, T: BeaconChainTypes> VerifiedUnaggregatedAttestation<'a, T> {
@@ -23,10 +23,10 @@ impl<'a, T: BeaconChainTypes> VerifiedUnaggregatedAttestation<'a, T> {
         subnet_id: Option<SubnetId>,
         chain: &BeaconChain<T>,
     ) -> Result<Self, Error> {
-        if chain
+        if !chain
             .spec
             .fork_name_at_slot::<T::EthSpec>(attestation.data.slot)
-            != ForkName::Pq
+            .pq_enabled()
         {
             return Err(Error::InvalidSignature);
         }
@@ -45,11 +45,14 @@ impl<'a, T: BeaconChainTypes> VerifiedUnaggregatedAttestation<'a, T> {
             &state.fork(),
             state.genesis_validators_root(),
         );
-        let leaf = pq::attestation_leaf_index(attestation.data.target.epoch)
-            .map_err(BeaconChainError::from)?;
+        let leaf = pq::verification_leaf_index(state, || {
+            pq::attestation_leaf_index(attestation.data.target.epoch)
+        })
+        .map_err(BeaconChainError::from)?;
         {
             let _timer = metrics::start_timer(&metrics::PQ_XMSS_VERIFY_SECONDS);
-            if !pq::verify_signature(
+            if !pq::verify_state_signature(
+                state,
                 &validator.pubkey,
                 leaf,
                 attestation.data.signing_root(domain),
@@ -66,12 +69,13 @@ impl<'a, T: BeaconChainTypes> VerifiedUnaggregatedAttestation<'a, T> {
         Ok(Self {
             attestation: aggregate,
             single_attestation,
-            indexed_attestation: IndexedAttestation::Pq(IndexedAttestationPq {
-                attesting_indices: vec![index].try_into()?,
-                data: attestation.data.clone(),
-                // Fork choice consumes the authenticated indices only.
-                proof: Default::default(),
-            }),
+            // Fork choice consumes the authenticated indices only.
+            indexed_attestation: indexed_for_state(
+                state,
+                vec![index],
+                attestation.data.clone(),
+                Default::default(),
+            )?,
             subnet_id,
         })
     }
@@ -85,7 +89,11 @@ impl<'a, T: BeaconChainTypes> VerifiedAggregatedAttestation<'a, T> {
     ) -> Result<Self, Error> {
         let attestation = &aggregate.message.aggregate;
         let data = &attestation.data;
-        if chain.spec.fork_name_at_slot::<T::EthSpec>(data.slot) != ForkName::Pq {
+        if !chain
+            .spec
+            .fork_name_at_slot::<T::EthSpec>(data.slot)
+            .pq_enabled()
+        {
             return Err(Error::InvalidSignature);
         }
         verify_committee_index(AttestationRef::Pq(attestation), ForkName::Pq)?;
@@ -150,11 +158,12 @@ impl<'a, T: BeaconChainTypes> VerifiedAggregatedAttestation<'a, T> {
         Ok(Self {
             pq_statement: Some(statement),
             signed_aggregate,
-            indexed_attestation: IndexedAttestation::Pq(IndexedAttestationPq {
-                attesting_indices: indices.try_into()?,
-                data: data.clone(),
-                proof: aggregate.message.proof.clone(),
-            }),
+            indexed_attestation: indexed_for_state(
+                &state,
+                indices,
+                data.clone(),
+                aggregate.message.proof.clone(),
+            )?,
         })
     }
 }
@@ -236,11 +245,14 @@ fn verify_pq_aggregator<T: BeaconChainTypes>(
         &state.fork(),
         state.genesis_validators_root(),
     );
-    let leaf = pq::slot_leaf_index(data.slot, pq::LEAF_OFFSET_AGGREGATE_AND_PROOF)
-        .map_err(BeaconChainError::from)?;
+    let leaf = pq::verification_leaf_index(state, || {
+        pq::slot_leaf_index(data.slot, pq::LEAF_OFFSET_AGGREGATE_AND_PROOF)
+    })
+    .map_err(BeaconChainError::from)?;
     {
         let _timer = metrics::start_timer(&metrics::PQ_XMSS_VERIFY_SECONDS);
-        if !pq::verify_signature(
+        if !pq::verify_state_signature(
+            state,
             &validator.pubkey,
             leaf,
             header_root.signing_root(domain),
@@ -308,7 +320,11 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
         let header = &signed_header.message;
         let attestation = &header.aggregate;
         let data = &attestation.data;
-        if self.spec.fork_name_at_slot::<T::EthSpec>(data.slot) != ForkName::Pq {
+        if !self
+            .spec
+            .fork_name_at_slot::<T::EthSpec>(data.slot)
+            .pq_enabled()
+        {
             return Err(Error::InvalidSignature);
         }
         verify_committee_index(AttestationRef::Pq(attestation), ForkName::Pq)?;
@@ -332,4 +348,27 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
         )?;
         Ok(())
     }
+}
+
+/// The native current indexed attestation commits to the removed signature position.
+fn indexed_for_state<E: EthSpec>(
+    state: &BeaconState<E>,
+    indices: Vec<u64>,
+    data: types::AttestationData,
+    proof: types::AttestationProof<E>,
+) -> Result<IndexedAttestation<E>, Error> {
+    let attesting_indices = indices.try_into()?;
+    Ok(if state.fork_name_unchecked() == ForkName::PqCurrent {
+        IndexedAttestation::PqCurrent(IndexedAttestationPqCurrent {
+            attesting_indices,
+            data,
+            proof,
+        })
+    } else {
+        IndexedAttestation::Pq(IndexedAttestationPq {
+            attesting_indices,
+            data,
+            proof,
+        })
+    })
 }

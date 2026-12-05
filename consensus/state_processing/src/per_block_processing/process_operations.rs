@@ -71,10 +71,10 @@ pub fn process_operations<E: EthSpec, Payload: AbstractExecPayload<E>>(
     process_attester_slashings(
         state,
         block_body.attester_slashings(),
-        if matches!(
-            block_body,
-            BeaconBlockBodyRef::Pq(_) | BeaconBlockBodyRef::PqCurrent(_)
-        ) {
+        if matches!(block_body, BeaconBlockBodyRef::Pq(_)) {
+            // Historical behavior is unchanged. Current imports authenticate every
+            // indexed proof with the configured node backend before NoVerification;
+            // persisted trusted replay also follows the signature-strategy contract.
             VerifySignatures::True
         } else {
             verify_signatures

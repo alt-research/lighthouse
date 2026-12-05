@@ -104,6 +104,8 @@ pub enum Web3SignerObject<'a, E: EthSpec, Payload: AbstractExecPayload<E>> {
     ContributionAndProof(&'a ContributionAndProof<E>),
     ValidatorRegistration(&'a ValidatorRegistrationData),
     #[serde(rename = "execution_payload_envelope")]
+    CurrentExecutionPayloadEnvelope(VersionedForkData<'a, types::ExecutionPayloadEnvelope<E>>),
+    #[serde(rename = "execution_payload_envelope")]
     ExecutionPayloadEnvelopeEip8483(VersionedForkData<'a, ExecutionPayloadEnvelopeEip8483<E>>),
     #[serde(rename = "execution_payload_envelope")]
     ExecutionPayloadEnvelopeGloas(VersionedForkData<'a, ExecutionPayloadEnvelopeGloas<E>>),
@@ -190,6 +192,20 @@ impl<'a, E: EthSpec, Payload: AbstractExecPayload<E>> Web3SignerObject<'a, E, Pa
         }
     }
 
+    pub fn current_execution_payload_envelope(
+        envelope: &'a types::ExecutionPayloadEnvelope<E>,
+    ) -> Result<Self, Error> {
+        let version = match envelope {
+            types::ExecutionPayloadEnvelope::HezeCurrent(_) => ForkName::Heze,
+            types::ExecutionPayloadEnvelope::Eip8483Current(_) => ForkName::Eip8483,
+            _ => return Err(Error::UnsupportedCurrentBlsEnvelope),
+        };
+        Ok(Self::CurrentExecutionPayloadEnvelope(VersionedForkData {
+            version,
+            data: envelope,
+        }))
+    }
+
     pub fn execution_payload_envelope_eip8483(
         envelope: &'a ExecutionPayloadEnvelopeEip8483<E>,
     ) -> Self {
@@ -240,7 +256,8 @@ impl<'a, E: EthSpec, Payload: AbstractExecPayload<E>> Web3SignerObject<'a, E, Pa
             }
             Web3SignerObject::ValidatorRegistration(_) => MessageType::ValidatorRegistration,
             Web3SignerObject::ExecutionPayloadEnvelopeGloas(_)
-            | Web3SignerObject::ExecutionPayloadEnvelopeEip8483(_) => {
+            | Web3SignerObject::ExecutionPayloadEnvelopeEip8483(_)
+            | Web3SignerObject::CurrentExecutionPayloadEnvelope(_) => {
                 MessageType::ExecutionPayloadEnvelopeGloas
             }
             Web3SignerObject::PayloadAttestationMessageGloas(_) => {

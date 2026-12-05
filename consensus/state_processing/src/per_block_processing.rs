@@ -19,6 +19,7 @@ use types::{
 
 pub use self::verify_attester_slashing::{
     get_slashable_indices, get_slashable_indices_modular, verify_attester_slashing,
+    verify_attester_slashing_with_backend,
 };
 pub use self::verify_proposer_slashing::{verify_proposer_slashing, verify_proposer_slashing_pq};
 pub use altair::sync_committee::process_sync_aggregate;
@@ -845,6 +846,7 @@ pub fn apply_parent_execution_payload_current<E: EthSpec>(
             }
         }
         ExecutionRequests::PqCurrent(requests) => {
+            verify_pq_current_execution_request_list_lengths(requests)?;
             // Registration lists 5/6 remain committed but have no post-PQ effects.
             process_operations::process_validator_preregistration_requests(
                 state,
@@ -1051,6 +1053,45 @@ pub fn verify_execution_request_list_lengths<E: EthSpec>(
         requests.builder_deposits.len(),
         requests.builder_exits.len(),
     )
+}
+
+pub fn verify_pq_current_execution_request_list_lengths<E: EthSpec>(
+    requests: &ExecutionRequestsPqCurrent<E>,
+) -> Result<(), BlockProcessingError> {
+    verify_execution_request_list_lengths(&requests.common_requests())?;
+    for (kind, length, max) in [
+        (
+            "validator_pq_registrations",
+            requests.validator_pq_registrations.len(),
+            1024,
+        ),
+        (
+            "builder_pq_registrations",
+            requests.builder_pq_registrations.len(),
+            1024,
+        ),
+        (
+            "validator_preregistrations",
+            requests.validator_preregistrations.len(),
+            E::max_validator_preregistration_requests_per_payload(),
+        ),
+        (
+            "builder_preregistrations",
+            requests.builder_preregistrations.len(),
+            E::max_builder_preregistration_requests_per_payload(),
+        ),
+        (
+            "voluntary_exits",
+            requests.voluntary_exits.len(),
+            E::max_voluntary_exit_requests_per_payload(),
+        ),
+    ] {
+        block_verify!(
+            length <= max,
+            BlockProcessingError::OperationListTooLong { kind, length, max }
+        );
+    }
+    Ok(())
 }
 
 pub fn verify_pq_execution_request_list_lengths<E: EthSpec>(

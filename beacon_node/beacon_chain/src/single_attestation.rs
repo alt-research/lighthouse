@@ -31,7 +31,7 @@ pub fn single_attestation_to_attestation<E: EthSpec>(
         })?;
 
     if let SingleAttestation::Pq(attestation) = single_attestation
-        && fork_name == ForkName::Pq
+        && fork_name.pq_enabled()
     {
         let mut committee_bits = BitVector::default();
         committee_bits
@@ -50,7 +50,7 @@ pub fn single_attestation_to_attestation<E: EthSpec>(
     let SingleAttestation::Electra(single_attestation) = single_attestation else {
         return Err(AttestationError::IncorrectStateVariant.into());
     };
-    if fork_name == ForkName::Pq {
+    if fork_name.pq_enabled() {
         return Err(AttestationError::IncorrectStateVariant.into());
     }
 

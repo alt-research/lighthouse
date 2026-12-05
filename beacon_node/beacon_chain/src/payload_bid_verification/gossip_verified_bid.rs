@@ -562,8 +562,10 @@ impl<E: EthSpec> GossipVerifiedPayloadBid<E> {
                 proposal_state.genesis_validators_root(),
             );
             let leaf = u64::from(signed.signature.leaf_index());
-            if !state_processing::pq::is_builder_bid_leaf_index(leaf)
-                || !state_processing::pq::verify_signature(
+            if (proposal_state.fork_name_unchecked() != ForkName::PqCurrent
+                && !state_processing::pq::is_builder_bid_leaf_index(leaf))
+                || !state_processing::pq::verify_state_signature(
+                    proposal_state,
                     &builder.pubkey,
                     leaf,
                     signed_bid.message().signing_root(domain),

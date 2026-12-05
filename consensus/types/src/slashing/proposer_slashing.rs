@@ -65,7 +65,7 @@ impl ProposerSlashingBase {
 
 impl ForkVersionDecode for ProposerSlashing {
     fn from_ssz_bytes_by_fork(bytes: &[u8], fork: ForkName) -> Result<Self, ssz::DecodeError> {
-        if fork == ForkName::Pq {
+        if fork.pq_enabled() {
             ProposerSlashingPq::from_ssz_bytes(bytes).map(Self::Pq)
         } else {
             ProposerSlashingBase::from_ssz_bytes(bytes).map(Self::Base)
@@ -78,7 +78,7 @@ impl<'de> ContextDeserialize<'de, ForkName> for ProposerSlashing {
         deserializer: D,
         fork: ForkName,
     ) -> Result<Self, D::Error> {
-        if fork == ForkName::Pq {
+        if fork.pq_enabled() {
             ProposerSlashingPq::deserialize(deserializer).map(Self::Pq)
         } else {
             ProposerSlashingBase::deserialize(deserializer).map(Self::Base)

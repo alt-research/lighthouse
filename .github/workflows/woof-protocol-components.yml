@@ -104,6 +104,13 @@ jobs:
         run: |
           cargo test --locked --release -p validator_services pregenesis_payload_wait_yields_until_genesis 2>&1 | tee woof-test-results/pregenesis.log
           rg -q 'test result: ok. 1 passed; 0 failed; 0 ignored;' woof-test-results/pregenesis.log
+      - name: Check current Heze activation with real SDK aggregates and disk restart
+        env:
+          CURRENT_ACTIVATION_CAPTURE_DIR: ${{ github.workspace }}/woof-test-results/current-activation
+        run: |
+          cargo test --locked --release -p beacon_chain --test current_activation --features spec-minimal 2>&1 | tee woof-test-results/current-activation.log
+          rg -q 'test current_heze_registration_and_pq_activation_with_real_sdk_and_restart ... ok' woof-test-results/current-activation.log
+          rg -q 'test result: ok. 1 passed; 0 failed; 0 ignored;' woof-test-results/current-activation.log
       - name: Check native PQ nodes and validator key/cache behavior
         run: |
           cargo test --locked --release -p beacon_chain --test pq --features spec-minimal 2>&1 | tee woof-test-results/nodes.log

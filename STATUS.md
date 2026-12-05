@@ -873,3 +873,24 @@ qualification are not yet claimed.
 
 A fresh ancestry audit retains all 40 remote CL branch heads. No pre-existing
 fixture bytes, expected roots or test functions are removed or replaced.
+
+### Complete Debug and cross-fork native SDK acceptance
+
+The second unchanged complete Debug campaign passes all 1,562 cases, with only
+the 9 inherited ignores. The two current HTTP lifecycle cases also pass with
+zero ignores: native EIP-8483 and PQ production, signed JSON/SSZ publication,
+complete requests, parent effects and historical reads.
+
+A new native CL campaign crosses Gloas -> current Heze -> current EIP-8483 ->
+current PQ over 80 actual blocks. Eight registrations migrate the BLS registry;
+real leanVM gossip aggregates enter the pool and block production without the
+historical unbound-leaf exception. Quorum finality advances past epoch 6. The
+node closes its LevelDB databases, reopens them and restores the exact head,
+state and native envelope history. The full test passes in 67.93 seconds. The
+restart fixture retains its testing clock, as an actual restarted node would.
+This campaign deliberately uses a mock EL and does not qualify native CL/EL
+pairing. WOOF CI now runs it explicitly and retains source-labelled captures.
+
+Full release/chain/HTTP/EF/lint campaigns, actual native EL composition,
+reorg acceptance and exact-head hosted CI remain open before publishing/merging
+the CL PR. Existing fixture roots and all 40 remote branch ancestries are retained.

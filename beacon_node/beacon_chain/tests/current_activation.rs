@@ -1,0 +1,478 @@
+#![cfg(all(feature = "spec-minimal", not(debug_assertions)))]
+
+use beacon_chain::chain_config::PqProverConfig;
+use beacon_chain::graffiti_calculator::GraffitiSettings;
+use beacon_chain::test_utils::{BeaconChainHarness, DiskHarnessType};
+use beacon_chain::{AvailabilityProcessingStatus, ChainConfig, ProduceBlockVerification};
+use pq_prover::{InProcessBackend, ProverBackend};
+use ssz::Encode;
+use state_processing::state_advance::complete_state_advance;
+use std::sync::Arc;
+use store::database::interface::BeaconNodeBackend;
+use store::{HotColdDB, KeyValueStore, StoreConfig};
+use tree_hash::TreeHash;
+use types::*;
+
+type E = MinimalEthSpec;
+type Harness = BeaconChainHarness<DiskHarnessType<E>>;
+type Store = Arc<HotColdDB<E, BeaconNodeBackend, BeaconNodeBackend>>;
+
+fn config() -> ChainConfig {
+    ChainConfig {
+        verify_envelope_payload_hash_on_cl: false, // The mock EL uses synthetic block hashes.
+        pq_prover: Some(PqProverConfig::InProcess {
+            threads: 0,
+            allow_unbound_leaves: false,
+        }),
+        pq_aggregate_transport: PqAggregateTransport::AnnouncePull,
+        ..ChainConfig::default()
+    }
+}
+
+fn open_store(path: &std::path::Path, spec: Arc<ChainSpec>) -> Store {
+    HotColdDB::open(
+        &path.join("hot"),
+        &path.join("cold"),
+        &path.join("blobs"),
+        |_, _, _| Ok(()),
+        StoreConfig {
+            prune_payloads: false,
+            ..StoreConfig::default()
+        },
+        spec,
+    )
+    .unwrap()
+}
+
+/// Exercise actual current-profile node entry points across every activation, with
+/// honest scheduled signing, real leanVM aggregates and durable native envelopes.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn current_heze_registration_and_pq_activation_with_real_sdk_and_restart() {
+    let mut spec = ForkName::Gloas.make_genesis_spec(E::default_spec());
+    spec.consensus_profile = ConsensusProfile::Heze2f2bf712;
+    spec.heze_fork_epoch = Some(Epoch::new(1));
+    spec.eip8483_fork_epoch = Some(Epoch::new(2));
+    spec.pq_fork_epoch = Some(Epoch::new(4));
+    spec.min_genesis_active_validator_count = 8;
+    let spec = Arc::new(spec);
+    let directory = tempfile::tempdir().unwrap();
+    let store = open_store(directory.path(), spec.clone());
+    let harness = Harness::builder(E::default())
+        .spec(spec.clone())
+        .deterministic_keypairs(8)
+        .with_genesis_state_builder(|builder| {
+            builder.set_withdrawal_credentials_fn(Box::new(|_, _, spec| {
+                let mut credentials = [0; 32];
+                credentials[0] = spec.compounding_withdrawal_prefix_byte;
+                credentials[12..].fill(51);
+                Hash256::from(credentials)
+            }))
+        })
+        .fresh_disk_store(store.clone())
+        .mock_execution_layer()
+        .mock_execution_layer_all_payloads_valid()
+        .chain_config(config())
+        .build();
+    harness
+        .mock_execution_layer
+        .as_ref()
+        .unwrap()
+        .server
+        .execution_block_generator()
+        .set_generate_blobs(false);
+    let keys = tokio::task::spawn_blocking(|| {
+        (0..8)
+            .map(|index| {
+                genesis::pq::PqGenesisKeys::from_seeds(&[index + 111; 32], &[index + 121; 32])
+            })
+            .collect::<Vec<_>>()
+    })
+    .await
+    .unwrap();
+    let backend = InProcessBackend::new_current(0, 2).unwrap();
+    let mut registrations = ExecutionRequestsEip8483Current::<E>::default();
+    for (index, key) in keys.iter().enumerate() {
+        let bls = harness.validator_keypairs[index].pk.compress();
+        let mut chain = [0; 32];
+        chain[24..].copy_from_slice(&spec.deposit_chain_id.to_be_bytes());
+        let message = xmss::registration::message(&chain, &bls.serialize(), &key.xmss.public_key());
+        let pop = key.xmss.sign(&message, 0).unwrap();
+        assert!(xmss::registration::verify_pop(
+            &chain,
+            &bls.serialize(),
+            &key.xmss.public_key(),
+            &pop
+        ));
+        let mut material = key.xmss.public_key().as_bytes().to_vec();
+        material.extend_from_slice(key.vrf.root().as_slice());
+        registrations
+            .validator_pq_registrations
+            .push(ValidatorPqRegistrationRequest {
+                source_address: Address::repeat_byte(51),
+                validator_pubkey: bls,
+                pq_data: material.as_slice().try_into().unwrap(),
+            })
+            .unwrap();
+    }
+    let capture = std::env::var_os("CURRENT_ACTIVATION_CAPTURE_DIR").map(std::path::PathBuf::from);
+    if let Some(path) = &capture {
+        std::fs::create_dir_all(path).unwrap();
+        assert!(
+            std::fs::read_dir(path).unwrap().next().is_none(),
+            "capture directory must be new"
+        );
+        std::fs::write(
+            path.join("genesis.ssz"),
+            harness.get_current_state().as_ssz_bytes(),
+        )
+        .unwrap();
+    }
+    let mut roots = vec![];
+    let mut included = 0;
+    for number in 1..=E::slots_per_epoch() * 10 {
+        let slot = Slot::new(number);
+        harness.set_current_slot(slot);
+        let mut state = harness.get_current_state();
+        complete_state_advance(&mut state, None, slot, None, &spec).unwrap();
+        state.build_caches(&spec).unwrap();
+        let fork = state.fork_name_unchecked();
+        let proposer = state.get_beacon_proposer_index(slot, &spec).unwrap();
+        let requests = match fork {
+            ForkName::Gloas => ExecutionRequests::Gloas(Default::default()),
+            ForkName::HezeCurrent => ExecutionRequests::HezeCurrent(Default::default()),
+            ForkName::Eip8483Current => ExecutionRequests::Eip8483Current(if number == 16 {
+                registrations.clone()
+            } else {
+                Default::default()
+            }),
+            ForkName::PqCurrent => ExecutionRequests::PqCurrent(Default::default()),
+            _ => panic!("unexpected scheduled fork {fork}"),
+        };
+        harness
+            .mock_execution_layer
+            .as_ref()
+            .unwrap()
+            .server
+            .execution_block_generator()
+            .set_next_execution_requests(requests);
+        let (block, envelope) = if fork == ForkName::PqCurrent {
+            let contents = Box::pin(harness.chain.produce_block_pq(
+                slot,
+                keys[proposer].vrf.proof(slot).unwrap(),
+                GraffitiSettings::Unspecified,
+            ))
+            .await
+            .unwrap();
+            included += contents.block.body().attestations_pq().unwrap().len();
+            (contents.block, contents.envelope)
+        } else {
+            let randao = harness.sign_randao_reveal(&state, proposer, slot);
+            let (block, _, _, _, _, _) =
+                Box::pin(harness.chain.produce_block_with_verification_gloas(
+                    randao,
+                    slot,
+                    GraffitiSettings::Unspecified,
+                    ProduceBlockVerification::VerifyRandao,
+                    eth2::types::BuilderConfig::empty(),
+                ))
+                .await
+                .unwrap();
+            let envelope = harness
+                .chain
+                .pending_payload_envelopes
+                .read()
+                .get_native_by_block_root(block.canonical_root())
+                .unwrap();
+            (block, envelope)
+        };
+        let root = block.canonical_root();
+        let signed = if fork == ForkName::PqCurrent {
+            let domain = spec.get_domain(
+                state.current_epoch(),
+                Domain::BeaconProposer,
+                &state.fork(),
+                state.genesis_validators_root(),
+            );
+            let leaf = state_processing::pq::slot_leaf_index(
+                slot,
+                state_processing::pq::LEAF_OFFSET_BEACON_PROPOSER,
+            )
+            .unwrap();
+            let signature = keys[proposer]
+                .xmss
+                .sign(&block.signing_root(domain).0, leaf.try_into().unwrap())
+                .unwrap();
+            SignedBeaconBlock::from_block(block, signature).unwrap()
+        } else {
+            block
+                .sign(
+                    &harness.validator_keypairs[proposer].sk,
+                    &state.fork(),
+                    state.genesis_validators_root(),
+                    &spec,
+                )
+                .unwrap()
+        };
+        if let Some(path) = &capture {
+            std::fs::write(
+                path.join(format!("block-{number:03}.ssz")),
+                signed.as_ssz_bytes(),
+            )
+            .unwrap();
+        }
+        harness
+            .process_block(slot, root, (Arc::new(signed), None))
+            .await
+            .unwrap();
+        let domain = spec.get_domain(
+            state.current_epoch(),
+            Domain::BeaconBuilder,
+            &state.fork(),
+            state.genesis_validators_root(),
+        );
+        let signed = match envelope {
+            ExecutionPayloadEnvelope::Gloas(message) => {
+                SignedExecutionPayloadEnvelope::Gloas(SignedExecutionPayloadEnvelopeGloas {
+                    signature: harness.validator_keypairs[proposer]
+                        .sk
+                        .sign(message.signing_root(domain)),
+                    message,
+                })
+            }
+            ExecutionPayloadEnvelope::HezeCurrent(message) => {
+                SignedExecutionPayloadEnvelope::HezeCurrent(
+                    SignedExecutionPayloadEnvelopeHezeCurrent {
+                        signature: harness.validator_keypairs[proposer]
+                            .sk
+                            .sign(message.signing_root(domain)),
+                        message,
+                    },
+                )
+            }
+            ExecutionPayloadEnvelope::Eip8483Current(message) => {
+                SignedExecutionPayloadEnvelope::Eip8483Current(
+                    SignedExecutionPayloadEnvelopeEip8483Current {
+                        signature: harness.validator_keypairs[proposer]
+                            .sk
+                            .sign(message.signing_root(domain)),
+                        message,
+                    },
+                )
+            }
+            ExecutionPayloadEnvelope::PqCurrent(message) => {
+                let leaf = state_processing::pq::slot_leaf_index(
+                    slot,
+                    state_processing::pq::LEAF_OFFSET_PAYLOAD_ENVELOPE,
+                )
+                .unwrap();
+                SignedExecutionPayloadEnvelope::PqCurrent(SignedExecutionPayloadEnvelopePqCurrent {
+                    signature: keys[proposer]
+                        .xmss
+                        .sign(&message.signing_root(domain).0, leaf.try_into().unwrap())
+                        .unwrap(),
+                    message,
+                })
+            }
+            _ => panic!("unexpected native envelope"),
+        };
+        if fork == ForkName::Gloas {
+            let SignedExecutionPayloadEnvelope::Gloas(envelope) = signed.clone() else {
+                unreachable!()
+            };
+            let verified = harness
+                .chain
+                .verify_envelope_for_gossip(
+                    Arc::new(envelope),
+                    beacon_chain::payload_envelope_verification::EnvelopeSource::Rpc,
+                )
+                .await
+                .unwrap();
+            harness
+                .chain
+                .process_execution_payload_envelope(
+                    root,
+                    verified,
+                    beacon_chain::NotifyExecutionLayer::Yes,
+                    BlockImportSource::Lookup,
+                    || Ok(()),
+                )
+                .await
+                .unwrap();
+        } else {
+            let verified = harness
+                .chain
+                .verify_current_envelope_for_rpc(Arc::new(signed.clone()))
+                .await
+                .unwrap();
+            assert!(
+                matches!(harness.chain.process_verified_current_envelope(verified).await.unwrap(), AvailabilityProcessingStatus::Imported(_, imported) if imported == root)
+            );
+        }
+        harness.chain.recompute_head_at_current_slot().await;
+        assert_eq!(harness.chain.head_beacon_block_root(), root);
+        assert_eq!(
+            harness
+                .chain
+                .get_rpc_payload_envelope(&root)
+                .unwrap()
+                .unwrap(),
+            signed
+        );
+        roots.push(root);
+        let state = harness.get_current_state();
+        if number == 17 {
+            assert_eq!(state.validator_pq_registrations().unwrap().len(), 8);
+        }
+        if fork == ForkName::PqCurrent {
+            for (index, key) in keys.iter().enumerate() {
+                assert_eq!(
+                    state.get_validator(index).unwrap().pubkey,
+                    key.xmss.public_key()
+                );
+            }
+            // Exercise gossip -> native indexed context -> op pool -> real SDK block aggregation.
+            let Attestation::Pq(mut attestation) = harness
+                .chain
+                .produce_unaggregated_attestation(slot, 0)
+                .unwrap()
+            else {
+                panic!("PQ attestation")
+            };
+            let committee = state
+                .get_beacon_committee(slot, 0)
+                .unwrap()
+                .committee
+                .to_vec();
+            for index in 0..committee.len() {
+                attestation.aggregation_bits.set(index, true).unwrap();
+            }
+            let indices = committee
+                .iter()
+                .map(|index| *index as u64)
+                .collect::<Vec<_>>();
+            let statement = state_processing::pq::attestation_statement(
+                &state,
+                &attestation.data,
+                &indices,
+                &spec,
+            )
+            .unwrap();
+            let leaf = state_processing::pq::attestation_leaf_index(state.current_epoch()).unwrap();
+            let signatures = committee
+                .iter()
+                .map(|index| {
+                    keys[*index]
+                        .xmss
+                        .sign(&statement.message, leaf.try_into().unwrap())
+                        .unwrap()
+                })
+                .collect();
+            let proof = backend.prove(&[statement], &[signatures]).unwrap();
+            let aggregator = state_processing::pq::aggregation_committees_at_slot(&state, slot)
+                .unwrap()[0][0] as usize;
+            let message = AggregateAndProofPq {
+                aggregator_index: aggregator as u64,
+                aggregate: attestation,
+                proof: proof.into_bytes().try_into().unwrap(),
+            };
+            let domain = spec.get_domain(
+                state.current_epoch(),
+                Domain::AggregateAndProof,
+                &state.fork(),
+                state.genesis_validators_root(),
+            );
+            let root = AggregateHeader::<E>::from_aggregate_and_proof(&message)
+                .tree_hash_root()
+                .signing_root(domain);
+            let leaf = state_processing::pq::slot_leaf_index(
+                slot,
+                state_processing::pq::LEAF_OFFSET_AGGREGATE_AND_PROOF,
+            )
+            .unwrap();
+            let aggregate = SignedAggregateAndProof::Pq(SignedAggregateAndProofPq {
+                signature: keys[aggregator]
+                    .xmss
+                    .sign(&root.0, leaf.try_into().unwrap())
+                    .unwrap(),
+                message,
+            });
+            let verified = harness
+                .chain
+                .verify_aggregated_attestation_for_gossip(&aggregate)
+                .unwrap();
+            harness
+                .chain
+                .apply_attestation_to_fork_choice(&verified)
+                .unwrap();
+            harness.chain.add_to_block_inclusion_pool(verified).unwrap();
+        }
+        if let Some(path) = &capture {
+            std::fs::write(
+                path.join(format!("post-{number:03}.ssz")),
+                state.as_ssz_bytes(),
+            )
+            .unwrap();
+        }
+    }
+    if let Some(path) = &capture {
+        let source = std::process::Command::new("git")
+            .args(["rev-parse", "HEAD"])
+            .output()
+            .unwrap();
+        let state = harness.get_current_state();
+        let manifest = serde_json::json!({
+            "source": String::from_utf8(source.stdout).unwrap().trim(),
+            "consensus_source": "2f2bf7128c2431f947d4c605fbeda819b9301212",
+            "leanvm_source": pq_prover::LEANVM_REV,
+            "profile": "heze-2f2bf7128c", "execution_layer": "mock",
+            "blocks": roots.len(), "included_pq_attestations": included,
+            "finalized_epoch": state.finalized_checkpoint().epoch.as_u64(),
+            "head": format!("{:#x}", harness.chain.head_beacon_block_root()),
+            "scope": "native CL activation/SDK/finality/disk restart; not native CL/EL pairing",
+        });
+        std::fs::write(
+            path.join("manifest.json"),
+            serde_json::to_vec_pretty(&manifest).unwrap(),
+        )
+        .unwrap();
+    }
+    assert!(included > 0, "real SDK attestations must be included");
+    assert!(harness.get_current_state().finalized_checkpoint().epoch >= Epoch::new(6));
+    let final_root = harness.chain.head_beacon_block_root();
+    let final_state = harness.get_current_state().as_ssz_bytes();
+    harness.chain.persist_fork_choice().unwrap();
+    harness.chain.persist_op_pool().unwrap();
+    store.hot_db.sync().unwrap();
+    let weak = Arc::downgrade(&store);
+    let clock = harness.chain.slot_clock.clone();
+    drop(harness);
+    drop(store);
+    tokio::time::timeout(std::time::Duration::from_secs(10), async {
+        while weak.upgrade().is_some() {
+            tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+        }
+    })
+    .await
+    .expect("old node must release the database before reopen");
+    let reopened = open_store(directory.path(), spec.clone());
+    let resumed = Harness::builder(E::default())
+        .spec(spec)
+        .deterministic_keypairs(8)
+        .resumed_disk_store(reopened)
+        .testing_slot_clock(clock)
+        .mock_execution_layer()
+        .mock_execution_layer_all_payloads_valid()
+        .chain_config(config())
+        .build();
+    assert_eq!(resumed.chain.head_beacon_block_root(), final_root);
+    assert_eq!(resumed.get_current_state().as_ssz_bytes(), final_state);
+    for root in roots.iter().skip(7) {
+        assert!(
+            resumed
+                .chain
+                .get_rpc_payload_envelope(root)
+                .unwrap()
+                .is_some()
+        );
+    }
+}

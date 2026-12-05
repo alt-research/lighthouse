@@ -95,6 +95,7 @@ serde_json = { workspace = true }
 tokio = { workspace = true, features = ["io-util", "net"] }
 tokio-tungstenite = { workspace = true }
 types = { workspace = true, features = ["arbitrary"] }
+xmss = { workspace = true }
 yaml_serde = { workspace = true }
 
 [[bench]]
@@ -118,4 +119,9 @@ required-features = ["spec-minimal"]
 [[test]]
 name = "cl_readiness"
 path = "tests/cl_readiness.rs"
+required-features = ["spec-minimal"]
+
+[[test]]
+name = "current_activation"
+path = "tests/current_activation.rs"
 required-features = ["spec-minimal"]

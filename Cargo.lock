@@ -1518,6 +1518,7 @@ dependencies = [
  "tree_hash_derive",
  "typenum",
  "types",
+ "xmss",
  "yaml_serde",
  "zstd",
 ]

@@ -342,3 +342,13 @@ separate open gates.
 - [x] Re-audit all 40 remote CL heads and unchanged existing vectors.
 - [ ] Finish current PQ native HTTP lifecycle and rerun the entire Debug campaign.
 - [ ] Complete full release/all-target lint and native activation/reorg/restart/EL pairing, then hosted CI and normal merge.
+
+### Current native activation acceptance
+
+- [x] Pass the complete unchanged Debug campaign: 1,562 cases, 9 inherited ignores.
+- [x] Pass both current EIP-8483/PQ HTTP lifecycles with all request lists retained.
+- [x] Cross all four scheduled forks in an 80-block native CL campaign with actual SDK aggregates, registration migration and quorum finality.
+- [x] Close/reopen LevelDB and restore exact current head/state/envelope history.
+- [x] Add the complete activation campaign to mandatory WOOF CI with labelled captures.
+- [ ] Complete native CL/EL PoP composition and reorg/restart, full original release suites and lint.
+- [ ] Publish the source-bound CL PR, wait for every hosted gate and merge normally to eth2030.

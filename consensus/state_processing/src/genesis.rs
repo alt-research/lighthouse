@@ -236,7 +236,9 @@ fn complete_genesis_upgrades<E: EthSpec>(
         crate::upgrade::current_profile::upgrade_to_heze(&mut state, spec)?;
         state.fork_mut().previous_version = spec.heze_fork_version;
     }
-    if spec.eip8483_fork_epoch == Some(E::genesis_epoch()) {
+    if !spec.consensus_profile.is_integrated_heze()
+        && spec.eip8483_fork_epoch == Some(E::genesis_epoch())
+    {
         if current_profile {
             crate::upgrade::current_profile::upgrade_to_eip8483(&mut state, spec)?;
         } else {

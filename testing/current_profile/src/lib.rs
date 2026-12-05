@@ -2,6 +2,9 @@
 //! unchanged; these tests never regenerate an expected root or SSZ capture.
 
 #[cfg(test)]
+mod integrated_heze;
+
+#[cfg(test)]
 mod tests {
     use ssz::{Decode, Encode};
     use std::path::PathBuf;

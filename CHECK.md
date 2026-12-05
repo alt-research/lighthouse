@@ -411,10 +411,18 @@ separate open gates.
 Upstream pq advanced during qualification to fe2a31bd5314a673b4fcb21ae8b6a353ca824f35
 (2026-12-05 16:50 UTC). The EIP-8483 predecessor is folded into Heze.
 
-- [ ] Read the complete new normative diff and executable fork/schema definitions.
+- [x] Read the complete new normative diff and executable fork/schema definitions.
 - [ ] Preserve the historical and 2f2bf712 profiles, all existing selectors, vectors and qualified artifacts.
-- [ ] Add explicit integrated-Heze selection, Gloas-to-Heze registration initialization and direct Heze-to-PQ activation.
+- [x] Add explicit integrated-Heze selection, Gloas-to-Heze registration initialization and direct Heze-to-PQ activation.
 - [ ] Verify canonical metadata, domains, Engine requests, full-parent schema, persistence and protected signing under the new profile.
 - [ ] Add independent immutable new-source oracles and native PoP/reorg/restart acceptance without replacing existing roots.
 - [ ] Recheck unchanged EL contract behavior and the pending PR186 review without bypassing protection.
 - [ ] Complete all required local/hosted gates at the final source and merge normally.
+
+### Integrated-Heze core checkpoint
+
+- [x] Add an immutable `heze-fe2a31bd53` profile, reject an independent EIP-8483 fork and retain all older scheduling/codec identities.
+- [x] Match all 20 new mainnet/minimal full-state snapshots and eight wire vectors from the official source; preserve Gloas predecessor domains and bid commitments.
+- [x] Match all 16 independent Heze parent decisions, including skipped slots, wrong schemas, registration injection and empty parents.
+- [x] Pass all 471 current-profile/types cases with zero ignores and actual cargo check.
+- [ ] Complete profile-bound public metadata and latest native pairing/CI; core success alone is not full-node acceptance.

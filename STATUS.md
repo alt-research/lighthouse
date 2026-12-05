@@ -1022,3 +1022,31 @@ it is not claimed as acceptance of this newly published lineage. The new
 normative diff, schema/fork migration and full-node activation path are being
 audited before extending the implementation. EIP-8483's own latest contract
 revision and ERC-8517/8519 file revisions are unchanged.
+
+### Integrated-Heze core matches independent reference
+
+The explicit `heze-fe2a31bd53` profile selects Gloas -> registered Heze -> PQ,
+rejects an independently scheduled EIP-8483 fork and preserves historical and
+2f2bf712 behavior. Registered Heze uses the existing exact width-48 native
+registered-BLS component; profile identity remains distinct in configuration
+and storage. Its public name must be Heze, not the component's internal name.
+Public API/SSE wiring and latest full-node acceptance are still being completed.
+
+The direct Gloas upgrade initializes both registration lists while preserving
+the original Gloas previous version and bid commitment. PQ uses Heze as its
+previous version. Parent request verification uses the effective registration
+epoch (Heze for this profile), and retains the actual bid-slot schema rule.
+
+Unmodified official fe2a31bd executable specs generated 20 complete states and
+eight wire vectors across mainnet/minimal, plus 16 independent first-FULL-parent
+decisions. Nine normative Git blob hashes and executable-module origins are
+checked. All native bytes, derived roots and cached roots match. No pre-existing
+fixture or root changed. All 471 current-profile/types cases pass with zero
+ignores; actual cargo check passes. These records do not claim completion of
+latest metadata transport, paired activation or exact-head hosted CI.
+
+The repaired previous-profile HTTP matrix passes all 530 cases with no skips,
+and both fork-choice groups pass all 80 cases. The standalone WOOF and complete
+12,195-case reference jobs at 35d7d464 are green and preserved as historical
+qualification. Remaining original EF minimal synthetic-signature cases continue
+under their unchanged recipe. EL PR186 is unchanged and awaits required review.

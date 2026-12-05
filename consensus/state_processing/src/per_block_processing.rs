@@ -750,7 +750,7 @@ pub fn verify_current_parent_requests<E: EthSpec>(
         ExecutionRequests::Eip8483Current(requests) => {
             let root = if epoch
                 < spec
-                    .eip8483_fork_epoch
+                    .pq_registration_fork_epoch()
                     .ok_or(BeaconStateError::IncorrectStateVariant)?
             {
                 block_verify!(

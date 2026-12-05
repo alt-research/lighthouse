@@ -3637,8 +3637,13 @@ impl<E: EthSpec> BeaconState<E> {
             } else {
                 Signature::infinity()?.into()
             };
+            let pubkey = if self.fork_name_unchecked() == ForkName::Pq {
+                encode_deposit_pubkey(validator.pubkey)?
+            } else {
+                *self.get_bls_validator_pubkey_bytes(validator_index)?
+            };
             self.pending_deposits_mut()?.push(PendingDeposit {
-                pubkey: encode_deposit_pubkey(validator.pubkey)?,
+                pubkey,
                 withdrawal_credentials: validator.withdrawal_credentials,
                 amount: excess_balance,
                 signature,

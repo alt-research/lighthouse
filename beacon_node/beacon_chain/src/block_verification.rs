@@ -1121,7 +1121,12 @@ impl<T: BeaconChainTypes> GossipVerifiedBlock<T> {
             let pubkey_cache = get_validator_pubkey_cache(chain)?;
             let pubkey = pubkey_cache
                 .get_bls(block.message().proposer_index() as usize)
-                .map_err(BeaconChainError::SignatureSetError)?;
+                .map_err(|error| match error {
+                    signature_sets::Error::ValidatorUnknown(index) => {
+                        BlockError::UnknownValidator(index)
+                    }
+                    error => BeaconChainError::SignatureSetError(error).into(),
+                })?;
             block.verify_signature(
                 Some(block_root),
                 pubkey,

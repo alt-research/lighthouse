@@ -98,14 +98,19 @@ mod tests {
     ) {
         state
             .validators_mut()
-            .push(Validator {
-                effective_balance,
-                slashed,
-                activation_epoch,
-                exit_epoch: spec.far_future_epoch,
-                withdrawable_epoch: spec.far_future_epoch,
-                ..Default::default()
-            })
+            .push(types::LegacyValidator::new(
+                types::test_utils::generate_deterministic_keypair(0)
+                    .pk
+                    .compress(),
+                Validator {
+                    effective_balance,
+                    slashed,
+                    activation_epoch,
+                    exit_epoch: spec.far_future_epoch,
+                    withdrawable_epoch: spec.far_future_epoch,
+                    ..Default::default()
+                },
+            ))
             .unwrap();
     }
 

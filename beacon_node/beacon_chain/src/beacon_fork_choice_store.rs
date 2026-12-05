@@ -508,14 +508,19 @@ mod tests {
         for i in 0..4u64 {
             state
                 .validators_mut()
-                .push(Validator {
-                    effective_balance: 32_000_000_000,
-                    slashed: i == 1,
-                    activation_epoch: Epoch::new(0),
-                    exit_epoch: spec.far_future_epoch,
-                    withdrawable_epoch: spec.far_future_epoch,
-                    ..Default::default()
-                })
+                .push(types::LegacyValidator::new(
+                    types::test_utils::generate_deterministic_keypair(0)
+                        .pk
+                        .compress(),
+                    Validator {
+                        effective_balance: 32_000_000_000,
+                        slashed: i == 1,
+                        activation_epoch: Epoch::new(0),
+                        exit_epoch: spec.far_future_epoch,
+                        withdrawable_epoch: spec.far_future_epoch,
+                        ..Default::default()
+                    },
+                ))
                 .unwrap();
         }
 

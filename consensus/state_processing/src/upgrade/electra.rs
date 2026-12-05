@@ -4,7 +4,7 @@ use safe_arith::SafeArith;
 use std::mem;
 use types::{
     BeaconState, BeaconStateElectra, BeaconStateError as Error, ChainSpec, Epoch, EpochCache,
-    EthSpec, Fork, PendingDeposit, encode_deposit_pubkey,
+    EthSpec, Fork, PendingDeposit,
 };
 
 /// Transform a `Deneb` state into an `Electra` state.
@@ -52,6 +52,7 @@ pub fn upgrade_to_electra<E: EthSpec>(
 
     // Process validators to queue entire balance and reset them
     for index in pre_activation {
+        let pubkey = *post.get_bls_validator_pubkey_bytes(index)?;
         let balance = post
             .balances_mut()
             .into_get_mut(index)
@@ -65,7 +66,6 @@ pub fn upgrade_to_electra<E: EthSpec>(
             .ok_or(Error::UnknownValidator(index))?;
         validator.effective_balance = 0;
         validator.activation_eligibility_epoch = spec.far_future_epoch;
-        let pubkey = encode_deposit_pubkey(validator.pubkey)?;
         let withdrawal_credentials = validator.withdrawal_credentials;
 
         post.pending_deposits_mut()?

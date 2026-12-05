@@ -128,8 +128,10 @@ impl<'a, E: EthSpec> SignedExecutionPayloadBidRef<'a, E> {
         let fork_at_slot = spec.fork_name_at_slot::<E>(self.slot());
         let object_fork = self.fork_name_unchecked();
 
-        if fork_at_slot == object_fork {
-            Ok(object_fork)
+        if fork_at_slot == object_fork
+            || (fork_at_slot == ForkName::Eip8483 && object_fork == ForkName::Gloas)
+        {
+            Ok(fork_at_slot)
         } else {
             Err(InconsistentFork {
                 fork_at_slot,

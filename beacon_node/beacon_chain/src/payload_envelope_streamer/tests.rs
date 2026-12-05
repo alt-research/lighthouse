@@ -778,9 +778,13 @@ fn reconstruct_pq_envelope_with_complete_execution_requests() {
     let body = payload_body(&envelope.message.payload);
     let (projected, auth) = envelope.clone().into_projection();
     let summary = SignedExecutionPayloadEnvelopeSummary::from(&projected);
-    let recovered = reconstruct_envelope_from_body(summary, body, Some(Box::new(auth)))
-        .unwrap()
-        .unwrap();
+    let recovered = reconstruct_envelope_from_body(
+        summary,
+        body,
+        super::EnvelopeAuthentication::Pq(Box::new(auth)),
+    )
+    .unwrap()
+    .unwrap();
     assert_eq!(
         recovered.as_ref(),
         &SignedExecutionPayloadEnvelope::Pq(envelope)
@@ -808,4 +812,85 @@ async fn range_skips_pq_authentication_for_a_canonical_empty_split_block() {
     let (returned_root, result) = stream.next().await.unwrap();
     assert_eq!(returned_root, root);
     assert!(result.as_ref().as_ref().unwrap().is_none());
+}
+
+fn native_eip8483_envelope() -> types::SignedExecutionPayloadEnvelopeEip8483<E> {
+    let mut message = types::ExecutionPayloadEnvelopeEip8483::<E>::empty();
+    message.beacon_block_root = Hash256::repeat_byte(2);
+    message.parent_beacon_block_root = Hash256::repeat_byte(3);
+    message
+        .execution_requests
+        .builder_pq_registrations
+        .push(types::BuilderPqRegistrationRequest {
+            source_address: types::Address::repeat_byte(1),
+            builder_pubkey: bls::PublicKeyBytes::deserialize(&[2; 48]).unwrap(),
+            pq_data: [3; 32].into(),
+        })
+        .unwrap();
+    message.payload.block_hash = execution_layer::calculate_execution_block_hash(
+        ExecutionPayloadRef::Gloas(&message.payload),
+        Some(message.parent_beacon_block_root),
+        Some(ExecutionRequestsRef::Eip8483(&message.execution_requests)),
+    )
+    .0;
+    types::SignedExecutionPayloadEnvelopeEip8483 {
+        message,
+        signature: Signature::empty(),
+    }
+}
+
+#[test]
+fn reconstruct_eip8483_envelope_uses_complete_execution_requests() {
+    let envelope = native_eip8483_envelope();
+    let body = payload_body(&envelope.message.payload);
+    let (projected, requests) = envelope.clone().into_projection();
+    let summary = SignedExecutionPayloadEnvelopeSummary::from(&projected);
+    let recovered = reconstruct_envelope_from_body(
+        summary.clone(),
+        body.clone(),
+        super::EnvelopeAuthentication::Eip8483(Box::new(requests)),
+    )
+    .unwrap()
+    .unwrap();
+    assert_eq!(
+        recovered.as_ref(),
+        &SignedExecutionPayloadEnvelope::Eip8483(envelope)
+    );
+    assert!(
+        reconstruct_envelope_from_body(summary, body, super::EnvelopeAuthentication::Gloas)
+            .is_err()
+    );
+}
+
+#[tokio::test]
+async fn eip8483_streamer_rejects_missing_or_inconsistent_native_summary() {
+    for missing in [true, false] {
+        let envelope = native_eip8483_envelope();
+        let root = envelope.message.beacon_block_root;
+        let mut native = types::SignedExecutionPayloadEnvelopeSummaryEip8483::from(&envelope);
+        let common = native.common_summary();
+        native.builder_index = native.builder_index.saturating_add(1);
+        let (mut mock, _runtime) = mock_adapter();
+        mock.expect_get_split()
+            .return_const((Slot::new(0), Hash256::zero()));
+        mock.expect_get_payload_envelope_summary()
+            .returning(move |_| Ok(Some(common.clone())));
+        mock.expect_get_eip8483_payload_envelope_summary()
+            .returning(move |_| Ok((!missing).then(|| native.clone())));
+        mock.expect_get_payload_body().times(0);
+        let spec = ForkName::Eip8483.make_genesis_spec(E::default_spec());
+        let streamer =
+            PayloadEnvelopeStreamer::new(mock, EnvelopeRequestSource::ByRoot, Arc::new(spec));
+        let mut stream = streamer.launch_stream(vec![root]);
+        let (_, result) = stream.next().await.unwrap();
+        match result.as_ref() {
+            Err(BeaconChainError::EnvelopeStreamerError(Error::MissingEip8483Authentication(
+                found,
+            ))) if missing => assert_eq!(*found, root),
+            Err(BeaconChainError::EnvelopeStreamerError(Error::InconsistentEip8483Summary(
+                found,
+            ))) if !missing => assert_eq!(*found, root),
+            result => panic!("unexpected native summary result: {result:?}"),
+        }
+    }
 }

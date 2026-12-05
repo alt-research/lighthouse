@@ -360,6 +360,19 @@ impl<T: BeaconChainTypes> NetworkBeaconProcessor<T> {
                     Err(error) => Err(error.into()),
                 }
             }
+            types::SignedExecutionPayloadEnvelope::Eip8483(envelope) => {
+                match self
+                    .chain
+                    .verify_eip8483_envelope_for_rpc(Arc::new(envelope))
+                    .await
+                {
+                    Ok(verified) => self.chain.process_verified_eip8483_envelope(verified).await,
+                    Err(EnvelopeError::EnvelopeAlreadySeen { .. }) => {
+                        Ok(AvailabilityProcessingStatus::Imported(slot, block_root))
+                    }
+                    Err(error) => Err(error.into()),
+                }
+            }
             types::SignedExecutionPayloadEnvelope::Pq(envelope) => {
                 match self
                     .chain

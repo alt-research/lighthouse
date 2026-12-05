@@ -301,6 +301,7 @@ enum EnvelopeAction<E: EthSpec> {
     Fetch(Hash256),
     /// Sign and publish the envelope returned with the block.
     Local(Box<LocalPayloadContents<E>>),
+    Eip8483Local(Box<eth2::types::Eip8483BlockAndEnvelope<E>>),
 }
 
 impl<E: EthSpec> EnvelopeAction<E> {
@@ -312,6 +313,13 @@ impl<E: EthSpec> EnvelopeAction<E> {
         slot: Slot,
     ) -> (BeaconBlock<E>, Self) {
         match (include_payload, response) {
+            (true, ProduceBlockV4Response::Eip8483BlockAndEnvelope(contents)) => (
+                contents.block.clone(),
+                Self::Eip8483Local(Box::new(contents)),
+            ),
+            (false, ProduceBlockV4Response::Eip8483BlockAndEnvelope(contents)) => {
+                (contents.block, Self::Skip)
+            }
             (
                 true,
                 ProduceBlockV4Response::BlockAndEnvelope(BlockAndEnvelope {
@@ -400,6 +408,9 @@ impl<E: EthSpec> EnvelopeAction<E> {
     fn local_payload_root(&self) -> Option<Hash256> {
         match self {
             Self::Local(contents) => Some(contents.envelope.payload.tree_hash_root()),
+            Self::Eip8483Local(contents) => {
+                Some(contents.execution_payload_envelope.payload.tree_hash_root())
+            }
             Self::Fetch(_) | Self::Skip => None,
         }
     }
@@ -996,6 +1007,19 @@ impl<S: ValidatorStore + 'static, T: SlotClock + 'static> BlockService<S, T> {
                     )
                     .await?;
             }
+            EnvelopeAction::Eip8483Local(contents) => {
+                if contents.execution_payload_envelope.beacon_block_root != signed_block_root {
+                    return Ok(());
+                }
+                self_ref
+                    .sign_and_publish_eip8483_local_payload_envelope(
+                        &proposer_fallback,
+                        &signed_block,
+                        *contents,
+                        &validator_pubkey,
+                    )
+                    .await?;
+            }
             EnvelopeAction::Local(contents) => {
                 // A distributed validator store can sign a different block after consensus.
                 // Its unused local envelope must not be signed or published.
@@ -1166,6 +1190,109 @@ impl<S: ValidatorStore + 'static, T: SlotClock + 'static> BlockService<S, T> {
     /// Stateful publication must return to the node that supplied the cached envelope:
     /// other nodes may have the block but cannot attach its producer-local blob data.
     #[instrument(skip_all)]
+    async fn fetch_sign_and_publish_eip8483_payload_envelope(
+        &self,
+        proposer_fallback: &ProposerFallback<T>,
+        slot: Slot,
+        signed_block: &SignedBlock<S::E>,
+        validator_pubkey: &PublicKeyBytes,
+    ) -> Result<(), BlockError> {
+        let beacon_block_root = signed_block_root(signed_block);
+        info!(
+            slot = slot.as_u64(),
+            %beacon_block_root,
+            "Fetching execution payload envelope"
+        );
+
+        // Fetch the envelope from the beacon node.
+        let (provider, envelope) = proposer_fallback
+            .request_proposers_last(|beacon_node| async move {
+                let envelope = beacon_node
+                    .get_validator_execution_payload_envelopes_eip8483_ssz::<S::E>(slot, beacon_block_root)
+                    .await
+                    .map_err(|e| {
+                        BlockError::Recoverable(format!(
+                            "Error fetching execution payload envelope: {e:?}"
+                        ))
+                    })?;
+                if envelope.beacon_block_root != beacon_block_root
+                    || envelope.slot() != slot
+                    || envelope.builder_index != BUILDER_INDEX_SELF_BUILD
+                {
+                    return Err(BlockError::Recoverable(
+                        "Cached execution payload envelope does not match requested self-build slot/root".into(),
+                    ));
+                }
+                Ok::<_, BlockError>((beacon_node, envelope))
+            })
+            .await?;
+
+        info!(
+            slot = slot.as_u64(),
+            beacon_block_root = %envelope.beacon_block_root,
+            "Received execution payload envelope, signing"
+        );
+
+        // An unsigned-block cache does not imply that this BN has imported its signed
+        // form. Re-submit the exact already-signed block here before the envelope,
+        // instead of relying on gossip from the independent block-broadcast provider.
+        self.publish_signed_block_contents(signed_block, provider.clone(), None)
+            .await?;
+
+        // Sign the envelope
+        let signed_envelope = self
+            .validator_store
+            .sign_eip8483_execution_payload_envelope(*validator_pubkey, envelope)
+            .await
+            .map_err(|e| {
+                BlockError::Recoverable(format!(
+                    "Error signing execution payload envelope: {:?}",
+                    e
+                ))
+            })?;
+
+        info!(
+            slot = slot.as_u64(),
+            "Signed execution payload envelope, publishing"
+        );
+
+        let fork_name = self.chain_spec.fork_name_at_slot::<S::E>(slot);
+
+        // Preserve the existing bounded two attempts, both at the cache provider.
+        // A different node can only accept the stateless full-contents form.
+        let publish = || async {
+            provider
+                .post_beacon_execution_payload_envelopes_eip8483_ssz(
+                    &signed_envelope,
+                    fork_name,
+                    None,
+                )
+                .await
+                .map_err(|error| {
+                    BlockError::Recoverable(format!(
+                        "Error publishing execution payload envelope: {error:?}"
+                    ))
+                })
+        };
+        if publish().await.is_err() {
+            publish().await?;
+        }
+
+        info!(
+            slot = slot.as_u64(),
+            beacon_block_root = %signed_envelope.message.beacon_block_root,
+            "Successfully published signed execution payload envelope"
+        );
+
+        Ok(())
+    }
+
+    /// Fetch, sign, and publish the execution payload envelope for Gloas.
+    /// This should be called after the block has been published.
+    ///
+    /// Stateful publication must return to the node that supplied the cached envelope:
+    /// other nodes may have the block but cannot attach its producer-local blob data.
+    #[instrument(skip_all)]
     async fn fetch_sign_and_publish_payload_envelope(
         &self,
         proposer_fallback: &ProposerFallback<T>,
@@ -1173,6 +1300,16 @@ impl<S: ValidatorStore + 'static, T: SlotClock + 'static> BlockService<S, T> {
         signed_block: &SignedBlock<S::E>,
         validator_pubkey: &PublicKeyBytes,
     ) -> Result<(), BlockError> {
+        if self.chain_spec.fork_name_at_slot::<S::E>(slot) == ForkName::Eip8483 {
+            return self
+                .fetch_sign_and_publish_eip8483_payload_envelope(
+                    proposer_fallback,
+                    slot,
+                    signed_block,
+                    validator_pubkey,
+                )
+                .await;
+        }
         let beacon_block_root = signed_block_root(signed_block);
         info!(
             slot = slot.as_u64(),
@@ -1256,6 +1393,52 @@ impl<S: ValidatorStore + 'static, T: SlotClock + 'static> BlockService<S, T> {
             "Successfully published signed execution payload envelope"
         );
 
+        Ok(())
+    }
+
+    async fn sign_and_publish_eip8483_local_payload_envelope(
+        &self,
+        proposer_fallback: &ProposerFallback<T>,
+        signed_block: &SignedBlock<S::E>,
+        contents: eth2::types::Eip8483BlockAndEnvelope<S::E>,
+        validator_pubkey: &PublicKeyBytes,
+    ) -> Result<(), BlockError> {
+        if contents.execution_payload_envelope.beacon_block_root != signed_block_root(signed_block)
+        {
+            return Err(BlockError::Recoverable(
+                "EIP-8483 envelope does not match the signed block".into(),
+            ));
+        }
+        let envelope = self
+            .validator_store
+            .sign_eip8483_execution_payload_envelope(
+                *validator_pubkey,
+                contents.execution_payload_envelope,
+            )
+            .await
+            .map_err(|error| {
+                BlockError::Recoverable(format!("Error signing EIP-8483 envelope: {error:?}"))
+            })?;
+        let contents = eth2::types::Eip8483SignedEnvelopeContents {
+            signed_execution_payload_envelope: envelope,
+            kzg_proofs: contents.kzg_proofs,
+            blobs: contents.blobs,
+        };
+        let contents = &contents;
+        proposer_fallback
+            .request_proposers_first(|beacon_node| async move {
+                self.publish_signed_block_contents(signed_block, beacon_node.clone(), None)
+                    .await?;
+                beacon_node
+                    .post_beacon_execution_payload_envelope_eip8483(contents)
+                    .await
+                    .map_err(|error| {
+                        BlockError::Recoverable(format!(
+                            "Error publishing EIP-8483 envelope: {error:?}"
+                        ))
+                    })
+            })
+            .await?;
         Ok(())
     }
 

@@ -254,6 +254,7 @@ impl<E: EthSpec> PendingComponents<E> {
         let AvailabilityPendingExecutedEnvelope {
             envelope,
             pq_auth,
+            eip8483_requests,
             block_root,
             payload_verification_outcome,
         } = envelope;
@@ -299,6 +300,9 @@ impl<E: EthSpec> PendingComponents<E> {
             custody_context,
         )?;
         available_envelope.pq_auth.clone_from(pq_auth);
+        available_envelope
+            .eip8483_requests
+            .clone_from(eip8483_requests);
 
         Ok(Some(AvailableExecutedEnvelope {
             envelope: available_envelope,

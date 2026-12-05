@@ -771,3 +771,148 @@ async fn assert_mock_engine_pq_requests(
         "engine_newPayloadV5"
     );
 }
+
+/// Exercise the predecessor through real production, BLS admission and persistent native reads.
+/// This does not reuse the legacy harness's five-list envelope projection or change PQ vectors.
+#[tokio::test]
+async fn eip8483_native_full_parents_keep_bls_authentication_and_registration_schema() {
+    use beacon_chain::ProduceBlockVerification;
+    use beacon_chain::graffiti_calculator::GraffitiSettings;
+    use tree_hash::TreeHash;
+
+    let spec = Arc::new(ForkName::Eip8483.make_genesis_spec(E::default_spec()));
+    let harness = BeaconChainHarness::<EphemeralHarnessType<E>>::builder(E::default())
+        .spec(spec.clone())
+        .deterministic_keypairs(E::slots_per_epoch() as usize)
+        .fresh_ephemeral_store()
+        .mock_execution_layer()
+        .mock_execution_layer_all_payloads_valid()
+        .build();
+    harness
+        .mock_execution_layer
+        .as_ref()
+        .unwrap()
+        .server
+        .execution_block_generator()
+        .set_generate_blobs(false);
+    for number in 1..=3 {
+        let slot = Slot::new(number);
+        harness.set_current_slot(slot);
+        let mut state = harness.get_current_state();
+        complete_state_advance(&mut state, None, slot, None, &spec).unwrap();
+        state.build_caches(&spec).unwrap();
+        let proposer = state.get_beacon_proposer_index(slot, &spec).unwrap();
+        let randao = harness.sign_randao_reveal(&state, proposer, slot);
+        let mut requests = ExecutionRequestsEip8483::<E>::default();
+        requests
+            .builder_pq_registrations
+            .push(BuilderPqRegistrationRequest {
+                source_address: Address::repeat_byte(1),
+                builder_pubkey: harness.validator_keypairs[0].pk.compress(),
+                pq_data: [number as u8; 32].into(),
+            })
+            .unwrap();
+        harness
+            .mock_execution_layer
+            .as_ref()
+            .unwrap()
+            .server
+            .execution_block_generator()
+            .set_next_execution_requests(ExecutionRequests::Eip8483(requests));
+        let (block, post_state, _, _, _, _) =
+            Box::pin(harness.chain.produce_block_with_verification_gloas(
+                randao,
+                slot,
+                GraffitiSettings::Unspecified,
+                ProduceBlockVerification::VerifyRandao,
+                eth2::types::BuilderConfig::empty(),
+            ))
+            .await
+            .unwrap();
+        assert!(matches!(block, BeaconBlock::Eip8483(_)));
+        let block = Arc::new(
+            block
+                .sign(
+                    &harness.validator_keypairs[proposer].sk,
+                    &post_state.fork(),
+                    post_state.genesis_validators_root(),
+                    &spec,
+                )
+                .unwrap(),
+        );
+        let root = block.canonical_root();
+        let ExecutionPayloadEnvelope::Eip8483(message) = harness
+            .chain
+            .pending_payload_envelopes
+            .read()
+            .get_native_by_block_root(root)
+            .unwrap()
+        else {
+            panic!("native predecessor envelope missing")
+        };
+        let committed_root = block
+            .message()
+            .body()
+            .signed_execution_payload_bid()
+            .unwrap()
+            .message()
+            .execution_requests_root();
+        assert_eq!(committed_root, message.execution_requests.tree_hash_root());
+        assert_ne!(
+            committed_root,
+            message
+                .execution_requests
+                .common_requests()
+                .tree_hash_root()
+        );
+        let domain = spec.get_domain(
+            post_state.current_epoch(),
+            Domain::BeaconBuilder,
+            &post_state.fork(),
+            post_state.genesis_validators_root(),
+        );
+        let signature = harness.validator_keypairs[proposer]
+            .sk
+            .sign(message.signing_root(domain));
+        let envelope = SignedExecutionPayloadEnvelopeEip8483 { message, signature };
+        harness
+            .process_block(slot, root, (block, None))
+            .await
+            .unwrap();
+        let verified = harness
+            .chain
+            .verify_eip8483_envelope_for_rpc(Arc::new(envelope.clone()))
+            .await
+            .unwrap();
+        assert!(
+            matches!(harness.chain.process_verified_eip8483_envelope(verified).await.unwrap(),
+            AvailabilityProcessingStatus::Imported(imported_slot, imported_root) if imported_slot == slot && imported_root == root)
+        );
+        harness.chain.recompute_head_at_current_slot().await;
+        assert_eq!(
+            harness
+                .chain
+                .get_rpc_payload_envelope(&root)
+                .unwrap()
+                .unwrap(),
+            SignedExecutionPayloadEnvelope::Eip8483(envelope)
+        );
+        let native = harness
+            .chain
+            .store
+            .get_eip8483_payload_envelope_summary(&root)
+            .unwrap()
+            .unwrap();
+        assert_eq!(native.execution_requests.tree_hash_root(), committed_root);
+        let current = harness.get_current_state();
+        assert_eq!(current.fork_name_unchecked(), ForkName::Eip8483);
+        assert_eq!(
+            current
+                .get_bls_validator_pubkey_bytes(proposer)
+                .unwrap()
+                .serialize()
+                .len(),
+            48
+        );
+    }
+}

@@ -712,6 +712,13 @@ impl<E: EthSpec, Hot: ItemStore, Cold: ItemStore> HotColdDB<E, Hot, Cold> {
             .transpose()
     }
 
+    pub fn get_eip8483_payload_envelope_summary(
+        &self,
+        block_root: &Hash256,
+    ) -> Result<Option<types::SignedExecutionPayloadEnvelopeSummaryEip8483<E>>, Error> {
+        self.hot_db.get(block_root)
+    }
+
     /// Load the persistent portion of a signed execution payload envelope.
     pub fn get_payload_envelope_summary(
         &self,
@@ -1397,6 +1404,10 @@ impl<E: EthSpec, Hot: ItemStore, Cold: ItemStore> HotColdDB<E, Hot, Cold> {
                 StoreOp::DeletePayloadWithSummary(block_root) => {
                     key_value_batch.push(KeyValueStoreOp::DeleteKey(
                         DBColumn::PayloadSummary,
+                        block_root.as_slice().to_vec(),
+                    ));
+                    key_value_batch.push(KeyValueStoreOp::DeleteKey(
+                        DBColumn::Eip8483PayloadSummary,
                         block_root.as_slice().to_vec(),
                     ));
                     key_value_batch.push(KeyValueStoreOp::DeleteKey(

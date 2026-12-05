@@ -129,6 +129,10 @@ impl<E: EthSpec> crate::ExecutionPayloadEnvelopeEip8483<E> {
                 * <crate::WithdrawalRequest as SszEncode>::ssz_fixed_len())
             + (E::max_consolidation_requests_per_payload()
                 * <crate::ConsolidationRequest as SszEncode>::ssz_fixed_len())
+            + E::max_builder_deposit_requests_per_payload() * <crate::BuilderDepositRequest as SszEncode>::ssz_fixed_len()
+            + E::max_builder_exit_requests_per_payload() * <crate::BuilderExitRequest as SszEncode>::ssz_fixed_len()
+            + 1024 * <crate::ValidatorPqRegistrationRequest as SszEncode>::ssz_fixed_len()
+            + 1024 * <crate::BuilderPqRegistrationRequest as SszEncode>::ssz_fixed_len()
     }
 
     pub fn slot(&self) -> Slot {

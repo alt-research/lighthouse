@@ -184,6 +184,39 @@ pub async fn produce_block_v4<T: BeaconChainTypes>(
             warp_utils::reject::custom_bad_request(format!("failed to fetch a block: {:?}", e))
         })?;
 
+    if chain.spec.fork_name_at_slot::<T::EthSpec>(slot) == ForkName::Eip8483
+        && let Some((_, kzg_proofs, blobs)) = payload_contents.as_ref().filter(|_| include_payload)
+    {
+        let native = chain
+            .pending_payload_envelopes
+            .read()
+            .get_native_by_block_root(block.canonical_root());
+        let Some(types::ExecutionPayloadEnvelope::Eip8483(execution_payload_envelope)) = native
+        else {
+            return Err(warp_utils::reject::custom_server_error(
+                "Missing native EIP-8483 production envelope".into(),
+            ));
+        };
+        let metadata = ProduceBlockV4Metadata {
+            consensus_version: ForkName::Eip8483,
+            consensus_block_value: Uint256::from(consensus_block_value)
+                * Uint256::from(1_000_000_000u64),
+            execution_payload_value,
+            execution_payload_included: true,
+            builder_url: builder_url.as_ref().map(ToString::to_string),
+        };
+        return eip8483_block_reply(
+            api_types::Eip8483BlockAndEnvelope {
+                block,
+                execution_payload_envelope,
+                kzg_proofs: kzg_proofs.clone(),
+                blobs: blobs.as_ref().clone(),
+            },
+            metadata,
+            accept_header,
+        );
+    }
+
     let payload_contents = include_payload.then_some(payload_contents).flatten();
 
     build_response_v4::<T>(
@@ -195,6 +228,36 @@ pub async fn produce_block_v4<T: BeaconChainTypes>(
         accept_header,
         &chain.spec,
     )
+}
+
+fn eip8483_block_reply(
+    data: impl serde::Serialize + Encode,
+    metadata: ProduceBlockV4Metadata,
+    accept: Option<api_types::Accept>,
+) -> Result<Response, warp::Rejection> {
+    let included = metadata.execution_payload_included;
+    let consensus_value = metadata.consensus_block_value;
+    let builder_url = metadata.builder_url.clone();
+    let payload_value = metadata.execution_payload_value;
+    let response = if accept == Some(api_types::Accept::Ssz) {
+        Builder::new()
+            .status(200)
+            .body(data.as_ssz_bytes())
+            .map(add_ssz_content_type_header)
+            .map_err(|error| warp_utils::reject::custom_server_error(error.to_string()))?
+    } else {
+        warp::reply::json(&ForkVersionedResponse {
+            version: ForkName::Eip8483,
+            metadata,
+            data,
+        })
+        .into_response()
+    };
+    let response = add_consensus_version_header(response, ForkName::Eip8483);
+    let response = add_consensus_block_value_header(response, consensus_value);
+    let response = add_execution_payload_value_header(response, payload_value);
+    let response = add_execution_payload_included_header(response, included);
+    Ok(add_builder_url_header(response, builder_url.as_deref()))
 }
 
 fn pq_block_reply(

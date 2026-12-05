@@ -27,10 +27,18 @@ type PayloadEnvelopeResult<E> =
     Result<Option<Arc<SignedExecutionPayloadEnvelope<E>>>, BeaconChainError>;
 type PqAuthentication<E> = Box<(ExecutionRequestsPq<E>, XmssSignature)>;
 
+enum EnvelopeAuthentication<E: EthSpec> {
+    Gloas,
+    Pq(PqAuthentication<E>),
+    Eip8483(Box<types::ExecutionRequestsEip8483<E>>),
+}
+
 #[derive(Debug)]
 pub enum Error {
     PayloadMissingFromExecutionLayer(ExecutionBlockHash),
     MissingPqAuthentication(Hash256),
+    MissingEip8483Authentication(Hash256),
+    InconsistentEip8483Summary(Hash256),
     PayloadBodiesByHashV2Failure(Box<execution_layer::Error>),
     InvalidPayloadBodiesResponse {
         expected: usize,
@@ -58,7 +66,7 @@ enum LoadedEnvelope<E: EthSpec> {
     Complete(PayloadEnvelopeResult<E>),
     NeedsPayload {
         summary: Box<SignedExecutionPayloadEnvelopeSummary<E>>,
-        pq_authentication: Option<PqAuthentication<E>>,
+        authentication: EnvelopeAuthentication<E>,
     },
 }
 
@@ -119,31 +127,52 @@ impl<T: BeaconChainTypes> PayloadEnvelopeStreamer<T> {
             }
         }
 
-        let pq_authentication =
-            if self.spec.fork_name_at_slot::<T::EthSpec>(summary.slot()) == ForkName::Pq {
-                match self.adapter.get_pq_payload_envelope_auth(beacon_block_root) {
-                    Ok(Some(auth)) => Some(Box::new(auth)),
-                    Ok(None) => {
-                        return LoadedEnvelope::Complete(Err(Error::MissingPqAuthentication(
+        let authentication = match self.spec.fork_name_at_slot::<T::EthSpec>(summary.slot()) {
+            ForkName::Pq => match self.adapter.get_pq_payload_envelope_auth(beacon_block_root) {
+                Ok(Some(auth)) => EnvelopeAuthentication::Pq(Box::new(auth)),
+                Ok(None) => {
+                    return LoadedEnvelope::Complete(Err(Error::MissingPqAuthentication(
+                        *beacon_block_root,
+                    )
+                    .into()));
+                }
+                Err(error) => {
+                    return LoadedEnvelope::Complete(Err(BeaconChainError::DBError(error)));
+                }
+            },
+            ForkName::Eip8483 => match self
+                .adapter
+                .get_eip8483_payload_envelope_summary(beacon_block_root)
+            {
+                Ok(Some(native)) => {
+                    if native.common_summary() != summary {
+                        return LoadedEnvelope::Complete(Err(Error::InconsistentEip8483Summary(
                             *beacon_block_root,
                         )
                         .into()));
                     }
-                    Err(error) => {
-                        return LoadedEnvelope::Complete(Err(BeaconChainError::DBError(error)));
-                    }
+                    EnvelopeAuthentication::Eip8483(Box::new(native.execution_requests))
                 }
-            } else {
-                None
-            };
+                Ok(None) => {
+                    return LoadedEnvelope::Complete(Err(Error::MissingEip8483Authentication(
+                        *beacon_block_root,
+                    )
+                    .into()));
+                }
+                Err(error) => {
+                    return LoadedEnvelope::Complete(Err(BeaconChainError::DBError(error)));
+                }
+            },
+            _ => EnvelopeAuthentication::Gloas,
+        };
 
         match self.adapter.get_payload_body(beacon_block_root) {
             Ok(Some(payload_body)) => LoadedEnvelope::Complete(Ok(Some(Arc::new(
-                native_envelope(summary.into_envelope(payload_body), pq_authentication),
+                native_envelope(summary.into_envelope(payload_body), authentication),
             )))),
             Ok(None) => LoadedEnvelope::NeedsPayload {
                 summary: Box::new(summary),
-                pq_authentication,
+                authentication,
             },
             Err(error) => LoadedEnvelope::Complete(Err(BeaconChainError::DBError(error))),
         }
@@ -198,13 +227,13 @@ impl<T: BeaconChainTypes> PayloadEnvelopeStreamer<T> {
                     LoadedEnvelope::Complete(result) => Arc::new(result),
                     LoadedEnvelope::NeedsPayload {
                         summary,
-                        pq_authentication,
+                        authentication,
                     } => match &mut payload_bodies {
                         Ok(payload_bodies) => Arc::new(match payload_bodies.next().flatten() {
                             Some(payload_body) => reconstruct_envelope_from_body(
                                 *summary,
                                 payload_body,
-                                pq_authentication,
+                                authentication,
                             ),
                             None => Err(Error::PayloadMissingFromExecutionLayer(
                                 summary.block_hash(),
@@ -302,7 +331,7 @@ const MAX_PAYLOAD_BODIES_PER_REQUEST: usize = 32;
 fn reconstruct_envelope_from_body<E: EthSpec>(
     summary: SignedExecutionPayloadEnvelopeSummary<E>,
     payload_body: ExecutionPayloadBodyV2<E>,
-    pq_authentication: Option<PqAuthentication<E>>,
+    authentication: EnvelopeAuthentication<E>,
 ) -> PayloadEnvelopeResult<E> {
     let expected_payload_hash = summary.block_hash();
     let withdrawals = payload_body
@@ -320,7 +349,7 @@ fn reconstruct_envelope_from_body<E: EthSpec>(
             withdrawals,
             block_access_list,
         ),
-        pq_authentication,
+        authentication,
     );
     let (computed_payload_hash, _) = execution_layer::calculate_execution_block_hash(
         ExecutionPayloadRef::Gloas(envelope.payload()),
@@ -340,13 +369,16 @@ fn reconstruct_envelope_from_body<E: EthSpec>(
 
 fn native_envelope<E: EthSpec>(
     envelope: SignedExecutionPayloadEnvelopeGloas<E>,
-    pq_authentication: Option<PqAuthentication<E>>,
+    authentication: EnvelopeAuthentication<E>,
 ) -> SignedExecutionPayloadEnvelope<E> {
-    match pq_authentication {
-        Some(auth) => SignedExecutionPayloadEnvelope::Pq(
+    match authentication {
+        EnvelopeAuthentication::Pq(auth) => SignedExecutionPayloadEnvelope::Pq(
             SignedExecutionPayloadEnvelopePq::from_projection(envelope, *auth),
         ),
-        None => SignedExecutionPayloadEnvelope::Gloas(envelope),
+        EnvelopeAuthentication::Eip8483(requests) => SignedExecutionPayloadEnvelope::Eip8483(
+            types::SignedExecutionPayloadEnvelopeEip8483::from_projection(envelope, *requests),
+        ),
+        EnvelopeAuthentication::Gloas => SignedExecutionPayloadEnvelope::Gloas(envelope),
     }
 }
 

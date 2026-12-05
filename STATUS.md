@@ -1,3 +1,25 @@
+## 2026-12-05: Selected-profile native envelope checkpoint
+
+The Gloas-based EIP-8483 predecessor now carries its exact seven-list request
+schema through production, BLS signing (local and versioned remote requests),
+validator/beacon APIs, gossip and lookup/range sync. Native requests are retained
+atomically in the distinct `epr` summary column (schema 34), preserving existing
+`pys`/`pqa` bytes. Missing or inconsistent native summaries fail closed.
+
+The whole workspace/all-target check passes. Five direct type/API/remote-signing/
+store/gossip component tests pass. Five optimized minimal node/store-streamer
+controls pass, including three actual self-built FULL parents with nonempty
+registration requests, real BLS signatures, Engine execution and persistent
+native reads. The existing PQ reconstruction control also passes. No prior
+fixture, expected root or test exclusion changed.
+
+This is a component checkpoint, not complete release qualification. Full fork-
+from-env builds/lints, API publication and migration lifecycle controls, existing
+PQ replay, all hosted CI and latest Heze-based 2f2bf7128c profile remain open.
+The BLS CI candidate's new cache/schema corrections will be integrated next.
+Neither this branch nor PR28 is merged into eth2030 yet. Earlier checkpoints
+below retain their historical source scope.
+
 ## 2026-12-05: Typed Engine response preservation
 
 The selected predecessor now keeps all seven request lists through Engine

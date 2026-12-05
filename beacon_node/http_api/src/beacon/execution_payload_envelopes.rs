@@ -123,6 +123,35 @@ pub(crate) fn post_beacon_execution_payload_envelopes_ssz<T: BeaconChainTypes>(
                 task_spawner.spawn_async_with_rejection(Priority::P0, async move {
                     not_synced_filter?;
                     ensure_gloas_consensus_version(fork_name)?;
+                    if fork_name == ForkName::Eip8483 {
+                        let submission = if blob_data_included {
+                            api_types::Eip8483SignedEnvelopeContents::from_ssz_bytes(&body_bytes)
+                        } else {
+                            types::SignedExecutionPayloadEnvelopeEip8483::from_ssz_bytes(
+                                &body_bytes,
+                            )
+                            .map(|envelope| {
+                                api_types::Eip8483SignedEnvelopeContents {
+                                    signed_execution_payload_envelope: envelope,
+                                    blobs: Default::default(),
+                                    kzg_proofs: Default::default(),
+                                }
+                            })
+                        }
+                        .map_err(|error| {
+                            warp_utils::reject::custom_bad_request(format!(
+                                "invalid EIP-8483 envelope SSZ: {error:?}"
+                            ))
+                        })?;
+                        return publish_eip8483_envelope(
+                            submission,
+                            blob_data_included,
+                            validation_level.broadcast_validation,
+                            chain,
+                            &network_tx,
+                        )
+                        .await;
+                    }
                     if fork_name == ForkName::Pq {
                         let submission = if blob_data_included {
                             api_types::PqSignedEnvelopeContents::from_ssz_bytes(&body_bytes)
@@ -194,6 +223,32 @@ pub(crate) fn post_beacon_execution_payload_envelopes<T: BeaconChainTypes>(
                 task_spawner.spawn_async_with_rejection(Priority::P0, async move {
                     not_synced_filter?;
                     ensure_gloas_consensus_version(fork_name)?;
+                    if fork_name == ForkName::Eip8483 {
+                        let submission = if blob_data_included {
+                            serde_json::from_slice(&body_bytes)
+                        } else {
+                            serde_json::from_slice(&body_bytes).map(|envelope| {
+                                api_types::Eip8483SignedEnvelopeContents {
+                                    signed_execution_payload_envelope: envelope,
+                                    blobs: Default::default(),
+                                    kzg_proofs: Default::default(),
+                                }
+                            })
+                        }
+                        .map_err(|error| {
+                            warp_utils::reject::custom_bad_request(format!(
+                                "invalid EIP-8483 envelope JSON: {error:?}"
+                            ))
+                        })?;
+                        return publish_eip8483_envelope(
+                            submission,
+                            blob_data_included,
+                            validation_level.broadcast_validation,
+                            chain,
+                            &network_tx,
+                        )
+                        .await;
+                    }
                     if fork_name == ForkName::Pq {
                         let submission = if blob_data_included {
                             serde_json::from_slice(&body_bytes)
@@ -232,6 +287,104 @@ pub(crate) fn post_beacon_execution_payload_envelopes<T: BeaconChainTypes>(
             },
         )
         .boxed()
+}
+
+async fn publish_eip8483_envelope<T: BeaconChainTypes>(
+    submission: api_types::Eip8483SignedEnvelopeContents<T::EthSpec>,
+    blob_data_included: bool,
+    validation_level: BroadcastValidation,
+    chain: Arc<BeaconChain<T>>,
+    network_tx: &UnboundedSender<NetworkMessage<T::EthSpec>>,
+) -> Result<Response, Rejection> {
+    let api_types::Eip8483SignedEnvelopeContents {
+        signed_execution_payload_envelope,
+        kzg_proofs,
+        blobs,
+    } = submission;
+    let envelope = Arc::new(signed_execution_payload_envelope);
+    let slot = envelope.message.payload.slot_number;
+    let root = envelope.message.beacon_block_root;
+    let verified = match chain
+        .verify_eip8483_envelope_for_gossip(envelope.clone())
+        .await
+    {
+        Ok(verified) => verified,
+        Err(EnvelopeError::EnvelopeAlreadySeen { .. }) => return Ok(warp::reply().into_response()),
+        Err(error) => {
+            return Err(warp_utils::reject::custom_bad_request(format!(
+                "invalid EIP-8483 envelope: {error:?}"
+            )));
+        }
+    };
+    let (blobs, kzg_proofs) = if blob_data_included {
+        if kzg_proofs.len() != blobs.len().saturating_mul(T::EthSpec::number_of_columns()) {
+            return Err(warp_utils::reject::custom_bad_request(
+                "EIP-8483 blob proof count mismatch".into(),
+            ));
+        }
+        (Arc::new(blobs), Some(kzg_proofs))
+    } else {
+        let cached = chain.pending_payload_envelopes.read().get_blobs(root);
+        (cached.unwrap_or_default(), None)
+    };
+    if verified.blob_commitment_count() != blobs.len() {
+        return Err(warp_utils::reject::custom_bad_request(
+            "EIP-8483 blob data do not match commitments".into(),
+        ));
+    }
+    if validation_level == BroadcastValidation::ConsensusAndEquivocation {
+        check_slashable(&chain, root, &verified.block)
+            .map_err(|error| warp_utils::reject::custom_bad_request(format!("{error:?}")))?;
+    }
+    let column_build = if blobs.is_empty() {
+        None
+    } else {
+        Some(spawn_build_gloas_data_columns_task(
+            &chain, root, slot, blobs, kzg_proofs,
+        )?)
+    };
+    let publish = || {
+        crate::utils::publish_pubsub_message(
+            network_tx,
+            PubsubMessage::ExecutionPayloadEip8483(Box::new(envelope.as_ref().clone())),
+        )
+        .map_err(|_| {
+            warp_utils::reject::custom_server_error("unable to publish EIP-8483 envelope".into())
+        })
+    };
+    if validation_level == BroadcastValidation::Gossip {
+        publish()?;
+    }
+    let status = chain
+        .process_verified_eip8483_envelope(verified)
+        .await
+        .map_err(|error| {
+            if validation_level == BroadcastValidation::Gossip {
+                warp_utils::reject::broadcast_without_import(format!(
+                    "EIP-8483 envelope import failed: {error:?}"
+                ))
+            } else {
+                warp_utils::reject::custom_bad_request(format!(
+                    "EIP-8483 envelope import failed: {error:?}"
+                ))
+            }
+        })?;
+    if validation_level != BroadcastValidation::Gossip {
+        publish()?;
+    }
+    let mut imported = matches!(status, AvailabilityProcessingStatus::Imported(_, _));
+    if let Some(column_build) = column_build {
+        imported |=
+            publish_and_import_columns(&chain, network_tx, slot, column_build.await?).await?;
+    }
+    if imported {
+        chain.recompute_head_at_current_slot().await;
+        Ok(warp::reply().into_response())
+    } else {
+        Err(warp_utils::reject::broadcast_without_import(format!(
+            "EIP-8483 envelope for slot {slot} is awaiting data columns"
+        )))
+    }
 }
 
 async fn publish_pq_envelope<T: BeaconChainTypes>(

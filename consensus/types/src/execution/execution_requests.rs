@@ -297,6 +297,20 @@ impl<E: EthSpec> ExecutionRequestsGloas<E> {
     }
 }
 
+impl<E: EthSpec> From<&ExecutionRequestsGloas<E>> for ExecutionRequestsEip8483<E> {
+    fn from(requests: &ExecutionRequestsGloas<E>) -> Self {
+        Self {
+            deposits: requests.deposits.clone(),
+            withdrawals: requests.withdrawals.clone(),
+            consolidations: requests.consolidations.clone(),
+            builder_deposits: requests.builder_deposits.clone(),
+            builder_exits: requests.builder_exits.clone(),
+            validator_pq_registrations: Default::default(),
+            builder_pq_registrations: Default::default(),
+        }
+    }
+}
+
 impl<E: EthSpec> ExecutionRequestsEip8483<E> {
     pub fn common_requests(&self) -> ExecutionRequestsGloas<E> {
         ExecutionRequestsGloas {

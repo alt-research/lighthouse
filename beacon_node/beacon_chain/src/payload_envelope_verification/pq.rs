@@ -170,7 +170,7 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
     /// Follow the beacon branch to the closest full ancestor, as specified by
     /// get_max_payload_gas_limit. A hash-only cache can contain payloads from a
     /// different branch, or collide at the synthetic zero-hash trusted anchor.
-    fn pq_parent_payload_gas_limit(
+    pub(super) fn pq_parent_payload_gas_limit(
         &self,
         block_root: types::Hash256,
     ) -> Result<Option<u64>, EnvelopeError> {
@@ -253,6 +253,7 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
             AvailabilityPendingExecutedEnvelope {
                 envelope: Arc::new(projected),
                 pq_auth: Some(Arc::new(auth)),
+                eip8483_requests: None,
                 block_root,
                 payload_verification_outcome: PayloadVerificationOutcome {
                     payload_verification_status: status,

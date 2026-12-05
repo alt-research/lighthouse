@@ -80,6 +80,10 @@ impl<E: EthSpec> Case for ForkTest<E> {
                 spec,
             )
             .map(|_| result_state),
+            ForkName::Eip8483 => {
+                state_processing::upgrade::upgrade_to_eip8483(&mut result_state, spec)
+                    .map(|_| result_state)
+            }
             ForkName::Pq => upgrade_to_pq(&mut result_state, spec).map(|_| result_state),
             ForkName::Heze => upgrade_to_heze(&mut result_state, spec).map(|_| result_state),
         };

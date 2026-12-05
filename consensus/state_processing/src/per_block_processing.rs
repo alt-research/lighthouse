@@ -716,13 +716,10 @@ pub fn apply_parent_execution_payload<E: EthSpec>(
     mark_parent_payload_available(state, parent_slot)
 }
 
-/// Apply authenticated predecessor registrations after inherited requests, including exits.
-pub fn apply_parent_execution_payload_eip8483<E: EthSpec>(
-    state: &mut BeaconState<E>,
+pub fn verify_eip8483_execution_request_list_lengths<E: EthSpec>(
     requests: &ExecutionRequestsEip8483<E>,
-    spec: &ChainSpec,
 ) -> Result<(), BlockProcessingError> {
-    state.as_eip8483()?;
+    verify_execution_request_list_lengths(&requests.common_requests())?;
     for (kind, length) in [
         (
             "validator_pq_registrations",
@@ -742,8 +739,18 @@ pub fn apply_parent_execution_payload_eip8483<E: EthSpec>(
             }
         );
     }
+    Ok(())
+}
+
+/// Apply authenticated predecessor registrations after inherited requests, including exits.
+pub fn apply_parent_execution_payload_eip8483<E: EthSpec>(
+    state: &mut BeaconState<E>,
+    requests: &ExecutionRequestsEip8483<E>,
+    spec: &ChainSpec,
+) -> Result<(), BlockProcessingError> {
+    state.as_eip8483()?;
+    verify_eip8483_execution_request_list_lengths(requests)?;
     let common = requests.common_requests();
-    verify_execution_request_list_lengths(&common)?;
     let parent_slot = state.latest_block_header().slot;
     settle_parent_payload_payment(state, parent_slot)?;
     process_operations::process_deposit_requests(state, &common.deposits, spec)?;

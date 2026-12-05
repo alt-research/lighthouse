@@ -240,6 +240,45 @@ impl<E: EthSpec> SignedExecutionPayloadEnvelopeGloas<E> {
 }
 
 impl<E: EthSpec> crate::SignedExecutionPayloadEnvelopeEip8483<E> {
+    pub fn from_projection(
+        projected: SignedExecutionPayloadEnvelopeGloas<E>,
+        requests: crate::ExecutionRequestsEip8483<E>,
+    ) -> Self {
+        let message = projected.message;
+        Self {
+            message: ExecutionPayloadEnvelopeEip8483 {
+                payload: message.payload,
+                execution_requests: requests,
+                builder_index: message.builder_index,
+                beacon_block_root: message.beacon_block_root,
+                parent_beacon_block_root: message.parent_beacon_block_root,
+            },
+            signature: projected.signature,
+        }
+    }
+
+    /// Separate common execution metadata from the exact seven-list signed message.
+    /// The projection's signature must only be checked after restoring these requests.
+    pub fn into_projection(
+        self,
+    ) -> (
+        SignedExecutionPayloadEnvelopeGloas<E>,
+        crate::ExecutionRequestsEip8483<E>,
+    ) {
+        let message = self.message;
+        let projected = SignedExecutionPayloadEnvelopeGloas {
+            message: ExecutionPayloadEnvelopeGloas {
+                payload: message.payload,
+                execution_requests: message.execution_requests.common_requests(),
+                builder_index: message.builder_index,
+                beacon_block_root: message.beacon_block_root,
+                parent_beacon_block_root: message.parent_beacon_block_root,
+            },
+            signature: self.signature,
+        };
+        (projected, message.execution_requests)
+    }
+
     /// Returns the minimum SSZ-encoded size (all variable-length fields empty).
     pub fn min_size() -> usize {
         Self {
@@ -535,6 +574,17 @@ impl<E: EthSpec> From<&crate::SignedExecutionPayloadEnvelopeEip8483<E>>
 }
 
 impl<E: EthSpec> SignedExecutionPayloadEnvelopeSummaryEip8483<E> {
+    pub fn common_summary(&self) -> SignedExecutionPayloadEnvelopeSummary<E> {
+        SignedExecutionPayloadEnvelopeSummary {
+            payload_header: self.payload_header.clone(),
+            execution_requests: self.execution_requests.common_requests(),
+            builder_index: self.builder_index,
+            beacon_block_root: self.beacon_block_root,
+            parent_beacon_block_root: self.parent_beacon_block_root,
+            signature: self.signature.clone(),
+        }
+    }
+
     pub fn block_hash(&self) -> ExecutionBlockHash {
         self.payload_header.block_hash
     }
@@ -583,6 +633,33 @@ mod tests {
     use crate::Spec;
 
     ssz_and_tree_hash_tests!(SignedExecutionPayloadEnvelopeGloas<Spec>);
+
+    #[test]
+    fn eip8483_projection_restores_the_exact_bls_signed_message() {
+        let keypair = crate::test_utils::generate_deterministic_keypair(0);
+        let spec = ForkName::Eip8483.make_genesis_spec(Spec::default_spec());
+        let fork = spec.fork_for_name(ForkName::Eip8483).unwrap();
+        let genesis_root = Hash256::repeat_byte(7);
+        let mut message = ExecutionPayloadEnvelopeEip8483::<Spec>::empty();
+        message.execution_requests.builder_pq_registrations =
+            ssz_types::ProgressiveVariableList::new(vec![crate::BuilderPqRegistrationRequest {
+                source_address: Address::repeat_byte(1),
+                builder_pubkey: keypair.pk.compress(),
+                pq_data: Default::default(),
+            }])
+            .unwrap();
+        let domain = spec.get_domain(Epoch::new(0), Domain::BeaconBuilder, &fork, genesis_root);
+        let signature = keypair.sk.sign(message.signing_root(domain));
+        let envelope = crate::SignedExecutionPayloadEnvelopeEip8483 { message, signature };
+        assert!(envelope.verify_signature(&keypair.pk, &fork, genesis_root, &spec));
+        let bytes = envelope.as_ssz_bytes();
+        let (projected, requests) = envelope.into_projection();
+        assert!(!projected.verify_signature(&keypair.pk, &fork, genesis_root, &spec));
+        let restored =
+            crate::SignedExecutionPayloadEnvelopeEip8483::from_projection(projected, requests);
+        assert_eq!(restored.as_ssz_bytes(), bytes);
+        assert!(restored.verify_signature(&keypair.pk, &fork, genesis_root, &spec));
+    }
 }
 
 impl<E: EthSpec> ForkVersionDecode for SignedExecutionPayloadEnvelope<E> {

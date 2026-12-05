@@ -81,6 +81,23 @@ pub(crate) fn verify_envelope_consistency<E: EthSpec>(
     execution_bid: ExecutionPayloadBidRef<E>,
     latest_finalized_slot: Slot,
 ) -> Result<(), EnvelopeError> {
+    verify_envelope_consistency_with_requests_root(
+        envelope,
+        block,
+        execution_bid,
+        latest_finalized_slot,
+        envelope.execution_requests.tree_hash_root(),
+    )
+}
+
+/// Check common envelope fields using the commitment of the native fork schema.
+pub(crate) fn verify_envelope_consistency_with_requests_root<E: EthSpec>(
+    envelope: &ExecutionPayloadEnvelopeGloas<E>,
+    block: &SignedBeaconBlock<E>,
+    execution_bid: ExecutionPayloadBidRef<E>,
+    latest_finalized_slot: Slot,
+    execution_requests_root: Hash256,
+) -> Result<(), EnvelopeError> {
     // Check that the envelope's slot isn't from a slot prior
     // to the latest finalized slot.
     if envelope.slot() < latest_finalized_slot {
@@ -160,7 +177,6 @@ pub(crate) fn verify_envelope_consistency<E: EthSpec>(
 
     // The SSZ root of the envelope's execution requests must match the committed bid, per
     // `verify_execution_payload_envelope` in the spec.
-    let execution_requests_root = requests.tree_hash_root();
     if execution_requests_root != execution_bid.execution_requests_root() {
         return Err(EnvelopeError::ExecutionRequestsRootMismatch {
             committed_bid: execution_bid.execution_requests_root(),

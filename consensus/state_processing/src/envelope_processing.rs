@@ -131,6 +131,30 @@ pub fn verify_execution_payload_envelope<E: EthSpec>(
     )
 }
 
+pub fn verify_eip8483_execution_payload_envelope<E: EthSpec>(
+    state: &BeaconState<E>,
+    signed_envelope: &types::SignedExecutionPayloadEnvelopeEip8483<E>,
+    verify_signatures: VerifySignatures,
+    block_state_root: Hash256,
+    spec: &ChainSpec,
+) -> Result<(), EnvelopeProcessingError> {
+    state.as_eip8483()?;
+    if verify_signatures.is_true() && !signed_envelope.verify_signature_with_state(state, spec)? {
+        return Err(EnvelopeProcessingError::BadSignature);
+    }
+    let envelope = &signed_envelope.message;
+    verify_execution_payload_envelope_fields(
+        state,
+        &envelope.payload,
+        envelope.builder_index,
+        envelope.beacon_block_root,
+        envelope.parent_beacon_block_root,
+        envelope.execution_requests.tree_hash_root(),
+        block_state_root,
+        spec,
+    )
+}
+
 pub fn verify_pq_execution_payload_envelope<E: EthSpec>(
     state: &BeaconState<E>,
     signed_envelope: &SignedExecutionPayloadEnvelopePq<E>,

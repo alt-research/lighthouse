@@ -1,3 +1,13 @@
+## 2026-12-05: Native predecessor node checkpoint
+
+- [x] Preserve complete EIP-8483 requests through native production, BLS signing and network/API codecs.
+- [x] Persist native summaries in a separate column without changing existing BLS/PQ bytes.
+- [x] Reject missing/inconsistent native summaries and projected signing messages.
+- [x] Pass direct API/gossip/store/signing controls and actual three-parent native BLS production/import.
+- [ ] Merge the isolated BLS candidate's current cache/schema corrections without losing either implementation.
+- [ ] Complete all node/API/migration lifecycle controls, latest Heze profile and unchanged PQ replay.
+- [ ] Pass full source-matched builds/lints/hosted checks before eth2030 integration.
+
 ## Runtime stall and truthful qualification gates (2026-11-22)
 
 - [x] Preserve failed03 raw records, independently authenticate its entire signed prefix, and scan the native/Geth execution prefix.

@@ -1091,6 +1091,15 @@ impl<'de, E: EthSpec> ContextDeserialize<'de, ForkName> for PqBlockAndEnvelope<E
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Encode, Decode)]
 #[serde(bound = "E: EthSpec")]
+pub struct Eip8483SignedEnvelopeContents<E: EthSpec> {
+    pub signed_execution_payload_envelope: types::SignedExecutionPayloadEnvelopeEip8483<E>,
+    pub kzg_proofs: KzgProofs<E>,
+    #[serde(with = "ssz_types::serde_utils::list_of_hex_fixed_vec")]
+    pub blobs: BlobsList<E>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Encode, Decode)]
+#[serde(bound = "E: EthSpec")]
 pub struct PqSignedEnvelopeContents<E: EthSpec> {
     pub signed_execution_payload_envelope: SignedExecutionPayloadEnvelopePq<E>,
     pub kzg_proofs: KzgProofs<E>,
@@ -2224,6 +2233,70 @@ pub struct ProduceBlockV4Metadata {
 
 #[derive(Debug, Clone, PartialEq, Serialize, Encode)]
 #[serde(bound = "E: EthSpec")]
+pub struct Eip8483BlockAndEnvelope<E: EthSpec> {
+    pub block: BeaconBlock<E>,
+    pub execution_payload_envelope: types::ExecutionPayloadEnvelopeEip8483<E>,
+    pub kzg_proofs: KzgProofs<E>,
+    #[serde(with = "ssz_types::serde_utils::list_of_hex_fixed_vec")]
+    pub blobs: BlobsList<E>,
+}
+
+impl<'de, E: EthSpec> ContextDeserialize<'de, ForkName> for Eip8483BlockAndEnvelope<E> {
+    fn context_deserialize<D>(deserializer: D, context: ForkName) -> Result<Self, D::Error>
+    where
+        D: Deserializer<'de>,
+    {
+        #[derive(Deserialize)]
+        #[serde(bound = "E: EthSpec")]
+        struct Helper<E: EthSpec> {
+            block: serde_json::Value,
+            execution_payload_envelope: types::ExecutionPayloadEnvelopeEip8483<E>,
+            kzg_proofs: KzgProofs<E>,
+            #[serde(with = "ssz_types::serde_utils::list_of_hex_fixed_vec")]
+            blobs: BlobsList<E>,
+        }
+        let helper = Helper::<E>::deserialize(deserializer).map_err(serde::de::Error::custom)?;
+
+        let block = BeaconBlock::context_deserialize(helper.block, context)
+            .map_err(serde::de::Error::custom)?;
+
+        Ok(Self {
+            block,
+            execution_payload_envelope: helper.execution_payload_envelope,
+            kzg_proofs: helper.kzg_proofs,
+            blobs: helper.blobs,
+        })
+    }
+}
+
+impl<E: EthSpec> Eip8483BlockAndEnvelope<E> {
+    /// SSZ decode with fork variant passed in explicitly (the `block` field is fork-versioned).
+    pub fn from_ssz_bytes_for_fork(bytes: &[u8], fork_name: ForkName) -> Result<Self, DecodeError> {
+        let mut builder = ssz::SszDecoderBuilder::new(bytes);
+
+        builder.register_anonymous_variable_length_item()?;
+        builder.register_type::<types::ExecutionPayloadEnvelopeEip8483<E>>()?;
+        builder.register_type::<KzgProofs<E>>()?;
+        builder.register_type::<BlobsList<E>>()?;
+
+        let mut decoder = builder.build()?;
+        let block = decoder
+            .decode_next_with(|bytes| BeaconBlock::from_ssz_bytes_for_fork(bytes, fork_name))?;
+        let execution_payload_envelope = decoder.decode_next()?;
+        let kzg_proofs = decoder.decode_next()?;
+        let blobs = decoder.decode_next()?;
+
+        Ok(Self {
+            block,
+            execution_payload_envelope,
+            kzg_proofs,
+            blobs,
+        })
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Encode)]
+#[serde(bound = "E: EthSpec")]
 pub struct BlockAndEnvelope<E: EthSpec> {
     pub block: BeaconBlock<E>,
     pub execution_payload_envelope: ExecutionPayloadEnvelopeGloas<E>,
@@ -2294,6 +2367,7 @@ impl<E: EthSpec> BlockAndEnvelope<E> {
 pub enum ProduceBlockV4Response<E: EthSpec> {
     BlockOnly(BeaconBlock<E>),
     BlockAndEnvelope(BlockAndEnvelope<E>),
+    Eip8483BlockAndEnvelope(Eip8483BlockAndEnvelope<E>),
 }
 
 impl<E: EthSpec> ProduceBlockV4Response<E> {
@@ -2301,6 +2375,7 @@ impl<E: EthSpec> ProduceBlockV4Response<E> {
         match self {
             ProduceBlockV4Response::BlockOnly(block) => block,
             ProduceBlockV4Response::BlockAndEnvelope(contents) => &contents.block,
+            ProduceBlockV4Response::Eip8483BlockAndEnvelope(contents) => &contents.block,
         }
     }
 
@@ -2308,6 +2383,7 @@ impl<E: EthSpec> ProduceBlockV4Response<E> {
         match self {
             ProduceBlockV4Response::BlockOnly(block) => block,
             ProduceBlockV4Response::BlockAndEnvelope(contents) => contents.block,
+            ProduceBlockV4Response::Eip8483BlockAndEnvelope(contents) => contents.block,
         }
     }
 }
@@ -2964,6 +3040,57 @@ mod test {
     use arbitrary::Arbitrary;
 
     use super::*;
+
+    #[test]
+    fn eip8483_produced_contents_json_and_ssz_retain_seven_request_lists() {
+        type E = MinimalEthSpec;
+        let spec = ForkName::Eip8483.make_genesis_spec(E::default_spec());
+        let mut envelope = ExecutionPayloadEnvelopeEip8483::<E>::empty();
+        envelope
+            .execution_requests
+            .builder_pq_registrations
+            .push(BuilderPqRegistrationRequest {
+                source_address: Address::repeat_byte(1),
+                builder_pubkey: PublicKeyBytes::deserialize(&[2; 48]).unwrap(),
+                pq_data: [3; 32].into(),
+            })
+            .unwrap();
+        let contents = Eip8483BlockAndEnvelope {
+            block: BeaconBlock::empty(&spec),
+            execution_payload_envelope: envelope,
+            kzg_proofs: Default::default(),
+            blobs: Default::default(),
+        };
+        let bytes = contents.as_ssz_bytes();
+        assert_eq!(
+            Eip8483BlockAndEnvelope::from_ssz_bytes_for_fork(&bytes, ForkName::Eip8483).unwrap(),
+            contents
+        );
+        assert!(BlockAndEnvelope::<E>::from_ssz_bytes_for_fork(&bytes, ForkName::Eip8483).is_err());
+        let json = serde_json::to_value(&contents).unwrap();
+        let restored =
+            Eip8483BlockAndEnvelope::context_deserialize(json, ForkName::Eip8483).unwrap();
+        assert_eq!(restored, contents);
+        let signed = Eip8483SignedEnvelopeContents {
+            signed_execution_payload_envelope: SignedExecutionPayloadEnvelopeEip8483 {
+                message: contents.execution_payload_envelope,
+                signature: Signature::empty(),
+            },
+            kzg_proofs: contents.kzg_proofs,
+            blobs: contents.blobs,
+        };
+        assert_eq!(
+            Eip8483SignedEnvelopeContents::from_ssz_bytes(&signed.as_ssz_bytes()).unwrap(),
+            signed
+        );
+        assert_eq!(
+            serde_json::from_value::<Eip8483SignedEnvelopeContents<E>>(
+                serde_json::to_value(&signed).unwrap()
+            )
+            .unwrap(),
+            signed
+        );
+    }
 
     #[test]
     fn pq_aggregate_json_and_ssz_round_trip() {

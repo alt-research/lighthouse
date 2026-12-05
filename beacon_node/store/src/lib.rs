@@ -319,6 +319,9 @@ pub enum DBColumn {
     /// PQ envelope authentication and exact committed requests.
     #[strum(serialize = "pqa")]
     PqPayloadAuth,
+    /// Exact BLS-signed seven-list EIP-8483 envelope summaries (schema 34).
+    #[strum(serialize = "epr")]
+    Eip8483PayloadSummary,
     /// For persisting in-memory state to the database.
     #[strum(serialize = "bch")]
     BeaconChain,
@@ -433,7 +436,8 @@ impl DBColumn {
             | Self::OptimisticTransitionBlock
             | Self::PayloadBody
             | Self::PayloadSummary
-            | Self::PqPayloadAuth => 32,
+            | Self::PqPayloadAuth
+            | Self::Eip8483PayloadSummary => 32,
             Self::BeaconBlockRoots
             | Self::BeaconDataColumnCustodyInfo
             | Self::BeaconBlockRootsChunked

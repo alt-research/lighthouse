@@ -4341,6 +4341,89 @@ impl<T: BeaconChainTypes> NetworkBeaconProcessor<T> {
         }
     }
 
+    pub async fn process_gossip_execution_payload_eip8483(
+        self: Arc<Self>,
+        message_id: MessageId,
+        peer_id: PeerId,
+        envelope: Arc<types::SignedExecutionPayloadEnvelopeEip8483<T::EthSpec>>,
+        cl_guard: Option<pq_measurement::cl::Attempt>,
+    ) {
+        let cl_id =
+            pq_measurement::cl_global().map(|_| format!("0x{}", hex::encode(&message_id.0)));
+        if let Some(id) = &cl_id {
+            pq_measurement::cl::validation_started(id);
+        }
+        let verification_result = self
+            .chain
+            .verify_eip8483_envelope_for_gossip(envelope.clone())
+            .await;
+        cl_envelope_result(
+            cl_id.as_deref(),
+            verification_result.as_ref().map(|_| ()),
+            true,
+        );
+        match verification_result {
+            Ok(verified) => {
+                self.propagate_validation_result(message_id, peer_id, MessageAcceptance::Accept);
+                if let Err(error) = self.chain.process_verified_eip8483_envelope(verified).await {
+                    debug!(?error, "Unable to import EIP-8483 execution payload");
+                }
+            }
+            Err(EnvelopeError::BlockRootUnknown { block_root }) => {
+                self.send_validation_result(message_id.clone(), peer_id, MessageAcceptance::Ignore);
+                let slot = envelope.message.payload.slot_number;
+                let processor = Arc::clone(&self);
+                let measurement = cl_guard.and_then(|attempt| attempt.defer(cl_id.as_deref()?));
+                let process_fn = Box::pin(async move {
+                    if let Some(id) = &cl_id {
+                        pq_measurement::cl::validation_started(id);
+                    }
+                    let result = processor
+                        .chain
+                        .verify_eip8483_envelope_for_gossip(envelope)
+                        .await;
+                    cl_envelope_result(cl_id.as_deref(), result.as_ref().map(|_| ()), false);
+                    if let Ok(verified) = result {
+                        processor.propagate_envelope_if_timely(slot, message_id, peer_id);
+                        if let Err(error) = processor
+                            .chain
+                            .process_verified_eip8483_envelope(verified)
+                            .await
+                        {
+                            debug!(
+                                ?error,
+                                "Unable to import deferred EIP-8483 execution payload"
+                            );
+                        }
+                    }
+                });
+                if !self.submit_reprocess(ReprocessQueueMessage::UnknownBlockForEnvelope(
+                    QueuedGossipEnvelope {
+                        beacon_block_slot: slot,
+                        beacon_block_root: block_root,
+                        process_fn,
+                        measurement,
+                    },
+                )) {
+                    debug!(?block_root, "Unable to defer EIP-8483 execution payload");
+                }
+            }
+            Err(error) => {
+                let verdict = match error {
+                    EnvelopeError::EnvelopeAlreadySeen { .. }
+                    | EnvelopeError::PriorToFinalization { .. }
+                    | EnvelopeError::BeaconChainError(_) => MessageAcceptance::Ignore,
+                    _ => MessageAcceptance::Reject,
+                };
+                self.propagate_validation_result(message_id, peer_id, verdict);
+                debug!(
+                    ?error,
+                    "EIP-8483 execution payload failed gossip validation"
+                );
+            }
+        }
+    }
+
     pub async fn process_gossip_execution_payload_pq(
         self: Arc<Self>,
         message_id: MessageId,
@@ -4541,6 +4624,7 @@ impl<T: BeaconChainTypes> NetworkBeaconProcessor<T> {
                     | EnvelopeError::IncorrectBlockProposer { .. }
                     | EnvelopeError::ExecutionPayloadError(_)
                     | EnvelopeError::InvalidPqExecutionRequests(_)
+                    | EnvelopeError::InvalidEip8483ExecutionRequests(_)
                     | EnvelopeError::OperationListTooLong { .. }
                     | EnvelopeError::EnvelopeProcessingError(_) => {
                         self.propagate_validation_result(

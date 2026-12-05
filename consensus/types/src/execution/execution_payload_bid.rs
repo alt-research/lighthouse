@@ -195,7 +195,8 @@ impl<'a, E: EthSpec> ExecutionPayloadBidRef<'a, E> {
         let object_fork = self.fork_name_unchecked();
 
         if fork_at_slot == object_fork
-            || (fork_at_slot == ForkName::Pq && object_fork == ForkName::Gloas)
+            || (matches!(fork_at_slot, ForkName::Pq | ForkName::Eip8483)
+                && object_fork == ForkName::Gloas)
         {
             Ok(fork_at_slot)
         } else {

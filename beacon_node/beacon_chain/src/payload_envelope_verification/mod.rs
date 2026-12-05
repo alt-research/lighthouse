@@ -35,6 +35,7 @@ use types::{
     SignedExecutionPayloadEnvelopePq, Slot,
 };
 
+mod eip8483;
 pub mod execution_pending_envelope;
 pub mod gossip_verified_envelope;
 pub mod import;
@@ -42,6 +43,7 @@ pub mod observed_payload_envelopes;
 mod payload_notifier;
 mod pq;
 
+pub use eip8483::VerifiedEip8483Envelope;
 pub use execution_pending_envelope::ExecutionPendingEnvelope;
 pub use pq::VerifiedPqEnvelope;
 
@@ -57,6 +59,7 @@ pub enum EnvelopeSource {
 pub struct AvailableEnvelope<E: EthSpec> {
     envelope: Arc<SignedExecutionPayloadEnvelopeGloas<E>>,
     pub(crate) pq_auth: Option<PqEnvelopeAuth<E>>,
+    pub(crate) eip8483_requests: Option<Arc<types::ExecutionRequestsEip8483<E>>>,
     pub columns: DataColumnSidecarList<E>,
 }
 
@@ -119,12 +122,14 @@ impl<E: EthSpec> AvailableEnvelope<E> {
                 envelope,
                 columns: filtered_columns,
                 pq_auth: None,
+                eip8483_requests: None,
             })
         } else if columns.is_empty() {
             Ok(Self {
                 envelope,
                 columns,
                 pq_auth: None,
+                eip8483_requests: None,
             })
         } else {
             warn!(
@@ -135,6 +140,7 @@ impl<E: EthSpec> AvailableEnvelope<E> {
                 envelope,
                 columns: vec![],
                 pq_auth: None,
+                eip8483_requests: None,
             })
         }
     }
@@ -152,6 +158,12 @@ impl<E: EthSpec> AvailableEnvelope<E> {
             SignedExecutionPayloadEnvelope::Gloas(envelope) => {
                 Self::new(Arc::new(envelope), columns, bid, custody_context)
             }
+            SignedExecutionPayloadEnvelope::Eip8483(envelope) => {
+                let (projected, requests) = envelope.into_projection();
+                let mut envelope = Self::new(Arc::new(projected), columns, bid, custody_context)?;
+                envelope.eip8483_requests = Some(Arc::new(requests));
+                Ok(envelope)
+            }
             SignedExecutionPayloadEnvelope::Pq(envelope) => {
                 let (projected, auth) = envelope.into_projection();
                 let mut envelope = Self::new(Arc::new(projected), columns, bid, custody_context)?;
@@ -159,6 +171,18 @@ impl<E: EthSpec> AvailableEnvelope<E> {
                 Ok(envelope)
             }
         }
+    }
+
+    pub(super) fn eip8483_envelope(
+        &self,
+    ) -> Option<types::SignedExecutionPayloadEnvelopeEip8483<E>> {
+        let requests = self.eip8483_requests.as_deref()?;
+        Some(
+            types::SignedExecutionPayloadEnvelopeEip8483::from_projection(
+                self.envelope.as_ref().clone(),
+                requests.clone(),
+            ),
+        )
     }
 
     pub(super) fn pq_envelope(&self) -> Option<SignedExecutionPayloadEnvelopePq<E>> {
@@ -206,6 +230,7 @@ pub struct EnvelopeProcessingSnapshot<E: EthSpec> {
 pub struct AvailabilityPendingExecutedEnvelope<E: EthSpec> {
     pub envelope: Arc<SignedExecutionPayloadEnvelopeGloas<E>>,
     pub(crate) pq_auth: Option<PqEnvelopeAuth<E>>,
+    pub(crate) eip8483_requests: Option<Arc<types::ExecutionRequestsEip8483<E>>>,
     pub block_root: Hash256,
     pub payload_verification_outcome: PayloadVerificationOutcome,
 }
@@ -219,6 +244,7 @@ impl<E: EthSpec> AvailabilityPendingExecutedEnvelope<E> {
         Self {
             envelope,
             pq_auth: None,
+            eip8483_requests: None,
             block_root,
             payload_verification_outcome,
         }
@@ -252,9 +278,13 @@ impl<E: EthSpec> AvailableExecutedEnvelope<E> {
 #[derive(Debug, AsRefStr)]
 pub enum EnvelopeError {
     /// The envelope's block root is unknown.
-    BlockRootUnknown { block_root: Hash256 },
+    BlockRootUnknown {
+        block_root: Hash256,
+    },
     /// The referenced authenticated block failed its consensus transition.
-    BlockFailedConsensus { block_root: Hash256 },
+    BlockFailedConsensus {
+        block_root: Hash256,
+    },
     /// A validated envelope for this `block_root` has already been seen from the
     /// builder with `builder_index`, so this one is a duplicate.
     EnvelopeAlreadySeen {
@@ -264,11 +294,19 @@ pub enum EnvelopeError {
     /// The signature is invalid.
     BadSignature,
     /// The builder index doesn't match the committed bid
-    BuilderIndexMismatch { committed_bid: u64, envelope: u64 },
+    BuilderIndexMismatch {
+        committed_bid: u64,
+        envelope: u64,
+    },
     /// The envelope slot doesn't match the block
-    SlotMismatch { block: Slot, envelope: Slot },
+    SlotMismatch {
+        block: Slot,
+        envelope: Slot,
+    },
     /// The validator index is unknown
-    UnknownValidator { proposer_index: u64 },
+    UnknownValidator {
+        proposer_index: u64,
+    },
     /// The block hash doesn't match the committed bid
     BlockHashMismatch {
         committed_bid: ExecutionBlockHash,
@@ -278,7 +316,10 @@ pub enum EnvelopeError {
     ///
     /// This must hold before the payload block hash is recomputed, since the envelope's
     /// `parent_beacon_block_root` is an input to the execution block header.
-    ParentBeaconBlockRootMismatch { block: Hash256, envelope: Hash256 },
+    ParentBeaconBlockRootMismatch {
+        block: Hash256,
+        envelope: Hash256,
+    },
     /// The recomputed execution block hash (or blob versioned hashes) of the envelope's
     /// payload doesn't match its committed `block_hash`.
     InvalidPayloadHash(String),
@@ -300,6 +341,7 @@ pub enum EnvelopeError {
     },
     /// An envelope list exceeds its spec limit
     InvalidPqExecutionRequests(String),
+    InvalidEip8483ExecutionRequests(String),
     OperationListTooLong {
         kind: &'static str,
         length: usize,
@@ -343,6 +385,7 @@ impl EnvelopeError {
             | EnvelopeError::UnknownValidator { .. }
             | EnvelopeError::IncorrectBlockProposer { .. }
             | EnvelopeError::InvalidPqExecutionRequests(_)
+            | EnvelopeError::InvalidEip8483ExecutionRequests(_)
             | EnvelopeError::OperationListTooLong { .. }
             | EnvelopeError::EnvelopeProcessingError(_) => true,
             EnvelopeError::ExecutionPayloadError(e) => e.penalize_peer(),

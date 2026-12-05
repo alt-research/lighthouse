@@ -3311,10 +3311,7 @@ mod test {
             ExecutionPayload::Gloas(ExecutionPayloadGloas::<Spec>::arbitrary(&mut u).unwrap()),
             ExecutionPayload::Heze(ExecutionPayloadHeze::<Spec>::arbitrary(&mut u).unwrap()),
         ];
-        let merged_forks = &ForkName::list_all()[2..]
-            .iter()
-            .copied()
-            .collect::<Vec<_>>();
+        let merged_forks = &ForkName::list_all()[2..];
         assert_eq!(
             payloads.len(),
             merged_forks.len(),
@@ -3411,10 +3408,7 @@ mod test {
                 }
             },
         ];
-        let blob_forks = &ForkName::list_all()[4..]
-            .iter()
-            .copied()
-            .collect::<Vec<_>>();
+        let blob_forks = &ForkName::list_all()[4..];
 
         assert_eq!(
             payloads.len(),

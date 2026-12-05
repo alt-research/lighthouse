@@ -1,5 +1,21 @@
 # Consolidated PQ devnet transport status
 
+## Legacy compatibility merged (2026-12-05)
+
+PR #28 merged qualified head 35903562d into eth2030 at
+6a34b76598dc08cd497ff668bd9bedf684a1fe73 with an identical tree. All 39
+applicable hosted checks pass; all 13 earlier legacy failures are closed.
+The complete Linux Debug run passes 1,488 cases with nine inherited ignores,
+HTTP passes all 518, and independent reference passes all 12,195. Full WOOF,
+independent-peer and local-testnet jobs succeed. All 38 prior heads and original
+PQ roots remain retained. Historical failed campaigns below keep their identities.
+
+PR #29 separately qualifies native EIP-8483 and current-profile adapters. All 88
+new real-BLS semantic cases and their 174 independent pre/post roots pass locally;
+full EF and current-head hosted acceptance remain required before merging.
+Selected 66f143ec and current 2f2bf7128c remain explicit distinct profiles;
+current Heze-based node activation is not implied by adapter tests.
+
 ## Qualified security/build follow-up (2026-12-05)
 
 The current runtime is 3ba59e319b2f27d3a3281494370189828ba90b0b. See

@@ -53,7 +53,13 @@ column RPC endpoints run independently, and the responder polls its transport
 between application submissions; all 4,096 chunk assertions and both deadlines
 remain unchanged. The added real consolidation regression separately passes
 release and default-stack debug across both presets and native BLS/PQ registries.
-The full updated hosted matrix remains open; cancelled jobs do not qualify it.
+The complete current-head hosted matrix now passes: 39 applicable checks succeed,
+including 1,488 Linux Debug cases, all 518 HTTP cases, both EF presets, all four
+chain presets, 12,195 independent reference cases, WOOF, independent peer and
+local testnet. Nine Debug ignores and the inactive conditional checkpoint job
+are inherited. PR #28 merged on December 5 as
+`6a34b76598dc08cd497ff668bd9bedf684a1fe73`; its tree exactly equals qualified
+head 35903562d. The former 13 legacy CI failures are closed by this campaign.
 
 Earlier head 8d4ae4413's hosted merge candidate
 3fcb6f1ed923b8f7815bdd130a88eebfaf5bd8ec passes 12,195 independent current-reference
@@ -100,11 +106,39 @@ execution effects, node/API/Engine dispatch, fork configuration and actual
 restart/reorg/fork campaigns remain required. Historical FOCIL Heze and the
 selected PQ profile must remain independently encoded.
 
-The next integration order is: complete current-head legacy CI and merge PR #28;
-qualify/publish the native predecessor and merge its preserved implementation;
+The next integration order is: qualify/publish the native predecessor in PR #29
+and merge its preserved implementation into the already-qualified PR #28 target;
 then finish explicit current-profile node activation with independent fork roots
 and the actual paired EL producer. Fresh PQ genesis alone cannot close a
 registered BLS-to-PQ network transition.
+
+## Native predecessor reference qualification
+
+The release artifact v1.7.0-beta.4 predates EIP-8483. Keep its original eight-fork
+handler inventory explicit and retain every original case, access-coverage rule
+and expected root. Add a separate mandatory native consumer of every selected
+66f143ec EIP-8483 test with real BLS: 86 official generated cases plus two
+mainnet consolidation counterparts with the actual mainnet churn threshold
+and 8,224 active validators. These two fixtures are synthetic operation states,
+not a full reachable network history. Both presets execute 44 semantic cases
+and independently compare all 174 available pre/post state roots. No missing,
+extra or skipped native case qualifies. Authenticate the source archive,
+generators and every added fixture before installing only the new namespace.
+
+This independent corpus found a real cold-state defect: parent request effects
+used an uninitialized BLS lookup cache and silently ignored withdrawals and
+consolidations, affecting subsequent registration authorization. Initialize the
+cache before inherited effects. Keep payment/availability effects on the
+normative latest-header slot; only first-FULL schema selection uses the bid slot.
+
+Selected 66f143ec limits builder registrations to 16; current 2f2bf7128c allows
+1,024. Preserve distinct native/current wire types. New independent boundaries
+cover 16, 17, 1,024 and rejection of 1,025 without replacing any earlier oracle.
+Current official progressive decoding is unbounded; its normative request-limit
+verifier rejects 1,025, while the Rust bounded decoder rejects it earlier.
+The full native corpus and five current-profile boundary/migration controls pass
+locally. Complete real/fake EF, default-stack Debug, both optimized lints,
+source-identified release and final-head hosted CI are still required for #29.
 
 ## P0: Build qualification
 

@@ -695,3 +695,20 @@ keystore signing requires network-bound durable XMSS history readiness. These
 local controls do not replace the upstream circuit/spec decision or a complete
 legacy fork/database migration. Current-head test/build/hosted outcomes remain
 separately source-scoped.
+
+## 2026-12-05: Legacy compatibility merged; native predecessor qualification
+
+PR #28 is merged into eth2030 as 6a34b76598dc08cd497ff668bd9bedf684a1fe73,
+with the exact qualified 35903562d tree: all 39 applicable hosted checks pass,
+including all 518 HTTP and 12,195 independent reference cases. The former 13
+legacy failures are resolved without changing frozen roots or adding exclusions.
+All 38 recorded branch heads remain ancestors.
+
+PR #29 retains the native EIP-8483 predecessor and separate current-profile
+adapters. Its new complete source-pinned real-BLS corpus passes all 88 cases
+and 174 independent state-root commitments, exposing and fixing cold-state
+parent-request lookup. Selected/current builder caps remain distinct (16/1,024),
+with independent boundary and existing migration controls passing. Complete EF,
+current-head builds/lints and hosted acceptance remain pending before merge.
+Current Heze-based full-node activation and the SDK/history upstream contracts
+remain explicitly gated in docs/reviews/pq-consolidation/FOLLOW-UP-PLAN.md.

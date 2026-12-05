@@ -114,6 +114,41 @@ pub trait Operation<E: EthSpec>: Debug + Sync + Sized {
     ) -> Result<(), Self::Error>;
 }
 
+macro_rules! registration_operation {
+    ($request:ty, $handler:literal, $process:ident) => {
+        impl<E: EthSpec> Operation<E> for $request {
+            type Error = types::BeaconStateError;
+            fn handler_name() -> String {
+                $handler.into()
+            }
+            fn is_enabled_for_fork(fork: ForkName) -> bool {
+                fork == ForkName::Eip8483
+            }
+            fn decode(path: &Path, _: ForkName, _: &ChainSpec) -> Result<Self, Error> {
+                ssz_decode_file(path)
+            }
+            fn apply_to(
+                &self,
+                state: &mut BeaconState<E>,
+                spec: &ChainSpec,
+                _: &Operations<E, Self>,
+            ) -> Result<(), Self::Error> {
+                state.as_eip8483_mut()?.$process(self, spec)
+            }
+        }
+    };
+}
+registration_operation!(
+    types::ValidatorPqRegistrationRequest,
+    "validator_pq_registration_request",
+    process_validator_pq_registration_request
+);
+registration_operation!(
+    types::BuilderPqRegistrationRequest,
+    "builder_pq_registration_request",
+    process_builder_pq_registration_request
+);
+
 impl<E: EthSpec> Operation<E> for Attestation<E> {
     type Error = BlockProcessingError;
 

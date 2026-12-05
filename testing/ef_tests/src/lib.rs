@@ -27,3 +27,8 @@ mod type_name;
 pub fn testing_spec<E: EthSpec>(fork_name: ForkName) -> ChainSpec {
     fork_name.make_genesis_spec(E::default_spec())
 }
+
+#[cfg(not(feature = "fake_crypto"))]
+mod eip8483_reference;
+#[cfg(not(feature = "fake_crypto"))]
+pub use eip8483_reference::run_complete_eip8483_reference;

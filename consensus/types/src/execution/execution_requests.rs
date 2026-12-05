@@ -120,7 +120,7 @@ pub struct ExecutionRequests<E: EthSpec> {
         ProgressiveVariableList<crate::ValidatorPqRegistrationRequest, typenum::U1024>,
     #[superstruct(only(Eip8483))]
     pub builder_pq_registrations:
-        ProgressiveVariableList<crate::BuilderPqRegistrationRequest, typenum::U1024>,
+        ProgressiveVariableList<crate::BuilderPqRegistrationRequest, typenum::U16>,
     #[superstruct(only(Pq))]
     pub validator_preregistrations: ProgressiveVariableList<
         ValidatorPreregistrationRequest,

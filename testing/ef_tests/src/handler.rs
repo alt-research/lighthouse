@@ -8,6 +8,20 @@ use std::marker::PhantomData;
 use std::path::PathBuf;
 use types::{BeaconState, EthSpec, ForkName};
 
+// The pinned release artifact predates EIP-8483/PQ/FOCIL Heze. Its target
+// inventory is independent of the implementation enum. The complete selected
+// EIP-8483 corpus has a separate mandatory, source-pinned consumer.
+const RELEASE_CORPUS_FORKS: [ForkName; 8] = [
+    ForkName::Base,
+    ForkName::Altair,
+    ForkName::Bellatrix,
+    ForkName::Capella,
+    ForkName::Deneb,
+    ForkName::Electra,
+    ForkName::Fulu,
+    ForkName::Gloas,
+];
+
 pub trait Handler {
     type Case: Case + LoadCase;
 
@@ -45,13 +59,7 @@ pub trait Handler {
 
     fn run(&self) {
         let mut ran_target = false;
-        for fork_name in ForkName::list_all() {
-            // TODO(heze): remove this skip once Heze spec test vectors are published in
-            // consensus-spec-tests. PQ uses dedicated pq_* targets with an explicitly selected
-            // artifact; the installed release fixtures do not contain PQ.
-            if fork_name == ForkName::Pq || fork_name == ForkName::Heze {
-                continue;
-            }
+        for fork_name in RELEASE_CORPUS_FORKS {
             if !self.disabled_forks().contains(&fork_name) && self.is_enabled_for_fork(fork_name) {
                 ran_target = true;
                 self.run_for_fork(fork_name);

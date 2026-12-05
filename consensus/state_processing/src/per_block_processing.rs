@@ -720,23 +720,21 @@ pub fn verify_eip8483_execution_request_list_lengths<E: EthSpec>(
     requests: &ExecutionRequestsEip8483<E>,
 ) -> Result<(), BlockProcessingError> {
     verify_execution_request_list_lengths(&requests.common_requests())?;
-    for (kind, length) in [
+    for (kind, length, max) in [
         (
             "validator_pq_registrations",
             requests.validator_pq_registrations.len(),
+            1024,
         ),
         (
             "builder_pq_registrations",
             requests.builder_pq_registrations.len(),
+            16,
         ),
     ] {
         block_verify!(
-            length <= 1024,
-            BlockProcessingError::OperationListTooLong {
-                kind,
-                length,
-                max: 1024
-            }
+            length <= max,
+            BlockProcessingError::OperationListTooLong { kind, length, max }
         );
     }
     Ok(())
@@ -750,6 +748,9 @@ pub fn apply_parent_execution_payload_eip8483<E: EthSpec>(
 ) -> Result<(), BlockProcessingError> {
     state.as_eip8483()?;
     verify_eip8483_execution_request_list_lengths(requests)?;
+    // Historical/fork-loaded states may have no lookup cache. Inherited request
+    // handlers require it; a missing cache must never turn an exit into a no-op.
+    state.update_pubkey_cache()?;
     let common = requests.common_requests();
     let parent_slot = state.latest_block_header().slot;
     settle_parent_payload_payment(state, parent_slot)?;

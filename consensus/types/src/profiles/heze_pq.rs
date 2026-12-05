@@ -214,7 +214,7 @@ pub struct BeaconBlockBodyEip8483Wire<E: EthSpec> {
     pub signed_execution_payload_bid: SignedExecutionPayloadBidGloas<E>,
     pub payload_attestations:
         ProgressiveVariableList<PayloadAttestation<E>, E::MaxPayloadAttestations>,
-    pub parent_execution_requests: ExecutionRequestsEip8483<E>,
+    pub parent_execution_requests: ExecutionRequestsEip8483Wire<E>,
 }
 
 #[derive(Debug, Clone, ssz_derive::Encode, ssz_derive::Decode, tree_hash_derive::TreeHash)]
@@ -232,6 +232,30 @@ pub struct BeaconBlockBodyPqWire<E: EthSpec> {
     pub signed_execution_payload_bid: SignedExecutionPayloadBidPq<E>,
     pub parent_execution_requests: ExecutionRequestsPqWire<E>,
     pub proof: AttestationProof<E>,
+}
+
+/// Current EIP-8483 keeps the seven-list commitment but raises the builder
+/// registration decoder cap from the selected older profile's 16 to 1,024.
+#[derive(
+    Debug, Clone, ssz_derive::Encode, ssz_derive::Decode, tree_hash_derive::TreeHash, Default,
+)]
+#[tree_hash(
+    struct_behaviour = "progressive_container",
+    active_fields(1, 1, 1, 1, 1, 1, 1)
+)]
+pub struct ExecutionRequestsEip8483Wire<E: EthSpec> {
+    pub deposits: ProgressiveVariableList<DepositRequest>,
+    pub withdrawals: ProgressiveVariableList<WithdrawalRequest, E::MaxWithdrawalRequestsPerPayload>,
+    pub consolidations:
+        ProgressiveVariableList<ConsolidationRequest, E::MaxConsolidationRequestsPerPayload>,
+    pub builder_deposits:
+        ProgressiveVariableList<BuilderDepositRequest, E::MaxBuilderDepositRequestsPerPayload>,
+    pub builder_exits:
+        ProgressiveVariableList<BuilderExitRequest, E::MaxBuilderExitRequestsPerPayload>,
+    pub validator_pq_registrations:
+        ProgressiveVariableList<crate::ValidatorPqRegistrationRequest, typenum::U1024>,
+    pub builder_pq_registrations:
+        ProgressiveVariableList<crate::BuilderPqRegistrationRequest, typenum::U1024>,
 }
 
 #[derive(
@@ -278,4 +302,53 @@ pub struct IndexedAttestationPqWire<E: EthSpec> {
 pub struct AttesterSlashingPqWire<E: EthSpec> {
     pub attestation_1: IndexedAttestationPqWire<E>,
     pub attestation_2: IndexedAttestationPqWire<E>,
+}
+
+#[cfg(test)]
+mod registration_limit_tests {
+    use super::*;
+    use ssz::{Decode, Encode};
+    use tree_hash::TreeHash;
+
+    #[test]
+    fn selected_and_current_registration_limits_preserve_distinct_profiles() {
+        macro_rules! check {
+            ($count:literal) => {{
+                let bytes = include_bytes!(concat!(
+                    "../../tests/fixtures/eip8483-caps-2f2bf7128c/builders-",
+                    stringify!($count),
+                    ".ssz"
+                ));
+                let root = include_str!(concat!(
+                    "../../tests/fixtures/eip8483-caps-2f2bf7128c/builders-",
+                    stringify!($count),
+                    ".root"
+                ));
+                let current =
+                    ExecutionRequestsEip8483Wire::<MinimalEthSpec>::from_ssz_bytes(bytes).unwrap();
+                assert_eq!(current.builder_pq_registrations.len(), $count);
+                assert_eq!(current.as_ssz_bytes(), bytes);
+                assert_eq!(
+                    current.tree_hash_root(),
+                    root.trim().parse::<Hash256>().unwrap()
+                );
+                let selected = ExecutionRequestsEip8483::<MinimalEthSpec>::from_ssz_bytes(bytes);
+                if current.builder_pq_registrations.len() == 16 {
+                    let selected = selected.unwrap();
+                    assert_eq!(selected.as_ssz_bytes(), bytes);
+                    assert_eq!(selected.tree_hash_root(), current.tree_hash_root());
+                } else {
+                    assert!(selected.is_err());
+                }
+            }};
+        }
+        check!(16);
+        check!(17);
+        check!(1024);
+        let invalid = include_bytes!(
+            "../../tests/fixtures/eip8483-caps-2f2bf7128c/builders-1025.invalid.ssz"
+        );
+        assert!(ExecutionRequestsEip8483Wire::<MinimalEthSpec>::from_ssz_bytes(invalid).is_err());
+        assert!(ExecutionRequestsEip8483::<MinimalEthSpec>::from_ssz_bytes(invalid).is_err());
+    }
 }

@@ -1,3 +1,18 @@
+## 2026-12-05: Cold native parent effects and profile-specific registration caps
+
+- [x] Execute all 44 minimal native cases without skips; retain three independent cold-state exit/consolidation/registration-order failures.
+- [x] Populate full-key lookup caches before native parent effects and preserve the normative header slot for payment effects.
+- [x] Retain selected 66f143ec builder request cap 16 and current 2f2bf7128c cap 1,024 as distinct wire types.
+- [x] Pass the complete 88-case native corpus, independent roots and profile boundary controls without replacing any oracle.
+
+## 2026-12-05: Complete source-pinned EIP-8483 reference corpus
+
+- [x] Inspect hosted EF failures: the pinned v1.7.0-beta.4 artifact has no EIP-8483 directories; retain all published cases and the actual missing-path failures.
+- [x] Generate every official selected-profile EIP-8483 test for both presets with real BLS, retaining source identity and exact independent roots.
+- [x] Give the published artifact an explicit fork inventory and execute the complete additional EIP-8483 inventory through mandatory native handlers.
+- [ ] Verify every added case is executed, every prior published file remains covered, and no missing/unpublished case is counted as a pass.
+- [ ] Pass real/fake-crypto EF profiles, complete current-head CI, and merge only after qualification.
+
 ## 2026-12-05: Legacy YAML and exhaustive RPC schedule compatibility
 
 - [x] Complete all 1,512 local Debug cases without fail-fast; retain the five configuration/RPC failures and all other 1,507 passes.
@@ -20,7 +35,7 @@
 - [x] Preserve the hosted failure showing a truncated stream after 1,770 of 4,096 Gloas responses.
 - [x] Poll the responder transport between application response submissions, matching the production network loop.
 - [x] Retain every chunk assertion, response count, production timeout and overall test deadline.
-- [ ] Replay both fork controls, full default-stack debug and the complete hosted matrix.
+- [x] Replay both fork controls, full default-stack debug and the complete hosted matrix.
 
 ## 2026-12-05: Current-profile first FULL parent commitment
 
@@ -44,19 +59,19 @@
 - [x] Build EIP-7251 consolidation fixtures with full pre-PQ BLS keys while retaining the PQ padded-key encoding.
 - [x] Replay all 13 minimal preparation controls with CI features and unchanged withdrawal/root assertions.
 - [x] Pass actual consolidation application in both presets with native BLS/PQ keys, ownership rejection, exact queued deposits and idempotence.
-- [ ] Pass default-stack debug for the added control, optimized lints and the complete updated hosted matrix.
+- [x] Pass default-stack debug for the added control, optimized lints and the complete updated hosted matrix.
 
 ## 2026-12-05: Complete cold-runner WOOF qualification
 
 - [x] Inspect the complete timeout log: real admission, portable transport, history and all four native PQ nodes passed before final validator-store compilation.
 - [x] Budget the entire cold two-core workflow without changing test commands, assertions or runtime deadlines.
-- [ ] Re-execute every gate through artifact publication before accepting the workflow.
+- [x] Re-execute every gate through artifact publication before accepting the workflow.
 
 ## 2026-12-05: Debug column RPC duplex isolation
 
 - [x] Drive each TCP endpoint on an independent task so bulk response encoding cannot prevent the requester from being polled.
 - [x] Fail immediately on RPC errors/disconnection and retain the full response count, bytes and deadline.
-- [ ] Execute Fulu/Gloas controls, full debug replay and hosted CI without exclusions or changed roots.
+- [x] Execute Fulu/Gloas controls, full debug replay and hosted CI without exclusions or changed roots.
 
 ## 2026-12-05: Lossless BLS schema-34 compatibility
 

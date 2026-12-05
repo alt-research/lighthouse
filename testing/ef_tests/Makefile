@@ -39,6 +39,8 @@ $(OUTPUT_DIR):
 	python3 ./install_source_pinned_gloas.py --output $(OUTPUT_DIR)
 	PYTHONDONTWRITEBYTECODE=1 python3 ./test_source_pinned_fcr.py
 	python3 ./install_source_pinned_fcr.py --output $(OUTPUT_DIR)
+	PYTHONDONTWRITEBYTECODE=1 python3 ./test_source_pinned_eip8483.py
+	python3 ./install_source_pinned_eip8483.py --output $(OUTPUT_DIR)
 
 $(BLS_OUTPUT_DIR):
 	mkdir -p $(BLS_OUTPUT_DIR)

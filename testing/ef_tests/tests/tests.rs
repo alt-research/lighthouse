@@ -1008,3 +1008,11 @@ fn gossip_sync_committee_contribution_and_proof() {
     GossipValidationHandler::<Spec>::latest_stable("gossip_sync_committee_contribution_and_proof")
         .run();
 }
+
+// The additional selected-profile corpus is mandatory in the real-BLS EF pass.
+// The fake-BLS compatibility pass continues to execute the unchanged release corpus.
+#[test]
+#[cfg(not(feature = "fake_crypto"))]
+fn eip8483_source_pinned_complete_corpus() {
+    run_complete_eip8483_reference::<Spec>();
+}

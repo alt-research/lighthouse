@@ -4,13 +4,14 @@ use crate::per_block_processing::errors::BlockProcessingError;
 use safe_arith::SafeArith;
 use tree_hash::TreeHash;
 use types::profiles::heze_pq::{
-    BeaconStateEip8483Wire, BeaconStateHezeWire, BeaconStatePqWire, ExecutionRequestsPqWire,
+    BeaconStateEip8483Wire, BeaconStateHezeWire, BeaconStatePqWire, ExecutionRequestsEip8483Wire,
+    ExecutionRequestsPqWire,
 };
 use types::{
     BeaconState, BeaconStateError, BeaconStateGloas, ChainSpec, DepositData, EthSpec, Fork,
     PendingDeposit,
 };
-use types::{Epoch, ExecutionBlockHash, ExecutionPayloadBidGloas, ExecutionRequestsEip8483};
+use types::{Epoch, ExecutionBlockHash, ExecutionPayloadBidGloas};
 
 pub fn upgrade_to_heze<E: EthSpec>(
     pre: &BeaconStateGloas<E>,
@@ -275,7 +276,7 @@ pub fn validate_parent_execution_requests<E: EthSpec>(
         }
         // These concrete common request types have identical SSZ layouts in
         // both profiles. Retain registrations 5/6 in the predecessor root.
-        ExecutionRequestsEip8483::<E> {
+        ExecutionRequestsEip8483Wire::<E> {
             deposits: requests.deposits.clone(),
             withdrawals: requests.withdrawals.clone(),
             consolidations: requests.consolidations.clone(),

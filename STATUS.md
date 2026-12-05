@@ -1,3 +1,27 @@
+## 2026-12-05: Current-profile admission and predecessor commitments
+
+The separately typed consensus-specs 2f2bf7128c profile now implements EIP-8365
+pending-deposit admission and first FULL parent request-commitment validation.
+Five independent real-BLS complete pre/deposit/post captures prove pre-fork
+submission does not grandfather a new 0x00 validator, existing BLS top-ups
+ignore signatures, invalid new signatures are skipped, and valid execution/
+compounding deposits preserve the full native identity and parallel arrays.
+Nine independently executed official parent-processing cases cover every common
+request list, retained registration lists 5/6, skipped slots, old/new root
+mismatches, all three forbidden pre-fork PQ-only lists and EMPTY parents.
+All four profile component tests pass, including existing full migration and
+gapped wire/root controls. No historical fixture/root is changed. These are
+explicit profile helpers: queue churn/dequeue, full parent execution effects
+and full-node activation remain open; the selected 66f143ec profile is unchanged.
+Both lint presets and a fresh release build remain required for this checkpoint.
+
+Before these helpers, head 77a52ee4d passes all 690 Gloas/minimal chain controls,
+including native EIP-8483 light-client fork transition and legacy schema/store
+migration. Its real blst/mainnet release and both optimized workspace lint
+presets also pass. The source-identified release is frozen separately. Every
+one of the 38 recorded fork branch heads remains an ancestor. The implementation
+is preserved on its integration branch and has not been merged into eth2030.
+
 ## 2026-12-05: Native consolidation regression in both presets
 
 A new real state-processing control passes across mainnet/minimal and BLS/PQ

@@ -1,7 +1,16 @@
 //! Explicit adapters for the immutable Heze-based profile, never persisted as a selected-profile state.
 //! Historical Gloas/FOCIL/PQ types and roots remain independent of these wire values.
-use types::profiles::heze_pq::{BeaconStateEip8483Wire, BeaconStateHezeWire, BeaconStatePqWire};
-use types::{BeaconState, BeaconStateError, BeaconStateGloas, ChainSpec, EthSpec, Fork};
+use crate::per_block_processing::errors::BlockProcessingError;
+use safe_arith::SafeArith;
+use tree_hash::TreeHash;
+use types::profiles::heze_pq::{
+    BeaconStateEip8483Wire, BeaconStateHezeWire, BeaconStatePqWire, ExecutionRequestsPqWire,
+};
+use types::{
+    BeaconState, BeaconStateError, BeaconStateGloas, ChainSpec, DepositData, EthSpec, Fork,
+    PendingDeposit,
+};
+use types::{Epoch, ExecutionBlockHash, ExecutionPayloadBidGloas, ExecutionRequestsEip8483};
 
 pub fn upgrade_to_heze<E: EthSpec>(
     pre: &BeaconStateGloas<E>,
@@ -187,6 +196,106 @@ pub fn upgrade_to_pq<E: EthSpec>(
     })
 }
 
+/// Apply EIP-8365 admission in the explicit Heze profile. The pending queue's
+/// churn/dequeue lifecycle is handled separately; the submission slot does not
+/// grandfather a new validator with BLS withdrawal credentials.
+pub fn apply_pending_deposit<E: EthSpec>(
+    state: &mut BeaconStateHezeWire<E>,
+    deposit: &PendingDeposit,
+    spec: &ChainSpec,
+) -> Result<(), BeaconStateError> {
+    // Full BLS identity is required: projected metadata is not a deposit key.
+    let existing = state
+        .validators
+        .iter()
+        .position(|validator| validator.bls_pubkey() == &deposit.pubkey);
+    let data = DepositData {
+        pubkey: deposit.pubkey,
+        withdrawal_credentials: deposit.withdrawal_credentials,
+        amount: deposit.amount,
+        signature: deposit.signature.clone(),
+    };
+    if existing.is_none()
+        && (deposit.withdrawal_credentials[0] == spec.bls_withdrawal_prefix_byte
+            || crate::per_block_processing::is_valid_deposit_signature(&data, spec).is_err())
+    {
+        return Ok(());
+    }
+
+    // Reuse the native legacy registry insertion and parallel-array updates.
+    // This temporary projection is never persisted or used as a commitment.
+    let mut projected = project_gloas(&upgrade_to_eip8483(state, state.fork.current_version));
+    *projected.fork_mut() = state.fork;
+    if let Some(index) = existing {
+        projected
+            .get_balance_mut(index)?
+            .safe_add_assign(deposit.amount)?;
+    } else {
+        projected.add_validator_from_deposit(&data, deposit.amount, spec)?;
+    }
+    projected.apply_pending_mutations()?;
+    let mut post = upgrade_to_heze(projected.as_gloas()?, state.fork.current_version);
+    post.fork = state.fork;
+    *state = post;
+    Ok(())
+}
+
+/// Validate only the deferred request commitment for the explicit current PQ
+/// profile. Applying the parent's execution effects remains a separate step.
+pub fn validate_parent_execution_requests<E: EthSpec>(
+    requests: &ExecutionRequestsPqWire<E>,
+    parent_bid: &ExecutionPayloadBidGloas<E>,
+    child_parent_hash: ExecutionBlockHash,
+    pq_fork_epoch: Epoch,
+) -> Result<(), BlockProcessingError> {
+    if child_parent_hash != parent_bid.block_hash {
+        let empty = requests.deposits.is_empty()
+            && requests.withdrawals.is_empty()
+            && requests.consolidations.is_empty()
+            && requests.builder_deposits.is_empty()
+            && requests.builder_exits.is_empty()
+            && requests.validator_pq_registrations.is_empty()
+            && requests.builder_pq_registrations.is_empty()
+            && requests.validator_preregistrations.is_empty()
+            && requests.builder_preregistrations.is_empty()
+            && requests.voluntary_exits.is_empty();
+        return if empty {
+            Ok(())
+        } else {
+            Err(BlockProcessingError::NonEmptyParentExecutionRequests)
+        };
+    }
+    let found = if parent_bid.slot.epoch(E::slots_per_epoch()) < pq_fork_epoch {
+        if !requests.validator_preregistrations.is_empty()
+            || !requests.builder_preregistrations.is_empty()
+            || !requests.voluntary_exits.is_empty()
+        {
+            return Err(BlockProcessingError::NonEmptyParentExecutionRequests);
+        }
+        // These concrete common request types have identical SSZ layouts in
+        // both profiles. Retain registrations 5/6 in the predecessor root.
+        ExecutionRequestsEip8483::<E> {
+            deposits: requests.deposits.clone(),
+            withdrawals: requests.withdrawals.clone(),
+            consolidations: requests.consolidations.clone(),
+            builder_deposits: requests.builder_deposits.clone(),
+            builder_exits: requests.builder_exits.clone(),
+            validator_pq_registrations: requests.validator_pq_registrations.clone(),
+            builder_pq_registrations: requests.builder_pq_registrations.clone(),
+        }
+        .tree_hash_root()
+    } else {
+        requests.tree_hash_root()
+    };
+    if found != parent_bid.execution_requests_root {
+        return Err(BlockProcessingError::ExecutionRequestsRootMismatch {
+            expected: parent_bid.execution_requests_root,
+            found,
+        });
+    }
+    Ok(())
+}
+
 fn project_gloas<E: EthSpec>(pre: &BeaconStateEip8483Wire<E>) -> BeaconState<E> {
     BeaconState::Gloas(BeaconStateGloas {
         genesis_time: pre.genesis_time,
@@ -249,7 +358,6 @@ fn project_gloas<E: EthSpec>(pre: &BeaconStateEip8483Wire<E>) -> BeaconState<E> 
 mod tests {
     use super::*;
     use ssz::{Decode, Encode};
-    use tree_hash::TreeHash;
     use types::profiles::heze_pq::*;
     use types::{ForkName, Hash256, MinimalEthSpec};
     type E = MinimalEthSpec;
@@ -262,6 +370,109 @@ mod tests {
             expected_root.trim().parse::<Hash256>().unwrap()
         );
         value
+    }
+
+    #[test]
+    fn current_pq_parent_commitments_match_independent_acceptance() {
+        let directory = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("tests/fixtures/pq-parent-2f2bf7128c");
+        let manifest: serde_json::Value = serde_json::from_str(include_str!(
+            "../../tests/fixtures/pq-parent-2f2bf7128c/manifest.json"
+        ))
+        .unwrap();
+        assert_eq!(manifest["cases"].as_object().unwrap().len(), 9);
+        for (name, case) in manifest["cases"].as_object().unwrap() {
+            let read = |suffix: &str| {
+                std::fs::read(directory.join(format!("{name}.{suffix}.ssz"))).unwrap()
+            };
+            let requests = assert_wire::<ExecutionRequestsPqWire<E>>(
+                &read("requests"),
+                case["requests"]["root"].as_str().unwrap(),
+            );
+            let parent = assert_wire::<ExecutionPayloadBidGloas<E>>(
+                &read("bid"),
+                case["bid"]["root"].as_str().unwrap(),
+            );
+            let result = validate_parent_execution_requests(
+                &requests,
+                &parent,
+                case["child_parent_hash"].as_str().unwrap().parse().unwrap(),
+                Epoch::new(manifest["pq_fork_epoch"].as_u64().unwrap()),
+            );
+            assert_eq!(
+                result.is_ok(),
+                case["accepted"].as_bool().unwrap(),
+                "{name}: {result:?}"
+            );
+            if name.contains("wrong-") {
+                assert!(matches!(
+                    result,
+                    Err(BlockProcessingError::ExecutionRequestsRootMismatch { .. })
+                ));
+            } else if !case["accepted"].as_bool().unwrap() {
+                assert!(matches!(
+                    result,
+                    Err(BlockProcessingError::NonEmptyParentExecutionRequests)
+                ));
+            }
+        }
+    }
+
+    #[test]
+    fn heze_deposit_admission_matches_independent_real_bls_states() {
+        macro_rules! admission_case {
+            ($name:literal) => {{
+                let mut state = assert_wire::<BeaconStateHezeWire<E>>(
+                    include_bytes!(concat!(
+                        "../../tests/fixtures/heze-deposit-2f2bf7128c/",
+                        $name,
+                        ".pre.ssz"
+                    )),
+                    include_str!(concat!(
+                        "../../tests/fixtures/heze-deposit-2f2bf7128c/",
+                        $name,
+                        ".pre.root"
+                    )),
+                );
+                let deposit = assert_wire::<PendingDeposit>(
+                    include_bytes!(concat!(
+                        "../../tests/fixtures/heze-deposit-2f2bf7128c/",
+                        $name,
+                        ".deposit.ssz"
+                    )),
+                    include_str!(concat!(
+                        "../../tests/fixtures/heze-deposit-2f2bf7128c/",
+                        $name,
+                        ".deposit.root"
+                    )),
+                );
+                let expected = assert_wire::<BeaconStateHezeWire<E>>(
+                    include_bytes!(concat!(
+                        "../../tests/fixtures/heze-deposit-2f2bf7128c/",
+                        $name,
+                        ".post.ssz"
+                    )),
+                    include_str!(concat!(
+                        "../../tests/fixtures/heze-deposit-2f2bf7128c/",
+                        $name,
+                        ".post.root"
+                    )),
+                );
+                apply_pending_deposit(&mut state, &deposit, &E::default_spec()).unwrap();
+                assert_eq!(state.as_ssz_bytes(), expected.as_ssz_bytes(), "{}", $name);
+                assert_eq!(
+                    state.tree_hash_root(),
+                    expected.tree_hash_root(),
+                    "{}",
+                    $name
+                );
+            }};
+        }
+        admission_case!("new-bls-before-fork");
+        admission_case!("existing-bls-invalid-signature");
+        admission_case!("new-execution-valid");
+        admission_case!("new-execution-invalid");
+        admission_case!("new-compounding-valid");
     }
 
     #[test]

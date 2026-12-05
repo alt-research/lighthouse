@@ -1,3 +1,19 @@
+## 2026-12-05: Current-profile first FULL parent commitment
+
+- [x] Read the exact PQ predecessor-root helper and parent-payload validation in consensus-specs 2f2bf7128c.
+- [x] Generate nine independent positive/negative cases by executing the official parent-processing function.
+- [x] Retain both registration lists in the pre-fork seven-list commitment; choose schema by parent bid slot across skipped slots.
+- [x] Reject new PQ-only requests in a pre-fork parent and enforce empty-parent requests.
+- [ ] Replay immutable roots, both preset lints and the current release build; keep node activation separately gated.
+
+## 2026-12-05: Explicit current-profile deposit admission
+
+- [x] Read EIP-8365 and the exact Heze deposit helper in consensus-specs 2f2bf7128c.
+- [x] Generate independent real-BLS pre/deposit/post bytes and roots without changing historical fixtures.
+- [x] Reject new BLS withdrawal credentials at admission, including pre-fork submissions, while preserving existing-validator top-ups.
+- [x] Replay valid/invalid signatures and execution/compounding credentials against complete independent states.
+- [ ] Build and lint both presets; keep full-node activation separately gated.
+
 ## 2026-12-05: Remaining Gloas/minimal preparation failures
 
 - [x] Inspect the complete four-preset hosted chain matrix: all but five Gloas/minimal preparation controls pass.

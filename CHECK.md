@@ -5,7 +5,7 @@
 - [ ] Add separately typed current-profile runtime forks, canonical external names and profile-bound configuration/storage identity.
 - [ ] Connect Heze Eth1 removal/EIP-8365, native EIP-8483 registration limits, current PQ queues and first-FULL parent execution to slot/epoch processing.
 - [ ] Connect production, signature/domain dispatch, Engine, gossip/RPC, HTTP, light clients and persistence without changing legacy variants.
-- [ ] Reserve registration PoP leaf 0 durably with exact chain/BLS/XMSS binding and complete-history rules.
+- [x] Reserve validator registration PoP leaf 0 durably with exact chain/BLS/XMSS binding and complete-history rules; builder signer integration remains separate.
 - [ ] Execute independent immutable full-state/block vectors, real-PoP paired EL/CL fork/restart/reorg controls and all original PQ regressions.
 - [ ] Pass local compilation, both optimized lints, real release and every applicable hosted check before publishing/merging.
 

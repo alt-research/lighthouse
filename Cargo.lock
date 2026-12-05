@@ -12466,7 +12466,9 @@ dependencies = [
 name = "xmss"
 version = "0.1.0"
 dependencies = [
+ "alloy-primitives",
  "arbitrary",
+ "eth2_interop_keypairs",
  "ethereum_hashing",
  "ethereum_ssz",
  "hex",

@@ -728,3 +728,26 @@ historical FOCIL Heze, all frozen oracles and SDK/history guards. Pair it with
 actual EIP-8483 edba685d bytecode and leaf-0 PoP through the native EL. Addresses
 remain explicit devnet parameters because the draft has not assigned them.
 No current-profile activation or producer acceptance is claimed yet.
+
+
+### 2026-12-05: Real registration PoP and permanent leaf-zero protection
+
+The `xmss` library now computes the exact EIP-8483 edba685d7f Keccak registration
+binding and verifies only leaf zero. A new frozen real-SDK capture is shared
+byte-for-byte with the EL tests, where the unmodified official contracts and
+an independent geth EVM agree on admission, dequeue and complete state roots.
+The message binds uint256 chain ID, legacy BLS key and XMSS key; it intentionally
+does not bind role or the validator VRF root. Existing scheduled-duty guards
+and all prior roots/fixtures remain unchanged.
+
+The authenticated POST
+`/lighthouse/validators/{local_pq_pubkey}/registration_pop` and typed HTTP client
+sign using a checked local ERC-8519 validator identity. The legacy BLS target is
+separate from that local XMSS identity. Full per-key/genesis history is required;
+leaf zero is atomically reserved in the same permanent database as duty signing
+and committed before the SDK signs. Cross-BLS rebinding, conflicting duty use,
+keystore-only readiness and wrong-genesis recovery fail closed. Identical retries
+and a complete offline database restore retain the original proof/reservation.
+Real store/restart/recovery tests, all 12 XMSS tests, authenticated endpoint
+controls and affected cargo checks pass. Current-Heze node activation, builder
+signer integration, paired-client qualification and full CI remain unfinished.

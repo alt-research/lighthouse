@@ -207,3 +207,16 @@ pub struct UpdateCandidatesRequest {
 pub struct UpdateCandidatesResponse {
     pub new_beacon_nodes_list: Vec<String>,
 }
+
+/// EIP-8483 binding target. The URI identifies the local XMSS keystore.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RegistrationPoPRequest {
+    pub bls_pubkey: PublicKeyBytes,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct RegistrationPoPResponse {
+    pub xmss_pubkey: XmssPublicKey,
+    pub signature: XmssSignature,
+}

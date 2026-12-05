@@ -39,6 +39,8 @@ use validator_store::{
 
 mod pq;
 mod pq_work;
+#[cfg(test)]
+mod registration_tests;
 mod vrf_state;
 mod xmss_cache;
 mod xmss_cache_source;

@@ -1239,6 +1239,39 @@ pub async fn serve<T: 'static + SlotClock + Clone, E: EthSpec>(
             },
         );
 
+    // POST /lighthouse/validators/{local_pq_pubkey}/registration_pop
+    // The surrounding authenticated POST routes protect this signing endpoint.
+    let post_registration_pop = warp::path("lighthouse")
+        .and(warp::path("validators"))
+        .and(warp::path::param::<PublicKeyBytes>())
+        .and(warp::path("registration_pop"))
+        .and(warp::path::end())
+        .and(warp::body::content_length_limit(1024))
+        .and(warp::body::json::<api_types::RegistrationPoPRequest>())
+        .and(validator_store_filter.clone())
+        .and_then(
+            |local_pubkey: PublicKeyBytes,
+             request: api_types::RegistrationPoPRequest,
+             store: Arc<LighthouseValidatorStore<T, E>>| async move {
+                store
+                    .sign_registration_pop(local_pubkey, request.bls_pubkey)
+                    .await
+                    .map(|(xmss_pubkey, signature)| {
+                        warp::reply::json(&GenericResponse::from(
+                            api_types::RegistrationPoPResponse {
+                                xmss_pubkey,
+                                signature,
+                            },
+                        ))
+                    })
+                    .map_err(|error| {
+                        warp_utils::reject::custom_bad_request(format!(
+                            "registration PoP refused: {error:?}"
+                        ))
+                    })
+            },
+        );
+
     // GET /eth/v1/validator/{pubkey}/graffiti
     let get_graffiti = eth_v1
         .and(warp::path("validator"))
@@ -1454,6 +1487,7 @@ pub async fn serve<T: 'static + SlotClock + Clone, E: EthSpec>(
                         .or(post_validators_mnemonic)
                         .or(post_validators_web3signer)
                         .or(post_validators_voluntary_exits)
+                        .or(post_registration_pop)
                         .or(post_fee_recipient)
                         .or(post_builder_config)
                         .or(post_gas_limit)

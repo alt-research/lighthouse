@@ -12,6 +12,8 @@
 //! both are replaced by a cheap, insecure
 //! stand-in whose signatures still bind the key, the leaf and the message.
 
+pub mod registration;
+
 #[cfg(feature = "fake_crypto")]
 mod fake;
 #[cfg(not(feature = "fake_crypto"))]

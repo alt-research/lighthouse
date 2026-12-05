@@ -14012,10 +14012,24 @@ async fn current_registered_http_lifecycle(profile: types::ConsensusProfile, wir
 /// This uses the explicit reference proof transport and disposable interop keys, not an EL PoP campaign.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn current_pq_http_production_publication_and_history_preserve_all_ten_lists() {
+    current_pq_http_lifecycle(types::ConsensusProfile::Heze2f2bf712).await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn latest_pq_genesis_http_production_publication_and_history_preserve_all_ten_lists() {
+    current_pq_http_lifecycle(types::ConsensusProfile::HezeFe2a31bd).await;
+}
+
+async fn current_pq_http_lifecycle(profile: types::ConsensusProfile) {
     use http_api::test_utils::InteractiveTester;
     use types::*;
     type M = MinimalEthSpec;
-    let spec = ForkName::PqCurrent.make_genesis_spec(M::default_spec());
+    let mut spec = ForkName::PqCurrent.make_genesis_spec(M::default_spec());
+    spec.consensus_profile = profile;
+    if profile.is_integrated_heze() {
+        spec.heze_fork_epoch = Some(Epoch::new(0));
+        spec.eip8483_fork_epoch = None;
+    }
     let mut tester = InteractiveTester::<M>::new_with_initializer_and_mutator(
         Some(spec),
         M::slots_per_epoch() as usize,

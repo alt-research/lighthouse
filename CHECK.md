@@ -452,3 +452,7 @@ implementations and tests; prioritize the complete composed devnet instead.
 The user selected the private 8288 genesis identity on 2026-12-06: complete and
 stripped forms share the existing signature hash as their RPC/receipt ID.
 This rule must be explicit in the composed profile; older identities stay intact.
+
+- [x] Preserve the old PQ HTTP test and add latest `heze-fe2a31bd53` PQ-at-genesis coverage; all five lifecycle controls pass.
+- [x] Build the actual lcli binary, exercise pq-genesis help, and run the required Lighthouse CLI-help generation without global installation.
+- [x] Require fresh public-material latest-genesis controls in WOOF CI.

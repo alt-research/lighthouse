@@ -1082,3 +1082,10 @@ The user has explicitly selected the private 8288 fresh-genesis rule: complete
 and stripped transactions share the canonical signature hash as RPC/receipt ID.
 It will be separately bound to configuration and storage, while merged PROOF's
 witness-bound identity remains available unchanged in the older profiles.
+
+Latest PQ-from-genesis HTTP production/publication/history now passes alongside
+all retained registration and PQ controls: five lifecycle tests, zero failures
+or ignores. The fresh-genesis lcli binary and the real Lighthouse CLI-help build
+also pass; generated help is unchanged. WOOF now explicitly checks the three
+new public-material genesis controls. These passes do not yet include the
+private 8288 dependency-proof payload extension, which is still being wired.

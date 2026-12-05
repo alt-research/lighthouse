@@ -1,3 +1,22 @@
+## 2026-12-05: Native validator identity API compatibility
+
+The custom identity endpoint now returns complete 48-byte BLS keys from legacy
+states. A separate native list wrapper preserves the existing 32-byte PQ JSON
+and SSZ response and PQ client method; legacy and native JSON client methods
+are additive. Exact codec controls pass (64-byte legacy records, unchanged
+48-byte PQ records). A real HTTP regression covers phase0, Gloas and PQ genesis,
+index/key queries and both JSON/SSZ formats, including the unchanged PQ client.
+The source including tests passes cargo check and optimized minimal lint.
+
+At b882c1dd3 the complete default-stack portable debug campaign runs all 1,486
+tests successfully, with nine inherited ignored cases and no new exclusions.
+The previously timed-out column RPC passes under the full load in 10.5 seconds.
+Optimized mainnet lint and all 120 Fulu/minimal store/cache/schema controls pass.
+The independent static registry consumer now passes all retained mainnet and
+minimal Builder/Validator fixture bodies locally. Updated hosted qualification
+and complete predecessor/current-profile migration remain open; no target merge
+has been made.
+
 ## 2026-12-05: Exact cache invariants and legacy schema migration
 
 Hosted run 47477598725 passes all 565 ordinary Fulu chain cases, then exposes

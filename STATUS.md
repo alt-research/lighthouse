@@ -1,3 +1,14 @@
+## 2026-12-05: Registration draft/profile reconciliation
+
+Rechecked EIP-8483 edba685d7f9a and consensus-specs pq 2f2bf7128c. The draft's
+provisional 0x06/0x07 prefixes differ from the consensus profiles' 0x05/0x06;
+final numbering is explicitly coordinated by consensus-specs. The follow-up plan
+now pins both, preserves historical encodings, and records the missing EL
+predeploy/system-call acceptance, proof-of-possession leaf-0 signing history,
+and explicit devnet deployment parameters. Draft addresses remain TBD. The
+plan also replaces the stale already-PQ-only migration assessment with current
+component evidence and the still-open full-node activation gates.
+
 ## 2026-12-05: Current hosted legacy replay and duplex RPC correction
 
 PR28 merge candidate 3fcb6f1ed923b8f7815bdd130a88eebfaf5bd8ec contains head

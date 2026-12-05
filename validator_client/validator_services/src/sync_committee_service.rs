@@ -70,6 +70,10 @@ pub struct Inner<S: ValidatorStore, T: SlotClock + 'static> {
     ///
     /// This acts as a latch that fires once upon start-up, and then never again.
     first_subscription_done: AtomicBool,
+    // Unit tests must await the publisher, not just the mock server receiving
+    // its body, before advancing Tokio's clock past the HTTP response deadline.
+    #[cfg(test)]
+    signature_publish_tasks: task_executor::TaskTracker,
 }
 
 impl<S: ValidatorStore + 'static, T: SlotClock + 'static> SyncCommitteeService<S, T> {
@@ -90,6 +94,8 @@ impl<S: ValidatorStore + 'static, T: SlotClock + 'static> SyncCommitteeService<S
                 executor,
                 head_monitor_rx: Mutex::new(head_monitor_rx),
                 first_subscription_done: AtomicBool::new(false),
+                #[cfg(test)]
+                signature_publish_tasks: task_executor::TaskTracker::new(),
             }),
         }
     }
@@ -293,8 +299,12 @@ impl<S: ValidatorStore + 'static, T: SlotClock + 'static> SyncCommitteeService<S
         // Spawn one task to publish all of the sync committee signatures.
         let validator_duties = slot_duties.duties;
         let service = self.clone();
+        #[cfg(test)]
+        let publish_token = self.signature_publish_tasks.token();
         self.inner.executor.spawn(
             async move {
+                #[cfg(test)]
+                let _publish_token = publish_token;
                 service
                     .publish_sync_committee_signatures(slot, block_root, validator_duties)
                     .map(|_| ())
@@ -866,6 +876,22 @@ mod tests {
 
     async fn wait_for_message_count(harness: &TestHarness, count: usize) {
         wait_for_count(|| harness.messages().len(), count).await;
+        // A received body is not an acknowledged publication. Jumping virtual
+        // time here while the client still awaits its HTTP response can trigger
+        // a fallback retry of the same slot, even though service deduplication
+        // is correct. Wait for destruction of the actual publisher future.
+        tokio::time::resume();
+        let completed = task_executor::wait_for_tracked_tasks(
+            &harness.service.signature_publish_tasks,
+            Duration::from_secs(5),
+        )
+        .await;
+        tokio::time::pause();
+        assert!(
+            completed,
+            "signature publisher did not acknowledge completion"
+        );
+        assert_eq!(harness.messages().len(), count);
     }
 
     async fn wait_for_contribution_count(harness: &TestHarness, count: usize) {

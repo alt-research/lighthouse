@@ -1178,3 +1178,33 @@ the predecessor lock is unchanged. A fresh Python 3.12 environment installs the
 complete test extras and regenerates the official modules. All 122 integrated
 and 19 private oracle files match byte for byte. No fixture/root or inventory
 check is changed. Hosted current-head verification remains required.
+
+
+## 2026-12-06: Preserve Debug stream progress and publication completion
+
+PR30 e375bb7c's full hosted Debug run retains all 1,578 cases: 1,576 pass,
+two fail, and nine original cases remain ignored. The maximum column-stream
+case closes after 1,770 of its original 4,096 chunks under concurrent Debug load.
+Its test responder uses an always-ready application branch; after Tokio's
+cooperative budget is exhausted this can monopolize the producer instead of
+letting the swarm/socket/reader advance. It now explicitly yields after each
+queued response. The full request size, exact chunk/body/end assertions and
+original production ten-second per-chunk timeouts are unchanged.
+
+The timer/head deduplication test sees a repeated slot-1 HTTP submission while
+expecting the next slot. The service's slot latch is serial, but the test advances
+paused time after the mock records a request body, before the publisher's HTTP
+acknowledgment necessarily completes. This can time out/retry the earlier request.
+A per-service test-only TaskTracker now follows actual publisher lifetime; the
+harness waits for its completion before advancing time again. All thirteen
+sync-committee Debug controls pass with unchanged slot/root/post-count assertions.
+No production scheduling, consensus encoding/root, test ignore or retry policy
+is changed. Required all-target local cargo check passes.
+
+Local network Debug linking temporarily exhausts disk after downloaded signer
+packages and test objects accumulate. Only this task's exact temporary public
+signer downloads, failed link output, completed generator venv and superseded
+debug EL binaries are cleaned. Large task test logs are losslessly compressed
+and checksum-verified; chain data, encrypted keys, histories and shared caches
+are retained. Verification continues with CI's `-D warnings -C debuginfo=0`
+settings. Full current-head hosted Debug/network/ordinary gates remain required.

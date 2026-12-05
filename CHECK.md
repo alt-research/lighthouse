@@ -484,3 +484,9 @@ starts at PQ genesis and uses a distinct private PQ fork version 0x82880001.
 - [ ] Finish current-source ordinary matrix and applicable exact-head hosted checks, then merge normally into eth2030.
 
 - [x] Repair PR30 integrated-reference setup using a dedicated fe2a31bd dependency lock; install into a fresh environment and reproduce all 122 integrated plus 19 private immutable oracle files without changing predecessor constraints or roots.
+
+### PR30 Debug stream progress and paused-clock publication barriers
+
+- [x] Preserve the complete 4,096-column streaming case and all ten-second per-chunk production deadlines; yield the test responder after each queued frame so cooperative poll budget cannot starve transport progress.
+- [x] Wait for actual signature-publisher completion before advancing the test's virtual clock; retain exact slot/root and duplicate-post assertions. All thirteen relevant Debug controls pass.
+- [ ] Run required local cargo check, affected Debug/release controls and complete current-head hosted gates without new ignores or changed roots.

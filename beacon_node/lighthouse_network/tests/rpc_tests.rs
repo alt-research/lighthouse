@@ -1319,6 +1319,11 @@ fn test_tcp_columns_by_root_chunked_rpc_for_fork(fork_name: ForkName) {
                             );
                             *remaining -= 1;
                         }
+                        // The ready application branch can otherwise consume the
+                        // entire response after Tokio's cooperative poll budget
+                        // is exhausted. Yield so the swarm, socket and remote
+                        // reader can make progress between the original chunks.
+                        tokio::task::yield_now().await;
                     }
                 }
             }

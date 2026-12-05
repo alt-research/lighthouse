@@ -344,19 +344,26 @@ impl<E: EthSpec> Builder<EphemeralHarnessType<E>> {
             .expect("should generate interop state");
             for (validator_index, balance) in genesis_builders {
                 let keypair = &validator_keypairs[validator_index];
-                genesis_state
-                    .add_builder_to_registry(
-                        pq_keys.as_ref().map_or_else(
-                            || types::compute_deposit_pubkey(&keypair.pk.compress()),
-                            |keys| keys[validator_index].xmss.public_key(),
-                        ),
+                let result = if let Some(keys) = &pq_keys {
+                    genesis_state.add_builder_to_registry(
+                        keys[validator_index].xmss.public_key(),
                         PAYLOAD_BUILDER_VERSION,
                         builder_withdrawal_credentials(&keypair.pk, spec),
                         balance,
                         Slot::new(0),
                         spec,
                     )
-                    .expect("genesis builders require a Gloas genesis state");
+                } else {
+                    genesis_state.add_builder_from_deposit(
+                        keypair.pk.compress(),
+                        PAYLOAD_BUILDER_VERSION,
+                        builder_withdrawal_credentials(&keypair.pk, spec),
+                        balance,
+                        Slot::new(0),
+                        spec,
+                    )
+                };
+                result.expect("genesis builders require a Gloas genesis state");
             }
             // For post-Bellatrix forks, verify the merge is complete at genesis
             if header.is_some() {
@@ -4267,7 +4274,8 @@ where
             .checked_add(1)
             .unwrap();
 
-        self.extend_slots(num_slots).await
+        // Keep the nested chain-production future off the default debug test stack.
+        Box::pin(self.extend_slots(num_slots)).await
     }
 
     /// Uses `Self::extend_chain` to `num_slots` blocks.
@@ -4327,13 +4335,13 @@ where
         block_strategy: BlockStrategy,
         attestation_strategy: AttestationStrategy,
     ) -> Hash256 {
-        self.extend_chain_with_sync(
+        Box::pin(self.extend_chain_with_sync(
             num_blocks,
             block_strategy,
             attestation_strategy,
             SyncCommitteeStrategy::NoValidators,
             LightClientStrategy::Disabled,
-        )
+        ))
         .await
     }
 
@@ -4343,13 +4351,13 @@ where
         block_strategy: BlockStrategy,
         attestation_strategy: AttestationStrategy,
     ) -> Hash256 {
-        self.extend_chain_with_sync(
+        Box::pin(self.extend_chain_with_sync(
             num_blocks,
             block_strategy,
             attestation_strategy,
             SyncCommitteeStrategy::NoValidators,
             LightClientStrategy::Enabled,
-        )
+        ))
         .await
     }
 

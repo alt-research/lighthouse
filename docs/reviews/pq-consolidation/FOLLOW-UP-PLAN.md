@@ -4,15 +4,17 @@
 
 The official December 8 comparison selects consensus-specs 66f143ec, leanVM
 17cb5cc6 (bindings 0.19.2), ERC-8517 c431c065 and ERC-8519 c3874cb5.
-Rechecked current consensus pq head 3cb570681ce901ae66c01a718926ae12f23ee7f8
-on December 5. Its PQ and EIP-8483 files are unchanged from normative source
-0e087acfaeba568e4c5dae16ac6044ce86316b14. Preserve the selected network profile
-rather than silently relabelling it as this newer specification.
-The current fork spec still migrates a BLS registry using pre-fork PQ
-registrations and exits unregistered validators. Fresh PQ genesis is not that
-migration. Current head also changes IndexedAttestation active fields and
-retains pre-fork execution request lists for the first PQ block. These changes
-need their own pinned profile and cross-fork root controls before activation.
+Rechecked consensus-specs `pq` head
+[2f2bf7128c2431f947d4c605fbeda819b9301212](https://github.com/ethereum/consensus-specs/commit/2f2bf7128c2431f947d4c605fbeda819b9301212)
+on December 5. It now builds EIP-8483/PQ on Heze, removes Eth1 state and body
+fields, and rejects newly created validators with BLS withdrawal credentials.
+The preceding 0e087acf profile remains an immutable independent migration
+oracle; neither it nor network profile 66f143ec is the latest profile.
+Preserve their existing bytes and roots. Current profile requires distinct
+state/body/request/indexed-attestation schemas and fork-order/domain handling,
+with explicit activation and independent cross-fork root controls.
+The registration authentication and reserved-key migration rules still apply.
+Fresh PQ genesis is not a registered BLS-to-PQ fork transition.
 
 ## P0: Executable pre-PQ compatibility
 
@@ -22,13 +24,19 @@ unchanged PQ records, historical 128-byte BLS diff entries separately from
 145-byte PQ XOR entries, typed BLS signature/sync paths and persistent dual
 BLS/PQ key-cache records. Local genesis, store, state-processing, cache and
 migration controls pass. The ordinary state-transition vector CI job passes;
-the first hosted campaign exposes release-only HTTP fixtures which need typed
-registry updates. The full 13-job acceptance gate remains open.
+release-only HTTP fixtures and static SSZ routes now retain concrete BLS
+records. Both optimized lint presets pass at c4764f8ac. Full minimal normal
+suite (1,140 tests) and real-BLS minimal EF suite (111 tests) pass. Hosted
+campaign 47472429184 still exposes debug future stack depth, builder bid
+fixtures, the interop credential-hash input, and the previously added `pqa`
+column missing from the schema column inventory. The full 13-job acceptance
+gate remains open; failures and source identities are retained.
 
 The migration helper now covers registered/unregistered/slashed/reserved
 identities, pending top-up renaming, payment quorum boundaries and preservation
 of proposer/PTC/bid commitments. This does not yet close predecessor-node
-integration. EIP-8483 requires a distinct 48-field state and seven-list requests;
+integration. EIP-8483 requires a distinct progressive state (48 positions, with Heze gaps)
+and seven-list requests;
 legacy Gloas has 46 fields and five lists. Do not append registration fields to
 legacy Gloas or rewrite its roots. Add an explicitly activated predecessor
 schema, authenticated request processing and exit cleanup, then carry its

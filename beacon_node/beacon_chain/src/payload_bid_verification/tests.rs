@@ -127,8 +127,8 @@ impl TestContext {
         for keypair in keypairs.iter().take(NUM_BUILDERS) {
             let creds = builder_withdrawal_credentials(&keypair.pk, &spec);
             state
-                .add_builder_to_registry(
-                    types::compute_deposit_pubkey(&keypair.pk.compress()),
+                .add_builder_from_deposit(
+                    keypair.pk.compress(),
                     PAYLOAD_BUILDER_VERSION,
                     creds,
                     BUILDER_BALANCE,
@@ -148,8 +148,8 @@ impl TestContext {
         let inactive_keypair = &keypairs[NUM_BUILDERS];
         let inactive_creds = builder_withdrawal_credentials(&inactive_keypair.pk, &spec);
         let inactive_builder_index = state
-            .add_builder_to_registry(
-                types::compute_deposit_pubkey(&inactive_keypair.pk.compress()),
+            .add_builder_from_deposit(
+                inactive_keypair.pk.compress(),
                 PAYLOAD_BUILDER_VERSION,
                 inactive_creds,
                 BUILDER_BALANCE,
@@ -1061,8 +1061,8 @@ fn bid_state_conditions_reject_wrong_version_before_coverage() {
 
     let keypair = &ctx.keypairs[NUM_BUILDERS + 1];
     let builder_index = state
-        .add_builder_to_registry(
-            types::compute_deposit_pubkey(&keypair.pk.compress()),
+        .add_builder_from_deposit(
+            keypair.pk.compress(),
             PAYLOAD_BUILDER_VERSION + 1,
             builder_withdrawal_credentials(&keypair.pk, &ctx.spec),
             BUILDER_BALANCE,

@@ -21,7 +21,7 @@ async fn runs_without_error() {
     harness
         .add_attested_blocks_at_slots(
             state,
-            (1..target_slot.as_u64())
+            (1..=target_slot.as_u64())
                 .map(Slot::new)
                 .collect::<Vec<_>>()
                 .as_slice(),
@@ -30,6 +30,8 @@ async fn runs_without_error() {
         .await;
     let mut new_head_state = harness.get_current_state();
 
+    // Epoch processing computes the next proposer lookahead at the dependent root slot.
+    assert_eq!(new_head_state.slot(), target_slot);
     process_epoch(&mut new_head_state, &harness.spec).unwrap();
 }
 

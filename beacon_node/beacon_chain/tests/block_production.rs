@@ -185,8 +185,8 @@ impl BuilderOnlyProposer {
         credentials[0] = spec.builder_withdrawal_prefix_byte;
         credentials[12..].copy_from_slice(&hash(&builder_keypair.pk.as_ssz_bytes())[0..20]);
         genesis_state
-            .add_builder_to_registry(
-                types::compute_deposit_pubkey(&builder_keypair.pk.compress()),
+            .add_builder_from_deposit(
+                builder_keypair.pk.compress(),
                 PAYLOAD_BUILDER_VERSION,
                 Hash256::from(credentials),
                 BUILDER_BALANCE,

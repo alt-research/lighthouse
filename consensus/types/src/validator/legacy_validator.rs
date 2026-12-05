@@ -1,12 +1,14 @@
 //! The pre-PQ registry record. Its BLS key is part of the consensus value, never a cache.
 use crate::{Epoch, Hash256, Validator, compute_legacy_xmss_pubkey};
 use bls::PublicKeyBytes;
+use context_deserialize::context_deserialize;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use ssz::{Decode, DecodeError, Encode};
 use std::ops::{Deref, DerefMut};
 use tree_hash::{PackedEncoding, TreeHash, TreeHashType};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[context_deserialize(crate::ForkName)]
 pub struct LegacyValidator {
     pubkey: PublicKeyBytes,
     value: Validator,

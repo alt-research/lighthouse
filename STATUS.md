@@ -39,6 +39,18 @@ shared payload aliases, registry projections, codec dispatch and node/Engine
 integration. It is not a qualified or mergeable candidate. The independent
 current-PQ migration SSZ/root controls remain in the parent branch.
 
+## 2026-12-05: Additional default-stack and network qualification
+
+All five builder debug cases now pass with the default test-thread stack.
+The focused chain/state/store/genesis run passes 179 of 180 cases; its remaining
+Fulu test used the penultimate slot for epoch processing. Advancing the fixture
+to the actual dependent root slot fixes that case, which now passes separately.
+All 114 Gloas sync/service/persisted-DHT cases pass with fake BLS/KZG and real
+XMSS/leanVM, including the 29 prior network failures. All four native PQ node
+tests pass again with the existing independent 40-block root unchanged and
+zero skipped tests. No existing captured bytes or expected roots were replaced.
+Hosted full-matrix qualification and predecessor-node integration remain open.
+
 ## 2026-12-05: Legacy BLS compatibility restoration (in progress)
 
 Work is isolated on `codex/bls-state-fork-compatibility`, based on the complete
@@ -63,12 +75,25 @@ Full unchanged legacy suites, hosted CI and actual EIP-8483 predecessor-node
 integration are still being completed. No CI skip,
 capture replacement, expected-root change or eth2030 merge has been made.
 
-The current PQ branch head is 3cb570681ce901ae66c01a718926ae12f23ee7f8;
-its PQ/EIP-8483 files are unchanged from normative source 0e087acfaeba568e4c5dae16ac6044ce86316b14.
-It removes consensus scheduled-leaf binding; historical profile 66f retains its
-explicit SDK-binding guard. Do not confuse the two security contracts. The
-migration algorithm is implemented separately from predecessor registration
-schema integration, which is not yet qualified.
+The latest checked PQ head is 2f2bf7128c2431f947d4c605fbeda819b9301212,
+which moves EIP-8483/PQ onto Heze and removes Eth1 fields. The independent
+0e087acf migration vectors retain their original profile and roots; current
+profile node support remains separate and open. Historical profile 66f retains
+its explicit SDK scheduled-leaf-binding guard.
+
+Hosted run 47472429184 at c4764f8ac passes op-pool, fork-choice,
+state-transition vectors, spec-minimal, Engine integration, MSRV, beta, udeps
+and feature checks. Debug CI exposes three builder-fixture stack overflows;
+a no-fail-fast local replay exposes all five related cases. The chain suite
+runs all 565 tests and exposes seven fixture/schema inventory failures.
+All five builder cases now pass locally on the default debug stack after
+bounding nested harness futures. Complete typed BLS builder fixtures, full-key
+interop credential hashing and the inherited pqa column inventory are fixed;
+the focused chain cases pass. The Gloas/Heze mock genesis now has a valid gas
+limit for nonempty payloads; the separately pinned PQ genesis bytes are kept.
+The whole workspace/all-target check with fork_from_env passes. Full network
+and updated hosted qualification remain pending. Both optimized lint presets
+pass at c4764f8ac. No eth2030 merge has occurred.
 
 ## 2026-12-05: PQ compatibility, build and signer qualification
 

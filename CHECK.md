@@ -1,3 +1,9 @@
+## 2026-12-05: Debug column RPC duplex isolation
+
+- [x] Drive each TCP endpoint on an independent task so bulk response encoding cannot prevent the requester from being polled.
+- [x] Fail immediately on RPC errors/disconnection and retain the full response count, bytes and deadline.
+- [ ] Execute Fulu/Gloas controls, full debug replay and hosted CI without exclusions or changed roots.
+
 ## 2026-12-05: Native validator identity API compatibility
 
 - [x] Restore full BLS identity JSON/SSZ while retaining the existing PQ response bytes and client method.

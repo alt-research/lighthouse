@@ -1,3 +1,23 @@
+## 2026-12-05: Current hosted legacy replay and duplex RPC correction
+
+PR28 merge candidate 3fcb6f1ed923b8f7815bdd130a88eebfaf5bd8ec contains head
+8d4ae4413 and eth2030 e2aba439b. Its independent current-reference artifact
+reports all 12,195 cases passing, including the formerly misrouted static
+registries; network and independent peer component checks also pass. Debug
+passes 1,389 cases before the Gloas column RPC reaches its unchanged 300-second
+deadline, leaving 98 cases unrun under fail-fast. This is not a complete pass.
+
+The column RPC harness now drives each peer on an independent Tokio task,
+retaining every response assertion and existing deadlines. RPC failures and
+requester disconnects fail immediately with the received chunk count instead
+of being ignored until the outer timeout. Both complete Fulu/Gloas controls
+pass locally. The complete portable/default-stack debug replay passes all 1,487
+local-platform tests, with nine inherited ignored cases and no new exclusions.
+Fulu/Gloas column RPCs pass in 10.1/12.2 seconds under the full run; real PQ
+prove/merge/wrong-claim rejection also passes. Updated hosted CI is pending.
+The isolated-target real-crypto PQ node campaign passes all four tests at
+8d4ae4413 with the original 40-block reference root unchanged.
+
 ## 2026-12-05: Native validator identity API compatibility
 
 The custom identity endpoint now returns complete 48-byte BLS keys from legacy

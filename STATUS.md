@@ -8,9 +8,13 @@ use fork-specific records. The existing 137-byte PQ validator and 145-byte XOR
 diff remain unchanged. A typed key-cache migration retains both BLS and PQ
 identities across restart rather than discarding historical BLS metadata.
 
-The workspace/all-target check passes at the first integration checkpoint.
-Focused compatibility tests, full unchanged legacy suites, hosted CI and actual
-EIP-8483 predecessor-node integration are still being completed. No CI skip,
+The workspace/all-target check, all six genesis tests, 23 store tests (including
+unchanged PQ snapshot roots), 85 state-processing tests, five cache tests and
+three focused fork-migration tests pass locally. The first hosted campaign
+passes state-transition vectors and exposes HTTP fixtures gated by
+`fork_from_env`; those fixtures are being updated to retain typed BLS records.
+Full unchanged legacy suites, hosted CI and actual EIP-8483 predecessor-node
+integration are still being completed. No CI skip,
 capture replacement, expected-root change or eth2030 merge has been made.
 
 The current PQ branch head is 3cb570681ce901ae66c01a718926ae12f23ee7f8;

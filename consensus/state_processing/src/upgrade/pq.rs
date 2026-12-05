@@ -15,8 +15,9 @@ use types::{
 
 /// Transform a `Gloas` state into a `Pq` state.
 ///
-/// The caller supplies the PQ registries. Local PQ genesis uses this transition after
-/// constructing its already-keyed validator registry.
+/// Registrations belong to the EIP-8483 predecessor. The legacy Gloas profile has
+/// no registrations, so its validators exit; fresh PQ genesis fills the PQ registry
+/// only after constructing the empty post-fork state.
 pub fn upgrade_to_pq<E: EthSpec>(
     pre_state: &mut BeaconState<E>,
     spec: &ChainSpec,
@@ -352,6 +353,142 @@ mod tests {
         let mut reloaded = BeaconState::<E>::from_ssz_bytes(&bytes, &spec).unwrap();
         assert_eq!(reloaded.canonical_root().unwrap(), root);
         assert_eq!(reloaded.as_ssz_bytes(), bytes);
+    }
+
+    #[tokio::test]
+    async fn migration_renames_topups_and_settles_only_unregistered_quorum_payments() {
+        let mut spec = ForkName::Gloas.make_genesis_spec(E::default_spec());
+        let harness = BeaconChainHarness::builder(E::default())
+            .spec(Arc::new(spec.clone()))
+            .deterministic_keypairs(16)
+            .fresh_ephemeral_store()
+            .mock_execution_layer()
+            .build();
+        let mut pre = harness.get_current_state();
+        let existing = *pre.get_bls_validator_pubkey_bytes(0).unwrap();
+        let fresh = types::test_utils::generate_deterministic_keypair(100)
+            .pk
+            .compress();
+        for key in [existing, fresh] {
+            pre.pending_deposits_mut()
+                .unwrap()
+                .push(types::PendingDeposit {
+                    pubkey: key,
+                    withdrawal_credentials: Hash256::ZERO,
+                    amount: 1,
+                    signature: bls::SignatureBytes::empty(),
+                    slot: Slot::new(0),
+                })
+                .unwrap();
+        }
+        for i in 0..2 {
+            let key = types::test_utils::generate_deterministic_keypair(101 + i)
+                .pk
+                .compress();
+            pre.add_builder_from_deposit(
+                key,
+                types::consts::gloas::PAYLOAD_BUILDER_VERSION,
+                Hash256::ZERO,
+                1,
+                Slot::new(0),
+                &spec,
+            )
+            .unwrap();
+        }
+        let registered_builder = *pre.get_bls_builder_pubkey_bytes(0).unwrap();
+        let builder_records = [BuilderPqRegistration {
+            builder_pubkey: registered_builder,
+            pq_data: [42; 32].into(),
+        }];
+        let total = pre
+            .validators()
+            .iter()
+            .map(|v| v.effective_balance)
+            .sum::<u64>();
+        let quorum = total / E::slots_per_epoch() * spec.builder_payment_threshold_numerator
+            / spec.builder_payment_threshold_denominator;
+        let payment = |index, weight| types::BuilderPendingPayment {
+            weight,
+            proposer_index: 0,
+            withdrawal: types::BuilderPendingWithdrawal {
+                builder_index: index,
+                amount: 10,
+                fee_recipient: types::Address::repeat_byte(7),
+            },
+        };
+        for (i, value) in [
+            payment(0, quorum),
+            payment(1, quorum),
+            payment(1, quorum - 1),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            *pre.builder_pending_payments_mut()
+                .unwrap()
+                .get_mut(i)
+                .unwrap() = value;
+        }
+        let preserved = pre
+            .builder_pending_payments()
+            .unwrap()
+            .get(0)
+            .unwrap()
+            .clone();
+        let builder_key = *pre.get_bls_builder_pubkey_bytes(1).unwrap();
+        let val_records = [ValidatorPqRegistration {
+            validator_index: 0,
+            pq_data: [9; 64].into(),
+        }];
+        spec.pq_fork_epoch = Some(Epoch::new(0));
+        let post =
+            upgrade_state_to_pq_with_registrations(&mut pre, &val_records, &builder_records, &spec)
+                .unwrap();
+        assert_eq!(
+            post.pending_deposits().unwrap().get(0).unwrap().pubkey,
+            encode_deposit_pubkey([9; 32].into()).unwrap()
+        );
+        assert_eq!(
+            post.pending_deposits().unwrap().get(1).unwrap().pubkey,
+            fresh
+        );
+        assert_eq!(
+            post.get_builder(0).unwrap().pubkey,
+            types::XmssPublicKey::from([42; 32])
+        );
+        assert_eq!(
+            post.get_builder(0).unwrap().withdrawable_epoch,
+            spec.far_future_epoch
+        );
+        assert_eq!(
+            post.get_builder(1).unwrap().pubkey,
+            compute_legacy_xmss_pubkey(&builder_key)
+        );
+        assert_eq!(
+            post.get_builder(1).unwrap().withdrawable_epoch,
+            Epoch::new(0)
+        );
+        assert_eq!(
+            post.builder_pending_payments().unwrap().get(0).unwrap(),
+            &preserved
+        );
+        assert_eq!(
+            post.builder_pending_payments().unwrap().get(1).unwrap(),
+            &types::BuilderPendingPayment::default()
+        );
+        assert_eq!(
+            post.builder_pending_payments().unwrap().get(2).unwrap(),
+            &types::BuilderPendingPayment::default()
+        );
+        assert_eq!(post.builder_pending_withdrawals().unwrap().len(), 1);
+        assert_eq!(
+            post.builder_pending_withdrawals()
+                .unwrap()
+                .get(0)
+                .unwrap()
+                .builder_index,
+            1
+        );
     }
 
     #[tokio::test]

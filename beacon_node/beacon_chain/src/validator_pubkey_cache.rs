@@ -277,7 +277,7 @@ mod tests {
 
     fn state_with_keys(count: u8) -> BeaconState<Spec> {
         let spec = types::ForkName::Pq.make_genesis_spec(Spec::default_spec());
-        let validators = (0..count)
+        let validators = (0..count.max(Spec::slots_per_epoch() as u8))
             .map(|i| state_processing::genesis::PqGenesisValidator {
                 pubkey: [i; 32].into(),
                 vrf_root: Hash256::ZERO,
@@ -285,7 +285,7 @@ mod tests {
                 balance: spec.min_activation_balance,
             })
             .collect();
-        let state = state_processing::genesis::initialize_pq_genesis(
+        let mut state = state_processing::genesis::initialize_pq_genesis(
             Hash256::ZERO,
             0,
             validators,
@@ -293,6 +293,14 @@ mod tests {
             &spec,
         )
         .unwrap();
+        // Cache tests need short and duplicate registries, independent of committee
+        // feasibility. Build a real PQ state, then select just the requested prefix.
+        let entries = state
+            .validators()
+            .to_vec()
+            .into_iter()
+            .take(usize::from(count));
+        state.set_validators_from_iter(entries).unwrap();
         state
     }
 

@@ -903,7 +903,7 @@ impl ApiTester {
         for state_id in self.interesting_state_ids() {
             for validator_indices in self.interesting_validator_indices() {
                 let state_opt = state_id.state(&self.chain).ok();
-                let validators: Vec<Validator> = match state_opt.as_ref() {
+                let validators: Vec<types::ValidatorRegistryEntry> = match state_opt.as_ref() {
                     Some((state, _execution_optimistic, _finalized)) => state.validators().to_vec(),
                     None => vec![],
                 };
@@ -997,7 +997,7 @@ impl ApiTester {
     pub async fn test_beacon_states_validator_balances_ssz(self) -> Self {
         for state_id in self.interesting_state_ids() {
             let state_opt = state_id.state(&self.chain).ok();
-            let validators: Vec<Validator> = match state_opt.as_ref() {
+            let validators: Vec<types::ValidatorRegistryEntry> = match state_opt.as_ref() {
                 Some((state, _, _)) => state.validators().to_vec(),
                 None => vec![],
             };
@@ -1138,7 +1138,7 @@ impl ApiTester {
         for state_id in self.interesting_state_ids() {
             for validator_indices in self.interesting_validator_indices() {
                 let state_opt = state_id.state(&self.chain).ok();
-                let validators: Vec<Validator> = match state_opt.as_ref() {
+                let validators: Vec<types::ValidatorRegistryEntry> = match state_opt.as_ref() {
                     Some((state, _execution_optimistic, _finalized)) => state.validators().to_vec(),
                     None => vec![],
                 };
@@ -1218,7 +1218,7 @@ impl ApiTester {
             for validator_indices in self.interesting_validator_indices() {
                 let state_opt = state_id.state(&self.chain).ok();
 
-                let validators: Vec<Validator> = match state_opt.as_ref() {
+                let validators: Vec<types::ValidatorRegistryEntry> = match state_opt.as_ref() {
                     Some((state, _, _)) => state.validators().to_vec(),
                     None => vec![],
                 };
@@ -1312,7 +1312,7 @@ impl ApiTester {
                         .state(&self.chain)
                         .ok()
                         .map(|(state, _execution_optimistic, _finalized)| state);
-                    let validators: Vec<Validator> = match state_opt.as_ref() {
+                    let validators: Vec<types::ValidatorRegistryEntry> = match state_opt.as_ref() {
                         Some(state) => state.validators().to_vec(),
                         None => vec![],
                     };
@@ -1390,7 +1390,7 @@ impl ApiTester {
                             if i >= state.validators().len() as u64 {
                                 continue;
                             }
-                            let validator = state.validators().get(i as usize).unwrap().clone();
+                            let validator = state.validator_entry(i as usize).unwrap();
                             let status = ValidatorStatus::from_validator(
                                 &validator,
                                 epoch,
@@ -1431,23 +1431,27 @@ impl ApiTester {
             "precondition: finalized epoch permits an active builder"
         );
 
-        let builder =
-            |keypair_index: usize, deposit_epoch: Epoch, withdrawable_epoch: Epoch| Builder {
-                pubkey: types::compute_deposit_pubkey(
-                    &self.validator_keypairs()[keypair_index].pk.compress(),
-                ),
-                version: PAYLOAD_BUILDER_VERSION,
-                execution_address: Address::repeat_byte(keypair_index as u8 + 1),
-                balance: self.chain.spec.min_deposit_amount,
-                deposit_epoch,
-                withdrawable_epoch,
-            };
+        let builder = |keypair_index: usize, deposit_epoch: Epoch, withdrawable_epoch: Epoch| {
+            types::LegacyBuilder::new(
+                self.validator_keypairs()[keypair_index].pk.compress(),
+                Builder {
+                    pubkey: types::compute_deposit_pubkey(
+                        &self.validator_keypairs()[keypair_index].pk.compress(),
+                    ),
+                    version: PAYLOAD_BUILDER_VERSION,
+                    execution_address: Address::repeat_byte(keypair_index as u8 + 1),
+                    balance: self.chain.spec.min_deposit_amount,
+                    deposit_epoch,
+                    withdrawable_epoch,
+                },
+            )
+        };
 
         let active = builder(0, Epoch::new(0), self.chain.spec.far_future_epoch);
         let pending = builder(1, finalized_epoch, self.chain.spec.far_future_epoch);
-        let pending_id = BuilderId::PublicKey(pending.pubkey);
+        let pending_id = BuilderId::BlsPublicKey(*pending.bls_pubkey());
         let exited = builder(2, Epoch::new(0), state.current_epoch());
-        let builders = state.builders_mut().unwrap();
+        let mut builders = state.builders_mut().unwrap();
         assert!(builders.is_empty());
         builders.push(active).unwrap();
         builders.push(pending).unwrap();

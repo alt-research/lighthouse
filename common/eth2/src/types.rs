@@ -313,6 +313,7 @@ impl From<ValidatorId> for String {
 #[serde(try_from = "std::borrow::Cow<str>")]
 pub enum BuilderId {
     PublicKey(XmssPublicKey),
+    BlsPublicKey(PublicKeyBytes),
     Index(u64),
 }
 
@@ -328,7 +329,11 @@ impl FromStr for BuilderId {
     type Err = String;
 
     fn from_str(s: &str) -> Result<Self, Self::Err> {
-        if s.starts_with("0x") {
+        if s.starts_with("0x") && s.len() == 98 {
+            PublicKeyBytes::from_str(s)
+                .map(Self::BlsPublicKey)
+                .map_err(|e| format!("Invalid BLS builder public key: {e}"))
+        } else if s.starts_with("0x") {
             XmssPublicKey::from_str(s)
                 .map(BuilderId::PublicKey)
                 .map_err(|e| format!("{} cannot be parsed as a public key: {}", s, e))
@@ -344,6 +349,7 @@ impl fmt::Display for BuilderId {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             BuilderId::PublicKey(pubkey) => write!(f, "{pubkey}"),
+            BuilderId::BlsPublicKey(pubkey) => write!(f, "{pubkey:?}"),
             BuilderId::Index(index) => write!(f, "{}", index),
         }
     }
@@ -386,7 +392,7 @@ pub struct BuilderData {
     #[serde(with = "serde_utils::quoted_u64")]
     pub index: u64,
     pub status: BuilderStatus,
-    pub builder: Builder,
+    pub builder: types::BuilderRegistryEntry,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]

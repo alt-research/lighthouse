@@ -38,6 +38,9 @@ pub fn get_beacon_state_builders<T: BeaconChainTypes>(
                             ids_filter_set.as_ref().is_none_or(|ids| {
                                 ids.contains(&BuilderId::PublicKey(builder.pubkey))
                                     || ids.contains(&BuilderId::Index(*index as u64))
+                                    || state.get_bls_builder_pubkey_bytes(*index as u64).is_ok_and(
+                                        |key| ids.contains(&BuilderId::BlsPublicKey(*key)),
+                                    )
                             })
                         })
                         .filter_map(|(index, builder)| {
@@ -46,14 +49,17 @@ pub fn get_beacon_state_builders<T: BeaconChainTypes>(
                                 finalized_epoch,
                                 far_future_epoch,
                             );
-                            statuses_filter_set
+                            if !statuses_filter_set
                                 .as_ref()
                                 .is_none_or(|statuses| statuses.contains(&status))
-                                .then(|| BuilderData {
-                                    index: index as u64,
-                                    status,
-                                    builder: builder.clone(),
-                                })
+                            {
+                                return None;
+                            }
+                            Some(BuilderData {
+                                index: index as u64,
+                                status,
+                                builder: builders.entry(index)?,
+                            })
                         })
                         .collect(),
                     execution_optimistic,

@@ -60,6 +60,18 @@ pub fn encode_deposit_pubkey(pubkey: XmssPublicKey) -> Result<PublicKeyBytes, bl
     PublicKeyBytes::deserialize(&bytes)
 }
 
+/// The fork mapping always treats this typed input as a BLS key, including zero test keys.
+pub fn compute_legacy_xmss_pubkey(pubkey: &PublicKeyBytes) -> XmssPublicKey {
+    keccak256([pubkey.as_serialized(), &LEGACY_XMSS_PUBKEY_DOMAIN].concat())
+        .0
+        .into()
+}
+pub fn compute_legacy_vrf_root(pubkey: &PublicKeyBytes) -> Hash256 {
+    keccak256([pubkey.as_serialized(), &LEGACY_VRF_ROOT_DOMAIN].concat())
+        .0
+        .into()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -93,16 +105,4 @@ mod tests {
                 .unwrap()
         );
     }
-}
-
-/// The fork mapping always treats this typed input as a BLS key, including zero test keys.
-pub fn compute_legacy_xmss_pubkey(pubkey: &PublicKeyBytes) -> XmssPublicKey {
-    keccak256([pubkey.as_serialized(), &LEGACY_XMSS_PUBKEY_DOMAIN].concat())
-        .0
-        .into()
-}
-pub fn compute_legacy_vrf_root(pubkey: &PublicKeyBytes) -> Hash256 {
-    keccak256([pubkey.as_serialized(), &LEGACY_VRF_ROOT_DOMAIN].concat())
-        .0
-        .into()
 }

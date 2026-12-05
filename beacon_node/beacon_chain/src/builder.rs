@@ -1731,7 +1731,7 @@ mod test {
             );
         }
 
-        for v in state.validators() {
+        for (index, v) in state.validators().iter().enumerate() {
             let creds = v.withdrawal_credentials.as_slice();
             assert_eq!(
                 creds[0], spec.bls_withdrawal_prefix_byte,
@@ -1739,7 +1739,12 @@ mod test {
             );
             assert_eq!(
                 &creds[1..],
-                &hash(&v.pubkey.as_ssz_bytes())[1..],
+                &hash(
+                    &state
+                        .get_bls_validator_pubkey_bytes(index)
+                        .unwrap()
+                        .as_ssz_bytes()
+                )[1..],
                 "rest of withdrawal creds should be pubkey hash"
             )
         }

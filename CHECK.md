@@ -122,3 +122,14 @@ and source identities. Network passes do not waive the remaining gates.
 - [ ] Add migration/round-trip/restart regressions and execute unchanged failing legacy suites plus existing real PQ controls.
 - [ ] Pass builds, lint and the 13 previously failing hosted CI tasks without skips or expected-root changes.
 - [ ] Publish source-bound evidence and fast-forward eth2030 with preserved branch ancestry.
+
+## 2026-12-05: Remaining hosted CI failures after typed BLS restoration
+
+- [x] Preserve the failed c4764f8ac hosted campaign and reproduce all five builder debug stack failures without raising stack limits.
+- [x] Identify old BLS builder fixtures using PQ-only registry insertion and interop withdrawal hash using the projected key.
+- [x] Identify the inherited pqa column absent from the stability inventory; preserve column identifiers and encoded data.
+- [x] Trace Gloas network envelope failures to zero-gas mock genesis parents with nonempty execution payloads.
+- [x] Verify heap-bounded harness future composition on the default debug stack, including all five builder cases.
+- [ ] Replay all failed chain/network cases, then the unchanged full CI matrix.
+- [ ] Recheck existing independent PQ root fixtures and exact-source builds before integration.
+- [ ] Keep current Heze/EIP-8483/PQ profile work isolated until independently qualified; preserve historical profiles and all existing implementations.

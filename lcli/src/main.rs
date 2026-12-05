@@ -8,6 +8,7 @@ mod mock_el;
 mod parse_ssz;
 mod pq_bench;
 mod pq_builder_registration_pop;
+mod pq_genesis;
 mod skip_slots;
 mod state_root;
 mod transition_blocks;
@@ -663,6 +664,7 @@ fn main() {
                 )
         )
         .subcommand(pq_builder_registration_pop::cli())
+        .subcommand(pq_genesis::cli())
         .subcommand(
             Command::new("pq-bench")
                 .about(
@@ -890,6 +892,7 @@ fn run<E: EthSpec>(env_builder: EnvironmentBuilder<E>, matches: &ArgMatches) -> 
                 .map_err(|e| format!("Failed to run http-sync command: {}", e))
         }
         Some(("pq-builder-registration-pop", matches)) => pq_builder_registration_pop::run(matches),
+        Some(("pq-genesis", matches)) => pq_genesis::run::<E>(get_network_config()?, matches),
         Some(("pq-bench", matches)) => {
             pq_bench::run(matches).map_err(|e| format!("Failed to run pq-bench command: {}", e))
         }

@@ -441,3 +441,14 @@ implementations and tests; prioritize the complete composed devnet instead.
 - [ ] Run two real CL/EL/VC pairs from genesis to common nonoptimistic finality, transaction/receipt inclusion, restart and catch-up.
 - [ ] Validate all three PQ aggregate transports and rotating committee counts; retain distinct explicit historical profiles.
 - [ ] Pass applicable CI without new ignores or changed old expected roots, then submit and merge normally into eth2030.
+
+### Fresh latest-PQ genesis tooling
+
+- [x] Add an explicit public-material genesis builder for `heze-fe2a31bd53` with PQ active at slot zero; require matching actual EL genesis identity.
+- [x] Preserve supplied XMSS keys/VRF roots without BLS-derived fallback; validate duplicate keys, active set and committee rotation; refuse output overwrite.
+- [x] Pass actual lcli all-target cargo check and three new genesis controls; keep the normative Heze previous-version field from official fe2a31bd genesis helpers.
+- [ ] Complete real paired process acceptance and all applicable latest-profile gates.
+
+The user selected the private 8288 genesis identity on 2026-12-06: complete and
+stripped forms share the existing signature hash as their RPC/receipt ID.
+This rule must be explicit in the composed profile; older identities stay intact.

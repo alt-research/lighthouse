@@ -1069,3 +1069,16 @@ Integrated-Heze metadata unit tests pass (2/2), both initial all-target release
 checks pass, and independent official regeneration matches all 122 new oracle
 files. Expanded HTTP/network tests and both activation controls are being run;
 none of these partial results establishes the composed genesis devnet.
+
+Fresh latest-PQ genesis tooling now accepts public XMSS keys, VRF roots,
+credentials, balances and the actual EL genesis header, without requiring BLS
+migration. It rejects duplicate/zero material, detached EL identity, invalid
+rotation/active-set setup and overwriting an existing genesis. Actual lcli
+all-target cargo check and all three new tests pass. The predecessor fork field
+retains Heze as required by the official fe2a31bd genesis helper; no old root or
+fixture was changed. Full paired process acceptance is still pending.
+
+The user has explicitly selected the private 8288 fresh-genesis rule: complete
+and stripped transactions share the canonical signature hash as RPC/receipt ID.
+It will be separately bound to configuration and storage, while merged PROOF's
+witness-bound identity remains available unchanged in the older profiles.

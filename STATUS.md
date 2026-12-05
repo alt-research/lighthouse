@@ -1,3 +1,15 @@
+## 2026-12-05: Native consolidation regression in both presets
+
+A new real state-processing control passes across mainnet/minimal and BLS/PQ
+registries. It verifies the complete legacy key or unchanged padded XMSS key,
+rejects the wrong withdrawal owner, applies the actual compounding transition,
+preserves the native public key in the queued excess deposit, and proves a
+repeated request does not queue funds twice. This covers mainnet behavior even
+though the existing preparation module is registered only in the minimal test
+binary; the attempted mainnet preparation filter selected zero cases and is
+not counted as a pass. The 13 minimal preparation controls remain successful.
+Default-stack debug, optimized lint and updated hosted qualification are open.
+
 ## 2026-12-05: Last hosted Gloas/minimal preparation fixtures corrected
 
 The complete ninth hosted chain matrix passes all 567 Fulu/mainnet, 684 Fulu/

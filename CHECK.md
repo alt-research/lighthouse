@@ -3,7 +3,8 @@
 - [x] Inspect the complete four-preset hosted chain matrix: all but five Gloas/minimal preparation controls pass.
 - [x] Build EIP-7251 consolidation fixtures with full pre-PQ BLS keys while retaining the PQ padded-key encoding.
 - [x] Replay all 13 minimal preparation controls with CI features and unchanged withdrawal/root assertions.
-- [ ] Pass mainnet preparation controls and the complete updated hosted matrix.
+- [x] Pass actual consolidation application in both presets with native BLS/PQ keys, ownership rejection, exact queued deposits and idempotence.
+- [ ] Pass default-stack debug for the added control, optimized lints and the complete updated hosted matrix.
 
 ## 2026-12-05: Complete cold-runner WOOF qualification
 

@@ -1,0 +1,14 @@
+{
+  "revision": "66f143ec87da07452e3059b0954584014043125e",
+  "generator": "official eip8483.upgrade_to_eip8483",
+  "files": {
+    "pre.ssz": {
+      "sha256": "8e2b0947645005ca284f4e6beb4df5b089cebae1f34179748a7f19e9a12e7ed0",
+      "root": "d5856578aa2344fb1622a98b340173bec53b8cb8486ccb4ff7eaa6a8ca7ffa15"
+    },
+    "post.ssz": {
+      "sha256": "38255f13864bb58833c9879c9a2f84ed040cce77c1fc85c7cf1dc29c8d3f0a40",
+      "root": "2355b2e37b9ec2642917056ba461b893d9639be73b54cb4d5d6a47a52f58f07f"
+    }
+  }
+}

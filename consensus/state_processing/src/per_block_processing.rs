@@ -615,6 +615,40 @@ pub fn process_parent_execution_payload<E: EthSpec, Payload: AbstractExecPayload
         .message()
         .parent_block_hash();
     let parent_bid = state.latest_execution_payload_bid()?;
+    if let BeaconBlockBodyRef::Eip8483(body) = block.body() {
+        let requests = &body.parent_execution_requests;
+        if bid_parent_block_hash != parent_bid.block_hash() {
+            block_verify!(
+                *requests == ExecutionRequestsEip8483::default(),
+                BlockProcessingError::NonEmptyParentExecutionRequests
+            );
+            return Ok(());
+        }
+        let parent_epoch = parent_bid.slot().epoch(E::slots_per_epoch());
+        let fork_epoch = spec
+            .eip8483_fork_epoch
+            .ok_or(BeaconStateError::IncorrectStateVariant)?;
+        let requests_root = if parent_epoch < fork_epoch {
+            // The pre-fork bid's five-list commitment is immutable. Registrations
+            // cannot be smuggled into that predecessor commitment.
+            block_verify!(
+                requests.validator_pq_registrations.is_empty()
+                    && requests.builder_pq_registrations.is_empty(),
+                BlockProcessingError::NonEmptyParentExecutionRequests
+            );
+            requests.common_requests().tree_hash_root()
+        } else {
+            requests.tree_hash_root()
+        };
+        block_verify!(
+            requests_root == parent_bid.execution_requests_root(),
+            BlockProcessingError::ExecutionRequestsRootMismatch {
+                expected: parent_bid.execution_requests_root(),
+                found: requests_root,
+            }
+        );
+        return apply_parent_execution_payload_eip8483(state, requests, spec);
+    }
     if let BeaconBlockBodyRef::Pq(body) = block.body() {
         let requests = &body.parent_execution_requests;
         if bid_parent_block_hash != parent_bid.block_hash() {
@@ -679,6 +713,51 @@ pub fn apply_parent_execution_payload<E: EthSpec>(
     process_operations::process_builder_deposit_requests(state, &requests.builder_deposits, spec)?;
     process_operations::process_builder_exit_requests(state, &requests.builder_exits, spec)?;
 
+    mark_parent_payload_available(state, parent_slot)
+}
+
+/// Apply authenticated predecessor registrations after inherited requests, including exits.
+pub fn apply_parent_execution_payload_eip8483<E: EthSpec>(
+    state: &mut BeaconState<E>,
+    requests: &ExecutionRequestsEip8483<E>,
+    spec: &ChainSpec,
+) -> Result<(), BlockProcessingError> {
+    state.as_eip8483()?;
+    for (kind, length) in [
+        (
+            "validator_pq_registrations",
+            requests.validator_pq_registrations.len(),
+        ),
+        (
+            "builder_pq_registrations",
+            requests.builder_pq_registrations.len(),
+        ),
+    ] {
+        block_verify!(
+            length <= 1024,
+            BlockProcessingError::OperationListTooLong {
+                kind,
+                length,
+                max: 1024
+            }
+        );
+    }
+    let common = requests.common_requests();
+    verify_execution_request_list_lengths(&common)?;
+    let parent_slot = state.latest_block_header().slot;
+    settle_parent_payload_payment(state, parent_slot)?;
+    process_operations::process_deposit_requests(state, &common.deposits, spec)?;
+    process_operations::process_withdrawal_requests(state, &common.withdrawals, spec)?;
+    process_operations::process_consolidation_requests(state, &common.consolidations, spec)?;
+    process_operations::process_builder_deposit_requests(state, &common.builder_deposits, spec)?;
+    process_operations::process_builder_exit_requests(state, &common.builder_exits, spec)?;
+    let predecessor = state.as_eip8483_mut()?;
+    for request in &requests.validator_pq_registrations {
+        predecessor.process_validator_pq_registration_request(request, spec)?;
+    }
+    for request in &requests.builder_pq_registrations {
+        predecessor.process_builder_pq_registration_request(request, spec)?;
+    }
     mark_parent_payload_available(state, parent_slot)
 }
 

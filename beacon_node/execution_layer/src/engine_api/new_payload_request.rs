@@ -217,7 +217,7 @@ impl<'a, E: EthSpec> TryFrom<BeaconBlockRef<'a, E>> for NewPayloadRequest<'a, E>
                 parent_beacon_block_root: block_ref.parent_root,
                 execution_requests: &block_ref.body.execution_requests,
             })),
-            BeaconBlockRef::Gloas(_) | BeaconBlockRef::Pq(_) => {
+            BeaconBlockRef::Gloas(_) | BeaconBlockRef::Eip8483(_) | BeaconBlockRef::Pq(_) => {
                 Err(Self::Error::IncorrectStateVariant)
             }
             BeaconBlockRef::Heze(_) => Err(Self::Error::IncorrectStateVariant),

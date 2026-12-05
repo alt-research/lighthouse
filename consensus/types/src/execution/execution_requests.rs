@@ -141,7 +141,9 @@ impl<'de, E: EthSpec> ContextDeserialize<'de, ForkName> for ExecutionRequests<E>
     where
         D: Deserializer<'de>,
     {
-        if context == ForkName::Pq {
+        if context == ForkName::Eip8483 {
+            ExecutionRequestsEip8483::deserialize(deserializer).map(Self::Eip8483)
+        } else if context == ForkName::Pq {
             ExecutionRequestsPq::deserialize(deserializer).map(Self::Pq)
         } else if context.gloas_enabled() {
             ExecutionRequestsGloas::<E>::deserialize(deserializer)
@@ -296,6 +298,16 @@ impl<E: EthSpec> ExecutionRequestsGloas<E> {
 }
 
 impl<E: EthSpec> ExecutionRequestsEip8483<E> {
+    pub fn common_requests(&self) -> ExecutionRequestsGloas<E> {
+        ExecutionRequestsGloas {
+            deposits: self.deposits.clone(),
+            withdrawals: self.withdrawals.clone(),
+            consolidations: self.consolidations.clone(),
+            builder_deposits: self.builder_deposits.clone(),
+            builder_exits: self.builder_exits.clone(),
+        }
+    }
+
     /// EIP-7685 requests list to send to the EL over the engine API.
     pub fn get_execution_requests_list(&self) -> Vec<Bytes> {
         build_execution_requests_list(vec![
@@ -325,6 +337,16 @@ impl<E: EthSpec> ExecutionRequestsEip8483<E> {
                 RequestType::BuilderExit,
                 self.builder_exits.is_empty(),
                 self.builder_exits.as_ssz_bytes(),
+            ),
+            (
+                RequestType::ValidatorPqRegistration,
+                self.validator_pq_registrations.is_empty(),
+                self.validator_pq_registrations.as_ssz_bytes(),
+            ),
+            (
+                RequestType::BuilderPqRegistration,
+                self.builder_pq_registrations.is_empty(),
+                self.builder_pq_registrations.as_ssz_bytes(),
             ),
         ])
     }
@@ -460,6 +482,8 @@ pub enum RequestType {
     Consolidation,
     BuilderDeposit,
     BuilderExit,
+    ValidatorPqRegistration,
+    BuilderPqRegistration,
     ValidatorPreregistration,
     BuilderPreregistration,
     VoluntaryExit,
@@ -473,6 +497,8 @@ impl RequestType {
             2 => Some(Self::Consolidation),
             3 => Some(Self::BuilderDeposit),
             4 => Some(Self::BuilderExit),
+            5 => Some(Self::ValidatorPqRegistration),
+            6 => Some(Self::BuilderPqRegistration),
             VALIDATOR_PREREGISTRATION_REQUEST_TYPE => Some(Self::ValidatorPreregistration),
             BUILDER_PREREGISTRATION_REQUEST_TYPE => Some(Self::BuilderPreregistration),
             VOLUNTARY_EXIT_REQUEST_TYPE => Some(Self::VoluntaryExit),
@@ -486,6 +512,8 @@ impl RequestType {
             Self::Consolidation => 2,
             Self::BuilderDeposit => 3,
             Self::BuilderExit => 4,
+            Self::ValidatorPqRegistration => 5,
+            Self::BuilderPqRegistration => 6,
             Self::ValidatorPreregistration => VALIDATOR_PREREGISTRATION_REQUEST_TYPE,
             Self::BuilderPreregistration => BUILDER_PREREGISTRATION_REQUEST_TYPE,
             Self::VoluntaryExit => VOLUNTARY_EXIT_REQUEST_TYPE,

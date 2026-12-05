@@ -1,3 +1,23 @@
+## 2026-12-05: Selected-profile EIP-8483 component checkpoint
+
+The isolated branch now decodes the full 48-field predecessor, consumes its
+registrations in the actual PQ upgrade entry point, authenticates full BLS
+registration requests and cleans them up on exits/consolidation. Engine request
+prefixes 0x05/0x06 have their own fork-gated typed codecs. The first FULL Gloas
+parent retains its original five-list commitment; post-fork parents require the
+seven-list commitment. New independent selected-source fork fixtures preserve
+complete bytes from official 66f143ec. Existing 0e087acf predecessor-to-PQ
+outputs and all prior captured roots are unchanged.
+
+Eight isolated component controls execute against normal type/state-processing
+libraries: authorization/overwrite/cleanup, exact wire lengths, complete fork
+SSZ, first-parent acceptance/injection rejection and actual registered migration.
+They do not replace main workspace tests. The full beacon-chain build currently
+has five missing fork dispatches; typed Engine getPayload responses, envelope
+admission/storage and block production still require integration. This branch
+must not be merged or described as a working EIP-8483 node. Latest upstream
+2f2bf7128c's Heze-based schemas remain a separate explicit profile.
+
 ## 2026-12-05: EIP-8483 type integration checkpoint
 
 The isolated predecessor branch now passes `cargo check --locked -p types`.

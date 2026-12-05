@@ -474,18 +474,13 @@ impl ChainSpec {
     ///
     /// If no future forks are scheduled, this function returns `None`.
     pub fn next_fork_epoch<E: EthSpec>(&self, slot: Slot) -> Option<(ForkName, Epoch)> {
-        let current_fork_name = self.fork_name_at_slot::<E>(slot);
-        if current_fork_name == ForkName::Gloas
-            && let Some(heze_epoch) = self.heze_fork_epoch
-            && self
-                .pq_fork_epoch
-                .is_none_or(|pq_epoch| pq_epoch >= heze_epoch)
-        {
-            return Some((ForkName::Heze, heze_epoch));
-        }
-        let next_fork_name = current_fork_name.next_fork()?;
-        let fork_epoch = self.fork_epoch(next_fork_name)?;
-        Some((next_fork_name, fork_epoch))
+        let current_epoch = slot.epoch(E::slots_per_epoch());
+        let epoch = ForkName::list_all_fork_epochs(self)
+            .into_iter()
+            .filter_map(|(_, epoch)| epoch)
+            .filter(|epoch| *epoch > current_epoch && *epoch != self.far_future_epoch)
+            .min()?;
+        Some((self.fork_name_at_epoch(epoch), epoch))
     }
 
     /// Returns the name of the fork which is active at `slot`.
@@ -1775,7 +1770,7 @@ impl ChainSpec {
             // Gloas
             gloas_fork_version: [0x07, 0x00, 0x00, 0x01],
             gloas_fork_epoch: None,
-            eip8483_fork_version: [0xe8, 0x48, 0x30, 0x00],
+            eip8483_fork_version: [0xe8, 0x48, 0x30, 0x01],
             eip8483_fork_epoch: None,
             min_builder_withdrawability_delay: Epoch::new(2),
             churn_limit_quotient_gloas: option_wrapper(|| u64::checked_pow(2, 4))
@@ -2081,7 +2076,7 @@ impl ChainSpec {
              */
             gloas_fork_version: [0x07, 0x00, 0x00, 0x64],
             gloas_fork_epoch: None,
-            eip8483_fork_version: [0xe8, 0x48, 0x30, 0x00],
+            eip8483_fork_version: [0xe8, 0x48, 0x30, 0x64],
             eip8483_fork_epoch: None,
             builder_payment_threshold_numerator: 6,
             builder_payment_threshold_denominator: 10,
@@ -2728,7 +2723,8 @@ fn default_gloas_fork_version() -> [u8; 4] {
 }
 
 fn default_eip8483_fork_version() -> [u8; 4] {
-    [0xe8, 0x48, 0x30, 0x00]
+    // Unscheduled legacy configs must not select an implicit network version.
+    [0xff; 4]
 }
 
 fn default_pq_fork_version() -> [u8; 4] {

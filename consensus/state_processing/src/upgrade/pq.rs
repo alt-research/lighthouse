@@ -33,6 +33,25 @@ pub fn upgrade_state_to_pq<E: EthSpec>(
     pre_state: &mut BeaconState<E>,
     spec: &ChainSpec,
 ) -> Result<BeaconState<E>, Error> {
+    if let BeaconState::Eip8483(pre) = pre_state {
+        let validators = pre
+            .validator_pq_registrations
+            .iter()
+            .cloned()
+            .collect::<Vec<_>>();
+        let builders = pre
+            .builder_pq_registrations
+            .iter()
+            .cloned()
+            .collect::<Vec<_>>();
+        let mut projected = super::eip8483::project_gloas(pre);
+        return upgrade_state_to_pq_with_registrations(
+            &mut projected,
+            &validators,
+            &builders,
+            spec,
+        );
+    }
     upgrade_state_to_pq_with_registrations(pre_state, &[], &[], spec)
 }
 
@@ -329,6 +348,39 @@ mod tests {
             assert_eq!(
                 post.canonical_root().unwrap(),
                 post_root.trim().parse::<Hash256>().unwrap()
+            );
+            assert_eq!(post.as_ssz_bytes(), post_bytes);
+        }
+    }
+
+    #[test]
+    fn actual_predecessor_state_matches_independent_fork_outputs() {
+        for (pre_bytes, post_bytes, root) in [
+            (
+                include_bytes!("../../tests/fixtures/pq-fork-0e087acf/mixed.predecessor.ssz")
+                    .as_slice(),
+                include_bytes!("../../tests/fixtures/pq-fork-0e087acf/mixed.post.ssz").as_slice(),
+                include_str!("../../tests/fixtures/pq-fork-0e087acf/mixed.post.root"),
+            ),
+            (
+                include_bytes!(
+                    "../../tests/fixtures/pq-fork-0e087acf/unregistered.predecessor.ssz"
+                )
+                .as_slice(),
+                include_bytes!("../../tests/fixtures/pq-fork-0e087acf/unregistered.post.ssz")
+                    .as_slice(),
+                include_str!("../../tests/fixtures/pq-fork-0e087acf/unregistered.post.root"),
+            ),
+        ] {
+            let predecessor = types::BeaconStateEip8483::<E>::from_ssz_bytes(pre_bytes).unwrap();
+            assert_eq!(predecessor.as_ssz_bytes(), pre_bytes);
+            let mut pre = BeaconState::Eip8483(predecessor);
+            let mut spec = ForkName::Eip8483.make_genesis_spec(E::default_spec());
+            spec.pq_fork_epoch = Some(pre.current_epoch());
+            let mut post = upgrade_state_to_pq(&mut pre, &spec).unwrap();
+            assert_eq!(
+                post.canonical_root().unwrap(),
+                root.trim().parse::<Hash256>().unwrap()
             );
             assert_eq!(post.as_ssz_bytes(), post_bytes);
         }

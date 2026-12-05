@@ -216,7 +216,8 @@ pub fn apply_pending_deposit<E: EthSpec>(
         signature: deposit.signature.clone(),
     };
     if existing.is_none()
-        && (deposit.withdrawal_credentials[0] == spec.bls_withdrawal_prefix_byte
+        && (deposit.withdrawal_credentials.as_slice().first()
+            == Some(&spec.bls_withdrawal_prefix_byte)
             || crate::per_block_processing::is_valid_deposit_signature(&data, spec).is_err())
     {
         return Ok(());

@@ -51,6 +51,18 @@ shared payload aliases, registry projections, codec dispatch and node/Engine
 integration. It is not a qualified or mergeable candidate. The independent
 current-PQ migration SSZ/root controls remain in the parent branch.
 
+## 2026-12-05: Remaining debug CLI fixture corrected
+
+Hosted run 47475775234 at 22ebc53f1 passes check-code, mainnet EF, minimal
+normal, op-pool, fork-choice, Engine integration, state vectors, MSRV, beta,
+feature and dependency checks. Debug runs 1,369 tests: 1,368 pass and one
+standalone validator CLI fixture fails clap's debug validation because its
+parent-provided global datadir argument is missing. The fixture now supplies
+the real parent argument as the existing CLI tests do; all five validator-client
+debug tests pass with zero skipped tests, and cargo check including tests passes.
+No production parsing rule, assertion, captured byte or expected root changed.
+The remaining full hosted matrix is not yet qualified.
+
 ## 2026-12-05: Additional default-stack and network qualification
 
 All five builder debug cases now pass with the default test-thread stack.

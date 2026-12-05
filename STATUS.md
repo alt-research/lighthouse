@@ -1,3 +1,30 @@
+## 2026-12-05: Complete native fork context coverage and bound harness futures
+
+PR29 hosted Debug exposes omitted EIP-8483 execution-payload context coverage and
+a Linux bootstrap-import stack overflow. Both payload inventory failures reproduce
+locally. The payload tests now exercise every merged/blob fork context, including
+EIP-8483 and the previously filtered PQ alias. The selected official 66f143ec
+pyspec independently confirms both retain the exact Gloas payload bytes/root.
+Existing round-trip and exhaustive-fork assertions remain; no root is changed.
+
+Nested native block-production, envelope-import and chain-construction futures
+are heap-bound. The thread stack and all authentication/bootstrap assertions are
+unchanged. All three focused default-stack Debug controls pass on ARM64; the
+bootstrap control also passed locally before the change, so the actual hosted
+Linux failure remains an explicit required qualification gate. Workspace Debug
+and release targets now use --no-fail-fast to expose every remaining failure,
+without changing test selections, expectations or runtime deadlines.
+
+Source 2e6ee8d9d passed both optimized lint presets, a source-identified real
+blst/mainnet release, all four current-profile components, all five native node
+controls with zero skipped and unchanged PQ roots, and the real native HTTP
+JSON/SSZ lifecycle. Its ordinary matrix was interrupted for these new fixes and
+is not counted as a complete pass. Complete final-head replay remains open.
+
+PR28 head 35903562d now passes hosted Linux Debug: all 1,488 tests, nine inherited
+ignored, including Fulu/Gloas full 4,096-chunk RPC controls at 10.278s/20.894s.
+The rest of its updated hosted suite is still running. No eth2030 merge yet.
+
 ## 2026-12-05: Poll transport between column response submissions
 
 Hosted debug run 47492054456 fails explicitly after receiving 1,770/4,096 Gloas

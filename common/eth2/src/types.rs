@@ -3306,13 +3306,14 @@ mod test {
             ExecutionPayload::Electra(ExecutionPayloadElectra::<Spec>::arbitrary(&mut u).unwrap()),
             ExecutionPayload::Fulu(ExecutionPayloadFulu::<Spec>::arbitrary(&mut u).unwrap()),
             ExecutionPayload::Gloas(ExecutionPayloadGloas::<Spec>::arbitrary(&mut u).unwrap()),
+            // EIP-8483 and PQ retain the Gloas execution payload wire type.
+            ExecutionPayload::Gloas(ExecutionPayloadGloas::<Spec>::arbitrary(&mut u).unwrap()),
+            ExecutionPayload::Gloas(ExecutionPayloadGloas::<Spec>::arbitrary(&mut u).unwrap()),
             ExecutionPayload::Heze(ExecutionPayloadHeze::<Spec>::arbitrary(&mut u).unwrap()),
         ];
-        // Pq has no `ExecutionPayload` variant of its own (it reuses the Gloas payload).
         let merged_forks = &ForkName::list_all()[2..]
             .iter()
             .copied()
-            .filter(|fork_name| *fork_name != ForkName::Pq)
             .collect::<Vec<_>>();
         assert_eq!(
             payloads.len(),
@@ -3321,7 +3322,12 @@ mod test {
         );
 
         for (payload, &fork_name) in payloads.into_iter().zip(merged_forks) {
-            assert_eq!(payload.fork_name(), fork_name);
+            let wire_fork = if matches!(fork_name, ForkName::Eip8483 | ForkName::Pq) {
+                ForkName::Gloas
+            } else {
+                fork_name
+            };
+            assert_eq!(payload.fork_name(), wire_fork);
             let payload_str = serde_json::to_string(&payload).unwrap();
             let mut de = serde_json::Deserializer::from_str(&payload_str);
             generic_deserialize_by_fork(&mut de, payload, fork_name);
@@ -3373,6 +3379,27 @@ mod test {
                     blobs_bundle,
                 }
             },
+            // Exercise both wire-identical fork contexts as well.
+            {
+                let execution_payload = ExecutionPayload::Gloas(
+                    ExecutionPayloadGloas::<Spec>::arbitrary(&mut u).unwrap(),
+                );
+                let blobs_bundle = BlobsBundle::<Spec>::arbitrary(&mut u).unwrap();
+                ExecutionPayloadAndBlobs {
+                    execution_payload,
+                    blobs_bundle,
+                }
+            },
+            {
+                let execution_payload = ExecutionPayload::Gloas(
+                    ExecutionPayloadGloas::<Spec>::arbitrary(&mut u).unwrap(),
+                );
+                let blobs_bundle = BlobsBundle::<Spec>::arbitrary(&mut u).unwrap();
+                ExecutionPayloadAndBlobs {
+                    execution_payload,
+                    blobs_bundle,
+                }
+            },
             {
                 let execution_payload = ExecutionPayload::Heze(
                     ExecutionPayloadHeze::<Spec>::arbitrary(&mut u).unwrap(),
@@ -3384,11 +3411,9 @@ mod test {
                 }
             },
         ];
-        // Pq has no `ExecutionPayload` variant of its own (it reuses the Gloas payload).
         let blob_forks = &ForkName::list_all()[4..]
             .iter()
             .copied()
-            .filter(|fork_name| *fork_name != ForkName::Pq)
             .collect::<Vec<_>>();
 
         assert_eq!(
@@ -3398,7 +3423,12 @@ mod test {
         );
 
         for (payload, &fork_name) in payloads.into_iter().zip(blob_forks) {
-            assert_eq!(payload.execution_payload.fork_name(), fork_name);
+            let wire_fork = if matches!(fork_name, ForkName::Eip8483 | ForkName::Pq) {
+                ForkName::Gloas
+            } else {
+                fork_name
+            };
+            assert_eq!(payload.execution_payload.fork_name(), wire_fork);
             let payload_str = serde_json::to_string(&payload).unwrap();
             let mut de = serde_json::Deserializer::from_str(&payload_str);
             generic_deserialize_by_fork(&mut de, payload, fork_name);

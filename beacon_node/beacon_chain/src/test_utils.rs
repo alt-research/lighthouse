@@ -1737,21 +1737,19 @@ where
             _execution_payload_value,
             _payload_contents,
             _builder_url,
-        ) = self
-            .chain
-            .produce_block_on_state_gloas(
-                state,
-                None,
-                parent_root,
-                parent_payload_status,
-                parent_envelope,
-                slot,
-                randao_reveal,
-                graffiti_settings,
-                ProduceBlockVerification::VerifyRandao,
-                eth2::types::BuilderConfig::empty(),
-            )
-            .await?;
+        ) = Box::pin(self.chain.produce_block_on_state_gloas(
+            state,
+            None,
+            parent_root,
+            parent_payload_status,
+            parent_envelope,
+            slot,
+            randao_reveal,
+            graffiti_settings,
+            ProduceBlockVerification::VerifyRandao,
+            eth2::types::BuilderConfig::empty(),
+        ))
+        .await?;
 
         let signed_block = Arc::new(
             block
@@ -3602,12 +3600,12 @@ where
         state: &BeaconState<E>,
         block_state_root: Hash256,
     ) {
-        self.process_native_bls_envelope(
+        Box::pin(self.process_native_bls_envelope(
             block_root,
             types::SignedExecutionPayloadEnvelope::Gloas(signed_envelope),
             state,
             block_state_root,
-        )
+        ))
         .await;
     }
 
@@ -4026,12 +4024,12 @@ where
 
         if let Some(envelope) = opt_envelope {
             let block_state_root = block_contents.0.state_root();
-            self.process_native_bls_envelope(
+            Box::pin(self.process_native_bls_envelope(
                 block_hash.into(),
                 envelope,
                 &new_state,
                 block_state_root,
-            )
+            ))
             .await;
         }
         Ok((block_hash, block_contents, new_state))
@@ -4092,7 +4090,10 @@ where
                 .await?;
             return Ok((block_hash, post_state));
         }
-        let (block_hash, block, mut new_state) = self.add_block_at_slot(slot, state).await?;
+        // Keep native production/import futures out of the enclosing chain
+        // construction state machine so Debug fits the default thread stack.
+        let (block_hash, block, mut new_state) =
+            Box::pin(self.add_block_at_slot(slot, state)).await?;
         let new_state_root = new_state.canonical_root().unwrap();
         self.attest_block(&new_state, new_state_root, block_hash, &block.0, validators);
 

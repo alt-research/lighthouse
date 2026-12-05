@@ -1,3 +1,12 @@
+## 2026-12-05: Native predecessor default-debug controls
+
+- [x] Preserve hosted Debug failures for exhaustive payload context coverage and bootstrap-import stack overflow.
+- [x] Verify selected official EIP-8483/PQ execution payload bytes and roots are identical to Gloas.
+- [x] Exercise every merged/blob fork context, including both wire-identical aliases, without filtering out forks.
+- [x] Bound nested native BLS harness futures on the heap while keeping the default test thread stack.
+- [x] Reproduce both payload failures locally; pass both corrected controls and ARM64 bootstrap on the default stack.
+- [ ] Pass complete Debug, ordinary matrices and the actual hosted Linux bootstrap before acceptance.
+
 ## 2026-12-05: Column responder backpressure
 
 - [x] Preserve the hosted failure showing a truncated stream after 1,770 of 4,096 Gloas responses.

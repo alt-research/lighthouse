@@ -1,7 +1,14 @@
+## 2026-12-05: Remaining Gloas/minimal preparation failures
+
+- [x] Inspect the complete four-preset hosted chain matrix: all but five Gloas/minimal preparation controls pass.
+- [x] Build EIP-7251 consolidation fixtures with full pre-PQ BLS keys while retaining the PQ padded-key encoding.
+- [x] Replay all 13 minimal preparation controls with CI features and unchanged withdrawal/root assertions.
+- [ ] Pass mainnet preparation controls and the complete updated hosted matrix.
+
 ## 2026-12-05: Complete cold-runner WOOF qualification
 
 - [x] Inspect the complete timeout log: real admission, portable transport, history and all four native PQ nodes passed before final validator-store compilation.
-- [ ] Budget the entire cold two-core workflow without changing test commands, assertions or runtime deadlines.
+- [x] Budget the entire cold two-core workflow without changing test commands, assertions or runtime deadlines.
 - [ ] Re-execute every gate through artifact publication before accepting the workflow.
 
 ## 2026-12-05: Debug column RPC duplex isolation

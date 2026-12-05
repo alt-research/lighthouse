@@ -1017,7 +1017,14 @@ where
             .get_execution_withdrawal_address(&self.spec)
             .expect("validator should have execution withdrawal address");
 
-        let pubkey = types::encode_deposit_pubkey(validator.pubkey).expect("valid deposit key");
+        let pubkey = if head_state.fork_name_unchecked() == ForkName::Pq {
+            types::encode_deposit_pubkey(validator.pubkey).expect("valid PQ deposit key")
+        } else {
+            head_state
+                .get_bls_validator_pubkey_bytes(validator_index)
+                .copied()
+                .expect("legacy consolidation request requires the complete BLS key")
+        };
         ConsolidationRequest {
             source_address,
             source_pubkey: pubkey,

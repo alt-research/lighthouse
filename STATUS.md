@@ -1,3 +1,21 @@
+## 2026-12-05: Last hosted Gloas/minimal preparation fixtures corrected
+
+The complete ninth hosted chain matrix passes all 567 Fulu/mainnet, 684 Fulu/
+minimal and 567 Gloas/mainnet cases. Gloas/minimal runs every case and passes
+679/684; its five failures share an EIP-7251 request fixture still encoding a
+projected PQ identity instead of the complete 48-byte legacy BLS public key.
+The harness now obtains its concrete BLS key before PQ and retains the padded
+XMSS key only for PQ. All 13 minimal preparation controls pass with the actual
+CI portable/fork-from-env/LMDB features, including the five failures and all
+existing withdrawal-difference assertions. Mainnet and updated hosted checks
+remain required. No original fixture, expected root or assertion is changed.
+
+The same hosted head passes all 518 HTTP cases across both presets/forks with
+zero skipped tests, all 2,048 release cases (six inherited ignored), both EF
+presets, network, analyzer and all 12,195 independent current-reference cases.
+Debug's one RPC timeout and WOOF's cold-build job budget are corrected locally;
+complete new-head qualification is pending. No eth2030 merge has been made.
+
 ## 2026-12-05: Cold WOOF workflow budget
 
 Run 47483903948 passes the raw PROOF bridge, CLI/profile controls, all 146 network

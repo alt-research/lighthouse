@@ -1,3 +1,9 @@
+## 2026-12-05: Actual predecessor fork and light-client harness
+
+- [x] Reproduce the real Gloas-to-EIP-8483 control rejecting the harness's five-list envelope projection.
+- [x] Keep native seven-list messages through harness production, BLS authentication, atomic persistence and FULL parents.
+- [x] Execute the existing cross-fork light-client root assertions and historical/PQ regressions without skips or root edits.
+
 ## 2026-12-05: Native predecessor HTTP lifecycle
 
 - [x] Keep the legacy v4 response helper explicitly scoped to its native Gloas schema.

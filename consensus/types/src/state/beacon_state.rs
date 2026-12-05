@@ -4337,6 +4337,9 @@ impl<E: EthSpec> ForkVersionDecode for BeaconState<E> {
 /// Must match the `active_fields` attribute on the Gloas, Pq and Heze variants.
 pub const BEACON_STATE_ACTIVE_FIELDS: [bool; 46] = [true; 46];
 
+/// The selected EIP-8483 predecessor appends two registration fields to Gloas.
+pub const BEACON_STATE_ACTIVE_FIELDS_EIP8483: [bool; 48] = [true; 48];
+
 /// The `active_fields` of the Pq `BeaconState`: `active_fields(width=51, gaps=(22, 23, 46, 47))`.
 ///
 /// The gaps are the removed `current_sync_committee` and `next_sync_committee`, and the EIP-8483
@@ -4501,7 +4504,7 @@ impl<E: EthSpec> BeaconState<E> {
             | BeaconState::Electra(_)
             | BeaconState::Fulu(_) => None,
             BeaconState::Gloas(_) | BeaconState::Heze(_) => Some(&BEACON_STATE_ACTIVE_FIELDS),
-            BeaconState::Eip8483(_) => Some(&BEACON_STATE_ACTIVE_FIELDS),
+            BeaconState::Eip8483(_) => Some(&BEACON_STATE_ACTIVE_FIELDS_EIP8483),
             BeaconState::Pq(_) => Some(&BEACON_STATE_ACTIVE_FIELDS_PQ),
         }
     }
@@ -4716,6 +4719,10 @@ pub fn compute_weak_subjectivity_period_gloas(
 mod progressive_container_tests {
     use super::*;
     use crate::MainnetEthSpec;
+    use crate::light_client::consts::{
+        CURRENT_SYNC_COMMITTEE_INDEX_GLOAS, FINALIZED_ROOT_INDEX_GLOAS,
+        NEXT_SYNC_COMMITTEE_INDEX_GLOAS,
+    };
 
     /// The proof `active_fields` must match the `tree_hash` attributes on the progressive variants.
     #[test]
@@ -4723,6 +4730,10 @@ mod progressive_container_tests {
         assert_eq!(
             BEACON_STATE_ACTIVE_FIELDS.len(),
             BeaconStateGloas::<MainnetEthSpec>::NUM_FIELDS
+        );
+        assert_eq!(
+            BEACON_STATE_ACTIVE_FIELDS_EIP8483.len(),
+            BeaconStateEip8483::<MainnetEthSpec>::NUM_FIELDS
         );
         // The Pq state has gaps: only the active entries are fields.
         assert_eq!(
@@ -4736,6 +4747,63 @@ mod progressive_container_tests {
             BEACON_STATE_ACTIVE_FIELDS.len(),
             BeaconStateHeze::<MainnetEthSpec>::NUM_FIELDS
         );
+    }
+    #[test]
+    fn eip8483_state_proofs_match_independent_frozen_branches() {
+        use crate::MinimalEthSpec;
+        let inner = BeaconStateEip8483::<MinimalEthSpec>::from_ssz_bytes(include_bytes!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../state_processing/tests/fixtures/eip8483-fork-66f143ec/post.ssz"
+        )))
+        .unwrap();
+        let mut state = BeaconState::Eip8483(inner);
+        let root: Hash256 = "0x2355b2e37b9ec2642917056ba461b893d9639be73b54cb4d5d6a47a52f58f07f"
+            .parse()
+            .unwrap();
+        assert_eq!(state.canonical_root().unwrap(), root);
+        let cases = [
+            (
+                state.current_sync_committee().unwrap().tree_hash_root(),
+                state.compute_current_sync_committee_proof().unwrap(),
+                CURRENT_SYNC_COMMITTEE_INDEX_GLOAS,
+                include_bytes!(concat!(
+                    env!("CARGO_MANIFEST_DIR"),
+                    "/tests/fixtures/eip8483-proofs-66f143ec/current.ssz"
+                ))
+                .as_slice(),
+            ),
+            (
+                state.next_sync_committee().unwrap().tree_hash_root(),
+                state.compute_next_sync_committee_proof().unwrap(),
+                NEXT_SYNC_COMMITTEE_INDEX_GLOAS,
+                include_bytes!(concat!(
+                    env!("CARGO_MANIFEST_DIR"),
+                    "/tests/fixtures/eip8483-proofs-66f143ec/next.ssz"
+                ))
+                .as_slice(),
+            ),
+            (
+                state.finalized_checkpoint().root,
+                state.compute_finalized_root_proof().unwrap(),
+                FINALIZED_ROOT_INDEX_GLOAS,
+                include_bytes!(concat!(
+                    env!("CARGO_MANIFEST_DIR"),
+                    "/tests/fixtures/eip8483-proofs-66f143ec/finalized.ssz"
+                ))
+                .as_slice(),
+            ),
+        ];
+        for (leaf, branch, index, expected) in cases {
+            assert_eq!(branch.as_ssz_bytes(), expected);
+            let depth = index.ilog2() as usize;
+            assert!(merkle_proof::verify_merkle_proof(
+                leaf,
+                &branch,
+                depth,
+                index - (1 << depth),
+                root
+            ));
+        }
     }
 }
 

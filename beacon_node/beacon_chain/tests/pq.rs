@@ -784,6 +784,15 @@ async fn eip8483_native_full_parents_keep_bls_authentication_and_registration_sc
     let harness = BeaconChainHarness::<EphemeralHarnessType<E>>::builder(E::default())
         .spec(spec.clone())
         .deterministic_keypairs(E::slots_per_epoch() as usize)
+        .with_genesis_state_builder(|builder| {
+            builder.set_withdrawal_credentials_fn(Box::new(|_, _, spec| {
+                let mut credentials = [0; 32];
+                credentials[0] = spec.compounding_withdrawal_prefix_byte;
+                credentials[12..].fill(51);
+                Hash256::from(credentials)
+            }))
+        })
+        .genesis_builders(vec![0], 64_000_000_000)
         .fresh_ephemeral_store()
         .mock_execution_layer()
         .mock_execution_layer_all_payloads_valid()
@@ -807,9 +816,37 @@ async fn eip8483_native_full_parents_keep_bls_authentication_and_registration_sc
         requests
             .builder_pq_registrations
             .push(BuilderPqRegistrationRequest {
-                source_address: Address::repeat_byte(1),
+                source_address: state.get_builder(0).unwrap().execution_address,
                 builder_pubkey: harness.validator_keypairs[0].pk.compress(),
                 pq_data: [number as u8; 32].into(),
+            })
+            .unwrap();
+        let mut validator_data = [number as u8 + 10; 64];
+        validator_data[32..].fill(number as u8 + 20);
+        requests
+            .validator_pq_registrations
+            .push(ValidatorPqRegistrationRequest {
+                source_address: Address::repeat_byte(51),
+                validator_pubkey: harness.validator_keypairs[0].pk.compress(),
+                pq_data: validator_data.into(),
+            })
+            .unwrap();
+        // Invalid ownership requests still travel under the exact commitment, but
+        // must not alter either registry when the subsequent FULL parent is applied.
+        requests
+            .validator_pq_registrations
+            .push(ValidatorPqRegistrationRequest {
+                source_address: Address::repeat_byte(52),
+                validator_pubkey: harness.validator_keypairs[1].pk.compress(),
+                pq_data: [250; 64].into(),
+            })
+            .unwrap();
+        requests
+            .builder_pq_registrations
+            .push(BuilderPqRegistrationRequest {
+                source_address: Address::repeat_byte(53),
+                builder_pubkey: harness.validator_keypairs[0].pk.compress(),
+                pq_data: [251; 32].into(),
             })
             .unwrap();
         harness
@@ -906,6 +943,26 @@ async fn eip8483_native_full_parents_keep_bls_authentication_and_registration_sc
         assert_eq!(native.execution_requests.tree_hash_root(), committed_root);
         let current = harness.get_current_state();
         assert_eq!(current.fork_name_unchecked(), ForkName::Eip8483);
+        let predecessor = current.as_eip8483().unwrap();
+        if number == 1 {
+            assert!(predecessor.validator_pq_registrations.is_empty());
+            assert!(predecessor.builder_pq_registrations.is_empty());
+        } else {
+            assert_eq!(predecessor.validator_pq_registrations.len(), 1);
+            assert_eq!(predecessor.builder_pq_registrations.len(), 1);
+            let validator = predecessor.validator_pq_registrations.get(0).unwrap();
+            assert_eq!(validator.validator_index, 0);
+            let mut expected = [number as u8 + 9; 64];
+            expected[32..].fill(number as u8 + 19);
+            assert_eq!(validator.pq_data.as_slice(), expected);
+            let builder = predecessor.builder_pq_registrations.get(0).unwrap();
+            assert_eq!(
+                builder.builder_pubkey,
+                harness.validator_keypairs[0].pk.compress()
+            );
+            assert_eq!(builder.pq_data.as_slice(), [number as u8 - 1; 32]);
+        }
+
         assert_eq!(
             current
                 .get_bls_validator_pubkey_bytes(proposer)

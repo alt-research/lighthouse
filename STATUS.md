@@ -1,3 +1,28 @@
+## 2026-12-05: Actual Gloas/predecessor transition and light-client proofs
+
+The actual cross-fork control first exposed a lossy five-list harness envelope,
+then a legacy concrete-body getter, a 46-field proof mask incorrectly reused for
+the 48-field predecessor, and a storage schema check rejecting its inherited
+light-client wire type. Native BLS production/signing/verification and atomic
+summary persistence now keep all seven lists. The light-client proof path uses
+the exact predecessor field mask and accepts its concrete body. Stored light-
+client records retain the existing Gloas tag and bytes; only the explicit native
+fork context is admitted in addition to the old context.
+
+The cross-fork finality control passes with existing finalized-root/header
+assertions intact and an additional native-state fork assertion. Independent
+Python confirms Gloas/predecessor light-client wire equivalence. Five focused
+controls pass, including three exact official Python state-proof branches from
+the original frozen post-fork state/root and a native body execution-hash proof.
+No original root/capture changed and all prior function declarations remain.
+
+All five real-crypto PQ/predecessor node tests pass. The predecessor control now
+admits actual validator and builder registrations from Engine requests through
+subsequent FULL parents, verifies overwrites and rejects invalid owners. All
+four original PQ controls retain the original reference chain root. Complete
+optimized minimal/portable lint passes. Mainnet lint/release, safe legacy schema-
+34 downgrade, latest-profile node activation and hosted integration remain open.
+
 ## 2026-12-05: Native predecessor HTTP lifecycle and minimal lint
 
 The complete optimized minimal/portable workspace lint now passes, including

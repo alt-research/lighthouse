@@ -1011,3 +1011,14 @@ four pass with unchanged finality and state-root assertions (82.561 seconds).
 The repaired minimal targets pass cargo check and strict full all-target Clippy.
 Complete HTTP repetition, remaining EF/lint, final clean-source receipts and
 hosted checks are still required before normal merge.
+
+### Upstream pq advanced during qualification
+
+The official pq branch now points to fe2a31bd5314a673b4fcb21ae8b6a353ca824f35,
+a merge of master published at 2026-12-05 16:50 UTC. It integrates EIP-8483
+registration into Heze and removes the separate predecessor fork. Existing
+2f2bf712 qualification remains preserved and valid for that selected profile;
+it is not claimed as acceptance of this newly published lineage. The new
+normative diff, schema/fork migration and full-node activation path are being
+audited before extending the implementation. EIP-8483's own latest contract
+revision and ERC-8517/8519 file revisions are unchanged.

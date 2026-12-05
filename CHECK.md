@@ -405,3 +405,16 @@ separate open gates.
 - [x] Pass all four native/historical pruning controls (82.561 seconds); preserve every original root/finality assertion and the latest-fork selection.
 - [x] Pass the repaired targets' actual minimal cargo check and complete strict minimal all-target Clippy.
 - [ ] Repeat the full HTTP matrix and historical/native controls from the committed repair; finish minimal EF, mainnet lint, source receipts and hosted qualification.
+
+## 2026-12-06: Newly published integrated Heze PQ registration
+
+Upstream pq advanced during qualification to fe2a31bd5314a673b4fcb21ae8b6a353ca824f35
+(2026-12-05 16:50 UTC). The EIP-8483 predecessor is folded into Heze.
+
+- [ ] Read the complete new normative diff and executable fork/schema definitions.
+- [ ] Preserve the historical and 2f2bf712 profiles, all existing selectors, vectors and qualified artifacts.
+- [ ] Add explicit integrated-Heze selection, Gloas-to-Heze registration initialization and direct Heze-to-PQ activation.
+- [ ] Verify canonical metadata, domains, Engine requests, full-parent schema, persistence and protected signing under the new profile.
+- [ ] Add independent immutable new-source oracles and native PoP/reorg/restart acceptance without replacing existing roots.
+- [ ] Recheck unchanged EL contract behavior and the pending PR186 review without bypassing protection.
+- [ ] Complete all required local/hosted gates at the final source and merge normally.

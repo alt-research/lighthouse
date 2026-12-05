@@ -256,11 +256,12 @@ mod ssz_static {
     use ef_tests::{Handler, SszStaticHandler, SszStaticTHCHandler, SszStaticWithSpecHandler};
     use types::state::HistoricalSummary;
     use types::{
-        AttesterSlashingBase, AttesterSlashingElectra, Builder, BuilderPendingPayment,
+        AttesterSlashingBase, AttesterSlashingElectra, BuilderPendingPayment,
         BuilderPendingWithdrawal, ConsolidationRequest, DepositRequest,
-        ExecutionPayloadEnvelopeGloas, IndexedPayloadAttestation, LightClientBootstrapAltair,
-        PayloadAttestation, PayloadAttestationData, PayloadAttestationMessageGloas, PendingDeposit,
-        PendingPartialWithdrawal, SignedExecutionPayloadEnvelopeGloas, WithdrawalRequest, *,
+        ExecutionPayloadEnvelopeGloas, IndexedPayloadAttestation, LegacyBuilder,
+        LightClientBootstrapAltair, PayloadAttestation, PayloadAttestationData,
+        PayloadAttestationMessageGloas, PendingDeposit, PendingPartialWithdrawal,
+        SignedExecutionPayloadEnvelopeGloas, WithdrawalRequest, *,
     };
 
     ssz_static_test!(attestation_data, AttestationData);
@@ -295,7 +296,7 @@ mod ssz_static {
     ssz_static_test!(signed_beacon_block_header, SignedBeaconBlockHeaderBase);
     ssz_static_test!(signed_voluntary_exit, SignedVoluntaryExit);
     ssz_static_test!(signing_data, SigningData);
-    ssz_static_test!(validator, Validator);
+    ssz_static_test!(validator, LegacyValidator);
     ssz_static_test!(voluntary_exit, VoluntaryExit);
 
     #[test]
@@ -568,7 +569,7 @@ mod ssz_static {
     // Gloas and later
     #[test]
     fn builder() {
-        SszStaticHandler::<Builder, Spec>::gloas_and_later().run();
+        SszStaticHandler::<LegacyBuilder, Spec>::gloas_and_later().run();
     }
 
     #[test]

@@ -1,3 +1,10 @@
+## 2026-12-05: Column responder backpressure
+
+- [x] Preserve the hosted failure showing a truncated stream after 1,770 of 4,096 Gloas responses.
+- [x] Poll the responder transport between application response submissions, matching the production network loop.
+- [x] Retain every chunk assertion, response count, production timeout and overall test deadline.
+- [ ] Replay both fork controls, full default-stack debug and the complete hosted matrix.
+
 ## 2026-12-05: Current-profile first FULL parent commitment
 
 - [x] Read the exact PQ predecessor-root helper and parent-payload validation in consensus-specs 2f2bf7128c.

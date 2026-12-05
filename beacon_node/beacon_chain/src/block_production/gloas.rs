@@ -111,6 +111,12 @@ pub struct PartialBeaconBlock<E: EthSpec> {
     bls_to_execution_changes: Vec<SignedBlsToExecutionChange>,
 }
 
+struct ParentExecutionRequests<E: EthSpec> {
+    common: ExecutionRequestsGloas<E>,
+    historical_registration: Option<types::ExecutionRequestsEip8483<E>>,
+    current: Option<types::ExecutionRequests<E>>,
+}
+
 /// The result of a local payload build, used to decide whether to include a builder bid
 /// from the gossip cache or fall back to self-build.
 ///
@@ -495,9 +501,11 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
                     chain.complete_partial_beacon_block_gloas(
                         partial_beacon_block,
                         winning_bid,
-                        parent_execution_requests,
-                        parent_execution_requests_eip8483,
-                        parent_execution_requests_current,
+                        ParentExecutionRequests {
+                            common: parent_execution_requests,
+                            historical_registration: parent_execution_requests_eip8483,
+                            current: parent_execution_requests_current,
+                        },
                         state,
                         verification,
                     )
@@ -843,12 +851,15 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
         &self,
         partial_beacon_block: PartialBeaconBlock<T::EthSpec>,
         winning_bid: BidCandidate<T::EthSpec>,
-        parent_execution_requests: ExecutionRequestsGloas<T::EthSpec>,
-        parent_execution_requests_eip8483: Option<types::ExecutionRequestsEip8483<T::EthSpec>>,
-        parent_execution_requests_current: Option<types::ExecutionRequests<T::EthSpec>>,
+        parent_requests: ParentExecutionRequests<T::EthSpec>,
         mut state: BeaconState<T::EthSpec>,
         verification: ProduceBlockVerification,
     ) -> Result<BlockProductionResult<T::EthSpec>, BlockProductionError> {
+        let ParentExecutionRequests {
+            common: parent_execution_requests,
+            historical_registration: parent_execution_requests_eip8483,
+            current: parent_execution_requests_current,
+        } = parent_requests;
         // Read the reported value and `builder_url` (`Some` only for a direct bid, becoming the
         // `Eth-Builder-Url` header) before destructuring the candidate.
         let execution_payload_value = winning_bid.payload_value();

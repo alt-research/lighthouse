@@ -963,3 +963,14 @@ using the same major version 25 as CI. The full original campaigns and strict
 all-target Clippy continue. Heap allocation of the large current PQ auth payload
 retains its original union selectors and SSZ payload format; new exact wire and
 malformed-input controls accompany it, without changing any frozen root.
+
+### Both-preset strict release lint checkpoint
+
+Release all-target Clippy passes with `-D warnings` for both mainnet (121) and
+minimal (123). The remaining legacy release-only fixtures now explicitly handle
+all appended current variants and fallible Eth1 reads. Current Heze/EIP-8483
+light-client fixtures use their inherited Gloas representation; current PQ has
+no light-client update container. No assertion or expected root was changed.
+Internal enum names and small helper expressions were made lint-clean without
+adding suppression attributes. The complete unchanged release/debug campaigns
+and final clean-source native captures remain in progress.

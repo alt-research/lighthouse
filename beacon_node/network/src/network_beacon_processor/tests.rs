@@ -494,7 +494,7 @@ impl TestRig {
                 junk_peer_id(),
                 block_root,
                 LookupBlock::new(block_root, self.next_block.clone()),
-                BlockProcessType::SingleBlock { id: 0 },
+                BlockProcessType::Block { id: 0 },
             )
             .unwrap();
     }
@@ -506,7 +506,7 @@ impl TestRig {
                 junk_peer_id(),
                 block_root,
                 LookupBlock::new(block_root, self.next_block.clone()),
-                BlockProcessType::SingleBlock { id: 1 },
+                BlockProcessType::Block { id: 1 },
             )
             .unwrap();
     }
@@ -517,7 +517,7 @@ impl TestRig {
                 .send_rpc_custody_columns(
                     self.next_block.canonical_root(),
                     data_columns,
-                    BlockProcessType::SingleCustodyColumn(1),
+                    BlockProcessType::CustodyColumn(1),
                 )
                 .unwrap();
         }
@@ -2516,7 +2516,7 @@ async fn rpc_columns_notify_after_deferred_envelope_import() {
                     .as_ref()
                     .clone(),
             )),
-            BlockProcessType::SinglePayloadEnvelope(1),
+            BlockProcessType::PayloadEnvelope(1),
         )
         .await;
     assert!(
@@ -2579,7 +2579,7 @@ async fn rpc_columns_notify_after_deferred_envelope_import() {
         .process_rpc_custody_columns(
             block_root,
             custody_columns,
-            BlockProcessType::SingleCustodyColumn(1),
+            BlockProcessType::CustodyColumn(1),
         )
         .await;
 
@@ -2646,7 +2646,7 @@ async fn rpc_columns_notify_after_deferred_block_import() {
         .process_rpc_custody_columns(
             block_root,
             custody_columns,
-            BlockProcessType::SingleCustodyColumn(1),
+            BlockProcessType::CustodyColumn(1),
         )
         .await;
 

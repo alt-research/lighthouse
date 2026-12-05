@@ -534,7 +534,7 @@ impl<T: BeaconChainTypes> BlockLookups<T> {
         );
 
         let lookup_result = match process_type {
-            BlockProcessType::SingleBlock { .. } => {
+            BlockProcessType::Block { .. } => {
                 // Update the result of the lookup first, here we may start the download of Gloas
                 // payload, which may error.
                 let lookup_result = lookup.on_block_processing_result(result.clone(), cx);
@@ -560,12 +560,8 @@ impl<T: BeaconChainTypes> BlockLookups<T> {
                     lookup_result
                 }
             }
-            BlockProcessType::SingleCustodyColumn(_) => {
-                lookup.on_data_processing_result(result, cx)
-            }
-            BlockProcessType::SinglePayloadEnvelope(_) => {
-                lookup.on_payload_processing_result(result, cx)
-            }
+            BlockProcessType::CustodyColumn(_) => lookup.on_data_processing_result(result, cx),
+            BlockProcessType::PayloadEnvelope(_) => lookup.on_payload_processing_result(result, cx),
         };
         self.on_lookup_result(lookup_id, lookup_result, "processing_result", cx);
     }

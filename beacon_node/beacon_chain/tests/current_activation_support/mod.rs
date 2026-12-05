@@ -292,20 +292,20 @@ impl NativeExecution {
 
 impl Drop for NativeExecution {
     fn drop(&mut self) {
-        if std::thread::panicking() {
-            if let Ok(log) = std::fs::read_to_string(self.directory.path().join("el.log")) {
-                eprintln!(
-                    "native EL log tail: {}",
-                    log.lines()
-                        .rev()
-                        .take(40)
-                        .collect::<Vec<_>>()
-                        .into_iter()
-                        .rev()
-                        .collect::<Vec<_>>()
-                        .join("\n")
-                );
-            }
+        if std::thread::panicking()
+            && let Ok(log) = std::fs::read_to_string(self.directory.path().join("el.log"))
+        {
+            eprintln!(
+                "native EL log tail: {}",
+                log.lines()
+                    .rev()
+                    .take(40)
+                    .collect::<Vec<_>>()
+                    .into_iter()
+                    .rev()
+                    .collect::<Vec<_>>()
+                    .join("\n")
+            );
         }
         if let Some(mut child) = self.child.take() {
             let _ = child.kill();

@@ -122,10 +122,10 @@ impl ActiveRequestsPerPeer {
 #[derive(Debug)]
 #[allow(private_interfaces)]
 pub enum RpcResponseError {
-    RpcError(#[allow(dead_code)] RPCError),
-    VerifyError(LookupVerifyError),
-    CustodyRequestError(#[allow(dead_code)] CustodyRequestError),
-    BlockComponentCouplingError(CouplingError),
+    Rpc(#[allow(dead_code)] RPCError),
+    Verify(LookupVerifyError),
+    CustodyRequest(#[allow(dead_code)] CustodyRequestError),
+    BlockComponentCoupling(CouplingError),
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -152,13 +152,13 @@ pub enum SendErrorProcessor {
 
 impl From<RPCError> for RpcResponseError {
     fn from(e: RPCError) -> Self {
-        RpcResponseError::RpcError(e)
+        RpcResponseError::Rpc(e)
     }
 }
 
 impl From<LookupVerifyError> for RpcResponseError {
     fn from(e: LookupVerifyError) -> Self {
-        RpcResponseError::VerifyError(e)
+        RpcResponseError::Verify(e)
     }
 }
 
@@ -646,32 +646,28 @@ impl<T: BeaconChainTypes> SyncNetworkContext<T> {
         let add_result = match range_block_component {
             RangeBlockComponent::Block(req_id, resp, peer_id) => resp.and_then(|blocks| {
                 request.add_blocks(req_id, blocks, peer_id).map_err(|e| {
-                    RpcResponseError::BlockComponentCouplingError(CouplingError::InternalError(e))
+                    RpcResponseError::BlockComponentCoupling(CouplingError::InternalError(e))
                 })?;
                 // Record the peer that provided the blocks for batch attribution.
                 Ok(())
             }),
             RangeBlockComponent::Blob(req_id, resp) => resp.and_then(|blobs| {
                 request.add_blobs(req_id, blobs).map_err(|e| {
-                    RpcResponseError::BlockComponentCouplingError(CouplingError::InternalError(e))
+                    RpcResponseError::BlockComponentCoupling(CouplingError::InternalError(e))
                 })
             }),
             RangeBlockComponent::CustodyResult(resp, peer_group) => resp.and_then(|dl| {
                 request
                     .add_custody_columns(dl.value, peer_group)
                     .map_err(|e| {
-                        RpcResponseError::BlockComponentCouplingError(CouplingError::InternalError(
-                            e,
-                        ))
+                        RpcResponseError::BlockComponentCoupling(CouplingError::InternalError(e))
                     })
             }),
             RangeBlockComponent::PayloadEnvelope(req_id, resp) => resp.and_then(|envelopes| {
                 request
                     .add_payload_envelopes(req_id, envelopes)
                     .map_err(|e| {
-                        RpcResponseError::BlockComponentCouplingError(CouplingError::InternalError(
-                            e,
-                        ))
+                        RpcResponseError::BlockComponentCoupling(CouplingError::InternalError(e))
                     })
             }),
         };
@@ -681,7 +677,7 @@ impl<T: BeaconChainTypes> SyncNetworkContext<T> {
 
         // Let the coupling struct initiate any follow-up requests (custody-by-root)
         if let Err(e) = request.continue_requests(id, self) {
-            return Some(Err(RpcResponseError::BlockComponentCouplingError(
+            return Some(Err(RpcResponseError::BlockComponentCoupling(
                 CouplingError::InternalError(e),
             )));
         }
@@ -693,7 +689,7 @@ impl<T: BeaconChainTypes> SyncNetworkContext<T> {
             Some(
                 blocks_result
                     .map(|blocks| (block_peer, blocks))
-                    .map_err(RpcResponseError::BlockComponentCouplingError),
+                    .map_err(RpcResponseError::BlockComponentCoupling),
             )
         } else {
             // Re-insert — still waiting for more components
@@ -1487,7 +1483,7 @@ impl<T: BeaconChainTypes> SyncNetworkContext<T> {
         resp: Option<RpcResponseResult<R>>,
         peer_id: PeerId,
     ) -> Option<RpcResponseResult<R>> {
-        if let Some(Err(RpcResponseError::VerifyError(e))) = &resp {
+        if let Some(Err(RpcResponseError::Verify(e))) = &resp {
             self.report_peer(peer_id, PeerAction::LowToleranceError, e.into());
         }
         resp
@@ -1527,9 +1523,7 @@ impl<T: BeaconChainTypes> SyncNetworkContext<T> {
         request: ActiveCustodyRequest<T>,
         result: CustodyRequestResult<T::EthSpec>,
     ) -> Option<CustodyByRootResult<T::EthSpec>> {
-        let result = result
-            .map_err(RpcResponseError::CustodyRequestError)
-            .transpose();
+        let result = result.map_err(RpcResponseError::CustodyRequest).transpose();
 
         // Convert a result from internal format of `ActiveCustodyRequest` (error first to use ?) to
         // an Option first to use in an `if let Some() { act on result }` block.
@@ -1568,7 +1562,7 @@ impl<T: BeaconChainTypes> SyncNetworkContext<T> {
                 peer_id,
                 block_root,
                 lookup_block,
-                BlockProcessType::SingleBlock { id },
+                BlockProcessType::Block { id },
             )
             .map_err(|e| {
                 error!(
@@ -1708,7 +1702,7 @@ impl<T: BeaconChainTypes> SyncNetworkContext<T> {
             request
                 .add_custody_columns(req_id, data_columns)
                 .map_err(|e| {
-                    RpcResponseError::BlockComponentCouplingError(CouplingError::InternalError(e))
+                    RpcResponseError::BlockComponentCoupling(CouplingError::InternalError(e))
                 })
         }) {
             return Some(Err(e));
@@ -1716,7 +1710,7 @@ impl<T: BeaconChainTypes> SyncNetworkContext<T> {
 
         match request.responses() {
             Some(data_column_result) => {
-                Some(data_column_result.map_err(RpcResponseError::BlockComponentCouplingError))
+                Some(data_column_result.map_err(RpcResponseError::BlockComponentCoupling))
             }
             None => {
                 self.custody_backfill_data_column_batch_requests

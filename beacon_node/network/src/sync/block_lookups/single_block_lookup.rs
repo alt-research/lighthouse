@@ -446,7 +446,7 @@ impl<T: BeaconChainTypes> SingleBlockLookup<T> {
                             self.id,
                             self.block_root,
                             data.value,
-                            BlockProcessType::SingleCustodyColumn(self.id),
+                            BlockProcessType::CustodyColumn(self.id),
                         )
                         .map_err(LookupRequestError::SendFailedProcessor)?;
                     }
@@ -491,7 +491,7 @@ impl<T: BeaconChainTypes> SingleBlockLookup<T> {
                         cx.send_payload_for_processing(
                             self.block_root,
                             data.value,
-                            BlockProcessType::SinglePayloadEnvelope(self.id),
+                            BlockProcessType::PayloadEnvelope(self.id),
                         )
                         .map_err(LookupRequestError::SendFailedProcessor)?;
                     }

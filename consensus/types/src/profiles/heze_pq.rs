@@ -304,55 +304,6 @@ pub struct AttesterSlashingPqWire<E: EthSpec> {
     pub attestation_2: IndexedAttestationPqWire<E>,
 }
 
-#[cfg(test)]
-mod registration_limit_tests {
-    use super::*;
-    use ssz::{Decode, Encode};
-    use tree_hash::TreeHash;
-
-    #[test]
-    fn selected_and_current_registration_limits_preserve_distinct_profiles() {
-        macro_rules! check {
-            ($count:literal) => {{
-                let bytes = include_bytes!(concat!(
-                    "../../tests/fixtures/eip8483-caps-2f2bf7128c/builders-",
-                    stringify!($count),
-                    ".ssz"
-                ));
-                let root = include_str!(concat!(
-                    "../../tests/fixtures/eip8483-caps-2f2bf7128c/builders-",
-                    stringify!($count),
-                    ".root"
-                ));
-                let current =
-                    ExecutionRequestsEip8483Wire::<MinimalEthSpec>::from_ssz_bytes(bytes).unwrap();
-                assert_eq!(current.builder_pq_registrations.len(), $count);
-                assert_eq!(current.as_ssz_bytes(), bytes);
-                assert_eq!(
-                    current.tree_hash_root(),
-                    root.trim().parse::<Hash256>().unwrap()
-                );
-                let selected = ExecutionRequestsEip8483::<MinimalEthSpec>::from_ssz_bytes(bytes);
-                if current.builder_pq_registrations.len() == 16 {
-                    let selected = selected.unwrap();
-                    assert_eq!(selected.as_ssz_bytes(), bytes);
-                    assert_eq!(selected.tree_hash_root(), current.tree_hash_root());
-                } else {
-                    assert!(selected.is_err());
-                }
-            }};
-        }
-        check!(16);
-        check!(17);
-        check!(1024);
-        let invalid = include_bytes!(
-            "../../tests/fixtures/eip8483-caps-2f2bf7128c/builders-1025.invalid.ssz"
-        );
-        assert!(ExecutionRequestsEip8483Wire::<MinimalEthSpec>::from_ssz_bytes(invalid).is_err());
-        assert!(ExecutionRequestsEip8483::<MinimalEthSpec>::from_ssz_bytes(invalid).is_err());
-    }
-}
-
 // Native runtime conversions retain exact physical fields and reset only caches.
 impl<E: EthSpec> From<&crate::BeaconStateHezeCurrent<E>> for BeaconStateHezeWire<E> {
     fn from(pre: &crate::BeaconStateHezeCurrent<E>) -> Self {
@@ -667,5 +618,54 @@ impl<E: EthSpec> From<BeaconStatePqWire<E>> for crate::BeaconStatePqCurrent<E> {
             slashings_cache: Default::default(),
             epoch_cache: Default::default(),
         }
+    }
+}
+
+#[cfg(test)]
+mod registration_limit_tests {
+    use super::*;
+    use ssz::{Decode, Encode};
+    use tree_hash::TreeHash;
+
+    #[test]
+    fn selected_and_current_registration_limits_preserve_distinct_profiles() {
+        macro_rules! check {
+            ($count:literal) => {{
+                let bytes = include_bytes!(concat!(
+                    "../../tests/fixtures/eip8483-caps-2f2bf7128c/builders-",
+                    stringify!($count),
+                    ".ssz"
+                ));
+                let root = include_str!(concat!(
+                    "../../tests/fixtures/eip8483-caps-2f2bf7128c/builders-",
+                    stringify!($count),
+                    ".root"
+                ));
+                let current =
+                    ExecutionRequestsEip8483Wire::<MinimalEthSpec>::from_ssz_bytes(bytes).unwrap();
+                assert_eq!(current.builder_pq_registrations.len(), $count);
+                assert_eq!(current.as_ssz_bytes(), bytes);
+                assert_eq!(
+                    current.tree_hash_root(),
+                    root.trim().parse::<Hash256>().unwrap()
+                );
+                let selected = ExecutionRequestsEip8483::<MinimalEthSpec>::from_ssz_bytes(bytes);
+                if current.builder_pq_registrations.len() == 16 {
+                    let selected = selected.unwrap();
+                    assert_eq!(selected.as_ssz_bytes(), bytes);
+                    assert_eq!(selected.tree_hash_root(), current.tree_hash_root());
+                } else {
+                    assert!(selected.is_err());
+                }
+            }};
+        }
+        check!(16);
+        check!(17);
+        check!(1024);
+        let invalid = include_bytes!(
+            "../../tests/fixtures/eip8483-caps-2f2bf7128c/builders-1025.invalid.ssz"
+        );
+        assert!(ExecutionRequestsEip8483Wire::<MinimalEthSpec>::from_ssz_bytes(invalid).is_err());
+        assert!(ExecutionRequestsEip8483::<MinimalEthSpec>::from_ssz_bytes(invalid).is_err());
     }
 }

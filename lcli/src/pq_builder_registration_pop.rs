@@ -57,10 +57,10 @@ fn sign(
     let _lock = lockfile::Lockfile::new(path.with_file_name(format!("{filename}.lock")))
         .map_err(|error| format!("keystore is unavailable: {error:?}"))?;
     let keystore = PqKeystore::from_json_file(&path).map_err(|error| error.to_string())?;
-    if let Some(account) = keystore.path() {
-        if account.chain_id() != chain_id || account.role() != PqRole::Builder {
-            return Err("keystore network or role differs from the builder registration".into());
-        }
+    if let Some(account) = keystore.path()
+        && (account.chain_id() != chain_id || account.role() != PqRole::Builder)
+    {
+        return Err("keystore network or role differs from the builder registration".into());
     }
     // Checking history precedes decryption and key expansion. No backup is labelled fresh implicitly.
     let database = if initialize_unused {

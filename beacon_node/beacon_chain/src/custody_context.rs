@@ -404,7 +404,7 @@ impl<T: BeaconChainTypes> CustodyContext<T> {
         validators_and_balance: ValidatorsAndBalances,
         current_slot: Slot,
     ) -> Option<CustodyCountChanged> {
-        let Some((effective_epoch, new_validator_custody)) = self
+        let (effective_epoch, new_validator_custody) = self
             .validator_registrations
             .write()
             .register_validators::<T::EthSpec>(
@@ -412,9 +412,7 @@ impl<T: BeaconChainTypes> CustodyContext<T> {
             current_slot,
             self.slot_clock.is_prior_to_genesis().unwrap_or(false),
             &self.spec,
-        ) else {
-            return None;
-        };
+        )?;
 
         let current_cgc = self.validator_custody_count.load(Ordering::Relaxed);
 

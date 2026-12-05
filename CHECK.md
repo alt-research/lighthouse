@@ -379,3 +379,7 @@ separate open gates.
 - [x] Preserve all 40 remote CL branch ancestors; add zero ignore attributes and modify zero pre-existing fixture files.
 - [ ] Finish strict release all-target Clippy for both presets, complete unchanged debug/release/chain/HTTP/network/EF campaigns, and bind final captures/builds to the clean source commit.
 - [ ] Publish the CL PR, pass every applicable hosted check at its exact head and merge normally to eth2030. EL PR186 still needs the user's required upstream review.
+
+- [x] Pass strict release all-target Clippy on both mainnet and minimal presets with `-D warnings` and no new suppressions.
+- [x] Adapt all release-only chain/fork-choice/store fixtures without removing tests or rewriting any expected root.
+- [ ] Finish complete original regression campaigns and regenerate the final native captures/build receipts from the clean committed tree.

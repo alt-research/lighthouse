@@ -300,9 +300,7 @@ impl<E: EthSpec> RangeBlockComponentsRequest<E> {
     where
         T: BeaconChainTypes<EthSpec = E>,
     {
-        let Some((blocks, block_peer)) = self.blocks_request.to_finished() else {
-            return None;
-        };
+        let (blocks, block_peer) = self.blocks_request.to_finished()?;
 
         // Check if payload envelopes are still pending
         if let Some(ByRangeRequest::Active(_)) = &self.payloads_request {
@@ -315,9 +313,7 @@ impl<E: EthSpec> RangeBlockComponentsRequest<E> {
                 *block_peer,
             )),
             RangeBlockDataRequest::Blobs(request) => {
-                let Some(blobs) = request.to_finished() else {
-                    return None;
-                };
+                let blobs = request.to_finished()?;
                 Some((
                     Self::responses_with_blobs(
                         blocks.to_vec(),

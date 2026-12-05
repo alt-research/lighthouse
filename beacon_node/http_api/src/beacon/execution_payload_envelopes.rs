@@ -505,12 +505,14 @@ pub(crate) fn post_beacon_execution_payload_envelopes<T: BeaconChainTypes>(
         .boxed()
 }
 
+type CurrentEnvelopeSubmission<E> = (
+    types::SignedExecutionPayloadEnvelope<E>,
+    KzgProofs<E>,
+    types::BlobsList<E>,
+);
+
 async fn publish_current_envelope<T: BeaconChainTypes>(
-    submission: (
-        types::SignedExecutionPayloadEnvelope<T::EthSpec>,
-        KzgProofs<T::EthSpec>,
-        types::BlobsList<T::EthSpec>,
-    ),
+    submission: CurrentEnvelopeSubmission<T::EthSpec>,
     blob_data_included: bool,
     validation_level: BroadcastValidation,
     chain: Arc<BeaconChain<T>>,

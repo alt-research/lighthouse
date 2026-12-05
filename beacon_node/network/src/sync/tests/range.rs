@@ -344,7 +344,7 @@ impl TestRig {
         assert!(
             matches!(
                 response,
-                Some(Err(RpcResponseError::BlockComponentCouplingError(
+                Some(Err(RpcResponseError::BlockComponentCoupling(
                     CouplingError::DataColumnPeerFailure { .. }
                 )))
             ),

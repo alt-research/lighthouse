@@ -261,11 +261,17 @@ fn make_light_client_update<E: EthSpec>(
             update.signature_slot = marker_slot;
             LightClientUpdate::Fulu(update)
         }
-        ForkName::Gloas | ForkName::Eip8483 | ForkName::Pq | ForkName::Heze => {
+        ForkName::Gloas
+        | ForkName::Eip8483
+        | ForkName::Pq
+        | ForkName::Heze
+        | ForkName::HezeCurrent
+        | ForkName::Eip8483Current => {
             let mut update = test_arbitrary_instance::<LightClientUpdateGloas<E>>();
             update.signature_slot = marker_slot;
             LightClientUpdate::Gloas(update)
         }
+        ForkName::PqCurrent => panic!("current PQ removes light-client updates"),
     }
 }
 
@@ -479,6 +485,9 @@ async fn light_client_finality_update_across_next_fork() {
 }
 
 fn set_fork_epoch(spec: &mut ChainSpec, fork_name: ForkName, epoch: Epoch) {
+    if fork_name.is_current_profile() {
+        spec.consensus_profile = types::ConsensusProfile::Heze2f2bf712;
+    }
     match fork_name {
         ForkName::Base => {}
         ForkName::Altair => spec.altair_fork_epoch = Some(epoch),
@@ -488,9 +497,9 @@ fn set_fork_epoch(spec: &mut ChainSpec, fork_name: ForkName, epoch: Epoch) {
         ForkName::Electra => spec.electra_fork_epoch = Some(epoch),
         ForkName::Fulu => spec.fulu_fork_epoch = Some(epoch),
         ForkName::Gloas => spec.gloas_fork_epoch = Some(epoch),
-        ForkName::Eip8483 => spec.eip8483_fork_epoch = Some(epoch),
-        ForkName::Pq => spec.pq_fork_epoch = Some(epoch),
-        ForkName::Heze => spec.heze_fork_epoch = Some(epoch),
+        ForkName::Eip8483 | ForkName::Eip8483Current => spec.eip8483_fork_epoch = Some(epoch),
+        ForkName::Pq | ForkName::PqCurrent => spec.pq_fork_epoch = Some(epoch),
+        ForkName::Heze | ForkName::HezeCurrent => spec.heze_fork_epoch = Some(epoch),
     }
 }
 
@@ -1798,7 +1807,7 @@ async fn proposer_shuffling_changing_with_lookahead() {
     // XXX: This is a really nasty way to do this, but we need better test facilities in
     // MockExecutionLayer to address this.
     let deposit_request: DepositRequest = DepositRequest {
-        index: pre_deposit_state.eth1_deposit_index(),
+        index: pre_deposit_state.eth1_deposit_index().unwrap(),
         pubkey: validator_pubkey,
         withdrawal_credentials: validator_to_topup.withdrawal_credentials,
         amount: 63_000_000_000,

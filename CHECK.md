@@ -426,3 +426,18 @@ Upstream pq advanced during qualification to fe2a31bd5314a673b4fcb21ae8b6a353ca8
 - [x] Match all 16 independent Heze parent decisions, including skipped slots, wrong schemas, registration injection and empty parents.
 - [x] Pass all 471 current-profile/types cases with zero ignores and actual cargo check.
 - [ ] Complete profile-bound public metadata and latest native pairing/CI; core success alone is not full-node acceptance.
+
+## 2026-12-06: User priority — latest PQ genesis and native 8288 devnet
+
+The user accepts starting directly from the newest PQ genesis. Legacy startup
+and scheduled fork migration are not launch prerequisites. Keep their existing
+implementations and tests; prioritize the complete composed devnet instead.
+
+- [x] Recheck upstream PROOF 75fa26cc (now merged), 8288 rewrite 87000095, Engine d2a7534c and PQ fe2a31bd.
+- [ ] Publish an explicit genesis-selected latest profile; reject ambiguous feature combinations.
+- [ ] Start latest PQ validators from ERC-8517/8519 keys with durable XMSS history and strict real-SDK verification.
+- [ ] Carry and retain real 8288 dependency proofs through CL SSZ, Engine, EL validation, history and peer synchronization.
+- [ ] Exercise complete/stripped transaction identity, pool admission, proof aggregation and HASCLAIM authorization with real leanSPHINCS proofs.
+- [ ] Run two real CL/EL/VC pairs from genesis to common nonoptimistic finality, transaction/receipt inclusion, restart and catch-up.
+- [ ] Validate all three PQ aggregate transports and rotating committee counts; retain distinct explicit historical profiles.
+- [ ] Pass applicable CI without new ignores or changed old expected roots, then submit and merge normally into eth2030.

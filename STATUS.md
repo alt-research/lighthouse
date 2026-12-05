@@ -1050,3 +1050,22 @@ and both fork-choice groups pass all 80 cases. The standalone WOOF and complete
 12,195-case reference jobs at 35d7d464 are green and preserved as historical
 qualification. Remaining original EF minimal synthetic-signature cases continue
 under their unchanged recipe. EL PR186 is unchanged and awaits required review.
+
+## 2026-12-06: Genesis-first PQ/8288 acceptance priority
+
+The user clarified that a fresh genesis on the latest protocol is sufficient.
+Legacy startup and fork migration no longer block this devnet milestone.
+Existing implementations and regressions remain preserved. The required result
+is a native composed 8288/PQ network, including real transaction proofs; an
+ordinary PQ control network or component-only aggregation does not qualify.
+
+The latest official sources remain PQ fe2a31bd, PROOF 75fa26cc, 8288 rewrite
+87000095 and Engine d2a7534c. PROOF PR12714 is now merged. The existing 8288
+implementation remains an isolated experimental module, and the native ordinary
+PQ control explicitly disables 8288. The new checklist prioritizes integrating
+that concrete gap at genesis, including CL proof carriage and native execution.
+
+Integrated-Heze metadata unit tests pass (2/2), both initial all-target release
+checks pass, and independent official regeneration matches all 122 new oracle
+files. Expanded HTTP/network tests and both activation controls are being run;
+none of these partial results establishes the composed genesis devnet.

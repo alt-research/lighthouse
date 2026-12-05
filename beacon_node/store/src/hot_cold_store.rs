@@ -3117,8 +3117,26 @@ impl<E: EthSpec, Hot: ItemStore, Cold: ItemStore> HotColdDB<E, Hot, Cold> {
             entry?;
             return Ok(true);
         }
+        self.has_fork_state_history(types::ForkName::Pq)
+    }
+
+    /// Whether a schema-34 reader is required by native requests or retained fork states.
+    /// A future schedule alone does not make historical BLS bytes incompatible.
+    pub fn has_eip8483_registry_history(&self) -> Result<bool, Error> {
+        if let Some(entry) = self
+            .hot_db
+            .iter_column::<Hash256>(DBColumn::Eip8483PayloadSummary)
+            .next()
+        {
+            entry?;
+            return Ok(true);
+        }
+        self.has_fork_state_history(types::ForkName::Eip8483)
+    }
+
+    fn has_fork_state_history(&self, fork: types::ForkName) -> Result<bool, Error> {
         for (_, summary) in self.load_hot_state_summaries()? {
-            if self.spec.fork_name_at_slot::<E>(summary.slot) == types::ForkName::Pq {
+            if self.spec.fork_name_at_slot::<E>(summary.slot) == fork {
                 return Ok(true);
             }
         }
@@ -3128,7 +3146,7 @@ impl<E: EthSpec, Hot: ItemStore, Cold: ItemStore> HotColdDB<E, Hot, Cold> {
         {
             let (_, bytes) = entry?;
             let summary = ColdStateSummary::from_ssz_bytes(&bytes)?;
-            if self.spec.fork_name_at_slot::<E>(summary.slot) == types::ForkName::Pq {
+            if self.spec.fork_name_at_slot::<E>(summary.slot) == fork {
                 return Ok(true);
             }
         }
@@ -4280,6 +4298,60 @@ mod tests {
             .put_bytes(DBColumn::PqPayloadAuth, root.as_slice(), &[0])
             .unwrap();
         assert!(db.has_pq_registry_history().unwrap());
+    }
+
+    #[test]
+    fn eip8483_registry_history_checks_native_hot_cold_and_malformed_records() {
+        use crate::KeyValueStore;
+        type E = MinimalEthSpec;
+        let mut spec = ForkName::Gloas.make_genesis_spec(E::default_spec());
+        spec.eip8483_fork_epoch = Some(Epoch::new(2));
+        spec.pq_fork_epoch = Some(Epoch::new(3));
+        let db = HotColdDB::<E, MemoryStore, MemoryStore>::open_ephemeral(
+            StoreConfig::default(),
+            Arc::new(spec),
+        )
+        .unwrap();
+        assert!(!db.has_eip8483_registry_history().unwrap());
+        let root = Hash256::repeat_byte(1);
+        let slot = Epoch::new(2).start_slot(E::slots_per_epoch());
+        let summary = HotStateSummary {
+            slot,
+            latest_block_root: root,
+            latest_block_slot: slot,
+            diff_base_state: OptionalDiffBaseState::Snapshot(0),
+            previous_state_root: Hash256::ZERO,
+        };
+        db.put_item(&root, &summary).unwrap();
+        assert!(db.has_eip8483_registry_history().unwrap());
+        assert!(!db.has_pq_registry_history().unwrap());
+        db.hot_db
+            .key_delete(DBColumn::BeaconStateHotSummary, root.as_slice())
+            .unwrap();
+        db.cold_db.put(&root, &ColdStateSummary { slot }).unwrap();
+        assert!(db.has_eip8483_registry_history().unwrap());
+        db.cold_db
+            .key_delete(DBColumn::BeaconColdStateSummary, root.as_slice())
+            .unwrap();
+        assert!(!db.has_eip8483_registry_history().unwrap());
+        db.hot_db
+            .put_bytes(DBColumn::Eip8483PayloadSummary, root.as_slice(), &[0])
+            .unwrap();
+        assert!(db.has_eip8483_registry_history().unwrap());
+        db.hot_db
+            .key_delete(DBColumn::Eip8483PayloadSummary, root.as_slice())
+            .unwrap();
+        db.hot_db
+            .put_bytes(DBColumn::BeaconStateHotSummary, root.as_slice(), &[0])
+            .unwrap();
+        assert!(db.has_eip8483_registry_history().is_err());
+        db.hot_db
+            .key_delete(DBColumn::BeaconStateHotSummary, root.as_slice())
+            .unwrap();
+        db.cold_db
+            .put_bytes(DBColumn::BeaconColdStateSummary, root.as_slice(), &[0])
+            .unwrap();
+        assert!(db.has_eip8483_registry_history().is_err());
     }
 
     #[test]

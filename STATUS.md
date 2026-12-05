@@ -1,3 +1,18 @@
+## 2026-12-05: Lossless legacy BLS schema-34 migration
+
+Schema 34 now retains metadata-only 32/33/34 round trips for BLS-only databases
+instead of blocking every older reader. Before any metadata change, native epr
+records, retained hot/cold EIP-8483 states and all existing PQ/dual history guards
+reject incompatible downgrades. Future fork schedules alone do not imply stored
+new-fork data. Malformed retained summaries propagate errors rather than being
+ignored. Shared retained-state scanning preserves the prior PQ checks.
+
+All nine focused schema/history controls pass: exact 48-byte BLS preservation,
+three native-history storage planes across multi-version downgrade attempts,
+malformed records, existing PQ/dual barriers and old proto/snapshot safeguards.
+The actual legacy store matrix and optimized lint remain required. No legacy
+BLS/PQ record, diff, capture or expected root is rewritten.
+
 ## 2026-12-05: Actual Gloas/predecessor transition and light-client proofs
 
 The actual cross-fork control first exposed a lossy five-list harness envelope,

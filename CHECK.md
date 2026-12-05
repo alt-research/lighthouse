@@ -434,12 +434,12 @@ and scheduled fork migration are not launch prerequisites. Keep their existing
 implementations and tests; prioritize the complete composed devnet instead.
 
 - [x] Recheck upstream PROOF 75fa26cc (now merged), 8288 rewrite 87000095, Engine d2a7534c and PQ fe2a31bd.
-- [ ] Publish an explicit genesis-selected latest profile; reject ambiguous feature combinations.
-- [ ] Start latest PQ validators from ERC-8517/8519 keys with durable XMSS history and strict real-SDK verification.
-- [ ] Carry and retain real 8288 dependency proofs through CL SSZ, Engine, EL validation, history and peer synchronization.
-- [ ] Exercise complete/stripped transaction identity, pool admission, proof aggregation and HASCLAIM authorization with real leanSPHINCS proofs.
+- [x] Publish an explicit genesis-selected latest profile; reject ambiguous feature combinations.
+- [x] Start latest PQ validators from ERC-8517/8519 keys with durable XMSS history and strict real-SDK verification.
+- [x] Carry and retain real 8288 dependency proofs through CL SSZ, Engine, EL validation, history and peer synchronization.
+- [x] Exercise complete/stripped transaction identity, pool admission, proof aggregation and HASCLAIM authorization with real leanSPHINCS proofs.
 - [ ] Run two real CL/EL/VC pairs from genesis to common nonoptimistic finality, transaction/receipt inclusion, restart and catch-up.
-- [ ] Validate all three PQ aggregate transports and rotating committee counts; retain distinct explicit historical profiles.
+- [x] Validate all three PQ aggregate transports and rotating committee counts; retain distinct explicit historical profiles.
 - [ ] Pass applicable CI without new ignores or changed old expected roots, then submit and merge normally into eth2030.
 
 ### Fresh latest-PQ genesis tooling
@@ -471,4 +471,14 @@ starts at PQ genesis and uses a distinct private PQ fork version 0x82880001.
 - [ ] Run actual SDK nodes/validators to common nonoptimistic finality, restart and catch-up.
 - [ ] Pass local builds, affected tests and exact-head hosted checks before normal merge.
 
-- [ ] Finish EL validator/builder preregistration and voluntary-exit request contracts (tags 0x07/0x08/0x09), including actual XMSS ownership verification and no post-PQ legacy registrations.
+- [x] Finish EL validator/builder preregistration and voluntary-exit request contracts (tags 0x07/0x08/0x09), including actual XMSS ownership verification and no post-PQ legacy registrations.
+
+
+### Actual private PQ/8288 process acceptance (2026-12-06)
+
+- [x] Run two current CL/EL/VC pairs with 128 fresh protected SDK validators and no unbound-leaf flag; finalize the real stripped/aggregated PQ wallet transaction and apply exact validator/builder preregistration bindings.
+- [x] Preserve all six original datadirs/latest signing histories through clean gossipsub/waggle/announce-pull restarts; require newly produced common finalized history (epochs 64/70/74).
+- [x] Independently reconstruct included transaction/dependency/header hashes, retrieve and genuinely verify the retained nonempty aggregate on both ELs, and reject corrupted-proof/changed-claim controls.
+- [x] Observe finalized 4/2/1-committee examples with identical roots; qualify third fresh EL proof import in the separate real-SDK encrypted-RLPx integration campaign.
+- [x] Reaudit all 41 currently published fork heads as ancestors, preserve every existing vector/root and all 1,167 pre-existing test functions in changed Rust files, and add no ignores.
+- [ ] Finish current-source ordinary matrix and applicable exact-head hosted checks, then merge normally into eth2030.

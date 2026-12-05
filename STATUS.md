@@ -1128,3 +1128,43 @@ still need native EL preregistration/exit admission and dequeue support; retain
 this as an explicit release gap rather than equating an empty genesis network
 with complete PQ support. The standalone SDK/node tests are not relabeled as
 composed-network acceptance.
+
+
+## 2026-12-06: Actual private 8288/PQ finality across all transports
+
+CL source 0395116e runs two independent current CL/EL/VC pairs with 128 fresh
+ERC-8517/8519 protected XMSS validators, strict current-profile verification and
+complete durable signing histories. The approved private profile uses direct
+latest-PQ genesis. Actual SPHINCS transaction
+`0x54b5fcc75f8eb09edc23291cc057d11c2cf7a74de690a1cd0ac7bf5f922eb7bc`
+is stripped, genuinely aggregated, executed and finalized on both native ELs.
+Both CLs apply the exact validator/builder preregistration records. The exit
+submission names an unknown key and is correctly ignored; this is not a live
+eligible-validator exit claim.
+
+Independent Python RLP/Keccak reconstruction matches the transaction identity,
+exact dependencies and 25-field execution header. Both real Engine endpoints
+retain the identical 149,816-byte nonempty proof; the actual pinned native SDK
+verifies exact transaction-derived claims and rejects corrupted-proof/changed-
+claim controls. All six processes cleanly restart with their original directories
+and latest signing histories into waggle, then announce-pull, producing fresh
+common nonoptimistic finalized epochs 64/70/74 across the three phases. No
+`--allow-unbound-pq-devnet-leaf-indices` or history reinitialization is used.
+Finalized slots 96/160/224 demonstrate 2/1/4 committees with matching roots.
+
+EL fixes found by this campaign and public source/build/genesis/checkpoint,
+header/receipt/request observations are in
+[EL PR188](https://github.com/alt-research/eth2030/pull/188), including its
+`docs/reviews/pq-genesis-8288/PROCESS-ACCEPTANCE.json` and reproducible procedure.
+Upstream EL PR186 is now merged and included. All seven current EL SDK packages
+pass 207 race cases without skips; its full module passes 24,916 named tests.
+A third fresh durable EL downloads/executes the actual aggregate over encrypted
+RLPx in the separate native integration campaign; no additional live CL process
+is claimed by that result.
+
+The fresh preservation audit covers all 41 current fork branch heads (all are
+ancestors of 0395116e), no changed existing vector files or removed 32-byte root
+literal lines, no new ignores and no removed existing test functions among 1,167
+in changed Rust files. Historical qualifications retain their original source
+identities. The current-source broad ordinary matrix and exact PR-head hosted CI
+remain required before normal merge to eth2030.

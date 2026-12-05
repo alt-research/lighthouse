@@ -1,0 +1,13 @@
+{
+  "source": "0395116e9b6d1500d93fcdba35edba4972001194",
+  "target": "0d7d77817cc68ba29c4ad7571a78746ee3aeb7a1",
+  "historical_branch_heads": 38,
+  "missing_ancestors": [],
+  "changed_existing_vector_files": [],
+  "new_ignore_attributes": [],
+  "removed_32_byte_literal_lines": [],
+  "existing_test_functions_in_changed_files": 1167,
+  "missing_test_functions": [],
+  "all_current_remote_head_count": 41,
+  "all_current_remote_heads_not_ancestors": []
+}

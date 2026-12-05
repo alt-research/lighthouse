@@ -403,8 +403,8 @@ mod tests {
         let total = pre
             .validators()
             .iter()
-            .map(|v| v.effective_balance)
-            .sum::<u64>();
+            .try_fold(0u64, |balance, v| balance.safe_add(v.effective_balance))
+            .unwrap();
         let quorum = total / E::slots_per_epoch() * spec.builder_payment_threshold_numerator
             / spec.builder_payment_threshold_denominator;
         let payment = |index, weight| types::BuilderPendingPayment {

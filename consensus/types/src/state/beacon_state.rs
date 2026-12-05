@@ -1616,6 +1616,29 @@ impl<E: EthSpec> BeaconState<E> {
         Ok(self.pubkey_cache().get(pubkey))
     }
 
+    /// Remove predecessor registration authorization when its validator exits.
+    pub fn remove_validator_pq_registration(
+        &mut self,
+        validator_index: u64,
+    ) -> Result<(), BeaconStateError> {
+        match self {
+            Self::Eip8483(state) => state.remove_validator_pq_registration(validator_index),
+            Self::Eip8483Current(state) => state.remove_validator_pq_registration(validator_index),
+            _ => Ok(()),
+        }
+    }
+
+    pub fn remove_builder_pq_registration(
+        &mut self,
+        key: &bls::PublicKeyBytes,
+    ) -> Result<(), BeaconStateError> {
+        match self {
+            Self::Eip8483(state) => state.remove_builder_pq_registration(key),
+            Self::Eip8483Current(state) => state.remove_builder_pq_registration(key),
+            _ => Ok(()),
+        }
+    }
+
     /// Interpret a deposit key using the schema of this state. Pre-PQ fields always
     /// contain BLS keys, including zero-prefixed keys used by the official fake-crypto vectors.
     pub fn deposit_pubkey(&self, key: &bls::PublicKeyBytes) -> XmssPublicKey {

@@ -41,9 +41,7 @@ pub fn initiate_validator_exit<E: EthSpec>(
     validator.withdrawable_epoch =
         exit_queue_epoch.safe_add(spec.min_validator_withdrawability_delay)?;
 
-    if let BeaconState::Eip8483(predecessor) = state {
-        predecessor.remove_validator_pq_registration(index as u64)?;
-    }
+    state.remove_validator_pq_registration(index as u64)?;
 
     state
         .exit_cache_mut()

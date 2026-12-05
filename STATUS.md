@@ -806,3 +806,20 @@ builder signing, paired current CL/EL nodes and final CI remain open. EL PR186
 has nine successful pre-PR CI jobs and successful upstream main/race/EF/PQ jobs;
 the real-PROOF executor/STF families are still executing, and repository review
 is required. Historical proof/network receipts keep their original identities.
+
+### Current authorization cleanup and genesis controls
+
+The native acceptance crate now passes thirteen tests, zero ignores. Actual
+validator exit removes current predecessor authorization before PQ migration.
+An owner-authorized builder exit retains its registration while payment is
+pending; real settlement, deferred parent effects and withdrawals clear the
+obligation before exit removes the registration. A fresh current PQ genesis with
+the preset's minimum active set advances two complete epochs, retains no removed
+Eth1/BLS fields, and agrees between direct and cached state roots. Shared bid
+containers now recognize their explicit current-profile contexts.
+
+The original chain library passes 424 tests with its two inherited ignores; no
+new ignore or expected-root change was introduced. Current scoped all-target
+checks and the two complete-request Engine normalization controls pass. These
+checks retain their bounded component scope; complete current-node activation
+and the final full CI campaign remain open.

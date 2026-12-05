@@ -412,4 +412,168 @@ mod tests {
         assert!(historical.is_heze_scheduled());
         assert_eq!(historical.resolve_wire_fork(ForkName::Heze), ForkName::Heze);
     }
+    #[test]
+    fn current_validator_exit_clears_registration_before_pq_key_migration() {
+        use types::*;
+        let spec = ForkName::Eip8483Current.make_genesis_spec(E::default_spec());
+        let mut state = BeaconState::<E>::from_ssz_bytes_by_fork(
+            &capture("mixed.eip8483"),
+            ForkName::Eip8483Current,
+        )
+        .unwrap();
+        state.build_caches(&spec).unwrap();
+        let legacy = *state.get_bls_validator_pubkey_bytes(0).unwrap();
+        assert!(
+            state
+                .validator_pq_registrations()
+                .unwrap()
+                .iter()
+                .any(|registration| registration.validator_index == 0)
+        );
+        state_processing::common::initiate_validator_exit(&mut state, 0, &spec).unwrap();
+        assert!(
+            !state
+                .validator_pq_registrations()
+                .unwrap()
+                .iter()
+                .any(|registration| registration.validator_index == 0)
+        );
+        state_processing::upgrade::current_profile::upgrade_to_pq(&mut state, &spec).unwrap();
+        assert_eq!(
+            state.get_validator(0).unwrap().pubkey,
+            compute_legacy_xmss_pubkey(&legacy)
+        );
+    }
+
+    #[test]
+    fn current_owner_authorized_builder_exit_clears_registration() {
+        use types::*;
+        let spec = ForkName::Eip8483Current.make_genesis_spec(E::default_spec());
+        let mut state = BeaconState::<E>::from_ssz_bytes_by_fork(
+            &capture("mixed.eip8483"),
+            ForkName::Eip8483Current,
+        )
+        .unwrap();
+        // The frozen registration fixture is pre-finalization. Make the builder
+        // deposit finalized before testing the independent exit authorization.
+        let finalized = state.get_builder(0).unwrap().deposit_epoch + 1;
+        *state.slot_mut() = finalized.start_slot(E::slots_per_epoch());
+        state.finalized_checkpoint_mut().epoch = finalized;
+        state.build_caches(&spec).unwrap();
+        assert!(state.is_active_builder(0, &spec).unwrap());
+        let key = *state.get_bls_builder_pubkey_bytes(0).unwrap();
+        let source_address = state.get_builder(0).unwrap().execution_address;
+        assert_eq!(state.builder_pq_registrations().unwrap().len(), 1);
+        let request = BuilderExitRequest {
+            source_address,
+            pubkey: key,
+        };
+        assert_ne!(
+            state
+                .get_pending_balance_to_withdraw_for_builder(0)
+                .unwrap(),
+            0
+        );
+        state_processing::per_block_processing::process_operations::process_builder_exit_requests(
+            &mut state,
+            std::slice::from_ref(&request),
+            &spec,
+        )
+        .unwrap();
+        assert_eq!(
+            state.builder_pq_registrations().unwrap().len(),
+            1,
+            "pending payment prevents exit and retains its authorization"
+        );
+        for index in 0..state.builder_pending_payments().unwrap().len() {
+            state_processing::per_block_processing::settle_builder_payment(&mut state, index)
+                .unwrap();
+        }
+        state_processing::per_block_processing::apply_parent_execution_payload_current(
+            &mut state,
+            &ExecutionRequests::Eip8483Current(Default::default()),
+            &spec,
+        )
+        .unwrap();
+        state_processing::per_block_processing::withdrawals::gloas::process_withdrawals(
+            &mut state, &spec,
+        )
+        .unwrap();
+        assert_eq!(
+            state
+                .get_pending_balance_to_withdraw_for_builder(0)
+                .unwrap(),
+            0
+        );
+        state_processing::per_block_processing::process_operations::process_builder_exit_requests(
+            &mut state,
+            &[BuilderExitRequest {
+                source_address,
+                pubkey: key,
+            }],
+            &spec,
+        )
+        .unwrap();
+        assert!(state.builder_pq_registrations().unwrap().is_empty());
+        assert_ne!(
+            state.get_builder(0).unwrap().withdrawable_epoch,
+            spec.far_future_epoch
+        );
+    }
+
+    #[test]
+    fn fresh_current_pq_genesis_advances_two_complete_epochs_without_eth1_or_bls_fields() {
+        use types::*;
+        let spec = ForkName::PqCurrent.make_genesis_spec(E::default_spec());
+        let count = spec.min_genesis_active_validator_count;
+        let validators = (1..=u8::try_from(count).unwrap())
+            .map(|index| {
+                let mut credentials = [0; 32];
+                credentials[0] = 2;
+                state_processing::genesis::PqGenesisValidator {
+                    pubkey: XmssPublicKey::from_bytes(&[index; 32]).unwrap(),
+                    vrf_root: Hash256::repeat_byte(index),
+                    withdrawal_credentials: Hash256::from(credentials),
+                    balance: spec.min_activation_balance,
+                }
+            })
+            .collect();
+        let mut state = state_processing::genesis::initialize_pq_genesis::<E>(
+            Hash256::repeat_byte(1),
+            spec.min_genesis_time,
+            validators,
+            None,
+            &spec,
+        )
+        .unwrap();
+        assert!(state_processing::genesis::is_valid_genesis_state(
+            &state, &spec
+        ));
+        assert_eq!(state.fork_name_unchecked(), ForkName::PqCurrent);
+        assert!(state.eth1_data().is_err());
+        assert!(state.deposit_requests_start_index().is_err());
+        assert!(state.current_sync_committee().is_err());
+        for _ in 0..E::slots_per_epoch() * 2 {
+            state_processing::per_slot_processing(
+                &mut state,
+                None,
+                state_processing::upgrade::gloas::GloasVerificationContext::FullVerification,
+                &spec,
+            )
+            .unwrap();
+        }
+        assert_eq!(state.current_epoch(), Epoch::new(2));
+        assert_eq!(
+            state
+                .get_active_validator_indices(state.current_epoch(), &spec)
+                .unwrap()
+                .len() as u64,
+            count
+        );
+        let root = state.canonical_root().unwrap();
+        let BeaconState::PqCurrent(native) = state else {
+            panic!("native current genesis")
+        };
+        assert_eq!(root, native.tree_hash_root());
+    }
 }

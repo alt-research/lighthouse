@@ -129,7 +129,11 @@ impl<'a, E: EthSpec> SignedExecutionPayloadBidRef<'a, E> {
         let object_fork = self.fork_name_unchecked();
 
         if fork_at_slot == object_fork
-            || (fork_at_slot == ForkName::Eip8483 && object_fork == ForkName::Gloas)
+            || (matches!(
+                fork_at_slot,
+                ForkName::Eip8483 | ForkName::HezeCurrent | ForkName::Eip8483Current
+            ) && object_fork == ForkName::Gloas)
+            || (fork_at_slot == ForkName::PqCurrent && object_fork == ForkName::Pq)
         {
             Ok(fork_at_slot)
         } else {

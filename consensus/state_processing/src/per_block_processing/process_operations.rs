@@ -676,14 +676,11 @@ fn initiate_builder_exit<E: EthSpec>(
     builder_index: u64,
     spec: &ChainSpec,
 ) -> Result<(), BeaconStateError> {
-    let legacy_key = if let BeaconState::Eip8483(predecessor) = &*state {
-        Some(
-            *predecessor
-                .builders
-                .get(builder_index as usize)
-                .ok_or(BeaconStateError::UnknownBuilder(builder_index))?
-                .bls_pubkey(),
-        )
+    let legacy_key = if matches!(
+        state,
+        BeaconState::Eip8483(_) | BeaconState::Eip8483Current(_)
+    ) {
+        Some(*state.get_bls_builder_pubkey_bytes(builder_index)?)
     } else {
         None
     };
@@ -701,8 +698,8 @@ fn initiate_builder_exit<E: EthSpec>(
     // Set builder exit epoch
     builder.withdrawable_epoch = current_epoch.safe_add(spec.min_builder_withdrawability_delay)?;
 
-    if let (BeaconState::Eip8483(predecessor), Some(key)) = (state, legacy_key) {
-        predecessor.remove_builder_pq_registration(&key)?;
+    if let Some(key) = legacy_key {
+        state.remove_builder_pq_registration(&key)?;
     }
     Ok(())
 }
@@ -1450,9 +1447,7 @@ pub fn process_consolidation_request<E: EthSpec>(
             source_index: source_index as u64,
             target_index: target_index as u64,
         })?;
-    if let BeaconState::Eip8483(predecessor) = state {
-        predecessor.remove_validator_pq_registration(source_index as u64)?;
-    }
+    state.remove_validator_pq_registration(source_index as u64)?;
 
     Ok(())
 }

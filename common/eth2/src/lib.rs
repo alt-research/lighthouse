@@ -446,7 +446,10 @@ impl BeaconNodeHttpClient {
                 .post(url)
                 .timeout(timeout)
                 .accept(accept_header)
-                .header(CONSENSUS_VERSION_HEADER, fork_name.wire_name()),
+                .header(
+                    CONSENSUS_VERSION_HEADER,
+                    self.consensus_profile.wire_fork(fork_name).wire_name(),
+                ),
         );
         let response = request.send().await?;
 
@@ -516,7 +519,10 @@ impl BeaconNodeHttpClient {
             .json(body)
             .timeout(timeout.unwrap_or(self.timeouts.default));
         if let Some(fork) = fork {
-            request = request.header(CONSENSUS_VERSION_HEADER, fork.wire_name());
+            request = request.header(
+                CONSENSUS_VERSION_HEADER,
+                self.consensus_profile.wire_fork(fork).wire_name(),
+            );
         }
         if let Some(value) = measurement
             .filter(|value| value.len() <= 16 * 1024)
@@ -616,7 +622,10 @@ impl BeaconNodeHttpClient {
             .client
             .post(url)
             .timeout(timeout.unwrap_or(self.timeouts.default))
-            .header(CONSENSUS_VERSION_HEADER, fork.wire_name());
+            .header(
+                CONSENSUS_VERSION_HEADER,
+                self.consensus_profile.wire_fork(fork).wire_name(),
+            );
         if let Some(blob_data_included) = blob_data_included {
             builder = builder.header(BLOB_DATA_INCLUDED_HEADER, blob_data_included.to_string());
         }
@@ -639,7 +648,10 @@ impl BeaconNodeHttpClient {
             .client
             .post(url)
             .timeout(timeout.unwrap_or(self.timeouts.default))
-            .header(CONSENSUS_VERSION_HEADER, fork.wire_name())
+            .header(
+                CONSENSUS_VERSION_HEADER,
+                self.consensus_profile.wire_fork(fork).wire_name(),
+            )
             .header("Content-Type", "application/octet-stream");
         if let Some(blob_data_included) = blob_data_included {
             builder = builder.header(BLOB_DATA_INCLUDED_HEADER, blob_data_included.to_string());
@@ -5203,5 +5215,61 @@ mod tests {
                 .await,
             Err(Error::InvalidHeaders(_))
         ));
+    }
+
+    #[test]
+    fn integrated_heze_metadata_preserves_application_version_fields() {
+        let mut value = serde_json::json!({
+            "version": "heze", "consensus_version": "heze",
+            "data": {"version": "pq", "nested": {"consensus_version": "eip8483"}},
+        });
+        let data = value["data"].clone();
+        resolve_response_versions(&mut value, ::types::ConsensusProfile::HezeFe2a31bd);
+        assert_eq!(value["version"], "eip8483-current");
+        assert_eq!(value["consensus_version"], "eip8483-current");
+        assert_eq!(value["data"], data);
+    }
+
+    #[test]
+    fn integrated_heze_canonical_state_response_preserves_independent_bytes() {
+        use crate::beacon_response::{EmptyMetadata, ForkVersionedResponse};
+        use ::types::{BeaconState, ConsensusProfile, ForkName, ForkVersionDecode, MinimalEthSpec};
+        use ssz::Encode;
+        let path = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(
+            "../../consensus/state_processing/tests/fixtures/heze-integrated-fe2a31bd/minimal/mixed.heze-initial.ssz",
+        );
+        let raw = std::fs::read(path).unwrap();
+        let state =
+            BeaconState::<MinimalEthSpec>::from_ssz_bytes_by_fork(&raw, ForkName::Eip8483Current)
+                .unwrap();
+        let profile = ConsensusProfile::HezeFe2a31bd;
+        let mut value = serde_json::to_value(ForkVersionedResponse {
+            version: profile.wire_fork(ForkName::Eip8483Current),
+            metadata: EmptyMetadata::default(),
+            data: state,
+        })
+        .unwrap();
+        assert_eq!(value["version"], "heze");
+        let application_data = value["data"].clone();
+        assert!(
+            serde_json::from_value::<ForkVersionedResponse<BeaconState<MinimalEthSpec>>>(
+                value.clone()
+            )
+            .is_err()
+        );
+        let mut wrong_profile = value.clone();
+        resolve_response_versions(&mut wrong_profile, ConsensusProfile::Heze2f2bf712);
+        assert!(
+            serde_json::from_value::<ForkVersionedResponse<BeaconState<MinimalEthSpec>>>(
+                wrong_profile
+            )
+            .is_err()
+        );
+        resolve_response_versions(&mut value, profile);
+        assert_eq!(value["data"], application_data);
+        let response: ForkVersionedResponse<BeaconState<MinimalEthSpec>> =
+            serde_json::from_value(value).unwrap();
+        assert_eq!(response.version, ForkName::Eip8483Current);
+        assert_eq!(response.data.as_ssz_bytes(), raw);
     }
 }

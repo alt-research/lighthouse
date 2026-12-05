@@ -105,7 +105,7 @@ pub async fn produce_block_v4<T: BeaconChainTypes>(
             payload_value,
         } = contents;
         let metadata = ProduceBlockV4Metadata {
-            consensus_version: fork_name,
+            consensus_version: chain.spec.consensus_profile.wire_fork(fork_name),
             consensus_block_value: Uint256::ZERO,
             execution_payload_value: payload_value,
             execution_payload_included: include_payload,
@@ -220,7 +220,7 @@ pub async fn produce_block_v4<T: BeaconChainTypes>(
                 )
             })?;
         let metadata = ProduceBlockV4Metadata {
-            consensus_version: fork_name,
+            consensus_version: chain.spec.consensus_profile.wire_fork(fork_name),
             consensus_block_value: Uint256::from(consensus_block_value)
                 * Uint256::from(1_000_000_000u64),
             execution_payload_value,
@@ -272,7 +272,7 @@ pub async fn produce_block_v4<T: BeaconChainTypes>(
             ));
         };
         let metadata = ProduceBlockV4Metadata {
-            consensus_version: ForkName::Eip8483,
+            consensus_version: chain.spec.consensus_profile.wire_fork(ForkName::Eip8483),
             consensus_block_value: Uint256::from(consensus_block_value)
                 * Uint256::from(1_000_000_000u64),
             execution_payload_value,
@@ -428,7 +428,7 @@ pub fn build_response_v4<T: BeaconChainTypes>(
     let execution_payload_included = payload_contents.is_some();
 
     let metadata = ProduceBlockV4Metadata {
-        consensus_version: fork_name,
+        consensus_version: spec.consensus_profile.wire_fork(fork_name),
         consensus_block_value: consensus_block_value_wei,
         execution_payload_value,
         execution_payload_included,
@@ -436,7 +436,7 @@ pub fn build_response_v4<T: BeaconChainTypes>(
     };
 
     let add_v4_headers = |res: Response| {
-        let res = add_consensus_version_header(res, fork_name);
+        let res = add_consensus_version_header(res, spec.consensus_profile.wire_fork(fork_name));
         let res = add_consensus_block_value_header(res, consensus_block_value_wei);
         let res = add_execution_payload_value_header(res, execution_payload_value);
         let res = add_execution_payload_included_header(res, execution_payload_included);
@@ -476,13 +476,13 @@ pub fn build_response_v4<T: BeaconChainTypes>(
         _ => {
             let response = match data {
                 Ok(block_and_envelope) => warp::reply::json(&ForkVersionedResponse {
-                    version: fork_name,
+                    version: spec.consensus_profile.wire_fork(fork_name),
                     metadata,
                     data: block_and_envelope,
                 })
                 .into_response(),
                 Err(block) => warp::reply::json(&ForkVersionedResponse {
-                    version: fork_name,
+                    version: spec.consensus_profile.wire_fork(fork_name),
                     metadata,
                     data: block,
                 })
@@ -506,7 +506,7 @@ pub fn build_response_v3<T: BeaconChainTypes>(
     let execution_payload_blinded = block_response.is_blinded();
 
     let metadata = ProduceBlockV3Metadata {
-        consensus_version: fork_name,
+        consensus_version: chain.spec.consensus_profile.wire_fork(fork_name),
         execution_payload_blinded,
         execution_payload_value,
         consensus_block_value,
@@ -519,7 +519,9 @@ pub fn build_response_v3<T: BeaconChainTypes>(
             .status(200)
             .body(block_contents.as_ssz_bytes())
             .map(add_ssz_content_type_header)
-            .map(|res| add_consensus_version_header(res, fork_name))
+            .map(|res| {
+                add_consensus_version_header(res, chain.spec.consensus_profile.wire_fork(fork_name))
+            })
             .map(|res| add_execution_payload_blinded_header(res, execution_payload_blinded))
             .map(|res| add_execution_payload_value_header(res, execution_payload_value))
             .map(|res| add_consensus_block_value_header(res, consensus_block_value))
@@ -527,12 +529,14 @@ pub fn build_response_v3<T: BeaconChainTypes>(
                 warp_utils::reject::custom_server_error(format!("failed to create response: {}", e))
             }),
         _ => Ok(warp::reply::json(&ForkVersionedResponse {
-            version: fork_name,
+            version: chain.spec.consensus_profile.wire_fork(fork_name),
             metadata,
             data: block_contents,
         })
         .into_response())
-        .map(|res| add_consensus_version_header(res, fork_name))
+        .map(|res| {
+            add_consensus_version_header(res, chain.spec.consensus_profile.wire_fork(fork_name))
+        })
         .map(|res| add_execution_payload_blinded_header(res, execution_payload_blinded))
         .map(|res| add_execution_payload_value_header(res, execution_payload_value))
         .map(|res| add_consensus_block_value_header(res, consensus_block_value)),
@@ -622,12 +626,14 @@ pub fn build_response_v2<T: BeaconChainTypes>(
             .status(200)
             .body(block_contents.as_ssz_bytes())
             .map(add_ssz_content_type_header)
-            .map(|res| add_consensus_version_header(res, fork_name))
+            .map(|res| {
+                add_consensus_version_header(res, chain.spec.consensus_profile.wire_fork(fork_name))
+            })
             .map_err(|e| {
                 warp_utils::reject::custom_server_error(format!("failed to create response: {}", e))
             }),
         _ => Ok(warp::reply::json(&beacon_response(
-            ResponseIncludesVersion::Yes(fork_name),
+            ResponseIncludesVersion::Yes(chain.spec.consensus_profile.wire_fork(fork_name)),
             block_contents,
         ))
         .into_response()),

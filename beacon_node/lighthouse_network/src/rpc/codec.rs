@@ -2042,6 +2042,65 @@ mod tests {
         }
     }
 
+    #[test]
+    fn integrated_heze_contexts_preserve_registered_bls_and_pq_blocks() {
+        let mut spec = ForkName::Gloas.make_genesis_spec(Spec::default_spec());
+        spec.consensus_profile = types::ConsensusProfile::HezeFe2a31bd;
+        spec.heze_fork_epoch = Some(Epoch::new(2));
+        spec.eip8483_fork_epoch = None;
+        spec.pq_fork_epoch = Some(Epoch::new(4));
+        let context = ForkContext::new::<Spec>(Slot::new(0), Hash256::ZERO, &spec);
+        assert!(!context.fork_exists(ForkName::HezeCurrent));
+        assert!(!context.fork_exists(ForkName::Eip8483));
+        for (epoch, fork) in [
+            (0, ForkName::Gloas),
+            (2, ForkName::Eip8483Current),
+            (4, ForkName::PqCurrent),
+        ] {
+            let slot = Epoch::new(epoch).start_slot(Spec::slots_per_epoch());
+            assert_eq!(
+                context.get_fork_from_context_bytes(context.context_bytes(Epoch::new(epoch))),
+                Some(&fork)
+            );
+            let mut block = BeaconBlock::<Spec>::empty(&spec);
+            *block.slot_mut() = slot;
+            // Construct the scheduled schema, including all seven Heze request lists.
+            if epoch > 0 {
+                let mut at_genesis = spec.clone();
+                at_genesis.heze_fork_epoch = Some(Epoch::new(0));
+                at_genesis.pq_fork_epoch = (epoch == 4).then_some(Epoch::new(0));
+                block = BeaconBlock::empty(&at_genesis);
+                *block.slot_mut() = slot;
+            }
+            let block = Arc::new(SignedBeaconBlock::with_empty_signature(block));
+            assert_eq!(block.message().fork_name_unchecked(), fork);
+            for (protocol, response) in [
+                (
+                    SupportedProtocol::BlocksByRangeV2,
+                    RpcSuccessResponse::BlocksByRange(block.clone()),
+                ),
+                (
+                    SupportedProtocol::BlocksByRootV2,
+                    RpcSuccessResponse::BlocksByRoot(block.clone()),
+                ),
+                (
+                    SupportedProtocol::BlocksByHeadV1,
+                    RpcSuccessResponse::BlocksByHead(block.clone()),
+                ),
+            ] {
+                assert_eq!(
+                    encode_then_decode_response(
+                        protocol,
+                        RpcResponse::Success(response.clone()),
+                        fork,
+                        &spec
+                    ),
+                    Ok(Some(response))
+                );
+            }
+        }
+    }
+
     // Test RPCResponse encoding/decoding for V2 messages
     #[test]
     fn test_context_bytes_v2() {

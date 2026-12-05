@@ -655,7 +655,10 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
                 {
                     event_handler.register(EventKind::ExecutionPayloadBid(Box::new(
                         ForkVersionedResponse {
-                            version: self.spec.fork_name_at_slot::<T::EthSpec>(slot),
+                            version: self
+                                .spec
+                                .consensus_profile
+                                .wire_fork(self.spec.fork_name_at_slot::<T::EthSpec>(slot)),
                             metadata: Default::default(),
                             data: (*verified.signed_bid).clone(),
                         },

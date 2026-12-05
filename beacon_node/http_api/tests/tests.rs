@@ -13706,13 +13706,28 @@ async fn eip8483_http_production_publication_and_history_preserve_native_request
 /// Exercise both public encodings with nonempty native requests and real BLS signatures.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn current_eip8483_http_production_publication_and_history_preserve_native_requests() {
+    current_registered_http_lifecycle(types::ConsensusProfile::Heze2f2bf712, "eip8483").await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn integrated_heze_http_production_publication_and_history_preserve_native_requests() {
+    current_registered_http_lifecycle(types::ConsensusProfile::HezeFe2a31bd, "heze").await;
+}
+
+async fn current_registered_http_lifecycle(profile: types::ConsensusProfile, wire_name: &str) {
     use http_api::test_utils::InteractiveTester;
+    use ssz::Encode;
     use types::{
         BuilderPqRegistrationRequest, ExecutionRequests, ExecutionRequestsEip8483Current,
         SignedExecutionPayloadEnvelopeEip8483Current,
     };
     type M = types::MinimalEthSpec;
-    let spec = ForkName::Eip8483Current.make_genesis_spec(M::default_spec());
+    let mut spec = ForkName::Eip8483Current.make_genesis_spec(M::default_spec());
+    spec.consensus_profile = profile;
+    if profile.is_integrated_heze() {
+        spec.heze_fork_epoch = Some(Epoch::new(0));
+        spec.eip8483_fork_epoch = None;
+    }
     let mut tester = InteractiveTester::<M>::new_with_initializer_and_mutator(
         Some(spec),
         M::slots_per_epoch() as usize,
@@ -13729,9 +13744,7 @@ async fn current_eip8483_http_production_publication_and_history_preserve_native
         NodeCustodyType::Fullnode,
     )
     .await;
-    tester.client = tester
-        .client
-        .with_consensus_profile(types::ConsensusProfile::Heze2f2bf712);
+    tester.client = tester.client.with_consensus_profile(profile);
     // This control isolates native request/signature transport. The existing blob/DA
     // publication failure controls remain independent and unchanged.
     tester
@@ -13900,7 +13913,7 @@ async fn current_eip8483_http_production_publication_and_history_preserve_native
                 .unwrap();
             reqwest::Client::new()
                 .post(path)
-                .header(CONSENSUS_VERSION_HEADER, "eip8483")
+                .header(CONSENSUS_VERSION_HEADER, wire_name)
                 .header(BLOB_DATA_INCLUDED_HEADER, "true")
                 .json(&contents)
                 .send()
@@ -13911,6 +13924,57 @@ async fn current_eip8483_http_production_publication_and_history_preserve_native
         }
         tester.harness.chain.recompute_head_at_current_slot().await;
         assert_eq!(tester.harness.chain.head_beacon_block_root(), root);
+        // Inspect raw public encodings independently of the typed client's contextual mapping.
+        let path = tester
+            .client
+            .get_beacon_execution_payload_envelopes_path(CoreBlockId::Root(root))
+            .unwrap();
+        let raw = reqwest::Client::new()
+            .get(path.clone())
+            .send()
+            .await
+            .unwrap()
+            .error_for_status()
+            .unwrap();
+        assert_eq!(raw.headers()[CONSENSUS_VERSION_HEADER], wire_name);
+        let json: serde_json::Value = raw.json().await.unwrap();
+        assert_eq!(json["version"], wire_name);
+        let raw = reqwest::Client::new()
+            .get(path)
+            .header("accept", "application/octet-stream")
+            .send()
+            .await
+            .unwrap()
+            .error_for_status()
+            .unwrap();
+        assert_eq!(raw.headers()[CONSENSUS_VERSION_HEADER], wire_name);
+        assert_eq!(raw.bytes().await.unwrap().as_ref(), signed.as_ssz_bytes());
+        let path = tester
+            .client
+            .get_debug_beacon_states_path(eth2::types::StateId::Head)
+            .unwrap();
+        let raw = reqwest::Client::new()
+            .get(path.clone())
+            .send()
+            .await
+            .unwrap()
+            .error_for_status()
+            .unwrap();
+        let json: serde_json::Value = raw.json().await.unwrap();
+        assert_eq!(json["version"], wire_name);
+        let raw = reqwest::Client::new()
+            .get(path)
+            .header("accept", "application/octet-stream")
+            .send()
+            .await
+            .unwrap()
+            .error_for_status()
+            .unwrap();
+        assert_eq!(raw.headers()[CONSENSUS_VERSION_HEADER], wire_name);
+        assert_eq!(
+            raw.bytes().await.unwrap().as_ref(),
+            tester.harness.get_current_state().as_ssz_bytes()
+        );
         assert_eq!(
             tester
                 .client

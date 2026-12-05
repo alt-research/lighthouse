@@ -404,14 +404,16 @@ pub fn get_beacon_pool_attester_slashings<T: BeaconChainTypes>(
 
                     let require_version = match endpoint_version {
                         V1 => ResponseIncludesVersion::No,
-                        V2 => ResponseIncludesVersion::Yes(fork_name),
+                        V2 => ResponseIncludesVersion::Yes(
+                            chain.spec.consensus_profile.wire_fork(fork_name),
+                        ),
                         _ => return Err(unsupported_version_rejection(endpoint_version)),
                     };
 
                     let res = beacon_response(require_version, &slashings);
                     Ok(add_consensus_version_header(
                         warp::reply::json(&res).into_response(),
-                        fork_name,
+                        chain.spec.consensus_profile.wire_fork(fork_name),
                     ))
                 })
             },
@@ -557,14 +559,16 @@ pub fn get_beacon_pool_attestations<T: BeaconChainTypes>(
 
                     let require_version = match endpoint_version {
                         V1 => ResponseIncludesVersion::No,
-                        V2 => ResponseIncludesVersion::Yes(fork_name),
+                        V2 => ResponseIncludesVersion::Yes(
+                            chain.spec.consensus_profile.wire_fork(fork_name),
+                        ),
                         _ => return Err(unsupported_version_rejection(endpoint_version)),
                     };
 
                     let res = beacon_response(require_version, &attestations);
                     Ok(add_consensus_version_header(
                         warp::reply::json(&res).into_response(),
-                        fork_name,
+                        chain.spec.consensus_profile.wire_fork(fork_name),
                     ))
                 })
             },
@@ -643,13 +647,20 @@ pub fn get_beacon_pool_payload_attestations<T: BeaconChainTypes>(
                             }),
                         _ => {
                             let res = beacon_response(
-                                ResponseIncludesVersion::Yes(fork_name),
+                                ResponseIncludesVersion::Yes(
+                                    chain.spec.consensus_profile.wire_fork(fork_name),
+                                ),
                                 &payload_attestations,
                             );
                             Ok(warp::reply::json(&res).into_response())
                         }
                     }
-                    .map(|resp| add_consensus_version_header(resp, fork_name))
+                    .map(|resp| {
+                        add_consensus_version_header(
+                            resp,
+                            chain.spec.consensus_profile.wire_fork(fork_name),
+                        )
+                    })
                 })
             },
         )

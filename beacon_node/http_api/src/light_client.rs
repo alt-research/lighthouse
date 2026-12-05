@@ -86,14 +86,18 @@ pub fn get_light_client_bootstrap<T: BeaconChainTypes>(
         Some(api_types::Accept::Ssz) => Builder::new()
             .status(200)
             .body(light_client_bootstrap.as_ssz_bytes())
-            .map(|res| add_consensus_version_header(res, fork_name))
+            .map(|res| {
+                add_consensus_version_header(res, chain.spec.consensus_profile.wire_fork(fork_name))
+            })
             .map(add_ssz_content_type_header)
             .map_err(|e| {
                 warp_utils::reject::custom_server_error(format!("failed to create response: {}", e))
             }),
         _ => {
-            let fork_versioned_response =
-                map_light_client_bootstrap_to_json_response::<T>(fork_name, light_client_bootstrap);
+            let fork_versioned_response = map_light_client_bootstrap_to_json_response::<T>(
+                chain.spec.consensus_profile.wire_fork(fork_name),
+                light_client_bootstrap,
+            );
             Ok(warp::reply::json(&fork_versioned_response).into_response())
         }
     }
@@ -189,5 +193,8 @@ fn map_light_client_update_to_json_response<T: BeaconChainTypes>(
         .spec
         .fork_name_at_slot::<T::EthSpec>(*light_client_update.signature_slot());
 
-    beacon_response(ResponseIncludesVersion::Yes(fork_name), light_client_update)
+    beacon_response(
+        ResponseIncludesVersion::Yes(chain.spec.consensus_profile.wire_fork(fork_name)),
+        light_client_update,
+    )
 }

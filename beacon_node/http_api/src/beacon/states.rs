@@ -74,14 +74,21 @@ pub fn get_beacon_state_pending_consolidations<T: BeaconChainTypes>(
                                 ))
                             }),
                         _ => execution_optimistic_finalized_beacon_response(
-                            ResponseIncludesVersion::Yes(fork_name),
+                            ResponseIncludesVersion::Yes(
+                                chain.spec.consensus_profile.wire_fork(fork_name),
+                            ),
                             execution_optimistic,
                             finalized,
                             data,
                         )
                         .map(|res| warp::reply::json(&res).into_response()),
                     }
-                    .map(|resp| add_consensus_version_header(resp, fork_name))
+                    .map(|resp| {
+                        add_consensus_version_header(
+                            resp,
+                            chain.spec.consensus_profile.wire_fork(fork_name),
+                        )
+                    })
                 })
             },
         )
@@ -134,14 +141,21 @@ pub fn get_beacon_state_pending_partial_withdrawals<T: BeaconChainTypes>(
                                 ))
                             }),
                         _ => execution_optimistic_finalized_beacon_response(
-                            ResponseIncludesVersion::Yes(fork_name),
+                            ResponseIncludesVersion::Yes(
+                                chain.spec.consensus_profile.wire_fork(fork_name),
+                            ),
                             execution_optimistic,
                             finalized,
                             data,
                         )
                         .map(|res| warp::reply::json(&res).into_response()),
                     }
-                    .map(|resp| add_consensus_version_header(resp, fork_name))
+                    .map(|resp| {
+                        add_consensus_version_header(
+                            resp,
+                            chain.spec.consensus_profile.wire_fork(fork_name),
+                        )
+                    })
                 })
             },
         )
@@ -194,14 +208,14 @@ pub fn get_beacon_state_builder_pending_withdrawals<T: BeaconChainTypes>(
                                 ))
                             }),
                         _ => execution_optimistic_finalized_beacon_response(
-                            ResponseIncludesVersion::Yes(fork_name),
+                            ResponseIncludesVersion::Yes(chain.spec.consensus_profile.wire_fork(fork_name)),
                             execution_optimistic,
                             finalized,
                             data,
                         )
                         .map(|res| warp::reply::json(&res).into_response()),
                     }
-                    .map(|resp| add_consensus_version_header(resp, fork_name))
+                    .map(|resp| add_consensus_version_header(resp, chain.spec.consensus_profile.wire_fork(fork_name)))
                 })
             },
         )
@@ -254,14 +268,14 @@ pub fn get_beacon_state_builder_pending_payments<T: BeaconChainTypes>(
                                 ))
                             }),
                         _ => execution_optimistic_finalized_beacon_response(
-                            ResponseIncludesVersion::Yes(fork_name),
+                            ResponseIncludesVersion::Yes(chain.spec.consensus_profile.wire_fork(fork_name)),
                             execution_optimistic,
                             finalized,
                             data,
                         )
                         .map(|res| warp::reply::json(&res).into_response()),
                     }
-                    .map(|resp| add_consensus_version_header(resp, fork_name))
+                    .map(|resp| add_consensus_version_header(resp, chain.spec.consensus_profile.wire_fork(fork_name)))
                 })
             },
         )
@@ -313,14 +327,21 @@ pub fn get_beacon_state_pending_deposits<T: BeaconChainTypes>(
                                 ))
                             }),
                         _ => execution_optimistic_finalized_beacon_response(
-                            ResponseIncludesVersion::Yes(fork_name),
+                            ResponseIncludesVersion::Yes(
+                                chain.spec.consensus_profile.wire_fork(fork_name),
+                            ),
                             execution_optimistic,
                             finalized,
                             data,
                         )
                         .map(|res| warp::reply::json(&res).into_response()),
                     }
-                    .map(|resp| add_consensus_version_header(resp, fork_name))
+                    .map(|resp| {
+                        add_consensus_version_header(
+                            resp,
+                            chain.spec.consensus_profile.wire_fork(fork_name),
+                        )
+                    })
                 })
             },
         )
@@ -374,14 +395,21 @@ pub fn get_beacon_state_proposer_lookahead<T: BeaconChainTypes>(
                                 ))
                             }),
                         _ => execution_optimistic_finalized_beacon_response(
-                            ResponseIncludesVersion::Yes(fork_name),
+                            ResponseIncludesVersion::Yes(
+                                chain.spec.consensus_profile.wire_fork(fork_name),
+                            ),
                             execution_optimistic,
                             finalized,
                             ValidatorIndexData(data),
                         )
                         .map(|res| warp::reply::json(&res).into_response()),
                     }
-                    .map(|resp| add_consensus_version_header(resp, fork_name))
+                    .map(|resp| {
+                        add_consensus_version_header(
+                            resp,
+                            chain.spec.consensus_profile.wire_fork(fork_name),
+                        )
+                    })
                 })
             },
         )

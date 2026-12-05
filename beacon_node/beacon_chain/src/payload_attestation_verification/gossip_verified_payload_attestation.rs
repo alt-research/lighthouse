@@ -320,7 +320,9 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
                     let msg = verified.payload_attestation_message();
                     event_handler.register(EventKind::PayloadAttestationMessageGloas(Box::new(
                         ForkVersionedResponse {
-                            version: self.spec.fork_name_at_slot::<T::EthSpec>(msg.data.slot),
+                            version: self.spec.consensus_profile.wire_fork(
+                                self.spec.fork_name_at_slot::<T::EthSpec>(msg.data.slot),
+                            ),
                             metadata: Default::default(),
                             data: msg.clone(),
                         },

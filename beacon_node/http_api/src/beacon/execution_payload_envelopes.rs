@@ -1263,7 +1263,9 @@ pub(crate) fn get_beacon_execution_payload_envelopes<T: BeaconChainTypes>(
                             }),
                         _ => {
                             let res = execution_optimistic_finalized_beacon_response(
-                                ResponseIncludesVersion::Yes(fork_name),
+                                ResponseIncludesVersion::Yes(
+                                    chain.spec.consensus_profile.wire_fork(fork_name),
+                                ),
                                 execution_optimistic,
                                 finalized,
                                 &envelope,
@@ -1271,7 +1273,12 @@ pub(crate) fn get_beacon_execution_payload_envelopes<T: BeaconChainTypes>(
                             Ok(warp::reply::json(&res).into_response())
                         }
                     }
-                    .map(|resp| add_consensus_version_header(resp, fork_name))
+                    .map(|resp| {
+                        add_consensus_version_header(
+                            resp,
+                            chain.spec.consensus_profile.wire_fork(fork_name),
+                        )
+                    })
                 })
             },
         )

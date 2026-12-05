@@ -65,28 +65,34 @@ async fn make_reorg_sibling(
     .await
     .unwrap();
     let root = block.canonical_root();
-    let ExecutionPayloadEnvelope::HezeCurrent(message) = harness
+    let message = harness
         .chain
         .pending_payload_envelopes
         .read()
         .get_native_by_block_root(root)
-        .unwrap()
-    else {
-        panic!("current Heze sibling");
-    };
+        .unwrap();
     let domain = harness.spec.get_domain(
         state.current_epoch(),
         Domain::BeaconBuilder,
         &state.fork(),
         state.genesis_validators_root(),
     );
-    let envelope =
-        SignedExecutionPayloadEnvelope::HezeCurrent(SignedExecutionPayloadEnvelopeHezeCurrent {
-            signature: harness.validator_keypairs[proposer]
-                .sk
-                .sign(message.signing_root(domain)),
-            message,
-        });
+    let key = &harness.validator_keypairs[proposer].sk;
+    let envelope = match message {
+        ExecutionPayloadEnvelope::Gloas(message) => {
+            SignedExecutionPayloadEnvelope::Gloas(SignedExecutionPayloadEnvelopeGloas {
+                signature: key.sign(message.signing_root(domain)),
+                message,
+            })
+        }
+        ExecutionPayloadEnvelope::HezeCurrent(message) => {
+            SignedExecutionPayloadEnvelope::HezeCurrent(SignedExecutionPayloadEnvelopeHezeCurrent {
+                signature: key.sign(message.signing_root(domain)),
+                message,
+            })
+        }
+        _ => panic!("unexpected pre-registration sibling"),
+    };
     let block = block
         .sign(
             &harness.validator_keypairs[proposer].sk,
@@ -102,12 +108,21 @@ async fn make_reorg_sibling(
 /// honest scheduled signing, real leanVM aggregates and durable native envelopes.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn current_heze_registration_and_pq_activation_with_real_sdk_and_restart() {
+    run_current_activation(ConsensusProfile::Heze2f2bf712).await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn integrated_heze_and_pq_activation_with_real_sdk_and_restart() {
+    run_current_activation(ConsensusProfile::HezeFe2a31bd).await;
+}
+
+async fn run_current_activation(profile: ConsensusProfile) {
     let native_binary = std::env::var_os("CURRENT_NATIVE_EL_BINARY").map(std::path::PathBuf::from);
     let native_mode = native_binary.is_some();
     let mut spec = ForkName::Gloas.make_genesis_spec(E::default_spec());
-    spec.consensus_profile = ConsensusProfile::Heze2f2bf712;
-    spec.heze_fork_epoch = Some(Epoch::new(1));
-    spec.eip8483_fork_epoch = Some(Epoch::new(2));
+    spec.consensus_profile = profile;
+    spec.heze_fork_epoch = Some(Epoch::new(if profile.is_integrated_heze() { 2 } else { 1 }));
+    spec.eip8483_fork_epoch = (!profile.is_integrated_heze()).then_some(Epoch::new(2));
     spec.pq_fork_epoch = Some(Epoch::new(4));
     spec.min_genesis_active_validator_count = 8;
     if native_mode {
@@ -253,7 +268,14 @@ async fn current_heze_registration_and_pq_activation_with_real_sdk_and_restart()
             .execution_block_generator()
             .set_generate_blobs(false);
     }
-    let capture = std::env::var_os("CURRENT_ACTIVATION_CAPTURE_DIR").map(std::path::PathBuf::from);
+    let capture = std::env::var_os("CURRENT_ACTIVATION_CAPTURE_DIR").map(|directory| {
+        let path = std::path::PathBuf::from(directory);
+        if profile.is_integrated_heze() {
+            path.join("integrated-heze")
+        } else {
+            path
+        }
+    });
     if let Some(path) = &capture {
         std::fs::create_dir_all(path).unwrap();
         assert!(
@@ -331,7 +353,7 @@ async fn current_heze_registration_and_pq_activation_with_real_sdk_and_restart()
             assert_eq!(
                 block.parent_root(),
                 roots[13],
-                "the honest proposer must reorg the equivocating Heze head at the EIP-8483 boundary"
+                "the honest proposer must reorg the equivocating head at the registration boundary"
             );
             assert_ne!(block.parent_root(), roots[14]);
         }
@@ -546,14 +568,36 @@ async fn current_heze_registration_and_pq_activation_with_real_sdk_and_restart()
                 )
                 .unwrap();
             }
-            let verified = harness
-                .chain
-                .verify_current_envelope_for_rpc(Arc::new(envelope))
-                .await
-                .unwrap();
-            assert!(
-                matches!(harness.chain.process_verified_current_envelope(verified).await.unwrap(), AvailabilityProcessingStatus::Imported(_, imported) if imported == sibling_root)
-            );
+            if let SignedExecutionPayloadEnvelope::Gloas(envelope) = envelope {
+                let verified = harness
+                    .chain
+                    .verify_envelope_for_gossip(
+                        Arc::new(envelope),
+                        beacon_chain::payload_envelope_verification::EnvelopeSource::Rpc,
+                    )
+                    .await
+                    .unwrap();
+                harness
+                    .chain
+                    .process_execution_payload_envelope(
+                        root,
+                        verified,
+                        beacon_chain::NotifyExecutionLayer::Yes,
+                        BlockImportSource::Lookup,
+                        || Ok(()),
+                    )
+                    .await
+                    .unwrap();
+            } else {
+                let verified = harness
+                    .chain
+                    .verify_current_envelope_for_rpc(Arc::new(envelope))
+                    .await
+                    .unwrap();
+                assert!(
+                    matches!(harness.chain.process_verified_current_envelope(verified).await.unwrap(), AvailabilityProcessingStatus::Imported(_, imported) if imported == sibling_root)
+                );
+            }
             harness.chain.recompute_head_at_current_slot().await;
             sibling_roots.push(sibling_root);
         }
@@ -822,9 +866,9 @@ async fn current_heze_registration_and_pq_activation_with_real_sdk_and_restart()
             "source_tracked_dirty": !std::process::Command::new("git").args(["diff", "--quiet", "HEAD"]).status().unwrap().success(),
             "canonical_reorgs": sibling_roots.len(),
             "registered_validators": 8, "registered_builders": if native_mode { 1 } else { 0 },
-            "consensus_source": "2f2bf7128c2431f947d4c605fbeda819b9301212",
+            "consensus_source": profile.reference_revision().unwrap(),
             "leanvm_source": pq_prover::LEANVM_REV,
-            "profile": "heze-2f2bf7128c", "execution_layer": if native_mode { "native eth2030" } else { "mock" },
+            "profile": profile, "execution_layer": if native_mode { "native eth2030" } else { "mock" },
             "execution_source": native.as_ref().map(|node| node.source.as_str()),
             "blocks": roots.len(), "included_pq_attestations": included,
             "finalized_epoch": state.finalized_checkpoint().epoch.as_u64(),

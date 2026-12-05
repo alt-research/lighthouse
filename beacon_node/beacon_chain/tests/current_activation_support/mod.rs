@@ -33,7 +33,7 @@ impl NativeExecution {
         let input = json!({
             "GenesisTime": beacon_chain::test_utils::HARNESS_GENESIS_TIME,
             "ActivationTime": beacon_chain::test_utils::HARNESS_GENESIS_TIME
-                + spec.eip8483_fork_epoch.unwrap().start_slot(8).as_u64() * spec.get_slot_duration().as_secs(),
+                + spec.pq_registration_fork_epoch().unwrap().start_slot(8).as_u64() * spec.get_slot_duration().as_secs(),
             "Calldata": calldata,
         });
         let fixture_directory = directory.path().to_path_buf();

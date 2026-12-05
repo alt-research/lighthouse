@@ -388,7 +388,9 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
                 {
                     event_handler.register(EventKind::ProposerPreferences(Box::new(
                         ForkVersionedResponse {
-                            version: self.spec.fork_name_at_slot::<T::EthSpec>(proposal_slot),
+                            version: self.spec.consensus_profile.wire_fork(
+                                self.spec.fork_name_at_slot::<T::EthSpec>(proposal_slot),
+                            ),
                             metadata: Default::default(),
                             data: (*verified.signed_preferences).clone(),
                         },

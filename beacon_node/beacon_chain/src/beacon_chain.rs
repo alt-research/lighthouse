@@ -5054,7 +5054,10 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
                                     };
                                     event_handler.register(EventKind::HeadV2(Box::new(
                                         ForkVersionedResponse {
-                                            version: fork_name,
+                                            version: self
+                                                .spec
+                                                .consensus_profile
+                                                .wire_fork(fork_name),
                                             metadata: Default::default(),
                                             data: head_v2,
                                         },
@@ -7534,7 +7537,10 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
                     payload_attributes: payload_attributes.into(),
                 },
                 metadata: Default::default(),
-                version: self.spec.fork_name_at_slot::<T::EthSpec>(prepare_slot),
+                version: self
+                    .spec
+                    .consensus_profile
+                    .wire_fork(self.spec.fork_name_at_slot::<T::EthSpec>(prepare_slot)),
             }));
         }
 

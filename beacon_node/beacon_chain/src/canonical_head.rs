@@ -1346,7 +1346,10 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
                         execution_optimistic: new_head_is_optimistic,
                     };
                     event_handler.register(EventKind::HeadV2(Box::new(ForkVersionedResponse {
-                        version: self.spec.fork_name_at_slot::<T::EthSpec>(head_v2.slot),
+                        version: self
+                            .spec
+                            .consensus_profile
+                            .wire_fork(self.spec.fork_name_at_slot::<T::EthSpec>(head_v2.slot)),
                         metadata: Default::default(),
                         data: head_v2,
                     })));

@@ -265,9 +265,12 @@ pub(crate) fn is_bid_compatible_with_head<T: BeaconChainTypes>(
     };
 
     if builds_on_parent_block && builds_on_parent_payload {
-        if spec.fork_name_at_slot::<T::EthSpec>(bid.slot()) == ForkName::Pq {
-            // Gloas p2p-interface@66f143ec: re-organizing the head is allowed only
-            // in its next slot, when it was late or its proposer equivocated.
+        if !spec.consensus_profile.is_historical()
+            || spec.fork_name_at_slot::<T::EthSpec>(bid.slot()) == ForkName::Pq
+        {
+            // Gloas p2p-interface@2f2bf712 (inherited by current Heze/EIP-8483/PQ)
+            // and the selected historical PQ profile permit only a next-slot
+            // head re-org when it was late or its proposer equivocated.
             let proto = fork_choice_read.proto_array().core_proto_array();
             let head_node = proto
                 .indices

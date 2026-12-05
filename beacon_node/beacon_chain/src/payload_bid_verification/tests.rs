@@ -1722,3 +1722,115 @@ fn gloas_bid_gossip_clock_disparity_applies_at_both_slot_edges() {
         }
     }
 }
+
+#[test]
+fn current_bid_parent_reorg_requires_next_slot_and_lateness_or_equivocation() {
+    use super::gossip_verified_bid::is_bid_compatible_with_head;
+    for fork in [
+        ForkName::Gloas,
+        ForkName::HezeCurrent,
+        ForkName::Eip8483Current,
+        ForkName::PqCurrent,
+    ] {
+        let mut spec = fork.make_genesis_spec(E::default_spec());
+        spec.consensus_profile = types::ConsensusProfile::Heze2f2bf712;
+        let mut ctx = TestContext::with_spec(spec);
+        let old_head = ctx.canonical_head.cached_head();
+        let parent_state = old_head.snapshot.beacon_state.clone();
+        let parent_hash = ctx.execution_parent_hash();
+        let mut head_state = parent_state.clone();
+        *head_state.slot_mut() = Slot::new(1);
+        let mut block = genesis_block(&head_state, &ctx.spec).unwrap();
+        *block.slot_mut() = Slot::new(1);
+        *block.parent_root_mut() = ctx.genesis_block_root;
+        *block.state_root_mut() = head_state.update_tree_hash_cache().unwrap();
+        let block = SignedBeaconBlock::with_empty_signature(block);
+        let head_root = block.canonical_root();
+        let anchor = BeaconForkChoiceStore::get_forkchoice_store(
+            ctx.store.clone(),
+            (*old_head.snapshot).clone(),
+        )
+        .unwrap();
+        let mut fc = ForkChoice::from_anchor(
+            anchor,
+            ctx.genesis_block_root,
+            &old_head.snapshot.beacon_block,
+            &parent_state,
+            None,
+            &ctx.spec,
+        )
+        .unwrap();
+        let mut proto = ctx.slot_1_proto_block(head_root, ExecutionBlockHash::repeat_byte(0x33));
+        proto.execution_payload_parent_hash = Some(parent_hash);
+        fc.proto_array_mut()
+            .process_block::<E>(proto, Slot::new(1), &ctx.spec, Duration::ZERO)
+            .unwrap();
+        let head = fc.get_head(Slot::new(1), &ctx.spec).unwrap();
+        assert_eq!(head.root(), head_root);
+        ctx.canonical_head = CanonicalHead::new(
+            fc,
+            Arc::new(BeaconSnapshot::new(
+                Arc::new(block),
+                None,
+                head_root,
+                head_state,
+            )),
+            head,
+            FastConfirmationMode::Disabled,
+            &ctx.store,
+            &ctx.spec,
+        )
+        .unwrap();
+        let check = |ctx: &TestContext, slot: u64| {
+            let bid = ExecutionPayloadBidGloas::<E> {
+                slot: Slot::new(slot),
+                parent_block_root: ctx.genesis_block_root,
+                parent_block_hash: parent_hash,
+                ..Default::default()
+            };
+            is_bid_compatible_with_head(
+                &ctx.canonical_head.cached_head(),
+                &ctx.canonical_head.fork_choice_read_lock(),
+                ExecutionPayloadBidRef::Gloas(&bid),
+                &ctx.spec,
+            )
+            .unwrap()
+        };
+        assert!(!check(&ctx, 2), "timely head must be retained in {fork}");
+        {
+            let mut fc = ctx.canonical_head.fork_choice_write_lock();
+            let core = fc.proto_array_mut().core_proto_array_mut();
+            let index = core.indices[&head_root];
+            *core.nodes[index]
+                .block_timeliness_attestation_threshold_mut()
+                .unwrap() = false;
+        }
+        assert!(
+            check(&ctx, 2),
+            "late head permits next-slot reorg in {fork}"
+        );
+        assert!(!check(&ctx, 1));
+        assert!(!check(&ctx, 3));
+        {
+            let mut fc = ctx.canonical_head.fork_choice_write_lock();
+            let core = fc.proto_array_mut().core_proto_array_mut();
+            let index = core.indices[&head_root];
+            *core.nodes[index]
+                .block_timeliness_attestation_threshold_mut()
+                .unwrap() = true;
+            let mut competing = ctx.slot_1_proto_block(
+                Hash256::repeat_byte(0x91),
+                ExecutionBlockHash::repeat_byte(0x92),
+            );
+            competing.execution_payload_parent_hash = Some(parent_hash);
+            fc.proto_array_mut()
+                .process_block::<E>(competing, Slot::new(1), &ctx.spec, Duration::ZERO)
+                .unwrap();
+        }
+        assert!(
+            check(&ctx, 2),
+            "equivocation permits next-slot reorg in {fork}"
+        );
+        assert!(!check(&ctx, 3));
+    }
+}

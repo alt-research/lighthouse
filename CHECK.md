@@ -482,3 +482,5 @@ starts at PQ genesis and uses a distinct private PQ fork version 0x82880001.
 - [x] Observe finalized 4/2/1-committee examples with identical roots; qualify third fresh EL proof import in the separate real-SDK encrypted-RLPx integration campaign.
 - [x] Reaudit all 41 currently published fork heads as ancestors, preserve every existing vector/root and all 1,167 pre-existing test functions in changed Rust files, and add no ignores.
 - [ ] Finish current-source ordinary matrix and applicable exact-head hosted checks, then merge normally into eth2030.
+
+- [x] Repair PR30 integrated-reference setup using a dedicated fe2a31bd dependency lock; install into a fresh environment and reproduce all 122 integrated plus 19 private immutable oracle files without changing predecessor constraints or roots.

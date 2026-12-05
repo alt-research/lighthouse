@@ -39,7 +39,7 @@ jobs:
         run: sudo apt-get -o Acquire::Retries=5 update && sudo apt-get -o Acquire::Retries=5 install -y libssl-dev libclang-dev cmake protobuf-compiler
       - name: Generate executable specs from the immutable official revision
         run: |
-          python -m pip install --constraint testing/ef_tests/source-pinned/current-d2021d27/generator-constraints.txt '.ci/integrated-heze-spec[test]'
+          python -m pip install --constraint consensus/state_processing/tests/fixtures/heze-integrated-fe2a31bd/generator-constraints.txt '.ci/integrated-heze-spec[test]'
           cd .ci/integrated-heze-spec
           test "$(git rev-parse HEAD)" = fe2a31bd5314a673b4fcb21ae8b6a353ca824f35
           python -m pysetup.generate_specs --all-forks

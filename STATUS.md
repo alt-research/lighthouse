@@ -1168,3 +1168,13 @@ literal lines, no new ignores and no removed existing test functions among 1,167
 in changed Rust files. Historical qualifications retain their original source
 identities. The current-source broad ordinary matrix and exact PR-head hosted CI
 remain required before normal merge to eth2030.
+
+
+PR30's first integrated-reference attempt exposed a setup-only dependency
+conflict: its new fe2a31bd generator reused d2021d27's eth-ssz-specs 0.1.0 lock,
+while the pinned official fe2a31bd pyproject requires 0.2.0 and py-lean-pq 0.19.0.
+A separate fe2a31bd constraint file now freezes those exact official requirements;
+the predecessor lock is unchanged. A fresh Python 3.12 environment installs the
+complete test extras and regenerates the official modules. All 122 integrated
+and 19 private oracle files match byte for byte. No fixture/root or inventory
+check is changed. Hosted current-head verification remains required.

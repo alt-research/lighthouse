@@ -369,3 +369,13 @@ separate open gates.
 - [x] Qualify one owned builder through actual native EL PoP, CL registration and PQ migration alongside eight validators.
 - [x] Identify and remove unintended workspace-wide minimal-preset activation from current oracle dependencies.
 - [ ] Rerun every originally failed Release family and all independent current oracle controls, then the complete Release campaign.
+
+### Complete native composition and final regression gates
+
+- [x] Pass the full native pair with one owned builder and eight validators, all real PoP receipts, actual PTC/BLS/XMSS wire votes and 47 SDK attestations.
+- [x] Execute an actual canonical reorg from current Heze into EIP-8483; retain the correct original parent schema and reject re-signed request-root mutations.
+- [x] Reach epoch-8 finality; restart both clients; retain canonical envelope authentication and verify atomic pruning of both finalized orphan sidecars.
+- [x] Pass all 114 originally affected release families/current oracles with zero skips after isolating the preset and providing the CI-required JDK 25.
+- [x] Preserve all 40 remote CL branch ancestors; add zero ignore attributes and modify zero pre-existing fixture files.
+- [ ] Finish strict release all-target Clippy for both presets, complete unchanged debug/release/chain/HTTP/network/EF campaigns, and bind final captures/builds to the clean source commit.
+- [ ] Publish the CL PR, pass every applicable hosted check at its exact head and merge normally to eth2030. EL PR186 still needs the user's required upstream review.

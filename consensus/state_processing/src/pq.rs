@@ -129,7 +129,6 @@ pub fn verify_current_proposer_signature<E: EthSpec, Payload: AbstractExecPayloa
 }
 
 /// Derive a slot secret without exposing the secrets for adjacent slots in its Merkle branch.
-
 pub fn compute_vrf_secret(seed: &[u8; 32], index: u64) -> Hash256 {
     let mut input = [0; 50];
     let (domain, rest) = input.split_at_mut(10);

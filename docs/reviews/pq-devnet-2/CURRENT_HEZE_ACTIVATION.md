@@ -80,3 +80,44 @@ EL PR186 is green on all 17 hosted checks at
 `b4c6806913440f7b13a2dc771052513815e3c556`. Required upstream review is still open;
 normal merge is blocked and auto-merge is disabled. That EL-only campaign does
 not establish current paired CL/EL activation.
+
+## Native composition checkpoint (2026-12-05)
+
+The native campaign passes with eight validators, one owned builder, nine real
+PoP transactions, 80 main proposals and a current-Heze equivocation sibling.
+The honest proposer reorgs the weak Heze head at EIP-8483 activation while
+preserving the original full parent's schema. Re-signed request-root mutations
+are rejected. Real PTC/BLS/XMSS wire messages and 47 SDK aggregates drive epoch-8
+finality. Both clients restart; canonical envelope authentication is retained,
+and both finalized orphan sidecars are pruned. The latest passing intermediate
+run takes 86.94 seconds and has zero ignores. Final captures must be rerun at a
+clean committed source and every applicable hosted gate must still pass.
+
+The current RPC arrival timestamp counts toward PTC timeliness independently of
+gossip deduplication. The current equivocation reorg branch has exactly the
+next-slot/weak-head conditions of the pinned Gloas specification. Historical
+behavior and the historical SDK default guard remain available.
+
+To reproduce the native mode, first build `./cmd/eth2030` from the `pkg` module
+of a separate EL checkout pinned to
+`b4c6806913440f7b13a2dc771052513815e3c556`. Then use absolute paths:
+
+```sh
+CURRENT_NATIVE_EL_REPOSITORY=/absolute/path/pinned-eth2030 \
+CURRENT_NATIVE_EL_BINARY=/absolute/path/native-eth2030 \
+CURRENT_ACTIVATION_CAPTURE_DIR=/absolute/path/new-empty-capture \
+cargo test --locked --release -p beacon_chain --test current_activation --features spec-minimal
+```
+
+With the native variables unset the same test runs its separately labelled mock
+mode. WOOF runs both modes and preserves all historical node tests. Captures
+contain each block and envelope, the sibling, complete post-states, native EL
+genesis/logs and the binary SHA-256. Successful manifests are written only after
+all restart/retention checks finish and record whether tracked source is dirty.
+The fixture deliberately withholds slot-15 votes to model the weak equivocating
+head; no XMSS duty leaf is reused to construct that adversarial BLS sibling.
+
+All 114 previously affected release-family/oracle cases pass with zero skips.
+The oracle crate explicitly selects MinimalEthSpec without changing the shared
+workspace preset. Strict all-target lint, complete workspace/chain/API/network/EF
+regressions and exact-source hosted CI remain required before normal merge.

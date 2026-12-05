@@ -133,6 +133,26 @@ jobs:
           cargo test --locked --release -p beacon_chain --test current_activation --features spec-minimal 2>&1 | tee woof-test-results/native-current-pair.log
           rg -q 'test current_heze_registration_and_pq_activation_with_real_sdk_and_restart ... ok' woof-test-results/native-current-pair.log
           rg -q 'test result: ok. 1 passed; 0 failed; 0 ignored;' woof-test-results/native-current-pair.log
+          python3 - <<'PYVERIFY'
+          import json, pathlib, subprocess
+          capture = pathlib.Path("woof-test-results/native-current-pair")
+          data = json.loads((capture / "manifest.json").read_text())
+          expected = {
+              "result": "passed", "execution_layer": "native eth2030",
+              "execution_source": "b4c6806913440f7b13a2dc771052513815e3c556",
+              "profile": "heze-2f2bf7128c", "registered_validators": 8,
+              "registered_builders": 1, "canonical_reorgs": 1, "blocks": 80,
+              "source_tracked_dirty": False,
+              "source": subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip(),
+          }
+          for field, value in expected.items():
+              if data.get(field) != value:
+                  raise SystemExit(f"Native qualification mismatch: {field}: {data.get(field)!r}")
+          if data.get("finalized_epoch", 0) < 6 or data.get("included_pq_attestations", 0) < 1:
+              raise SystemExit("Native qualification did not finalize with real SDK aggregates")
+          if len(list(capture.glob("envelope-*.ssz"))) != 81:
+              raise SystemExit("Native qualification lost envelope captures")
+          PYVERIFY
       - name: Check native PQ nodes and validator key/cache behavior
         run: |
           cargo test --locked --release -p beacon_chain --test pq --features spec-minimal 2>&1 | tee woof-test-results/nodes.log

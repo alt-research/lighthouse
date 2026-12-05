@@ -180,10 +180,10 @@ pub struct BeaconNodeHttpClient {
 /// Only API version metadata is contextual. Application data is never inspected for schema guesses.
 fn resolve_response_versions(value: &mut serde_json::Value, profile: types::ConsensusProfile) {
     for name in ["version", "consensus_version"] {
-        if let Some(tag) = value.get_mut(name) {
-            if let Some(fork) = tag.as_str().and_then(|name| name.parse::<ForkName>().ok()) {
-                *tag = serde_json::Value::String(profile.resolve_wire_fork(fork).to_string());
-            }
+        if let Some(tag) = value.get_mut(name)
+            && let Some(fork) = tag.as_str().and_then(|name| name.parse::<ForkName>().ok())
+        {
+            *tag = serde_json::Value::String(profile.resolve_wire_fork(fork).to_string());
         }
     }
 }
@@ -275,7 +275,7 @@ impl BeaconNodeHttpClient {
     /// Perform a HTTP GET request.
     async fn get<T: DeserializeOwned, U: IntoUrl>(&self, url: U) -> Result<T, Error> {
         let response = self.get_response(url, |b| b).await?;
-        Ok(self.json_response(response).await?)
+        self.json_response(response).await
     }
 
     /// Perform an HTTP GET request, returning the `Response` for processing.
@@ -299,7 +299,7 @@ impl BeaconNodeHttpClient {
         let response = self
             .get_response(url, |builder| builder.timeout(timeout))
             .await?;
-        Ok(self.json_response(response).await?)
+        self.json_response(response).await
     }
 
     /// Perform a HTTP GET request, returning `None` on a 404 error.

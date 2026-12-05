@@ -933,3 +933,33 @@ the shared workspace Spec alias. Those oracles already explicitly select
 MinimalEthSpec; removing the unnecessary feature restores mainnet assumptions
 without changing assertions, expected roots, or excluding tests. Original failed
 families and all current oracles are being rerun before a full repeat.
+
+### Native canonical reorg and PTC qualification
+
+The expanded actual pair passes in 86.94 seconds with zero ignores. Eight
+validator registrations and one owned-builder registration enter the actual EL
+contracts as real leaf-zero PoP transactions. A disposable BLS proposer produces
+two slot-15 Heze siblings; the honest next proposer uses the specified
+weak-head/equivocation reorg into EIP-8483, including the correct full slot-14
+parent and request schema. A separately re-signed registration-root mutation is
+rejected with the specific consensus root-mismatch error. Native PTC messages,
+BLS beacon votes and later XMSS/SDK aggregates drive fork choice and epoch-8
+finality. Both databases reopen to the exact head/state and EL canonical hash.
+Canonical envelope authentication survives, while both finalized orphan
+sidecars are atomically pruned as required by normal block pruning.
+
+This campaign exposed two current-profile production gaps. Proposer equivocation
+now uses the current Gloas alternate reorg branch (next slot and weak head,
+without importing the late-head branch's extra predicates). Valid current RPC
+envelopes now record their first arrival for PTC timeliness, independently of
+gossip deduplication and gossip-only observation/event maps. The historical
+profile and SDK leaf guard remain intact. Native captures retain both main and
+sibling block/envelope bytes. The final source-bound rerun remains required;
+intermediate captures explicitly mark a dirty tracked source when applicable.
+
+All 114 cases in the original failed release families plus independent current
+oracles now pass with zero skips. The local missing Java runtime was supplied
+using the same major version 25 as CI. The full original campaigns and strict
+all-target Clippy continue. Heap allocation of the large current PQ auth payload
+retains its original union selectors and SSZ payload format; new exact wire and
+malformed-input controls accompany it, without changing any frozen root.

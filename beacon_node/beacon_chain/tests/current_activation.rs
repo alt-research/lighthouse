@@ -46,6 +46,58 @@ fn open_store(path: &std::path::Path, spec: Arc<ChainSpec>) -> Store {
     .unwrap()
 }
 
+// Disposable BLS keys intentionally model a double proposal. No XMSS duty leaf
+// is reused, and the following proposal must use the normative reorg path.
+async fn make_reorg_sibling(
+    harness: &Harness,
+    state: &BeaconState<E>,
+    slot: Slot,
+    proposer: usize,
+) -> (SignedBeaconBlock<E>, SignedExecutionPayloadEnvelope<E>) {
+    let randao = harness.sign_randao_reveal(state, proposer, slot);
+    let (block, _, _, _, _, _) = Box::pin(harness.chain.produce_block_with_verification_gloas(
+        randao,
+        slot,
+        GraffitiSettings::new(Some(Graffiti::from([0x91; 32])), None),
+        ProduceBlockVerification::VerifyRandao,
+        eth2::types::BuilderConfig::empty(),
+    ))
+    .await
+    .unwrap();
+    let root = block.canonical_root();
+    let ExecutionPayloadEnvelope::HezeCurrent(message) = harness
+        .chain
+        .pending_payload_envelopes
+        .read()
+        .get_native_by_block_root(root)
+        .unwrap()
+    else {
+        panic!("current Heze sibling");
+    };
+    let domain = harness.spec.get_domain(
+        state.current_epoch(),
+        Domain::BeaconBuilder,
+        &state.fork(),
+        state.genesis_validators_root(),
+    );
+    let envelope =
+        SignedExecutionPayloadEnvelope::HezeCurrent(SignedExecutionPayloadEnvelopeHezeCurrent {
+            signature: harness.validator_keypairs[proposer]
+                .sk
+                .sign(message.signing_root(domain)),
+            message,
+        });
+    let block = block
+        .sign(
+            &harness.validator_keypairs[proposer].sk,
+            &state.fork(),
+            state.genesis_validators_root(),
+            &harness.spec,
+        )
+        .unwrap();
+    (block, envelope)
+}
+
 /// Exercise actual current-profile node entry points across every activation, with
 /// honest scheduled signing, real leanVM aggregates and durable native envelopes.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -215,10 +267,15 @@ async fn current_heze_registration_and_pq_activation_with_real_sdk_and_restart()
         .unwrap();
     }
     let mut roots = vec![];
+    let mut sibling_roots = vec![];
+    let mut reorg_parent_execution = None;
     let mut included = 0;
     for number in 1..=E::slots_per_epoch() * 10 {
         let slot = Slot::new(number);
         harness.set_current_slot(slot);
+        if native_mode {
+            harness.chain.recompute_head_at_current_slot().await;
+        }
         let mut state = harness.get_current_state();
         complete_state_advance(&mut state, None, slot, None, &spec).unwrap();
         state.build_caches(&spec).unwrap();
@@ -269,6 +326,19 @@ async fn current_heze_registration_and_pq_activation_with_real_sdk_and_restart()
                 .get_native_by_block_root(block.canonical_root())
                 .unwrap();
             (block, envelope)
+        };
+        if native_mode && number == 16 {
+            assert_eq!(
+                block.parent_root(),
+                roots[13],
+                "the honest proposer must reorg the equivocating Heze head at the EIP-8483 boundary"
+            );
+            assert_ne!(block.parent_root(), roots[14]);
+        }
+        let sibling = if native_mode && number == 15 {
+            Some(make_reorg_sibling(&harness, &state, slot, proposer).await)
+        } else {
+            None
         };
         let root = block.canonical_root();
         let signed = if fork == ForkName::PqCurrent {
@@ -360,6 +430,45 @@ async fn current_heze_registration_and_pq_activation_with_real_sdk_and_restart()
             }
             _ => panic!("unexpected native envelope"),
         };
+        if let Some(path) = &capture {
+            std::fs::write(
+                path.join(format!("envelope-{number:03}.ssz")),
+                signed.as_ssz_bytes(),
+            )
+            .unwrap();
+        }
+        if native_mode && number == 16 {
+            let SignedExecutionPayloadEnvelope::Eip8483Current(mut wrong) = signed.clone() else {
+                unreachable!();
+            };
+            wrong
+                .message
+                .execution_requests
+                .validator_pq_registrations
+                .get_mut(0)
+                .unwrap()
+                .source_address = Address::ZERO;
+            wrong.signature = harness.validator_keypairs[proposer]
+                .sk
+                .sign(wrong.message.signing_root(domain));
+            let rejected = harness
+                .chain
+                .verify_current_envelope_for_rpc(Arc::new(
+                    SignedExecutionPayloadEnvelope::Eip8483Current(wrong),
+                ))
+                .await;
+            assert!(
+                matches!(rejected, Err(beacon_chain::payload_envelope_verification::EnvelopeError::EnvelopeProcessingError(state_processing::envelope_processing::EnvelopeProcessingError::ExecutionRequestsRootMismatch { .. }))),
+                "a re-signed envelope cannot change its bid's committed registration root"
+            );
+            assert_eq!(
+                signed.payload().parent_hash,
+                reorg_parent_execution.unwrap()
+            );
+        }
+        if number == 14 {
+            reorg_parent_execution = Some(signed.payload().block_hash);
+        }
         if fork == ForkName::Gloas {
             let SignedExecutionPayloadEnvelope::Gloas(envelope) = signed.clone() else {
                 unreachable!()
@@ -420,6 +529,34 @@ async fn current_heze_registration_and_pq_activation_with_real_sdk_and_restart()
                 .unwrap(),
             signed
         );
+        if let Some((sibling, envelope)) = sibling {
+            let sibling_root = sibling.canonical_root();
+            assert_ne!(sibling_root, root);
+            if let Some(path) = &capture {
+                std::fs::write(path.join("reorg-sibling-015.ssz"), sibling.as_ssz_bytes()).unwrap();
+            }
+            harness
+                .process_block(slot, sibling_root, (Arc::new(sibling), None))
+                .await
+                .unwrap();
+            if let Some(path) = &capture {
+                std::fs::write(
+                    path.join("envelope-sibling-015.ssz"),
+                    envelope.as_ssz_bytes(),
+                )
+                .unwrap();
+            }
+            let verified = harness
+                .chain
+                .verify_current_envelope_for_rpc(Arc::new(envelope))
+                .await
+                .unwrap();
+            assert!(
+                matches!(harness.chain.process_verified_current_envelope(verified).await.unwrap(), AvailabilityProcessingStatus::Imported(_, imported) if imported == sibling_root)
+            );
+            harness.chain.recompute_head_at_current_slot().await;
+            sibling_roots.push(sibling_root);
+        }
         roots.push(root);
         let state = harness.get_current_state();
         if number == 17 {
@@ -517,6 +654,71 @@ async fn current_heze_registration_and_pq_activation_with_real_sdk_and_restart()
                 .unwrap();
             harness.chain.add_to_block_inclusion_pool(verified).unwrap();
         }
+        if native_mode && number != 15 {
+            // Deliver the actual PTC wire votes before the next fork-choice tick.
+            // Slot 15 intentionally withholds votes for the equivocating proposer.
+            let data = harness
+                .chain
+                .produce_payload_attestation_data(slot)
+                .unwrap();
+            assert_eq!(data.beacon_block_root, root);
+            assert!(data.payload_present);
+            assert!(data.blob_data_available);
+            let ptc = state.get_ptc(slot, &spec).unwrap();
+            let indices = ptc
+                .0
+                .iter()
+                .copied()
+                .collect::<std::collections::BTreeSet<_>>();
+            for index in indices {
+                if fork.pq_enabled() {
+                    let domain = spec.get_domain(
+                        state.current_epoch(),
+                        Domain::PTCAttester,
+                        &state.fork(),
+                        state.genesis_validators_root(),
+                    );
+                    let leaf = state_processing::pq::slot_leaf_index(
+                        slot,
+                        state_processing::pq::LEAF_OFFSET_PTC_ATTESTER,
+                    )
+                    .unwrap();
+                    let message = PayloadAttestationMessagePq {
+                        validator_index: index as u64,
+                        data: data.clone(),
+                        signature: keys[index]
+                            .xmss
+                            .sign(&data.signing_root(domain).0, leaf.try_into().unwrap())
+                            .unwrap(),
+                    };
+                    let (indexed, ptc) = harness
+                        .chain
+                        .verify_pq_payload_attestation(&message)
+                        .unwrap();
+                    harness
+                        .chain
+                        .apply_payload_attestation_to_fork_choice(&indexed, &ptc)
+                        .unwrap();
+                } else {
+                    let message = harness.make_payload_attestation_message(
+                        index,
+                        data.clone(),
+                        &state.fork(),
+                    );
+                    harness.import_payload_attestation_message(message).unwrap();
+                }
+            }
+            if !fork.pq_enabled() {
+                let attestations = harness.make_attestations(
+                    &(0..8).collect::<Vec<_>>(),
+                    &state,
+                    harness.chain.head_beacon_block().state_root(),
+                    root.into(),
+                    slot,
+                );
+                harness.process_attestations(attestations, &state);
+            }
+        }
         if let Some(path) = &capture {
             std::fs::write(
                 path.join(format!("post-{number:03}.ssz")),
@@ -524,31 +726,6 @@ async fn current_heze_registration_and_pq_activation_with_real_sdk_and_restart()
             )
             .unwrap();
         }
-    }
-    if let Some(path) = &capture {
-        let source = std::process::Command::new("git")
-            .args(["rev-parse", "HEAD"])
-            .output()
-            .unwrap();
-        let state = harness.get_current_state();
-        let manifest = serde_json::json!({
-            "source": String::from_utf8(source.stdout).unwrap().trim(),
-            "source_tracked_dirty": !std::process::Command::new("git").args(["diff", "--quiet", "HEAD"]).status().unwrap().success(),
-            "registered_validators": 8, "registered_builders": if native_mode { 1 } else { 0 },
-            "consensus_source": "2f2bf7128c2431f947d4c605fbeda819b9301212",
-            "leanvm_source": pq_prover::LEANVM_REV,
-            "profile": "heze-2f2bf7128c", "execution_layer": if native_mode { "native eth2030" } else { "mock" },
-            "execution_source": native.as_ref().map(|node| node.source.as_str()),
-            "blocks": roots.len(), "included_pq_attestations": included,
-            "finalized_epoch": state.finalized_checkpoint().epoch.as_u64(),
-            "head": format!("{:#x}", harness.chain.head_beacon_block_root()),
-            "scope": if native_mode { "native CL/EL PoP activation/SDK/finality/both disk restarts" } else { "native CL activation/SDK/finality/disk restart; not native CL/EL pairing" },
-        });
-        std::fs::write(
-            path.join("manifest.json"),
-            serde_json::to_vec_pretty(&manifest).unwrap(),
-        )
-        .unwrap();
     }
     assert!(included > 0, "real SDK attestations must be included");
     assert!(harness.get_current_state().finalized_checkpoint().epoch >= Epoch::new(6));
@@ -608,13 +785,50 @@ async fn current_heze_registration_and_pq_activation_with_real_sdk_and_restart()
     }
     assert_eq!(resumed.chain.head_beacon_block_root(), final_root);
     assert_eq!(resumed.get_current_state().as_ssz_bytes(), final_state);
-    for root in roots.iter().skip(7) {
-        assert!(
-            resumed
-                .chain
-                .get_rpc_payload_envelope(root)
-                .unwrap()
-                .is_some()
-        );
+    for root in roots.iter().skip(7).chain(sibling_roots.iter()) {
+        let orphan = native_mode && (*root == roots[14] || sibling_roots.contains(root));
+        let envelope = resumed.chain.get_rpc_payload_envelope(root).unwrap();
+        if orphan {
+            // Once finalized, both equivocations are pruned with their native
+            // sidecars. Canonical envelope history must remain reconstructible.
+            assert!(envelope.is_none(), "finalized orphan retained: {root:?}");
+            assert!(
+                resumed
+                    .chain
+                    .store
+                    .get_current_payload_envelope_auth(root)
+                    .unwrap()
+                    .is_none()
+            );
+        } else {
+            assert!(envelope.is_some(), "canonical envelope lost: {root:?}");
+        }
+    }
+    if let Some(path) = &capture {
+        let source = std::process::Command::new("git")
+            .args(["rev-parse", "HEAD"])
+            .output()
+            .unwrap();
+        let state = resumed.get_current_state();
+        let manifest = serde_json::json!({
+            "result": "passed",
+            "source": String::from_utf8(source.stdout).unwrap().trim(),
+            "source_tracked_dirty": !std::process::Command::new("git").args(["diff", "--quiet", "HEAD"]).status().unwrap().success(),
+            "canonical_reorgs": sibling_roots.len(),
+            "registered_validators": 8, "registered_builders": if native_mode { 1 } else { 0 },
+            "consensus_source": "2f2bf7128c2431f947d4c605fbeda819b9301212",
+            "leanvm_source": pq_prover::LEANVM_REV,
+            "profile": "heze-2f2bf7128c", "execution_layer": if native_mode { "native eth2030" } else { "mock" },
+            "execution_source": native.as_ref().map(|node| node.source.as_str()),
+            "blocks": roots.len(), "included_pq_attestations": included,
+            "finalized_epoch": state.finalized_checkpoint().epoch.as_u64(),
+            "head": format!("{:#x}", resumed.chain.head_beacon_block_root()),
+            "scope": if native_mode { "native CL/EL PoP activation/SDK/PTC/finality/request-root rejection/canonical reorg/both disk restarts" } else { "native CL activation/SDK/finality/disk restart; not native CL/EL pairing" },
+        });
+        std::fs::write(
+            path.join("manifest.json"),
+            serde_json::to_vec_pretty(&manifest).unwrap(),
+        )
+        .unwrap();
     }
 }

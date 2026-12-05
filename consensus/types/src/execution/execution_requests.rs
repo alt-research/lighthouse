@@ -239,7 +239,7 @@ fn execution_requests_hash(requests_list: &[Bytes]) -> Hash256 {
 
 impl<E: EthSpec> ExecutionRequests<E> {
     /// Forward-only conversion of all parent requests across current-profile forks.
-    pub fn into_current_fork(self, target: ForkName) -> Result<Self, Self> {
+    pub fn into_current_fork(self, target: ForkName) -> Result<Self, Box<Self>> {
         match (self, target) {
             (Self::Gloas(requests), ForkName::HezeCurrent) => {
                 Ok(Self::HezeCurrent((&requests).into()))
@@ -264,7 +264,7 @@ impl<E: EthSpec> ExecutionRequests<E> {
                 Ok(Self::PqCurrent((&requests).into()))
             }
             (Self::PqCurrent(requests), ForkName::PqCurrent) => Ok(Self::PqCurrent(requests)),
-            (requests, _) => Err(requests),
+            (requests, _) => Err(Box::new(requests)),
         }
     }
 
@@ -272,7 +272,7 @@ impl<E: EthSpec> ExecutionRequests<E> {
     pub fn into_current_envelope(
         self,
         message: crate::ExecutionPayloadEnvelopeGloas<E>,
-    ) -> Result<crate::ExecutionPayloadEnvelope<E>, Self> {
+    ) -> Result<crate::ExecutionPayloadEnvelope<E>, Box<Self>> {
         macro_rules! restore {
             ($requests:expr, $variant:ident, $ty:ident) => {
                 Ok(crate::ExecutionPayloadEnvelope::$variant(crate::$ty {
@@ -296,7 +296,7 @@ impl<E: EthSpec> ExecutionRequests<E> {
             Self::PqCurrent(requests) => {
                 restore!(requests, PqCurrent, ExecutionPayloadEnvelopePqCurrent)
             }
-            other => Err(other),
+            other => Err(Box::new(other)),
         }
     }
     /// Returns the encoding according to EIP-7685 to send to the execution layer over the engine

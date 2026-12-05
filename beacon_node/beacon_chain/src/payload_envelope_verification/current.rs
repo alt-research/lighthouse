@@ -197,17 +197,17 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
                             .observed_execution_payloads
                             .insert(message.payload.block_hash, message.payload.gas_limit);
                     }
-                    if source == EnvelopeSource::Gossip
-                        && let Some(timestamp) = observed
-                    {
+                    // PTC timeliness concerns the first valid arrival over any
+                    // transport (current Gloas validator specification). RPC
+                    // recovery still does not consume gossip deduplication or
+                    // seed the gossip-only execution-payload observation map.
+                    if let Some(timestamp) = observed {
                         chain
                             .envelope_times_cache
                             .write()
                             .set_time_observed(block_root, slot, timestamp, None);
                     }
-                    if source == EnvelopeSource::Gossip
-                        && let Some(timestamp) = chain.slot_clock.now_duration()
-                    {
+                    if let Some(timestamp) = chain.slot_clock.now_duration() {
                         chain
                             .envelope_times_cache
                             .write()

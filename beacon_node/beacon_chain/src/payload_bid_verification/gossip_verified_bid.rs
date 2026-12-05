@@ -280,13 +280,9 @@ pub(crate) fn is_bid_compatible_with_head<T: BeaconChainTypes>(
             let head_late = head_node
                 .block_timeliness_attestation_threshold()
                 .is_ok_and(|timely| !timely);
-            let proposer_equivocation = head_node.proposer_index().is_ok_and(|proposer| {
-                proto.nodes.iter().any(|node| {
-                    node.root() != head_block_root
-                        && node.slot() == head_block.slot
-                        && node.proposer_index() == Ok(proposer)
-                })
-            });
+            let proposer_equivocation = fork_choice_read
+                .proto_array()
+                .is_proposer_equivocation(head_block_root);
             return Ok(head_block.slot.saturating_add(1_u64) == bid.slot()
                 && (head_late || proposer_equivocation));
         }

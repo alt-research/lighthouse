@@ -5,15 +5,42 @@
 use crate::*;
 use bls::Signature;
 use educe::Educe;
-use ssz_derive::{Decode, Encode};
+use ssz::Decode;
+use ssz_derive::Encode;
 
-#[derive(Debug, Clone, Encode, Decode, Educe)]
+#[derive(Debug, Clone, Encode, Educe)]
 #[educe(PartialEq(bound(E: EthSpec)))]
 #[ssz(enum_behaviour = "union")]
 pub enum CurrentEnvelopeAuth<E: EthSpec> {
     Heze((ExecutionRequestsHezeCurrent<E>, Signature)),
     Eip8483((ExecutionRequestsEip8483Current<E>, Signature)),
-    Pq((ExecutionRequestsPqCurrent<E>, XmssSignature)),
+    Pq(Box<(ExecutionRequestsPqCurrent<E>, XmssSignature)>),
+}
+
+// Box changes only the in-memory representation. Keep the stored union's
+// original selectors and delegate each unchanged payload to the SSZ decoder.
+impl<E: EthSpec> Decode for CurrentEnvelopeAuth<E> {
+    fn is_ssz_fixed_len() -> bool {
+        false
+    }
+    fn from_ssz_bytes(bytes: &[u8]) -> Result<Self, ssz::DecodeError> {
+        let (&selector, payload) =
+            bytes
+                .split_first()
+                .ok_or(ssz::DecodeError::InvalidByteLength {
+                    len: 0,
+                    expected: 1,
+                })?;
+        match selector {
+            0 => <(ExecutionRequestsHezeCurrent<E>, Signature)>::from_ssz_bytes(payload)
+                .map(Self::Heze),
+            1 => <(ExecutionRequestsEip8483Current<E>, Signature)>::from_ssz_bytes(payload)
+                .map(Self::Eip8483),
+            2 => <(ExecutionRequestsPqCurrent<E>, XmssSignature)>::from_ssz_bytes(payload)
+                .map(|auth| Self::Pq(Box::new(auth))),
+            value => Err(ssz::DecodeError::UnionSelectorInvalid(value)),
+        }
+    }
 }
 
 impl<E: EthSpec> CurrentEnvelopeAuth<E> {
@@ -27,8 +54,8 @@ impl<E: EthSpec> CurrentEnvelopeAuth<E> {
                 requests.common_requests() == summary.execution_requests
                     && *signature == summary.signature
             }
-            Self::Pq((requests, _)) => {
-                requests.common_requests() == summary.execution_requests
+            Self::Pq(auth) => {
+                auth.0.common_requests() == summary.execution_requests
                     && summary.signature == Signature::empty()
             }
         }
@@ -38,7 +65,7 @@ impl<E: EthSpec> CurrentEnvelopeAuth<E> {
         match self {
             Self::Heze((requests, _)) => ExecutionRequests::HezeCurrent(requests.clone()),
             Self::Eip8483((requests, _)) => ExecutionRequests::Eip8483Current(requests.clone()),
-            Self::Pq((requests, _)) => ExecutionRequests::PqCurrent(requests.clone()),
+            Self::Pq(auth) => ExecutionRequests::PqCurrent(auth.0.clone()),
         }
     }
 
@@ -83,7 +110,7 @@ impl<E: EthSpec> CurrentEnvelopeAuth<E> {
                         message,
                         signature: Signature::empty(),
                     },
-                    auth.clone(),
+                    auth.as_ref().clone(),
                 ),
             ),
         }
@@ -100,7 +127,7 @@ impl<E: EthSpec> SignedExecutionPayloadEnvelope<E> {
             SignedExecutionPayloadEnvelopeGloas<E>,
             CurrentEnvelopeAuth<E>,
         ),
-        Self,
+        Box<Self>,
     > {
         match self {
             Self::HezeCurrent(envelope) => {
@@ -131,9 +158,55 @@ impl<E: EthSpec> SignedExecutionPayloadEnvelope<E> {
             }
             Self::PqCurrent(envelope) => {
                 let (projected, auth) = envelope.into_projection();
-                Ok((projected, CurrentEnvelopeAuth::Pq(auth)))
+                Ok((projected, CurrentEnvelopeAuth::Pq(Box::new(auth))))
             }
-            legacy => Err(legacy),
+            legacy => Err(Box::new(legacy)),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use ssz::{Decode, Encode};
+
+    #[test]
+    fn boxed_pq_auth_preserves_the_original_union_wire_bytes() {
+        type E = MinimalEthSpec;
+        let original = (
+            ExecutionRequestsPqCurrent::<E>::default(),
+            XmssSignature::empty(),
+        );
+        let auth = CurrentEnvelopeAuth::Pq(Box::new(original.clone()));
+        let mut bytes = vec![2];
+        bytes.extend_from_slice(&original.as_ssz_bytes());
+        assert_eq!(auth.as_ssz_bytes(), bytes);
+        assert_eq!(
+            CurrentEnvelopeAuth::<E>::from_ssz_bytes(&bytes).unwrap(),
+            auth
+        );
+        let heze = (
+            ExecutionRequestsHezeCurrent::<E>::default(),
+            Signature::empty(),
+        );
+        let eip = (
+            ExecutionRequestsEip8483Current::<E>::default(),
+            Signature::empty(),
+        );
+        for (tag, payload, auth) in [
+            (0, heze.as_ssz_bytes(), CurrentEnvelopeAuth::Heze(heze)),
+            (1, eip.as_ssz_bytes(), CurrentEnvelopeAuth::Eip8483(eip)),
+        ] {
+            let bytes = [vec![tag], payload].concat();
+            assert_eq!(auth.as_ssz_bytes(), bytes);
+            assert_eq!(
+                CurrentEnvelopeAuth::<E>::from_ssz_bytes(&bytes).unwrap(),
+                auth
+            );
+        }
+        assert!(CurrentEnvelopeAuth::<E>::from_ssz_bytes(&[]).is_err());
+        assert!(CurrentEnvelopeAuth::<E>::from_ssz_bytes(&[3]).is_err());
+        bytes[1..5].copy_from_slice(&u32::MAX.to_le_bytes());
+        assert!(CurrentEnvelopeAuth::<E>::from_ssz_bytes(&bytes).is_err());
     }
 }

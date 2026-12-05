@@ -1832,5 +1832,33 @@ fn current_bid_parent_reorg_requires_next_slot_and_lateness_or_equivocation() {
             "equivocation permits next-slot reorg in {fork}"
         );
         assert!(!check(&ctx, 3));
+        let fc = ctx.canonical_head.fork_choice_read_lock();
+        let proto = fc.proto_array();
+        let balances = proto_array::JustifiedBalances::from_effective_balances(vec![
+            32_000_000_000;
+            NUM_VALIDATORS
+        ])
+        .unwrap();
+        let info = proto
+            .get_proposer_head::<E>(Slot::new(2), head_root, &balances, 0, &ctx.spec)
+            .expect("current equivocation bypasses late/parent/FFG predicates");
+        assert_eq!(info.parent_node.root(), ctx.genesis_block_root);
+        assert!(
+            proto
+                .get_proposer_head::<E>(Slot::new(3), head_root, &balances, 0, &ctx.spec)
+                .is_err()
+        );
+        assert!(
+            proto
+                .get_proposer_head::<E>(Slot::new(2), head_root, &balances, u64::MAX, &ctx.spec)
+                .is_err()
+        );
+        let mut historical = ctx.spec.clone();
+        historical.consensus_profile = types::ConsensusProfile::Historical;
+        assert!(
+            proto
+                .get_proposer_head::<E>(Slot::new(2), head_root, &balances, 0, &historical)
+                .is_err()
+        );
     }
 }

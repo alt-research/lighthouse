@@ -6650,6 +6650,11 @@ impl ApiTester {
         assert!(metadata.execution_payload_included);
         let block_contents = match response {
             ProduceBlockV4Response::BlockAndEnvelope(block_contents) => block_contents,
+            ProduceBlockV4Response::Eip8483BlockAndEnvelope(_) => {
+                panic!(
+                    "Gloas fixture received a native EIP-8483 response; use the native lifecycle control"
+                )
+            }
             ProduceBlockV4Response::BlockOnly(_) => {
                 panic!("expected block contents when include_payload=true")
             }
@@ -13451,5 +13456,241 @@ async fn native_validator_identity_endpoints_keep_full_bls_and_existing_pq_bytes
                 assert_eq!(existing_client, entries);
             }
         }
+    }
+}
+
+/// Exercise both public encodings with nonempty native requests and real BLS signatures.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn eip8483_http_production_publication_and_history_preserve_native_requests() {
+    use http_api::test_utils::InteractiveTester;
+    use types::{
+        BuilderPqRegistrationRequest, ExecutionRequests, ExecutionRequestsEip8483,
+        SignedExecutionPayloadEnvelopeEip8483,
+    };
+    type M = types::MinimalEthSpec;
+    let spec = ForkName::Eip8483.make_genesis_spec(M::default_spec());
+    let tester = InteractiveTester::<M>::new_with_initializer_and_mutator(
+        Some(spec),
+        M::slots_per_epoch() as usize,
+        Some(Box::new(|builder| {
+            builder
+                .mock_execution_layer()
+                .mock_execution_layer_all_payloads_valid()
+                .deterministic_keypairs(M::slots_per_epoch() as usize)
+                .fresh_ephemeral_store()
+        })),
+        None,
+        http_api::Config::default(),
+        false,
+        NodeCustodyType::Fullnode,
+    )
+    .await;
+    // This control isolates native request/signature transport. The existing blob/DA
+    // publication failure controls remain independent and unchanged.
+    tester
+        .harness
+        .execution_block_generator()
+        .set_generate_blobs(false);
+    for (number, ssz) in [(1, false), (2, true)] {
+        let slot = Slot::new(number);
+        tester.harness.set_current_slot(slot);
+        let mut state = tester.harness.get_current_state();
+        state_processing::state_advance::complete_state_advance(
+            &mut state,
+            None,
+            slot,
+            None,
+            &tester.harness.chain.spec,
+        )
+        .unwrap();
+        state.build_caches(&tester.harness.chain.spec).unwrap();
+        let proposer = state
+            .get_beacon_proposer_index(slot, &tester.harness.chain.spec)
+            .unwrap();
+        let key = &tester.harness.validator_keypairs[proposer];
+        let randao: SignatureBytes = tester
+            .harness
+            .sign_randao_reveal(&state, proposer, slot)
+            .into();
+        let mut requests = ExecutionRequestsEip8483::<M>::default();
+        requests
+            .builder_pq_registrations
+            .push(BuilderPqRegistrationRequest {
+                source_address: Address::repeat_byte(1),
+                builder_pubkey: key.pk.compress(),
+                pq_data: [number as u8; 32].into(),
+            })
+            .unwrap();
+        tester
+            .harness
+            .execution_block_generator()
+            .set_next_execution_requests(ExecutionRequests::Eip8483(requests.clone()));
+        let (response, metadata) = if ssz {
+            tester
+                .client
+                .post_validator_blocks_v4_ssz::<M>(
+                    slot,
+                    &randao,
+                    None,
+                    true,
+                    &BuilderConfig::empty(),
+                    None,
+                    ForkName::Eip8483,
+                )
+                .await
+                .unwrap()
+        } else {
+            tester
+                .client
+                .post_validator_blocks_v4::<M>(
+                    slot,
+                    &randao,
+                    None,
+                    true,
+                    &BuilderConfig::empty(),
+                    None,
+                    ForkName::Eip8483,
+                )
+                .await
+                .unwrap()
+        };
+        assert_eq!(metadata.consensus_version, ForkName::Eip8483);
+        assert!(metadata.execution_payload_included);
+        let ProduceBlockV4Response::Eip8483BlockAndEnvelope(contents) = response else {
+            panic!("native predecessor response missing");
+        };
+        let root = contents.block.tree_hash_root();
+        let envelope = contents.execution_payload_envelope;
+        assert_eq!(envelope.beacon_block_root, root);
+        assert_eq!(envelope.execution_requests, requests);
+        assert_eq!(
+            contents
+                .block
+                .body()
+                .signed_execution_payload_bid()
+                .unwrap()
+                .message()
+                .execution_requests_root(),
+            requests.tree_hash_root()
+        );
+        assert_ne!(
+            requests.tree_hash_root(),
+            requests.common_requests().tree_hash_root()
+        );
+        assert_eq!(
+            tester
+                .client
+                .get_validator_execution_payload_envelopes_eip8483::<M>(slot, root)
+                .await
+                .unwrap()
+                .data,
+            envelope
+        );
+        assert_eq!(
+            tester
+                .client
+                .get_validator_execution_payload_envelopes_eip8483_ssz::<M>(slot, root)
+                .await
+                .unwrap(),
+            envelope
+        );
+        let block = contents
+            .block
+            .sign(
+                &key.sk,
+                &state.fork(),
+                state.genesis_validators_root(),
+                &tester.harness.chain.spec,
+            )
+            .unwrap();
+        let block_request = PublishBlockRequest::try_from(Arc::new(block)).unwrap();
+        if ssz {
+            tester
+                .client
+                .post_beacon_blocks_v2_ssz(&block_request, None, None)
+                .await
+                .unwrap();
+        } else {
+            tester
+                .client
+                .post_beacon_blocks_v2(&block_request, None)
+                .await
+                .unwrap();
+        }
+        let domain = tester.harness.chain.spec.get_domain(
+            state.current_epoch(),
+            Domain::BeaconBuilder,
+            &state.fork(),
+            state.genesis_validators_root(),
+        );
+        let signed = SignedExecutionPayloadEnvelopeEip8483 {
+            signature: key.sk.sign(envelope.signing_root(domain)),
+            message: envelope,
+        };
+        tester
+            .harness
+            .chain
+            .pending_payload_envelopes
+            .write()
+            .remove(root);
+        let contents = Eip8483SignedEnvelopeContents {
+            signed_execution_payload_envelope: signed.clone(),
+            kzg_proofs: contents.kzg_proofs,
+            blobs: contents.blobs,
+        };
+        if ssz {
+            tester
+                .client
+                .post_beacon_execution_payload_envelope_eip8483(&contents)
+                .await
+                .unwrap();
+        } else {
+            let path = tester
+                .client
+                .post_beacon_execution_payload_envelopes_path(Some(BroadcastValidation::Consensus))
+                .unwrap();
+            reqwest::Client::new()
+                .post(path)
+                .header(CONSENSUS_VERSION_HEADER, "eip8483")
+                .header(BLOB_DATA_INCLUDED_HEADER, "true")
+                .json(&contents)
+                .send()
+                .await
+                .unwrap()
+                .error_for_status()
+                .unwrap();
+        }
+        tester.harness.chain.recompute_head_at_current_slot().await;
+        assert_eq!(tester.harness.chain.head_beacon_block_root(), root);
+        assert_eq!(
+            tester
+                .client
+                .get_beacon_execution_payload_envelopes_eip8483::<M>(CoreBlockId::Root(root))
+                .await
+                .unwrap()
+                .unwrap()
+                .into_data(),
+            signed
+        );
+        assert_eq!(
+            tester
+                .client
+                .get_beacon_execution_payload_envelopes_eip8483_ssz::<M>(CoreBlockId::Root(root))
+                .await
+                .unwrap()
+                .unwrap(),
+            signed
+        );
+        assert_eq!(
+            tester
+                .harness
+                .chain
+                .store
+                .get_eip8483_payload_envelope_summary(&root)
+                .unwrap()
+                .unwrap()
+                .execution_requests,
+            requests
+        );
     }
 }

@@ -1,9 +1,66 @@
+## 2026-12-05: Full-block RPC transport progress under load
+
+- [x] Retain the complete c9e57809b Debug failure: six original full-block chunks time out at the unchanged 300-second deadline.
+- [x] Compare normative BlocksByRoot streaming/timeout requirements and the production peer event loop with the coupled legacy harness.
+- [x] Drive both peers independently and poll responder transport between submissions, retaining all six block equality/count assertions and runtime deadlines.
+- [x] Fail immediately on stream errors/disconnection; all three focused full-block/Fulu-column/Gloas-column Debug controls pass (14.125 seconds total).
+- [ ] Pass the complete final-source default-stack Debug and hosted matrix; live acceptance is tracked in PR #29.
+
+## 2026-12-05: Cold native parent effects and profile-specific registration caps
+
+- [x] Execute all 44 minimal native cases without skips; retain three independent cold-state exit/consolidation/registration-order failures.
+- [x] Populate full-key lookup caches before native parent effects and preserve the normative header slot for payment effects.
+- [x] Retain selected 66f143ec builder request cap 16 and current 2f2bf7128c cap 1,024 as distinct wire types.
+- [x] Verify exact selected-profile Engine registration boundaries; align the envelope maximum size with its normative cap of 16.
+- [x] Pass the complete 88-case native corpus, independent roots and profile boundary controls without replacing any oracle.
+
+## 2026-12-05: Complete source-pinned EIP-8483 reference corpus
+
+- [x] Inspect hosted EF failures: the pinned v1.7.0-beta.4 artifact has no EIP-8483 directories; retain all published cases and the actual missing-path failures.
+- [x] Generate every official selected-profile EIP-8483 test for both presets with real BLS, retaining source identity and exact independent roots.
+- [x] Give the published artifact an explicit fork inventory and execute the complete additional EIP-8483 inventory through mandatory native handlers.
+- [ ] Verify every added case is executed, every prior published file remains covered, and no missing/unpublished case is counted as a pass.
+- [ ] Pass real/fake-crypto EF profiles, complete current-head CI, and merge only after qualification.
+
+## 2026-12-05: Legacy YAML and exhaustive RPC schedule compatibility
+
+- [x] Complete all 1,512 local Debug cases without fail-fast; retain the five configuration/RPC failures and all other 1,507 passes.
+- [x] Preserve per-network preset versions when legacy YAML omits the unscheduled EIP-8483 version; reject activation without an explicit version.
+- [x] Retain unchanged YAML fixtures and add full-spec/default/explicit-version controls for mainnet, minimal and Gnosis.
+- [x] Schedule every known fork in the RPC test constructors and retain every request/fork round-trip.
+- [ ] Pass focused controls, complete Debug, both optimized lints, release and hosted CI before merging.
+
+## 2026-12-05: Native predecessor default-debug controls
+
+- [x] Preserve hosted Debug failures for exhaustive payload context coverage and bootstrap-import stack overflow.
+- [x] Verify selected official EIP-8483/PQ execution payload bytes and roots are identical to Gloas.
+- [x] Exercise every merged/blob fork context, including both wire-identical aliases, without filtering out forks.
+- [x] Bound nested native BLS harness futures on the heap while keeping the default test thread stack.
+- [x] Reproduce both payload failures locally; pass both corrected controls and ARM64 bootstrap on the default stack.
+- [ ] Pass complete Debug, ordinary matrices and the actual hosted Linux bootstrap before acceptance.
+
 ## 2026-12-05: Column responder backpressure
 
 - [x] Preserve the hosted failure showing a truncated stream after 1,770 of 4,096 Gloas responses.
 - [x] Poll the responder transport between application response submissions, matching the production network loop.
 - [x] Retain every chunk assertion, response count, production timeout and overall test deadline.
-- [ ] Replay both fork controls, full default-stack debug and the complete hosted matrix.
+- [x] Replay both fork controls, full default-stack debug and the complete hosted matrix.
+
+## 2026-12-05: Current-profile first FULL parent commitment
+
+- [x] Read the exact PQ predecessor-root helper and parent-payload validation in consensus-specs 2f2bf7128c.
+- [x] Generate nine independent positive/negative cases by executing the official parent-processing function.
+- [x] Retain both registration lists in the pre-fork seven-list commitment; choose schema by parent bid slot across skipped slots.
+- [x] Reject new PQ-only requests in a pre-fork parent and enforce empty-parent requests.
+- [ ] Replay immutable roots, both preset lints and the current release build; keep node activation separately gated.
+
+## 2026-12-05: Explicit current-profile deposit admission
+
+- [x] Read EIP-8365 and the exact Heze deposit helper in consensus-specs 2f2bf7128c.
+- [x] Generate independent real-BLS pre/deposit/post bytes and roots without changing historical fixtures.
+- [x] Reject new BLS withdrawal credentials at admission, including pre-fork submissions, while preserving existing-validator top-ups.
+- [x] Replay valid/invalid signatures and execution/compounding credentials against complete independent states.
+- [ ] Build and lint both presets; keep full-node activation separately gated.
 
 ## 2026-12-05: Remaining Gloas/minimal preparation failures
 
@@ -11,20 +68,56 @@
 - [x] Build EIP-7251 consolidation fixtures with full pre-PQ BLS keys while retaining the PQ padded-key encoding.
 - [x] Replay all 13 minimal preparation controls with CI features and unchanged withdrawal/root assertions.
 - [x] Pass actual consolidation application in both presets with native BLS/PQ keys, ownership rejection, exact queued deposits and idempotence.
-- [ ] Pass default-stack debug for the added control, optimized lints and the complete updated hosted matrix.
+- [x] Pass default-stack debug for the added control, optimized lints and the complete updated hosted matrix.
 
 ## 2026-12-05: Complete cold-runner WOOF qualification
 
 - [x] Inspect the complete timeout log: real admission, portable transport, history and all four native PQ nodes passed before final validator-store compilation.
 - [x] Budget the entire cold two-core workflow without changing test commands, assertions or runtime deadlines.
-- [ ] Re-execute every gate through artifact publication before accepting the workflow.
+- [x] Re-execute every gate through artifact publication before accepting the workflow.
 
 ## 2026-12-05: Debug column RPC duplex isolation
 
 - [x] Drive each TCP endpoint on an independent task so bulk response encoding cannot prevent the requester from being polled.
 - [x] Fail immediately on RPC errors/disconnection and retain the full response count, bytes and deadline.
-- [ ] Execute Fulu/Gloas controls, full debug replay and hosted CI without exclusions or changed roots.
+- [x] Execute Fulu/Gloas controls, full debug replay and hosted CI without exclusions or changed roots.
 
+## 2026-12-05: Lossless BLS schema-34 compatibility
+
+- [x] Permit metadata-only BLS 32/33/34 round trips when no incompatible retained history exists.
+- [x] Reject native predecessor summaries and retained hot/cold EIP-8483 or PQ history before changing any schema metadata.
+- [x] Verify exact BLS bytes, failed-migration metadata and all preexisting schema guards without skips.
+- [ ] Replay the actual legacy store migration/invariant matrix and full optimized lint before integration.
+
+## 2026-12-05: Actual predecessor fork and light-client harness
+
+- [x] Reproduce the real Gloas-to-EIP-8483 control rejecting the harness's five-list envelope projection.
+- [x] Keep native seven-list messages through harness production, BLS authentication, atomic persistence and FULL parents.
+- [x] Execute the existing cross-fork light-client root assertions and historical/PQ regressions without skips or root edits.
+
+## 2026-12-05: Native predecessor HTTP lifecycle
+
+- [x] Keep the legacy v4 response helper explicitly scoped to its native Gloas schema.
+- [x] Exercise EIP-8483 JSON/SSZ production, full-request signing, publication and persistent retrieval through real HTTP.
+- [ ] Complete optimized workspace lint/build and unchanged PQ controls after integration.
+
+## 2026-12-05: Explicit Heze-based reference compatibility
+
+- [x] Keep the historical FOCIL Heze and selected PQ types unchanged; introduce separate wire schemas for upstream 2f2bf7128c.
+- [x] Match Heze/EIP-8483/PQ gapped state/body/request/indexed-attestation layouts against independently generated complete SSZ/root fixtures.
+- [x] Reuse authenticated registration migration only through explicit adapters that retain all legacy input data.
+- [ ] Verify latest Heze pending-deposit and first-FULL-parent differences without overwriting historical vectors.
+- [ ] Integrate the new profile into node/API/Engine dispatch and qualify it separately before activation or merge.
+
+## 2026-12-05: Native predecessor node checkpoint
+
+- [x] Preserve complete EIP-8483 requests through native production, BLS signing and network/API codecs.
+- [x] Persist native summaries in a separate column without changing existing BLS/PQ bytes.
+- [x] Reject missing/inconsistent native summaries and projected signing messages.
+- [x] Pass direct API/gossip/store/signing controls and actual three-parent native BLS production/import.
+- [x] Merge the isolated BLS candidate's current cache/schema corrections without losing either implementation.
+- [ ] Complete all node/API/migration lifecycle controls, latest Heze profile and unchanged PQ replay.
+- [ ] Pass full source-matched builds/lints/hosted checks before eth2030 integration.
 ## 2026-12-05: Native validator identity API compatibility
 
 - [x] Restore full BLS identity JSON/SSZ while retaining the existing PQ response bytes and client method.
@@ -162,6 +255,25 @@ and source identities. Network passes do not waive the remaining gates.
 - [ ] Pass builds, lint and the 13 previously failing hosted CI tasks without skips or expected-root changes.
 - [ ] Publish source-bound evidence and fast-forward eth2030 with preserved branch ancestry.
 
+## 2026-12-05: Explicit EIP-8483 predecessor activation
+
+- [ ] Add a separate, unscheduled EIP-8483 fork with 48-field BLS state and seven-list execution requests; retain legacy Gloas and selected PQ roots.
+- [ ] Process authenticated validator/builder registrations and remove them on exit/consolidation/index reuse.
+- [ ] Preserve pre-fork bid commitments and verify the first full parent's requests using its actual schema.
+- [ ] Feed persisted predecessor registrations into the real PQ node transition and validate against independent current pyspec states.
+- [ ] Reconcile the selected/current PQ aggregate and wire profiles explicitly, without removing historical guards.
+- [ ] Execute builds, original legacy/PQ tests and hosted acceptance before merging the completed work to eth2030.
+
+## EIP-8483 component integration checkpoint
+
+- [x] Decode actual registered predecessor states and match both frozen independent PQ post-states through the real upgrade entry point.
+- [x] Match a new full EIP-8483 fork vector generated by selected source 66f143ec, without changing old captures or roots.
+- [x] Authenticate full-key registration requests, reject duplicate XMSS keys before overwrite, and wire exit/consolidation cleanup.
+- [x] Check first FULL parent against its original five-list root; reject registration injection and require seven lists after activation.
+- [x] Execute eight independent component controls against normal type/state-processing libraries; keep whole-node acceptance separate.
+- [ ] Finish typed getPayload responses, envelope admission/persistence and all block-production dispatches, then run the original workspace tests.
+- [ ] Qualify latest Heze-based schema/profile separately without replacing historical PQ wire formats.
+
 ## 2026-12-05: Remaining hosted CI failures after typed BLS restoration
 
 - [x] Preserve the failed c4764f8ac hosted campaign and reproduce all five builder debug stack failures without raising stack limits.
@@ -172,3 +284,9 @@ and source identities. Network passes do not waive the remaining gates.
 - [ ] Replay the unchanged full hosted CI matrix after passing all focused chain cases and all 114 Gloas network cases.
 - [ ] Recheck existing independent PQ root fixtures and exact-source builds before integration.
 - [ ] Keep current Heze/EIP-8483/PQ profile work isolated until independently qualified; preserve historical profiles and all existing implementations.
+
+## Typed EIP-8483 Engine response preservation
+
+- [x] Retain all seven request lists through getPayloadV6 decoding and normalized payload conversion.
+- [x] Execute exact Engine record, fork-gating, ordering/truncation, actual exit cleanup and response-preservation controls (11 component tests total).
+- [ ] Carry extended requests through envelope admission, DA caches, durable storage and API/P2P streaming before node qualification.

@@ -41,7 +41,7 @@ pub type BuilderExitRequests<E> =
 /// lists (EIP-7688) with decoder limits, except for deposit requests which are unbounded. The
 /// builder request lists are new in Gloas (EIP-8282).
 #[superstruct(
-    variants(Electra, Gloas, Pq),
+    variants(Electra, Gloas, Eip8483, Pq),
     ref_attributes(derive(Debug, PartialEq)),
     variant_attributes(
         derive(
@@ -66,6 +66,7 @@ pub type BuilderExitRequests<E> =
     ),
     specific_variant_attributes(
         Gloas(tree_hash(struct_behaviour = "progressive_container", active_fields(1, 1, 1, 1, 1))),
+        Eip8483(tree_hash(struct_behaviour = "progressive_container", active_fields(1, 1, 1, 1, 1, 1, 1))),
         Pq(tree_hash(
             struct_behaviour = "progressive_container",
             active_fields(1, 1, 1, 1, 1, 0, 0, 1, 1, 1)
@@ -93,24 +94,33 @@ pub type BuilderExitRequests<E> =
 pub struct ExecutionRequests<E: EthSpec> {
     #[superstruct(only(Electra), partial_getter(rename = "deposits_electra"))]
     pub deposits: DepositRequests<E>,
-    #[superstruct(only(Gloas, Pq), partial_getter(rename = "deposits_gloas"))]
+    #[superstruct(only(Gloas, Eip8483, Pq), partial_getter(rename = "deposits_gloas"))]
     pub deposits: ProgressiveVariableList<DepositRequest>,
     #[superstruct(only(Electra), partial_getter(rename = "withdrawals_electra"))]
     pub withdrawals: WithdrawalRequests<E>,
-    #[superstruct(only(Gloas, Pq), partial_getter(rename = "withdrawals_gloas"))]
+    #[superstruct(only(Gloas, Eip8483, Pq), partial_getter(rename = "withdrawals_gloas"))]
     pub withdrawals: ProgressiveVariableList<WithdrawalRequest, E::MaxWithdrawalRequestsPerPayload>,
     #[superstruct(only(Electra), partial_getter(rename = "consolidations_electra"))]
     pub consolidations: ConsolidationRequests<E>,
-    #[superstruct(only(Gloas, Pq), partial_getter(rename = "consolidations_gloas"))]
+    #[superstruct(
+        only(Gloas, Eip8483, Pq),
+        partial_getter(rename = "consolidations_gloas")
+    )]
     pub consolidations:
         ProgressiveVariableList<ConsolidationRequest, E::MaxConsolidationRequestsPerPayload>,
     // [New in Gloas:EIP8282] Builder request lists.
-    #[superstruct(only(Gloas, Pq))]
+    #[superstruct(only(Gloas, Eip8483, Pq))]
     pub builder_deposits:
         ProgressiveVariableList<BuilderDepositRequest, E::MaxBuilderDepositRequestsPerPayload>,
-    #[superstruct(only(Gloas, Pq))]
+    #[superstruct(only(Gloas, Eip8483, Pq))]
     pub builder_exits:
         ProgressiveVariableList<BuilderExitRequest, E::MaxBuilderExitRequestsPerPayload>,
+    #[superstruct(only(Eip8483))]
+    pub validator_pq_registrations:
+        ProgressiveVariableList<crate::ValidatorPqRegistrationRequest, typenum::U1024>,
+    #[superstruct(only(Eip8483))]
+    pub builder_pq_registrations:
+        ProgressiveVariableList<crate::BuilderPqRegistrationRequest, typenum::U16>,
     #[superstruct(only(Pq))]
     pub validator_preregistrations: ProgressiveVariableList<
         ValidatorPreregistrationRequest,
@@ -131,7 +141,9 @@ impl<'de, E: EthSpec> ContextDeserialize<'de, ForkName> for ExecutionRequests<E>
     where
         D: Deserializer<'de>,
     {
-        if context == ForkName::Pq {
+        if context == ForkName::Eip8483 {
+            ExecutionRequestsEip8483::deserialize(deserializer).map(Self::Eip8483)
+        } else if context == ForkName::Pq {
             ExecutionRequestsPq::deserialize(deserializer).map(Self::Pq)
         } else if context.gloas_enabled() {
             ExecutionRequestsGloas::<E>::deserialize(deserializer)
@@ -162,6 +174,7 @@ impl<E: EthSpec> ForkVersionDecode for ExecutionRequests<E> {
             ForkName::Gloas | ForkName::Heze => {
                 ExecutionRequestsGloas::from_ssz_bytes(bytes).map(Self::Gloas)
             }
+            ForkName::Eip8483 => ExecutionRequestsEip8483::from_ssz_bytes(bytes).map(Self::Eip8483),
             ForkName::Pq => ExecutionRequestsPq::from_ssz_bytes(bytes).map(Self::Pq),
         }
     }
@@ -197,6 +210,7 @@ impl<E: EthSpec> ExecutionRequests<E> {
         match self {
             Self::Electra(r) => r.get_execution_requests_list(),
             Self::Gloas(r) => r.get_execution_requests_list(),
+            Self::Eip8483(r) => r.get_execution_requests_list(),
             Self::Pq(r) => r.get_execution_requests_list(),
         }
     }
@@ -214,6 +228,7 @@ impl<'a, E: EthSpec> ExecutionRequestsRef<'a, E> {
         match self {
             Self::Electra(r) => r.get_execution_requests_list(),
             Self::Gloas(r) => r.get_execution_requests_list(),
+            Self::Eip8483(r) => r.get_execution_requests_list(),
             Self::Pq(r) => r.get_execution_requests_list(),
         }
     }
@@ -277,6 +292,75 @@ impl<E: EthSpec> ExecutionRequestsGloas<E> {
                 RequestType::BuilderExit,
                 self.builder_exits.is_empty(),
                 self.builder_exits.as_ssz_bytes(),
+            ),
+        ])
+    }
+}
+
+impl<E: EthSpec> From<&ExecutionRequestsGloas<E>> for ExecutionRequestsEip8483<E> {
+    fn from(requests: &ExecutionRequestsGloas<E>) -> Self {
+        Self {
+            deposits: requests.deposits.clone(),
+            withdrawals: requests.withdrawals.clone(),
+            consolidations: requests.consolidations.clone(),
+            builder_deposits: requests.builder_deposits.clone(),
+            builder_exits: requests.builder_exits.clone(),
+            validator_pq_registrations: Default::default(),
+            builder_pq_registrations: Default::default(),
+        }
+    }
+}
+
+impl<E: EthSpec> ExecutionRequestsEip8483<E> {
+    pub fn common_requests(&self) -> ExecutionRequestsGloas<E> {
+        ExecutionRequestsGloas {
+            deposits: self.deposits.clone(),
+            withdrawals: self.withdrawals.clone(),
+            consolidations: self.consolidations.clone(),
+            builder_deposits: self.builder_deposits.clone(),
+            builder_exits: self.builder_exits.clone(),
+        }
+    }
+
+    /// EIP-7685 requests list to send to the EL over the engine API.
+    pub fn get_execution_requests_list(&self) -> Vec<Bytes> {
+        build_execution_requests_list(vec![
+            (
+                RequestType::Deposit,
+                self.deposits.is_empty(),
+                self.deposits.as_ssz_bytes(),
+            ),
+            (
+                RequestType::Withdrawal,
+                self.withdrawals.is_empty(),
+                self.withdrawals.as_ssz_bytes(),
+            ),
+            (
+                RequestType::Consolidation,
+                self.consolidations.is_empty(),
+                self.consolidations.as_ssz_bytes(),
+            ),
+            // [New in Gloas:EIP8282]
+            (
+                RequestType::BuilderDeposit,
+                self.builder_deposits.is_empty(),
+                self.builder_deposits.as_ssz_bytes(),
+            ),
+            // [New in Gloas:EIP8282]
+            (
+                RequestType::BuilderExit,
+                self.builder_exits.is_empty(),
+                self.builder_exits.as_ssz_bytes(),
+            ),
+            (
+                RequestType::ValidatorPqRegistration,
+                self.validator_pq_registrations.is_empty(),
+                self.validator_pq_registrations.as_ssz_bytes(),
+            ),
+            (
+                RequestType::BuilderPqRegistration,
+                self.builder_pq_registrations.is_empty(),
+                self.builder_pq_registrations.as_ssz_bytes(),
             ),
         ])
     }
@@ -357,6 +441,19 @@ impl<E: EthSpec> From<&ExecutionRequestsGloas<E>> for ExecutionRequestsPq<E> {
     }
 }
 
+impl<E: EthSpec> From<&ExecutionRequestsEip8483<E>> for ExecutionRequestsPq<E> {
+    fn from(requests: &ExecutionRequestsEip8483<E>) -> Self {
+        Self {
+            deposits: requests.deposits.clone(),
+            withdrawals: requests.withdrawals.clone(),
+            consolidations: requests.consolidations.clone(),
+            builder_deposits: requests.builder_deposits.clone(),
+            builder_exits: requests.builder_exits.clone(),
+            ..Self::default()
+        }
+    }
+}
+
 impl<E: EthSpec> TryFrom<&ExecutionRequestsElectra<E>> for ExecutionRequestsGloas<E> {
     type Error = ssz_types::Error;
 
@@ -373,6 +470,24 @@ impl<E: EthSpec> TryFrom<&ExecutionRequestsElectra<E>> for ExecutionRequestsGloa
     }
 }
 
+impl<E: EthSpec> TryFrom<&ExecutionRequestsElectra<E>> for ExecutionRequestsEip8483<E> {
+    type Error = ssz_types::Error;
+
+    /// Re-type the bounded (Electra) requests as the progressive Gloas variant.
+    /// The Gloas-only builder request lists start empty.
+    fn try_from(requests: &ExecutionRequestsElectra<E>) -> Result<Self, Self::Error> {
+        Ok(Self {
+            deposits: ProgressiveVariableList::new(requests.deposits.to_vec())?,
+            withdrawals: ProgressiveVariableList::new(requests.withdrawals.to_vec())?,
+            consolidations: ProgressiveVariableList::new(requests.consolidations.to_vec())?,
+            builder_deposits: ProgressiveVariableList::default(),
+            builder_exits: ProgressiveVariableList::default(),
+            validator_pq_registrations: ProgressiveVariableList::default(),
+            builder_pq_registrations: ProgressiveVariableList::default(),
+        })
+    }
+}
+
 /// The prefix types for `ExecutionRequest` objects.
 #[derive(Debug, Copy, Clone)]
 pub enum RequestType {
@@ -381,6 +496,8 @@ pub enum RequestType {
     Consolidation,
     BuilderDeposit,
     BuilderExit,
+    ValidatorPqRegistration,
+    BuilderPqRegistration,
     ValidatorPreregistration,
     BuilderPreregistration,
     VoluntaryExit,
@@ -394,6 +511,8 @@ impl RequestType {
             2 => Some(Self::Consolidation),
             3 => Some(Self::BuilderDeposit),
             4 => Some(Self::BuilderExit),
+            5 => Some(Self::ValidatorPqRegistration),
+            6 => Some(Self::BuilderPqRegistration),
             VALIDATOR_PREREGISTRATION_REQUEST_TYPE => Some(Self::ValidatorPreregistration),
             BUILDER_PREREGISTRATION_REQUEST_TYPE => Some(Self::BuilderPreregistration),
             VOLUNTARY_EXIT_REQUEST_TYPE => Some(Self::VoluntaryExit),
@@ -407,6 +526,8 @@ impl RequestType {
             Self::Consolidation => 2,
             Self::BuilderDeposit => 3,
             Self::BuilderExit => 4,
+            Self::ValidatorPqRegistration => 5,
+            Self::BuilderPqRegistration => 6,
             Self::ValidatorPreregistration => VALIDATOR_PREREGISTRATION_REQUEST_TYPE,
             Self::BuilderPreregistration => BUILDER_PREREGISTRATION_REQUEST_TYPE,
             Self::VoluntaryExit => VOLUNTARY_EXIT_REQUEST_TYPE,

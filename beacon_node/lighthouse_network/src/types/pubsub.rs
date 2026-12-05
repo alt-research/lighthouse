@@ -17,10 +17,11 @@ use types::{
     ProposerSlashingPq, SignedAggregateAndProof, SignedAggregateAndProofBase,
     SignedAggregateAndProofElectra, SignedAggregateAndProofGloas, SignedAggregateAndProofPq,
     SignedBeaconBlock, SignedBlsToExecutionChange, SignedContributionAndProof,
-    SignedExecutionPayloadBid, SignedExecutionPayloadEnvelopeGloas,
-    SignedExecutionPayloadEnvelopePq, SignedInclusionList, SignedProposerPreferencesGloas,
-    SignedProposerPreferencesPq, SignedVoluntaryExit, SingleAttestation, SubnetId,
-    SyncCommitteeMessage, SyncSubnetId, execution::SignedExecutionProofEnvelope,
+    SignedExecutionPayloadBid, SignedExecutionPayloadEnvelopeEip8483,
+    SignedExecutionPayloadEnvelopeGloas, SignedExecutionPayloadEnvelopePq, SignedInclusionList,
+    SignedProposerPreferencesGloas, SignedProposerPreferencesPq, SignedVoluntaryExit,
+    SingleAttestation, SubnetId, SyncCommitteeMessage, SyncSubnetId,
+    execution::SignedExecutionProofEnvelope,
 };
 
 #[derive(Debug, Clone, PartialEq)]
@@ -48,6 +49,7 @@ pub enum PubsubMessage<E: EthSpec> {
     BlsToExecutionChange(Box<SignedBlsToExecutionChange>),
     /// Gossipsub message providing notification of a signed execution payload envelope.
     ExecutionPayload(Box<SignedExecutionPayloadEnvelopeGloas<E>>),
+    ExecutionPayloadEip8483(Box<SignedExecutionPayloadEnvelopeEip8483<E>>),
     ExecutionPayloadPq(Box<SignedExecutionPayloadEnvelopePq<E>>),
     /// Gossipsub message providing notification of a payload attestation message.
     PayloadAttestation(Box<PayloadAttestationMessageGloas>),
@@ -177,6 +179,12 @@ impl<E: EthSpec> PubsubMessage<E> {
                 format!("{:#x}", envelope.message.beacon_block_root),
                 format!("{:#x}", envelope.message.payload.block_hash.0),
             ),
+            Self::ExecutionPayloadEip8483(envelope) => envelope_object(
+                envelope.message.payload.slot_number.as_u64(),
+                envelope.message.builder_index,
+                format!("{:#x}", envelope.message.beacon_block_root),
+                format!("{:#x}", envelope.message.payload.block_hash.0),
+            ),
             Self::ExecutionPayloadPq(envelope) => envelope_object(
                 envelope.message.payload.slot_number.as_u64(),
                 envelope.message.builder_index,
@@ -213,9 +221,9 @@ impl<E: EthSpec> PubsubMessage<E> {
             PubsubMessage::SignedContributionAndProof(_) => GossipKind::SignedContributionAndProof,
             PubsubMessage::SyncCommitteeMessage(data) => GossipKind::SyncCommitteeMessage(data.0),
             PubsubMessage::BlsToExecutionChange(_) => GossipKind::BlsToExecutionChange,
-            PubsubMessage::ExecutionPayload(_) | PubsubMessage::ExecutionPayloadPq(_) => {
-                GossipKind::ExecutionPayload
-            }
+            PubsubMessage::ExecutionPayload(_)
+            | PubsubMessage::ExecutionPayloadEip8483(_)
+            | PubsubMessage::ExecutionPayloadPq(_) => GossipKind::ExecutionPayload,
             PubsubMessage::PayloadAttestation(_) | PubsubMessage::PayloadAttestationPq(_) => {
                 GossipKind::PayloadAttestation
             }
@@ -471,6 +479,15 @@ impl<E: EthSpec> PubsubMessage<E> {
                     }
                     GossipKind::ExecutionPayload => {
                         if fork_context.get_fork_from_context_bytes(gossip_topic.fork_digest)
+                            == Some(&ForkName::Eip8483)
+                        {
+                            return SignedExecutionPayloadEnvelopeEip8483::from_ssz_bytes(data)
+                                .map(|envelope| {
+                                    PubsubMessage::ExecutionPayloadEip8483(Box::new(envelope))
+                                })
+                                .map_err(|error| format!("{error:?}"));
+                        }
+                        if fork_context.get_fork_from_context_bytes(gossip_topic.fork_digest)
                             == Some(&ForkName::Pq)
                         {
                             return SignedExecutionPayloadEnvelopePq::from_ssz_bytes(data)
@@ -628,6 +645,7 @@ impl<E: EthSpec> PubsubMessage<E> {
             PubsubMessage::SyncCommitteeMessage(data) => data.1.as_ssz_bytes(),
             PubsubMessage::BlsToExecutionChange(data) => data.as_ssz_bytes(),
             PubsubMessage::ExecutionPayload(data) => data.as_ssz_bytes(),
+            PubsubMessage::ExecutionPayloadEip8483(data) => data.as_ssz_bytes(),
             PubsubMessage::ExecutionPayloadPq(data) => data.as_ssz_bytes(),
             PubsubMessage::PayloadAttestation(data) => data.as_ssz_bytes(),
             PubsubMessage::PayloadAttestationPq(data) => data.as_ssz_bytes(),
@@ -782,6 +800,11 @@ impl<E: EthSpec> std::fmt::Display for PubsubMessage<E> {
                     data.beacon_block_root()
                 )
             }
+            PubsubMessage::ExecutionPayloadEip8483(data) => write!(
+                f,
+                "Signed EIP-8483 execution payload envelope at slot {} for {:?}",
+                data.message.payload.slot_number, data.message.beacon_block_root
+            ),
             PubsubMessage::ExecutionPayloadPq(data) => write!(
                 f,
                 "Signed PQ execution payload envelope at slot {} for {:?}",
@@ -1088,5 +1111,62 @@ mod tests {
         let err =
             decode_oversized(&gloas_fork_context(), GossipKind::InclusionList, max).unwrap_err();
         assert!(!err.contains("MAX_SIGNED_INCLUSION_LIST_SIZE"), "{err}");
+    }
+}
+
+#[cfg(test)]
+mod eip8483_tests {
+    use super::*;
+    use types::{
+        Address, BuilderPqRegistrationRequest, ChainSpec, ExecutionPayloadEnvelopeEip8483,
+        MinimalEthSpec, Slot,
+    };
+
+    #[test]
+    fn native_envelope_gossip_round_trip_requires_the_eip8483_digest() {
+        type E = MinimalEthSpec;
+        let spec = ForkName::Eip8483.make_genesis_spec(ChainSpec::minimal());
+        let context = ForkContext::new::<E>(Slot::new(0), Hash256::ZERO, &spec);
+        let mut message = ExecutionPayloadEnvelopeEip8483::<E>::empty();
+        message
+            .execution_requests
+            .builder_pq_registrations
+            .push(BuilderPqRegistrationRequest {
+                source_address: Address::repeat_byte(1),
+                builder_pubkey: bls::PublicKeyBytes::deserialize(&[2; 48]).unwrap(),
+                pq_data: [3; 32].into(),
+            })
+            .unwrap();
+        let envelope = SignedExecutionPayloadEnvelopeEip8483 {
+            message,
+            signature: bls::Signature::empty(),
+        };
+        let native = PubsubMessage::ExecutionPayloadEip8483(Box::new(envelope));
+        let topic = GossipTopic::new(
+            GossipKind::ExecutionPayload,
+            GossipEncoding::default(),
+            context.current_fork_digest(),
+        );
+        let hash = TopicHash::from_raw(String::from(topic));
+        let bytes = native.encode(GossipEncoding::default());
+        assert_eq!(
+            PubsubMessage::decode(&hash, &bytes, &context).unwrap(),
+            native
+        );
+        let legacy_spec = ForkName::Gloas.make_genesis_spec(ChainSpec::minimal());
+        let legacy_context = ForkContext::new::<E>(Slot::new(0), Hash256::ZERO, &legacy_spec);
+        let legacy_topic = GossipTopic::new(
+            GossipKind::ExecutionPayload,
+            GossipEncoding::default(),
+            legacy_context.current_fork_digest(),
+        );
+        assert!(
+            PubsubMessage::<E>::decode(
+                &TopicHash::from_raw(String::from(legacy_topic)),
+                &bytes,
+                &legacy_context
+            )
+            .is_err()
+        );
     }
 }

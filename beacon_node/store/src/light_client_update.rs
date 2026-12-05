@@ -32,7 +32,9 @@ pub(crate) fn encode<E: EthSpec>(update: &LightClientUpdate<E>) -> Vec<u8> {
 fn matches_schema<E: EthSpec>(update: &LightClientUpdate<E>, spec: &ChainSpec) -> bool {
     let fork = spec.fork_name_at_slot::<E>(update.attested_header_slot());
     update.map_with_fork_name(|schema| {
-        schema == fork || (schema == ForkName::Altair && fork == ForkName::Bellatrix)
+        schema == fork
+            || (schema == ForkName::Altair && fork == ForkName::Bellatrix)
+            || (schema == ForkName::Gloas && fork == ForkName::Eip8483)
     })
 }
 
@@ -64,4 +66,43 @@ pub(crate) fn decode<E: EthSpec>(
         }
     }
     Err(Error::InvalidBytes)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::Arc;
+    use types::{
+        LightClientHeaderGloas, LightClientUpdateGloas, MinimalEthSpec, Slot, SyncAggregate,
+        SyncCommittee,
+    };
+
+    #[test]
+    fn native_predecessor_keeps_existing_gloas_storage_tag_and_exact_bytes() {
+        type E = MinimalEthSpec;
+        let mut header = LightClientHeaderGloas::<E>::default();
+        header.beacon.slot = Slot::new(1);
+        let update = LightClientUpdate::Gloas(LightClientUpdateGloas {
+            attested_header: header,
+            next_sync_committee: Arc::new(SyncCommittee::temporary()),
+            next_sync_committee_branch: Default::default(),
+            finalized_header: LightClientHeaderGloas::default(),
+            finality_branch: Default::default(),
+            sync_aggregate: SyncAggregate::new(),
+            signature_slot: Slot::new(2),
+        });
+        let wire = update.as_ssz_bytes();
+        let stored = encode(&update);
+        assert_eq!(&stored[..6], b"LCUP\x01\x05");
+        assert_eq!(&stored[6..], wire);
+        for fork in [ForkName::Gloas, ForkName::Eip8483] {
+            let spec = fork.make_genesis_spec(E::default_spec());
+            assert_eq!(decode::<E>(&wire, &spec).unwrap(), update);
+            assert_eq!(decode::<E>(&stored, &spec).unwrap(), update);
+        }
+        for fork in [ForkName::Fulu, ForkName::Pq, ForkName::Heze] {
+            let spec = fork.make_genesis_spec(E::default_spec());
+            assert!(decode::<E>(&stored, &spec).is_err());
+        }
+    }
 }

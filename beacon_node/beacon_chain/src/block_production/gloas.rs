@@ -219,6 +219,60 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
             ExecutionRequestsGloas::default()
         };
 
+        let parent_execution_requests_eip8483 = if self
+            .spec
+            .fork_name_at_slot::<T::EthSpec>(produce_at_slot)
+            == types::ForkName::Eip8483
+        {
+            let chain = self.clone();
+            let parent_summary = parent_envelope.clone();
+            let common = parent_execution_requests.clone();
+            Some(
+                self.task_executor
+                    .spawn_blocking_handle(
+                        move || {
+                            if !should_build_on_full {
+                                return Ok::<_, BlockProductionError>(
+                                    types::ExecutionRequestsEip8483::default(),
+                                );
+                            }
+                            let parent_summary = parent_summary
+                                .ok_or(BlockProductionError::MissingParentExecutionPayload)?;
+                            if let Some(native) = chain
+                                .store
+                                .get_eip8483_payload_envelope_summary(&parent_root)
+                                .map_err(|error| {
+                                    BlockProductionError::BeaconChain(Box::new(
+                                        BeaconChainError::DBError(error),
+                                    ))
+                                })?
+                            {
+                                if native.common_summary() != *parent_summary {
+                                    return Err(
+                                        BlockProductionError::MissingParentExecutionPayload,
+                                    );
+                                }
+                                return Ok(native.execution_requests);
+                            }
+                            let epoch = chain
+                                .spec
+                                .eip8483_fork_epoch
+                                .ok_or(BeaconStateError::IncorrectStateVariant)?;
+                            if parent_summary.slot().epoch(T::EthSpec::slots_per_epoch()) >= epoch {
+                                return Err(BlockProductionError::MissingParentExecutionPayload);
+                            }
+                            Ok(types::ExecutionRequestsEip8483::from(&common))
+                        },
+                        "load_eip8483_parent_requests",
+                    )
+                    .ok_or(BlockProductionError::ShuttingDown)?
+                    .await
+                    .map_err(BlockProductionError::TokioJoin)??,
+            )
+        } else {
+            None
+        };
+
         // Part 1/3 (blocking)
         //
         // Perform the state advance and block-packing functions.
@@ -375,6 +429,7 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
                         partial_beacon_block,
                         winning_bid,
                         parent_execution_requests,
+                        parent_execution_requests_eip8483,
                         state,
                         verification,
                     )
@@ -721,6 +776,7 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
         partial_beacon_block: PartialBeaconBlock<T::EthSpec>,
         winning_bid: BidCandidate<T::EthSpec>,
         parent_execution_requests: ExecutionRequestsGloas<T::EthSpec>,
+        parent_execution_requests_eip8483: Option<types::ExecutionRequestsEip8483<T::EthSpec>>,
         mut state: BeaconState<T::EthSpec>,
         verification: ProduceBlockVerification,
     ) -> Result<BlockProductionResult<T::EthSpec>, BlockProductionError> {
@@ -807,6 +863,56 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
                         )
                         .map_err(BlockProductionError::SszTypesError)?,
                         parent_execution_requests,
+                        signed_execution_payload_bid,
+                        payload_attestations: ProgressiveVariableList::try_from_iter(
+                            payload_attestations,
+                        )
+                        .map_err(BlockProductionError::SszTypesError)?,
+                        _phantom: PhantomData::<FullPayload<T::EthSpec>>,
+                    },
+                })
+            }
+            BeaconState::Eip8483(_) => {
+                let SignedExecutionPayloadBid::Gloas(signed_execution_payload_bid) =
+                    signed_execution_payload_bid
+                else {
+                    return Err(BlockProductionError::InvalidBlockVariant(
+                        "Cannot construct a Gloas block with a non-Gloas execution payload bid"
+                            .to_string(),
+                    ));
+                };
+
+                BeaconBlock::Eip8483(types::BeaconBlockEip8483 {
+                    slot,
+                    proposer_index,
+                    parent_root,
+                    state_root: Hash256::ZERO,
+                    body: types::BeaconBlockBodyEip8483 {
+                        randao_reveal,
+                        eth1_data,
+                        graffiti,
+                        // The operation list lengths are bounded by the op pool packing limits above.
+                        proposer_slashings: ProgressiveVariableList::try_from_iter(
+                            proposer_slashings,
+                        )
+                        .map_err(BlockProductionError::SszTypesError)?,
+                        attester_slashings: ProgressiveVariableList::try_from_iter(
+                            attester_slashings,
+                        )
+                        .map_err(BlockProductionError::SszTypesError)?,
+                        attestations: ProgressiveVariableList::try_from_iter(attestations)
+                            .map_err(BlockProductionError::SszTypesError)?,
+                        deposits: ProgressiveVariableList::try_from_iter(deposits)
+                            .map_err(BlockProductionError::SszTypesError)?,
+                        voluntary_exits: ProgressiveVariableList::try_from_iter(voluntary_exits)
+                            .map_err(BlockProductionError::SszTypesError)?,
+                        sync_aggregate,
+                        bls_to_execution_changes: ProgressiveVariableList::try_from_iter(
+                            bls_to_execution_changes,
+                        )
+                        .map_err(BlockProductionError::SszTypesError)?,
+                        parent_execution_requests: parent_execution_requests_eip8483
+                            .ok_or(BlockProductionError::MissingParentExecutionPayload)?,
                         signed_execution_payload_bid,
                         payload_attestations: ProgressiveVariableList::try_from_iter(
                             payload_attestations,
@@ -942,15 +1048,30 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
                 signature: Signature::empty(),
             };
 
-            // Verify the envelope against the state. This performs no state mutation.
-            verify_execution_payload_envelope(
-                &state,
-                &signed_envelope,
-                VerifySignatures::False,
-                state_root,
-                &self.spec,
-            )
-            .map_err(BlockProductionError::EnvelopeProcessingError)?;
+            // Validate the original signed-message schema, without discarding registrations.
+            if let Some(requests) = payload_data.eip8483_requests.as_ref() {
+                let native = types::SignedExecutionPayloadEnvelopeEip8483::from_projection(
+                    signed_envelope.clone(),
+                    requests.clone(),
+                );
+                state_processing::envelope_processing::verify_eip8483_execution_payload_envelope(
+                    &state,
+                    &native,
+                    VerifySignatures::False,
+                    state_root,
+                    &self.spec,
+                )
+                .map_err(BlockProductionError::EnvelopeProcessingError)?;
+            } else {
+                verify_execution_payload_envelope(
+                    &state,
+                    &signed_envelope,
+                    VerifySignatures::False,
+                    state_root,
+                    &self.spec,
+                )
+                .map_err(BlockProductionError::EnvelopeProcessingError)?;
+            }
 
             // Cache the envelope for later retrieval by the validator for signing and publishing.
             let envelope_slot = payload_data.slot;
@@ -961,6 +1082,7 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
                 .write()
                 .insert(PendingEnvelopeData {
                     envelope: envelope.clone(),
+                    eip8483_requests: payload_data.eip8483_requests.map(Arc::new),
                     blobs: Some(blobs.clone()),
                 });
 
@@ -1061,6 +1183,7 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
             payload,
             payload_value,
             execution_requests,
+            eip8483_requests,
             blob_kzg_commitments,
             blobs_and_proofs,
             should_override_builder,
@@ -1100,6 +1223,30 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
                     signature,
                 })
             }
+            BeaconState::Eip8483(_) => {
+                let bid = ExecutionPayloadBidGloas::<T::EthSpec> {
+                    parent_block_hash: executed_ancestor_hash,
+                    parent_block_root: parent_root,
+                    block_hash: payload.block_hash,
+                    prev_randao: payload.prev_randao,
+                    fee_recipient: Address::ZERO,
+                    gas_limit: payload.gas_limit,
+                    builder_index,
+                    slot: produce_at_slot,
+                    value: bid_value,
+                    execution_payment: EXECUTION_PAYMENT_TRUSTLESS_BUILD,
+                    blob_kzg_commitments,
+                    execution_requests_root: eip8483_requests
+                        .as_ref()
+                        .ok_or(BlockProductionError::MissingExecutionRequests)?
+                        .tree_hash_root(),
+                };
+
+                SignedExecutionPayloadBid::Gloas(SignedExecutionPayloadBidGloas {
+                    message: bid,
+                    signature,
+                })
+            }
             BeaconState::Pq(_) => {
                 return Err(BlockProductionError::InvalidBlockVariant(
                     "Pq execution payload bid production is not implemented".to_owned(),
@@ -1132,6 +1279,7 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
         let payload_data = ExecutionPayloadData {
             payload,
             execution_requests,
+            eip8483_requests,
             builder_index,
             slot: produce_at_slot,
             blobs_and_proofs,

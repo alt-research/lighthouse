@@ -1,3 +1,55 @@
+## 2026-12-05: Preserve legacy YAML defaults and exhaustive RPC schedules
+
+The complete ARM64 Debug run at 4ba828391 executes all 1,512 cases: 1,507 pass
+and five configuration/RPC controls fail, with nine inherited ignored. The full
+log is retained; the run is not qualified. Missing optional EIP-8483 versions in
+legacy YAML now inherit the network preset only while unscheduled. Activation
+without an explicit version fails closed. A new mainnet/minimal/Gnosis control
+compares the complete restored ChainSpec, proves no activation, rejects missing
+activation versions, and round-trips an explicitly configured version. Existing
+built-in network equality assertions and original YAML files are unchanged.
+The upstream Config comparison resolves this omitted optional metadata under the
+same disabled-only rule and retains its complete equality assertion.
+
+Both RPC test constructors now schedule EIP-8483 between Gloas and PQ and assert
+that every known fork has an epoch. Every request/fork round-trip remains in the
+test. All six focused controls pass on the default Debug stack, including the
+five failures and the new per-preset compatibility control. No expected root or
+original fixture is modified. Complete new-head Debug, both optimized lints,
+release and hosted acceptance remain required. The four-group ordinary matrix
+was interrupted for the fixes and must be restarted in full.
+
+PR28's current hosted release suite now passes as well as its complete 1,488-case
+Linux Debug, independent reference and independent peer workflows. Its remaining
+ordinary chain/HTTP/WOOF/testnet gates are still being followed before merging.
+
+## 2026-12-05: Complete native fork context coverage and bound harness futures
+
+PR29 hosted Debug exposes omitted EIP-8483 execution-payload context coverage and
+a Linux bootstrap-import stack overflow. Both payload inventory failures reproduce
+locally. The payload tests now exercise every merged/blob fork context, including
+EIP-8483 and the previously filtered PQ alias. The selected official 66f143ec
+pyspec independently confirms both retain the exact Gloas payload bytes/root.
+Existing round-trip and exhaustive-fork assertions remain; no root is changed.
+
+Nested native block-production, envelope-import and chain-construction futures
+are heap-bound. The thread stack and all authentication/bootstrap assertions are
+unchanged. All three focused default-stack Debug controls pass on ARM64; the
+bootstrap control also passed locally before the change, so the actual hosted
+Linux failure remains an explicit required qualification gate. Workspace Debug
+and release targets now use --no-fail-fast to expose every remaining failure,
+without changing test selections, expectations or runtime deadlines.
+
+Source 2e6ee8d9d passed both optimized lint presets, a source-identified real
+blst/mainnet release, all four current-profile components, all five native node
+controls with zero skipped and unchanged PQ roots, and the real native HTTP
+JSON/SSZ lifecycle. Its ordinary matrix was interrupted for these new fixes and
+is not counted as a complete pass. Complete final-head replay remains open.
+
+PR28 head 35903562d now passes hosted Linux Debug: all 1,488 tests, nine inherited
+ignored, including Fulu/Gloas full 4,096-chunk RPC controls at 10.278s/20.894s.
+The rest of its updated hosted suite is still running. No eth2030 merge yet.
+
 ## 2026-12-05: Poll transport between column response submissions
 
 Hosted debug run 47492054456 fails explicitly after receiving 1,770/4,096 Gloas
@@ -17,6 +69,30 @@ The independent current-reference workflow for that head completes successfully.
 The separate EIP-8483 integration head 77a52ee4d passes all 690 Gloas/minimal
 chain controls, both optimized workspace lint presets and its real release build.
 No original fixture/root was changed, and no eth2030 merge has been performed.
+
+## 2026-12-05: Current-profile admission and predecessor commitments
+
+The separately typed consensus-specs 2f2bf7128c profile now implements EIP-8365
+pending-deposit admission and first FULL parent request-commitment validation.
+Five independent real-BLS complete pre/deposit/post captures prove pre-fork
+submission does not grandfather a new 0x00 validator, existing BLS top-ups
+ignore signatures, invalid new signatures are skipped, and valid execution/
+compounding deposits preserve the full native identity and parallel arrays.
+Nine independently executed official parent-processing cases cover every common
+request list, retained registration lists 5/6, skipped slots, old/new root
+mismatches, all three forbidden pre-fork PQ-only lists and EMPTY parents.
+All four profile component tests pass, including existing full migration and
+gapped wire/root controls. No historical fixture/root is changed. These are
+explicit profile helpers: queue churn/dequeue, full parent execution effects
+and full-node activation remain open; the selected 66f143ec profile is unchanged.
+Both lint presets and a fresh release build remain required for this checkpoint.
+
+Before these helpers, head 77a52ee4d passes all 690 Gloas/minimal chain controls,
+including native EIP-8483 light-client fork transition and legacy schema/store
+migration. Its real blst/mainnet release and both optimized workspace lint
+presets also pass. The source-identified release is frozen separately. Every
+one of the 38 recorded fork branch heads remains an ancestor. The implementation
+is preserved on its integration branch and has not been merged into eth2030.
 
 ## 2026-12-05: Native consolidation regression in both presets
 
@@ -92,6 +168,155 @@ prove/merge/wrong-claim rejection also passes. Updated hosted CI is pending.
 The isolated-target real-crypto PQ node campaign passes all four tests at
 8d4ae4413 with the original 40-block reference root unchanged.
 
+## 2026-12-05: Lossless legacy BLS schema-34 migration
+
+Schema 34 now retains metadata-only 32/33/34 round trips for BLS-only databases
+instead of blocking every older reader. Before any metadata change, native epr
+records, retained hot/cold EIP-8483 states and all existing PQ/dual history guards
+reject incompatible downgrades. Future fork schedules alone do not imply stored
+new-fork data. Malformed retained summaries propagate errors rather than being
+ignored. Shared retained-state scanning preserves the prior PQ checks.
+
+All nine focused schema/history controls pass: exact 48-byte BLS preservation,
+three native-history storage planes across multi-version downgrade attempts,
+malformed records, existing PQ/dual barriers and old proto/snapshot safeguards.
+The actual legacy store matrix and optimized lint remain required. No legacy
+BLS/PQ record, diff, capture or expected root is rewritten.
+
+## 2026-12-05: Actual Gloas/predecessor transition and light-client proofs
+
+The actual cross-fork control first exposed a lossy five-list harness envelope,
+then a legacy concrete-body getter, a 46-field proof mask incorrectly reused for
+the 48-field predecessor, and a storage schema check rejecting its inherited
+light-client wire type. Native BLS production/signing/verification and atomic
+summary persistence now keep all seven lists. The light-client proof path uses
+the exact predecessor field mask and accepts its concrete body. Stored light-
+client records retain the existing Gloas tag and bytes; only the explicit native
+fork context is admitted in addition to the old context.
+
+The cross-fork finality control passes with existing finalized-root/header
+assertions intact and an additional native-state fork assertion. Independent
+Python confirms Gloas/predecessor light-client wire equivalence. Five focused
+controls pass, including three exact official Python state-proof branches from
+the original frozen post-fork state/root and a native body execution-hash proof.
+No original root/capture changed and all prior function declarations remain.
+
+All five real-crypto PQ/predecessor node tests pass. The predecessor control now
+admits actual validator and builder registrations from Engine requests through
+subsequent FULL parents, verifies overwrites and rejects invalid owners. All
+four original PQ controls retain the original reference chain root. Complete
+optimized minimal/portable lint passes. Mainnet lint/release, safe legacy schema-
+34 downgrade, latest-profile node activation and hosted integration remain open.
+
+## 2026-12-05: Native predecessor HTTP lifecycle and minimal lint
+
+The complete optimized minimal/portable workspace lint now passes, including
+all test and bench targets. Missing native fork dispatch in slashing/store test
+fixtures is implemented, copy-only upgrade fields are copied directly, and
+native type imports/default initialization obey the existing lint policy.
+No lint exclusion, historical expected root or captured byte is changed.
+
+A real HTTP lifecycle test passes with nonempty builder registration requests
+for both JSON and SSZ: v4 production, exact native cache reads, BLS signing,
+block and envelope publication, subsequent FULL parent and persistent signed
+history. The test retains the seven-list commitment and rejects equivalence
+with its five-list projection. Dedicated native EIP-8483 history client methods
+preserve the existing Gloas methods. The legacy response helper is explicitly
+scoped to its legacy wire type; this new control exercises the native response.
+Mainnet lint, full release and actual cross-fork/light-client lifecycle remain
+open, along with latest-profile full-node activation and hosted acceptance.
+
+## 2026-12-05: Explicit latest Heze-based migration checkpoint
+
+The 2f2bf7128c profile now has separate Heze/EIP-8483/PQ wire states and bodies,
+PQ requests retaining registration lists 5/6, and the gapped indexed-attestation
+commitment. Historical FOCIL Heze and selected PQ schemas/roots are unchanged.
+Explicit fork adapters reuse the authenticated registration migration without
+persisting or hashing the temporary metadata projection. Pending vector updates
+are settled before exposing the new profile commitment.
+
+Two optimized minimal tests compare eight complete state byte strings and roots
+plus six additional wire vectors generated by the unmodified official Python
+specification. Both pass, with original captures untouched. The generator rejects
+nonidentical replacement outputs. These component checks do not activate or qualify
+the latest profile in a full node; EIP-8365 pending-deposit changes, first FULL
+parent handling, node/API/Engine dispatch and release qualification remain open.
+The primary BLS identity/cache/schema fixes through 8d4ae4413 are merged here.
+
+## 2026-12-05: Selected-profile native envelope checkpoint
+
+The Gloas-based EIP-8483 predecessor now carries its exact seven-list request
+schema through production, BLS signing (local and versioned remote requests),
+validator/beacon APIs, gossip and lookup/range sync. Native requests are retained
+atomically in the distinct `epr` summary column (schema 34), preserving existing
+`pys`/`pqa` bytes. Missing or inconsistent native summaries fail closed.
+
+The whole workspace/all-target check passes. Five direct type/API/remote-signing/
+store/gossip component tests pass. Five optimized minimal node/store-streamer
+controls pass, including three actual self-built FULL parents with nonempty
+registration requests, real BLS signatures, Engine execution and persistent
+native reads. The existing PQ reconstruction control also passes. No prior
+fixture, expected root or test exclusion changed.
+
+This is a component checkpoint, not complete release qualification. Full fork-
+from-env builds/lints, API publication and migration lifecycle controls, existing
+PQ replay, all hosted CI and latest Heze-based 2f2bf7128c profile remain open.
+The BLS CI candidate's new cache/schema corrections will be integrated next.
+Neither this branch nor PR28 is merged into eth2030 yet. Earlier checkpoints
+below retain their historical source scope.
+
+## 2026-12-05: Typed Engine response preservation
+
+The selected predecessor now keeps all seven request lists through Engine
+getPayloadV6 decoding, normalized payload contents and tuple conversions.
+Historical Gloas/Heze responses retain their existing types; old PQ request
+prefixes and roots remain unchanged. Eleven component checks pass, now also
+covering exact 132/100-byte Engine records, fork gating, ordering/truncation,
+actual validator/builder exit cleanup and normalized response preservation.
+Full beacon-chain envelope admission/persistence and block-production dispatch
+remain incomplete. The separate legacy CI branch is still under full hosted
+qualification and has not been merged to eth2030.
+
+## 2026-12-05: Selected-profile EIP-8483 component checkpoint
+
+The isolated branch now decodes the full 48-field predecessor, consumes its
+registrations in the actual PQ upgrade entry point, authenticates full BLS
+registration requests and cleans them up on exits/consolidation. Engine request
+prefixes 0x05/0x06 have their own fork-gated typed codecs. The first FULL Gloas
+parent retains its original five-list commitment; post-fork parents require the
+seven-list commitment. New independent selected-source fork fixtures preserve
+complete bytes from official 66f143ec. Existing 0e087acf predecessor-to-PQ
+outputs and all prior captured roots are unchanged.
+
+Eight isolated component controls execute against normal type/state-processing
+libraries: authorization/overwrite/cleanup, exact wire lengths, complete fork
+SSZ, first-parent acceptance/injection rejection and actual registered migration.
+They do not replace main workspace tests. The full beacon-chain build currently
+has five missing fork dispatches; typed Engine getPayload responses, envelope
+admission/storage and block production still require integration. This branch
+must not be merged or described as a working EIP-8483 node. Latest upstream
+2f2bf7128c's Heze-based schemas remain a separate explicit profile.
+
+## 2026-12-05: EIP-8483 type integration checkpoint
+
+The isolated predecessor branch now passes `cargo check --locked -p types`.
+Only genuinely extended wire schemas have new concrete variants; identical
+messages retain their existing Gloas representation. The historical payload
+summary remains unchanged and the extended requests use a separate summary.
+No original function declaration has been removed. This is not a workspace
+build or a complete node implementation. A new upstream commit 2f2bf7128c
+moves EIP-8483/PQ onto Heze and removes Eth1 fields. That distinct profile
+requires further schema/transition work and must not replace historical PQ
+captures or expected roots.
+
+## EIP-8483 predecessor integration workspace (in progress)
+
+This branch is stacked on the BLS compatibility candidate d51f4763e. It adds
+explicit EIP-8483 fork types and configuration while preserving the legacy
+Gloas schemas. The type integration is not yet compiling: remaining work covers
+shared payload aliases, registry projections, codec dispatch and node/Engine
+integration. It is not a qualified or mergeable candidate. The independent
+current-PQ migration SSZ/root controls remain in the parent branch.
 ## 2026-12-05: Native validator identity API compatibility
 
 The custom identity endpoint now returns complete 48-byte BLS keys from legacy
@@ -470,3 +695,20 @@ keystore signing requires network-bound durable XMSS history readiness. These
 local controls do not replace the upstream circuit/spec decision or a complete
 legacy fork/database migration. Current-head test/build/hosted outcomes remain
 separately source-scoped.
+
+## 2026-12-05: Legacy compatibility merged; native predecessor qualification
+
+PR #28 is merged into eth2030 as 6a34b76598dc08cd497ff668bd9bedf684a1fe73,
+with the exact qualified 35903562d tree: all 39 applicable hosted checks pass,
+including all 518 HTTP and 12,195 independent reference cases. The former 13
+legacy failures are resolved without changing frozen roots or adding exclusions.
+All 38 recorded branch heads remain ancestors.
+
+PR #29 retains the native EIP-8483 predecessor and separate current-profile
+adapters. Its new complete source-pinned real-BLS corpus passes all 88 cases
+and 174 independent state-root commitments, exposing and fixing cold-state
+parent-request lookup. Selected/current builder caps remain distinct (16/1,024),
+with independent boundary and existing migration controls passing. Complete EF,
+current-head builds/lints and hosted acceptance remain pending before merge.
+Current Heze-based full-node activation and the SDK/history upstream contracts
+remain explicitly gated in docs/reviews/pq-consolidation/FOLLOW-UP-PLAN.md.

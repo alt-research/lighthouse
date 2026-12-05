@@ -270,6 +270,9 @@ impl<E: EthSpec> MockBeaconNode<E> {
 
         let (payload_included, data) = match response {
             ProduceBlockV4Response::BlockOnly(block) => (false, serde_json::json!(block)),
+            ProduceBlockV4Response::Eip8483BlockAndEnvelope(contents) => {
+                (true, serde_json::json!(contents))
+            }
             ProduceBlockV4Response::BlockAndEnvelope(contents) => {
                 (true, serde_json::json!(contents))
             }
@@ -316,6 +319,9 @@ impl<E: EthSpec> MockBeaconNode<E> {
         let (payload_included, ssz_bytes) = match response {
             ProduceBlockV4Response::BlockOnly(block) => (false, block.as_ssz_bytes()),
             ProduceBlockV4Response::BlockAndEnvelope(contents) => (true, contents.as_ssz_bytes()),
+            ProduceBlockV4Response::Eip8483BlockAndEnvelope(contents) => {
+                (true, contents.as_ssz_bytes())
+            }
         };
 
         self.server

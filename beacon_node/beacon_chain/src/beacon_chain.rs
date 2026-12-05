@@ -1415,6 +1415,32 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
         let Some(projected) = self.store.get_signed_payload_envelope(block_root)? else {
             return Ok(None);
         };
+        if self.spec.fork_name_at_slot::<T::EthSpec>(projected.slot()) == ForkName::Eip8483 {
+            let native = self
+                .store
+                .get_eip8483_payload_envelope_summary(block_root)?
+                .ok_or(
+                    crate::payload_envelope_streamer::Error::MissingEip8483Authentication(
+                        *block_root,
+                    ),
+                )?;
+            if native.common_summary()
+                != types::SignedExecutionPayloadEnvelopeSummary::from(&projected)
+            {
+                return Err(
+                    crate::payload_envelope_streamer::Error::InconsistentEip8483Summary(
+                        *block_root,
+                    )
+                    .into(),
+                );
+            }
+            return Ok(Some(types::SignedExecutionPayloadEnvelope::Eip8483(
+                types::SignedExecutionPayloadEnvelopeEip8483::from_projection(
+                    projected,
+                    native.execution_requests,
+                ),
+            )));
+        }
         if self.spec.fork_name_at_slot::<T::EthSpec>(projected.slot()) == ForkName::Pq {
             return Ok(self
                 .store
@@ -6815,7 +6841,7 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
                     execution_payload_value,
                 )
             }
-            BeaconState::Gloas(_) => {
+            BeaconState::Gloas(_) | BeaconState::Eip8483(_) => {
                 return Err(BlockProductionError::GloasNotImplemented(
                     "Attempting to produce gloas beacon block via non gloas code path".to_owned(),
                 ));

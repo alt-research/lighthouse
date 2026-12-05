@@ -56,6 +56,7 @@ pub enum SignableMessage<'a, E: EthSpec, Payload: AbstractExecPayload<E> = FullP
     ValidatorRegistration(&'a ValidatorRegistrationData),
     VoluntaryExit(&'a VoluntaryExit),
     ExecutionPayloadEnvelopeGloas(&'a ExecutionPayloadEnvelopeGloas<E>),
+    ExecutionPayloadEnvelopeEip8483(&'a types::ExecutionPayloadEnvelopeEip8483<E>),
     PayloadAttestationData(&'a PayloadAttestationData),
     InclusionList(&'a InclusionList),
     ProposerPreferences(&'a ProposerPreferences),
@@ -82,6 +83,7 @@ impl<E: EthSpec, Payload: AbstractExecPayload<E>> SignableMessage<'_, E, Payload
             SignableMessage::ValidatorRegistration(v) => v.signing_root(domain),
             SignableMessage::VoluntaryExit(exit) => exit.signing_root(domain),
             SignableMessage::ExecutionPayloadEnvelopeGloas(e) => e.signing_root(domain),
+            SignableMessage::ExecutionPayloadEnvelopeEip8483(e) => e.signing_root(domain),
             SignableMessage::PayloadAttestationData(d) => d.signing_root(domain),
             SignableMessage::InclusionList(list) => list.signing_root(domain),
             SignableMessage::ProposerPreferences(p) => p.signing_root(domain),
@@ -264,6 +266,9 @@ impl SigningMethod {
                     SignableMessage::VoluntaryExit(e) => Web3SignerObject::VoluntaryExit(e),
                     SignableMessage::ExecutionPayloadEnvelopeGloas(e) => {
                         Web3SignerObject::execution_payload_envelope(e)
+                    }
+                    SignableMessage::ExecutionPayloadEnvelopeEip8483(e) => {
+                        Web3SignerObject::execution_payload_envelope_eip8483(e)
                     }
                     SignableMessage::PayloadAttestationData(d) => {
                         Web3SignerObject::payload_attestation_message(d)

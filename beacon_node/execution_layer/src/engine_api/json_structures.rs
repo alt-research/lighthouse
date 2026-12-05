@@ -66,6 +66,16 @@ pub struct JsonPayloadIdResponse {
     pub payload_id: PayloadId,
 }
 
+impl<E: EthSpec> TryFrom<JsonExecutionRequests> for types::ExecutionRequestsEip8483<E> {
+    type Error = RequestsError;
+    fn try_from(value: JsonExecutionRequests) -> Result<Self, Self::Error> {
+        match parse_execution_requests::<E>(value, ForkName::Eip8483)? {
+            ExecutionRequests::Eip8483(requests) => Ok(requests),
+            _ => Err(RequestsError::VariantMismatch),
+        }
+    }
+}
+
 #[superstruct(
     variants(Bellatrix, Capella, Deneb, Electra, Fulu, Gloas, Heze),
     variant_attributes(
@@ -563,6 +573,15 @@ pub enum RequestsError {
 #[serde(transparent)]
 pub struct JsonExecutionRequests(pub Vec<String>);
 
+impl JsonExecutionRequests {
+    pub fn into_requests_for_fork<E: EthSpec>(
+        self,
+        fork: ForkName,
+    ) -> Result<ExecutionRequests<E>, RequestsError> {
+        parse_execution_requests(self, fork)
+    }
+}
+
 impl<E: EthSpec> From<ExecutionRequests<E>> for JsonExecutionRequests {
     fn from(requests: ExecutionRequests<E>) -> Self {
         // Each element is a `RequestType`-prefixed, SSZ-encoded request list.
@@ -591,6 +610,8 @@ fn parse_execution_requests<E: EthSpec>(
 
     let mut requests = if fork_name == ForkName::Pq {
         ExecutionRequests::Pq(Default::default())
+    } else if fork_name == ForkName::Eip8483 {
+        ExecutionRequests::Eip8483(Default::default())
     } else if fork_name.gloas_enabled() {
         ExecutionRequests::Gloas(ExecutionRequestsGloas::<E>::default())
     } else {
@@ -634,7 +655,9 @@ fn parse_execution_requests<E: EthSpec>(
                 RequestType::BuilderDeposit | RequestType::BuilderExit => {
                     return Err(RequestsError::VariantMismatch);
                 }
-                RequestType::ValidatorPreregistration
+                RequestType::ValidatorPqRegistration
+                | RequestType::BuilderPqRegistration
+                | RequestType::ValidatorPreregistration
                 | RequestType::BuilderPreregistration
                 | RequestType::VoluntaryExit => {
                     return Err(RequestsError::InvalidPrefix(*prefix_byte));
@@ -656,6 +679,36 @@ fn parse_execution_requests<E: EthSpec>(
                 RequestType::BuilderExit => {
                     requests.builder_exits = decode(request_bytes, current_prefix)?;
                 }
+                RequestType::ValidatorPqRegistration
+                | RequestType::BuilderPqRegistration
+                | RequestType::ValidatorPreregistration
+                | RequestType::BuilderPreregistration
+                | RequestType::VoluntaryExit => {
+                    return Err(RequestsError::InvalidPrefix(*prefix_byte));
+                }
+            },
+            ExecutionRequests::Eip8483(requests) => match current_prefix {
+                RequestType::Deposit => {
+                    requests.deposits = decode(request_bytes, current_prefix)?;
+                }
+                RequestType::Withdrawal => {
+                    requests.withdrawals = decode(request_bytes, current_prefix)?;
+                }
+                RequestType::Consolidation => {
+                    requests.consolidations = decode(request_bytes, current_prefix)?;
+                }
+                RequestType::BuilderDeposit => {
+                    requests.builder_deposits = decode(request_bytes, current_prefix)?;
+                }
+                RequestType::BuilderExit => {
+                    requests.builder_exits = decode(request_bytes, current_prefix)?;
+                }
+                RequestType::ValidatorPqRegistration => {
+                    requests.validator_pq_registrations = decode(request_bytes, current_prefix)?;
+                }
+                RequestType::BuilderPqRegistration => {
+                    requests.builder_pq_registrations = decode(request_bytes, current_prefix)?;
+                }
                 RequestType::ValidatorPreregistration
                 | RequestType::BuilderPreregistration
                 | RequestType::VoluntaryExit => {
@@ -663,6 +716,9 @@ fn parse_execution_requests<E: EthSpec>(
                 }
             },
             ExecutionRequests::Pq(requests) => match current_prefix {
+                RequestType::ValidatorPqRegistration | RequestType::BuilderPqRegistration => {
+                    return Err(RequestsError::InvalidPrefix(*prefix_byte));
+                }
                 RequestType::Deposit => {
                     requests.deposits = decode(request_bytes, current_prefix)?;
                 }
@@ -836,6 +892,25 @@ impl<E: EthSpec> TryFrom<JsonGetPayloadResponse<E>> for GetPayloadResponse<E> {
                 }))
             }
         }
+    }
+}
+
+impl<E: EthSpec> JsonGetPayloadResponseGloas<E> {
+    /// The JSON envelope is wire-identical; its request records are interpreted by fork.
+    pub fn into_eip8483(self) -> Result<GetPayloadResponseEip8483<E>, String> {
+        Ok(GetPayloadResponseEip8483 {
+            execution_payload: self
+                .execution_payload
+                .try_into()
+                .map_err(|e| format!("Failed to convert json payload: {e:?}"))?,
+            block_value: self.block_value,
+            blobs_bundle: self.blobs_bundle.into(),
+            should_override_builder: self.should_override_builder,
+            requests: self
+                .execution_requests
+                .try_into()
+                .map_err(|e| format!("Failed to decode EIP-8483 requests: {e:?}"))?,
+        })
     }
 }
 
@@ -1566,6 +1641,104 @@ mod tests {
 
     fn singleton_progressive_list<T: Clone, N: Unsigned>(x: &T) -> ProgressiveVariableList<T, N> {
         ProgressiveVariableList::new(vec![x.clone()]).unwrap()
+    }
+
+    #[test]
+    fn eip8483_registration_engine_records_are_exact_and_fork_gated() {
+        let key = PublicKeyBytes::deserialize(&[2; 48]).unwrap();
+        let requests = types::ExecutionRequestsEip8483::<Spec> {
+            validator_pq_registrations: ProgressiveVariableList::new(vec![
+                types::ValidatorPqRegistrationRequest {
+                    source_address: Address::from([1; 20]),
+                    validator_pubkey: key,
+                    pq_data: alloy_primitives::FixedBytes::from([3; 64]),
+                },
+            ])
+            .unwrap(),
+            builder_pq_registrations: ProgressiveVariableList::new(vec![
+                types::BuilderPqRegistrationRequest {
+                    source_address: Address::from([1; 20]),
+                    builder_pubkey: key,
+                    pq_data: alloy_primitives::FixedBytes::from([4; 32]),
+                },
+            ])
+            .unwrap(),
+            ..Default::default()
+        };
+        let json = JsonExecutionRequests::from(ExecutionRequests::Eip8483(requests.clone()));
+        assert_eq!(
+            json.0,
+            vec![
+                format!(
+                    "0x05{}{}{}",
+                    "01".repeat(20),
+                    "02".repeat(48),
+                    "03".repeat(64)
+                ),
+                format!(
+                    "0x06{}{}{}",
+                    "01".repeat(20),
+                    "02".repeat(48),
+                    "04".repeat(32)
+                )
+            ]
+        );
+        assert_eq!(
+            types::ExecutionRequestsEip8483::<Spec>::try_from(json.clone()).unwrap(),
+            requests
+        );
+        assert!(matches!(
+            ExecutionRequestsGloas::<Spec>::try_from(json.clone()),
+            Err(RequestsError::InvalidPrefix(5))
+        ));
+        assert!(matches!(
+            json.clone().into_requests_for_fork::<Spec>(ForkName::Pq),
+            Err(RequestsError::InvalidPrefix(5))
+        ));
+        let mut reversed = json.clone();
+        reversed.0.reverse();
+        assert!(matches!(
+            types::ExecutionRequestsEip8483::<Spec>::try_from(reversed),
+            Err(RequestsError::InvalidOrdering)
+        ));
+        let duplicated = JsonExecutionRequests(vec![json.0[0].clone(), json.0[0].clone()]);
+        assert!(matches!(
+            types::ExecutionRequestsEip8483::<Spec>::try_from(duplicated),
+            Err(RequestsError::InvalidOrdering)
+        ));
+        let mut truncated = json;
+        let truncated_len = truncated.0[0].len() - 2;
+        truncated.0[0].truncate(truncated_len);
+        assert!(matches!(
+            types::ExecutionRequestsEip8483::<Spec>::try_from(truncated),
+            Err(RequestsError::DecodeError(_))
+        ));
+    }
+
+    #[test]
+    fn selected_eip8483_engine_registration_caps_are_enforced() {
+        for (prefix, record_size, cap) in [(5, 132, 1024), (6, 100, 16)] {
+            for count in [cap, cap + 1] {
+                let json = JsonExecutionRequests(vec![format!(
+                    "0x{prefix:02x}{}",
+                    "11".repeat(record_size * count)
+                )]);
+                let result = types::ExecutionRequestsEip8483::<Spec>::try_from(json);
+                if count == cap {
+                    let requests = result.unwrap();
+                    assert_eq!(
+                        requests.validator_pq_registrations.len(),
+                        if prefix == 5 { cap } else { 0 }
+                    );
+                    assert_eq!(
+                        requests.builder_pq_registrations.len(),
+                        if prefix == 6 { cap } else { 0 }
+                    );
+                } else {
+                    assert!(matches!(result, Err(RequestsError::DecodeError(_))));
+                }
+            }
+        }
     }
 
     #[test]

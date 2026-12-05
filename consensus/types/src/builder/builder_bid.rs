@@ -96,6 +96,11 @@ impl<E: EthSpec> ForkVersionDecode for BuilderBid<E> {
                     "unsupported fork for ExecutionPayloadHeader: {fork_name}",
                 )));
             }
+            ForkName::Eip8483 => {
+                return Err(ssz::DecodeError::BytesInvalid(format!(
+                    "unsupported fork for ExecutionPayloadHeader: {fork_name}",
+                )));
+            }
             ForkName::Bellatrix => {
                 BuilderBid::Bellatrix(BuilderBidBellatrix::from_ssz_bytes(bytes)?)
             }
@@ -159,6 +164,12 @@ impl<'de, E: EthSpec> ContextDeserialize<'de, ForkName> for BuilderBid<E> {
                 Self::Fulu(Deserialize::deserialize(deserializer).map_err(convert_err)?)
             }
             ForkName::Base | ForkName::Altair | ForkName::Gloas | ForkName::Pq | ForkName::Heze => {
+                return Err(serde::de::Error::custom(format!(
+                    "BuilderBid failed to deserialize: unsupported fork '{}'",
+                    context
+                )));
+            }
+            ForkName::Eip8483 => {
                 return Err(serde::de::Error::custom(format!(
                     "BuilderBid failed to deserialize: unsupported fork '{}'",
                     context

@@ -171,6 +171,9 @@ impl<'de, E: EthSpec> ContextDeserialize<'de, ForkName> for LightClientUpdate<E>
             ForkName::Gloas => {
                 Self::Gloas(Deserialize::deserialize(deserializer).map_err(convert_err)?)
             }
+            ForkName::Eip8483 => {
+                Self::Gloas(Deserialize::deserialize(deserializer).map_err(convert_err)?)
+            }
         })
     }
 }
@@ -339,6 +342,30 @@ impl<E: EthSpec> LightClientUpdate<E> {
                     signature_slot: block_slot,
                 })
             }
+            ForkName::Eip8483 => {
+                let attested_header =
+                    LightClientHeaderGloas::block_to_light_client_header(attested_block)?;
+
+                let finalized_header = if let Some(finalized_block) = finalized_block {
+                    LightClientHeaderGloas::block_to_light_client_header(finalized_block)?
+                } else {
+                    LightClientHeaderGloas::default()
+                };
+
+                Self::Gloas(LightClientUpdateGloas {
+                    attested_header,
+                    next_sync_committee,
+                    next_sync_committee_branch: next_sync_committee_branch
+                        .try_into()
+                        .map_err(LightClientError::SszTypesError)?,
+                    finalized_header,
+                    finality_branch: finality_branch
+                        .try_into()
+                        .map_err(LightClientError::SszTypesError)?,
+                    sync_aggregate: sync_aggregate.clone(),
+                    signature_slot: block_slot,
+                })
+            }
             // To add a new fork, just append the new fork variant on the latest fork. Forks that
             // have a distinct execution header will need a new LightClientUpdate variant only
             // if you need to test or support lightclient usages
@@ -359,6 +386,7 @@ impl<E: EthSpec> LightClientUpdate<E> {
             ForkName::Electra => Self::Electra(LightClientUpdateElectra::from_ssz_bytes(bytes)?),
             ForkName::Fulu => Self::Fulu(LightClientUpdateFulu::from_ssz_bytes(bytes)?),
             ForkName::Gloas => Self::Gloas(LightClientUpdateGloas::from_ssz_bytes(bytes)?),
+            ForkName::Eip8483 => Self::Gloas(LightClientUpdateGloas::from_ssz_bytes(bytes)?),
             ForkName::Base | ForkName::Pq | ForkName::Heze => {
                 return Err(ssz::DecodeError::BytesInvalid(format!(
                     "LightClientUpdate decoding for {fork_name} not implemented"
@@ -525,6 +553,7 @@ impl<E: EthSpec> LightClientUpdate<E> {
             ForkName::Electra => min_len!(LightClientUpdateElectra),
             ForkName::Fulu => min_len!(LightClientUpdateFulu),
             ForkName::Gloas => min_len!(LightClientUpdateGloas),
+            ForkName::Eip8483 => min_len!(LightClientUpdateGloas),
             ForkName::Pq | ForkName::Heze => 0,
         };
         min_len + 2 * LightClientHeader::<E>::ssz_max_var_len_for_fork(fork_name)

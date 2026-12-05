@@ -246,6 +246,19 @@ impl<E: EthSpec> LightClientFinalityUpdate<E> {
                 sync_aggregate,
                 signature_slot,
             }),
+            ForkName::Eip8483 => Self::Gloas(LightClientFinalityUpdateGloas {
+                attested_header: LightClientHeaderGloas::block_to_light_client_header(
+                    attested_block,
+                )?,
+                finalized_header: LightClientHeaderGloas::block_to_light_client_header(
+                    finalized_block,
+                )?,
+                finality_branch: finality_branch
+                    .try_into()
+                    .map_err(LightClientError::SszTypesError)?,
+                sync_aggregate,
+                signature_slot,
+            }),
             ForkName::Pq => return Err(LightClientError::PqNotImplemented),
             ForkName::Heze => return Err(LightClientError::HezeNotImplemented),
             ForkName::Base => return Err(LightClientError::AltairForkNotActive),
@@ -303,6 +316,9 @@ impl<E: EthSpec> LightClientFinalityUpdate<E> {
             }
             ForkName::Fulu => Self::Fulu(LightClientFinalityUpdateFulu::from_ssz_bytes(bytes)?),
             ForkName::Gloas => Self::Gloas(LightClientFinalityUpdateGloas::from_ssz_bytes(bytes)?),
+            ForkName::Eip8483 => {
+                Self::Gloas(LightClientFinalityUpdateGloas::from_ssz_bytes(bytes)?)
+            }
             ForkName::Base | ForkName::Pq | ForkName::Heze => {
                 return Err(ssz::DecodeError::BytesInvalid(format!(
                     "LightClientFinalityUpdate decoding for {fork_name} not implemented"
@@ -325,6 +341,7 @@ impl<E: EthSpec> LightClientFinalityUpdate<E> {
             ForkName::Electra => <LightClientFinalityUpdateElectra<E> as Encode>::ssz_fixed_len(),
             ForkName::Fulu => <LightClientFinalityUpdateFulu<E> as Encode>::ssz_fixed_len(),
             ForkName::Gloas => <LightClientFinalityUpdateGloas<E> as Encode>::ssz_fixed_len(),
+            ForkName::Eip8483 => <LightClientFinalityUpdateGloas<E> as Encode>::ssz_fixed_len(),
             ForkName::Pq | ForkName::Heze => 0,
         };
         // `2 *` because there are two headers in the update
@@ -379,6 +396,9 @@ impl<'de, E: EthSpec> ContextDeserialize<'de, ForkName> for LightClientFinalityU
                 Self::Fulu(Deserialize::deserialize(deserializer).map_err(convert_err)?)
             }
             ForkName::Gloas => {
+                Self::Gloas(Deserialize::deserialize(deserializer).map_err(convert_err)?)
+            }
+            ForkName::Eip8483 => {
                 Self::Gloas(Deserialize::deserialize(deserializer).map_err(convert_err)?)
             }
             ForkName::Pq | ForkName::Heze => {

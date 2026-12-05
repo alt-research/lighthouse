@@ -1315,6 +1315,53 @@ impl<E: EthSpec> Tester<E> {
         check_equal("proposer_head", proposer_head, expected_proposer_head)
     }
 
+    fn process_eip8483_execution_payload(
+        &self,
+        envelope: &types::SignedExecutionPayloadEnvelopeEip8483<E>,
+        valid: bool,
+    ) -> Result<(), Error> {
+        let block_hash = envelope.message.payload.block_hash;
+        if valid {
+            self.harness
+                .mock_execution_layer
+                .as_ref()
+                .unwrap()
+                .server
+                .set_new_payload_status(
+                    block_hash,
+                    PayloadStatusV1 {
+                        status: PayloadStatusV1Status::Valid,
+                        latest_valid_hash: Some(block_hash),
+                        validation_error: None,
+                        inclusion_list_satisfied: None,
+                    },
+                );
+        }
+        let chain = self.harness.chain.clone();
+        let envelope = Arc::new(envelope.clone());
+        let result = self.block_on_dangerous(async move {
+            let verified = chain
+                .verify_eip8483_envelope_for_rpc(envelope)
+                .await
+                .map_err(|e| {
+                    Error::InternalError(format!("EIP-8483 envelope verification: {e:?}"))
+                })?;
+            chain
+                .process_verified_eip8483_envelope(verified)
+                .await
+                .map_err(|e| Error::InternalError(format!("EIP-8483 envelope import: {e:?}")))?;
+            Ok(())
+        })?;
+        if valid {
+            result?;
+        } else if result.is_ok() {
+            return Err(Error::DidntFail(
+                "invalid EIP-8483 envelope accepted".into(),
+            ));
+        }
+        Ok(())
+    }
+
     fn process_pq_execution_payload(
         &self,
         envelope: &SignedExecutionPayloadEnvelopePq<E>,
@@ -1365,6 +1412,9 @@ impl<E: EthSpec> Tester<E> {
     ) -> Result<(), Error> {
         let signed_envelope = match envelope {
             SignedExecutionPayloadEnvelope::Gloas(envelope) => envelope,
+            SignedExecutionPayloadEnvelope::Eip8483(envelope) => {
+                return self.process_eip8483_execution_payload(envelope, valid);
+            }
             SignedExecutionPayloadEnvelope::Pq(envelope) => {
                 return self.process_pq_execution_payload(envelope, valid);
             }

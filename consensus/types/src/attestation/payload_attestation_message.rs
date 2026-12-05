@@ -48,6 +48,9 @@ impl ForkVersionDecode for PayloadAttestationMessage {
             ForkName::Gloas | ForkName::Heze => {
                 PayloadAttestationMessageGloas::from_ssz_bytes(bytes).map(Self::Gloas)
             }
+            ForkName::Eip8483 => {
+                PayloadAttestationMessageGloas::from_ssz_bytes(bytes).map(Self::Gloas)
+            }
             _ => Err(ssz::DecodeError::BytesInvalid(format!(
                 "unsupported fork for PayloadAttestationMessage: {fork}"
             ))),
@@ -63,6 +66,9 @@ impl<'de> ContextDeserialize<'de, ForkName> for PayloadAttestationMessage {
         match fork {
             ForkName::Pq => PayloadAttestationMessagePq::deserialize(deserializer).map(Self::Pq),
             ForkName::Gloas | ForkName::Heze => {
+                PayloadAttestationMessageGloas::deserialize(deserializer).map(Self::Gloas)
+            }
+            ForkName::Eip8483 => {
                 PayloadAttestationMessageGloas::deserialize(deserializer).map(Self::Gloas)
             }
             _ => Err(serde::de::Error::custom(format!(

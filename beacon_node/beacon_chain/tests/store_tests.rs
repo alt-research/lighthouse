@@ -261,7 +261,7 @@ fn make_light_client_update<E: EthSpec>(
             update.signature_slot = marker_slot;
             LightClientUpdate::Fulu(update)
         }
-        ForkName::Gloas | ForkName::Pq | ForkName::Heze => {
+        ForkName::Gloas | ForkName::Eip8483 | ForkName::Pq | ForkName::Heze => {
             let mut update = test_arbitrary_instance::<LightClientUpdateGloas<E>>();
             update.signature_slot = marker_slot;
             LightClientUpdate::Gloas(update)
@@ -440,10 +440,19 @@ async fn light_client_finality_update_across_next_fork() {
         .get_latest_finality_update()
         .expect("finality update exists");
 
-    let finalized_checkpoint = harness.get_current_state().finalized_checkpoint();
+    let current = harness.get_current_state();
+    assert_eq!(current.fork_name_unchecked(), next_fork_name);
+    let finalized_checkpoint = current.finalized_checkpoint();
+    // EIP-8483 inherits byte-identical Gloas light-client schemas; the native
+    // block/state fork above and all finalized-header/root assertions remain distinct.
+    let expected_wire_fork = if next_fork_name == ForkName::Eip8483 {
+        ForkName::Gloas
+    } else {
+        next_fork_name
+    };
     assert_eq!(
         finality_update.map_with_fork_name(|fork_name| fork_name),
-        next_fork_name
+        expected_wire_fork
     );
     assert!(finality_update.get_attested_header_slot() >= next_fork_slot);
     assert!(finalized_checkpoint.epoch < next_fork_epoch);
@@ -463,7 +472,7 @@ async fn light_client_finality_update_across_next_fork() {
         .expect("light client update exists");
     assert_eq!(
         light_client_update.map_with_fork_name(|fork_name| fork_name),
-        next_fork_name
+        expected_wire_fork
     );
     assert!(light_client_update.finalized_header_slot() > Slot::new(0));
     assert!(light_client_update.finalized_header_slot() < next_fork_slot);
@@ -479,6 +488,7 @@ fn set_fork_epoch(spec: &mut ChainSpec, fork_name: ForkName, epoch: Epoch) {
         ForkName::Electra => spec.electra_fork_epoch = Some(epoch),
         ForkName::Fulu => spec.fulu_fork_epoch = Some(epoch),
         ForkName::Gloas => spec.gloas_fork_epoch = Some(epoch),
+        ForkName::Eip8483 => spec.eip8483_fork_epoch = Some(epoch),
         ForkName::Pq => spec.pq_fork_epoch = Some(epoch),
         ForkName::Heze => spec.heze_fork_epoch = Some(epoch),
     }

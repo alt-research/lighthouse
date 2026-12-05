@@ -223,6 +223,7 @@ pub struct BlockProposalContentsGloas<E: EthSpec> {
     pub blob_kzg_commitments: ProgressiveKzgCommitments<E>,
     pub blobs_and_proofs: (BlobsList<E>, KzgProofs<E>),
     pub execution_requests: ExecutionRequestsGloas<E>,
+    pub eip8483_requests: Option<types::ExecutionRequestsEip8483<E>>,
     pub should_override_builder: bool,
 }
 
@@ -240,8 +241,25 @@ impl<E: EthSpec> TryFrom<GetPayloadResponseGloas<E>> for BlockProposalContentsGl
             )?,
             blobs_and_proofs: (response.blobs_bundle.blobs, response.blobs_bundle.proofs),
             execution_requests: response.requests,
+            eip8483_requests: None,
             should_override_builder: response.should_override_builder,
         })
+    }
+}
+
+impl<E: EthSpec> TryFrom<GetPayloadResponseEip8483<E>> for BlockProposalContentsGloas<E> {
+    type Error = ssz_types::Error;
+    fn try_from(response: GetPayloadResponseEip8483<E>) -> Result<Self, Self::Error> {
+        let common = response.requests.common_requests();
+        let mut contents = Self::try_from(GetPayloadResponseGloas {
+            execution_payload: response.execution_payload,
+            block_value: response.block_value,
+            blobs_bundle: response.blobs_bundle,
+            should_override_builder: response.should_override_builder,
+            requests: common,
+        })?;
+        contents.eip8483_requests = Some(response.requests);
+        Ok(contents)
     }
 }
 
@@ -307,7 +325,11 @@ impl<E: EthSpec, Payload: AbstractExecPayload<E>> TryFrom<GetPayloadResponse<E>>
                 // Gloas payloads are handled via `BlockProposalContentsGloas`, not this path.
                 requests: match maybe_requests {
                     Some(ExecutionRequests::Electra(requests)) => Some(requests),
-                    Some(ExecutionRequests::Gloas(_) | ExecutionRequests::Pq(_)) => {
+                    Some(
+                        ExecutionRequests::Gloas(_)
+                        | ExecutionRequests::Eip8483(_)
+                        | ExecutionRequests::Pq(_),
+                    ) => {
                         return Err(Error::InvalidPayloadConversion);
                     }
                     None => None,
@@ -959,11 +981,14 @@ impl<E: EthSpec> ExecutionLayer<E> {
                 "get_payload_gloas should never return a blinded payload".to_owned(),
             ));
         };
-        let GetPayloadResponse::Gloas(payload_response) = payload_response else {
-            return Err(Error::Unexpected(
-                "get_payload_gloas should always return a gloas `GetPayloadResponse` variant"
-                    .to_owned(),
-            ));
+        let contents = match payload_response {
+            GetPayloadResponse::Gloas(response) => response.try_into()?,
+            GetPayloadResponse::Eip8483(response) => response.try_into()?,
+            _ => {
+                return Err(Error::Unexpected(
+                    "post-Gloas payload response required".to_owned(),
+                ));
+            }
         };
         metrics::inc_counter_vec(
             &metrics::EXECUTION_LAYER_GET_PAYLOAD_OUTCOME,
@@ -974,7 +999,7 @@ impl<E: EthSpec> ExecutionLayer<E> {
             &[metrics::LOCAL],
         );
 
-        Ok(payload_response.try_into()?)
+        Ok(contents)
     }
 
     /// Maps to the `engine_getPayload` JSON-RPC call.

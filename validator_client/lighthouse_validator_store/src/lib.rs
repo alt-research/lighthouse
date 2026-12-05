@@ -1577,6 +1577,37 @@ impl<T: SlotClock + 'static, E: EthSpec> ValidatorStore for LighthouseValidatorS
 
     /// Sign an `ExecutionPayloadEnvelopeGloas` for Gloas (local building).
     /// The proposer acts as the builder and signs with the BeaconBuilder domain.
+    async fn sign_eip8483_execution_payload_envelope(
+        &self,
+        validator_pubkey: PublicKeyBytes,
+        envelope: types::ExecutionPayloadEnvelopeEip8483<E>,
+    ) -> Result<types::SignedExecutionPayloadEnvelopeEip8483<E>, Error> {
+        let signing_context = self.signing_context(
+            Domain::BeaconBuilder,
+            envelope.slot().epoch(E::slots_per_epoch()),
+        );
+
+        // Execution payload envelope signing is not slashable, bypass doppelganger protection.
+        let signing_method = self.doppelganger_bypassed_signing_method(validator_pubkey)?;
+
+        let signature = signing_method
+            .get_signature::<E, FullPayload<E>>(
+                SignableMessage::ExecutionPayloadEnvelopeEip8483(&envelope),
+                signing_context,
+                &self.spec,
+                &self.task_executor,
+            )
+            .await
+            .map_err(Error::SpecificError)?;
+
+        Ok(types::SignedExecutionPayloadEnvelopeEip8483 {
+            message: envelope,
+            signature,
+        })
+    }
+
+    /// Sign an `ExecutionPayloadEnvelopeGloas` for Gloas (local building).
+    /// The proposer acts as the builder and signs with the BeaconBuilder domain.
     async fn sign_execution_payload_envelope(
         &self,
         validator_pubkey: PublicKeyBytes,

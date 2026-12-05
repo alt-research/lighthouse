@@ -278,6 +278,9 @@ pub struct ChainSpec {
     pub gloas_fork_version: [u8; 4],
     /// The Gloas fork epoch is optional, with `None` representing "Gloas never happens".
     pub gloas_fork_epoch: Option<Epoch>,
+    /// Optional EIP-8483 registration fork; legacy Gloas remains wire-identical.
+    pub eip8483_fork_version: [u8; 4],
+    pub eip8483_fork_epoch: Option<Epoch>,
     pub builder_payment_threshold_numerator: u64,
     pub builder_payment_threshold_denominator: u64,
     pub min_builder_withdrawability_delay: Epoch,
@@ -471,18 +474,13 @@ impl ChainSpec {
     ///
     /// If no future forks are scheduled, this function returns `None`.
     pub fn next_fork_epoch<E: EthSpec>(&self, slot: Slot) -> Option<(ForkName, Epoch)> {
-        let current_fork_name = self.fork_name_at_slot::<E>(slot);
-        if current_fork_name == ForkName::Gloas
-            && let Some(heze_epoch) = self.heze_fork_epoch
-            && self
-                .pq_fork_epoch
-                .is_none_or(|pq_epoch| pq_epoch >= heze_epoch)
-        {
-            return Some((ForkName::Heze, heze_epoch));
-        }
-        let next_fork_name = current_fork_name.next_fork()?;
-        let fork_epoch = self.fork_epoch(next_fork_name)?;
-        Some((next_fork_name, fork_epoch))
+        let current_epoch = slot.epoch(E::slots_per_epoch());
+        let epoch = ForkName::list_all_fork_epochs(self)
+            .into_iter()
+            .filter_map(|(_, epoch)| epoch)
+            .filter(|epoch| *epoch > current_epoch && *epoch != self.far_future_epoch)
+            .min()?;
+        Some((self.fork_name_at_epoch(epoch), epoch))
     }
 
     /// Returns the name of the fork which is active at `slot`.
@@ -495,6 +493,7 @@ impl ChainSpec {
         let forks = [
             (self.heze_fork_epoch, ForkName::Heze),
             (self.pq_fork_epoch, ForkName::Pq),
+            (self.eip8483_fork_epoch, ForkName::Eip8483),
             (self.gloas_fork_epoch, ForkName::Gloas),
             (self.fulu_fork_epoch, ForkName::Fulu),
             (self.electra_fork_epoch, ForkName::Electra),
@@ -527,6 +526,7 @@ impl ChainSpec {
             ForkName::Electra => self.electra_fork_version,
             ForkName::Fulu => self.fulu_fork_version,
             ForkName::Gloas => self.gloas_fork_version,
+            ForkName::Eip8483 => self.eip8483_fork_version,
             ForkName::Pq => self.pq_fork_version,
             ForkName::Heze => self.heze_fork_version,
         }
@@ -548,6 +548,7 @@ impl ChainSpec {
             ForkName::Electra => self.electra_fork_epoch,
             ForkName::Fulu => self.fulu_fork_epoch,
             ForkName::Gloas => self.gloas_fork_epoch,
+            ForkName::Eip8483 => self.eip8483_fork_epoch,
             ForkName::Pq => self.pq_fork_epoch,
             ForkName::Heze => self.heze_fork_epoch,
         }
@@ -619,7 +620,7 @@ impl ChainSpec {
         let previous_fork_name = if fork_epoch == 0 {
             current_fork_name
         } else {
-            Self::previous_fork_for_version(current_fork_name)
+            self.previous_fork_for_version(current_fork_name)
         };
 
         Fork {
@@ -632,7 +633,7 @@ impl ChainSpec {
     /// Returns a full `Fork` struct for a given `ForkName` or `None` if the fork does not yet have
     /// an activation epoch.
     pub fn fork_for_name(&self, fork_name: ForkName) -> Option<Fork> {
-        let previous_fork_name = Self::previous_fork_for_version(fork_name);
+        let previous_fork_name = self.previous_fork_for_version(fork_name);
         let epoch = self.fork_epoch(fork_name)?;
 
         Some(Fork {
@@ -642,9 +643,11 @@ impl ChainSpec {
         })
     }
 
-    fn previous_fork_for_version(fork_name: ForkName) -> ForkName {
+    fn previous_fork_for_version(&self, fork_name: ForkName) -> ForkName {
         // Heze is only supported as an upgrade from Gloas.
-        if fork_name == ForkName::Heze {
+        if fork_name == ForkName::Heze
+            || (fork_name == ForkName::Pq && self.eip8483_fork_epoch.is_none())
+        {
             ForkName::Gloas
         } else {
             fork_name.previous_fork().unwrap_or(ForkName::Base)
@@ -1586,6 +1589,8 @@ impl ChainSpec {
              */
             gloas_fork_version: [0x07, 0x00, 0x00, 0x00],
             gloas_fork_epoch: None,
+            eip8483_fork_version: [0xe8, 0x48, 0x30, 0x00],
+            eip8483_fork_epoch: None,
             builder_payment_threshold_numerator: 6,
             builder_payment_threshold_denominator: 10,
             min_builder_withdrawability_delay: Epoch::new(64),
@@ -1765,6 +1770,8 @@ impl ChainSpec {
             // Gloas
             gloas_fork_version: [0x07, 0x00, 0x00, 0x01],
             gloas_fork_epoch: None,
+            eip8483_fork_version: [0xe8, 0x48, 0x30, 0x01],
+            eip8483_fork_epoch: None,
             min_builder_withdrawability_delay: Epoch::new(2),
             churn_limit_quotient_gloas: option_wrapper(|| u64::checked_pow(2, 4))
                 .expect("calculation does not overflow"),
@@ -2069,6 +2076,8 @@ impl ChainSpec {
              */
             gloas_fork_version: [0x07, 0x00, 0x00, 0x64],
             gloas_fork_epoch: None,
+            eip8483_fork_version: [0xe8, 0x48, 0x30, 0x64],
+            eip8483_fork_epoch: None,
             builder_payment_threshold_numerator: 6,
             builder_payment_threshold_denominator: 10,
             min_builder_withdrawability_delay: Epoch::new(64),
@@ -2414,6 +2423,13 @@ pub struct Config {
     #[serde(serialize_with = "serialize_fork_epoch")]
     #[serde(deserialize_with = "deserialize_fork_epoch")]
     pub gloas_fork_epoch: Option<MaybeQuoted<Epoch>>,
+    #[serde(default = "default_eip8483_fork_version")]
+    #[serde(with = "serde_utils::bytes_4_hex")]
+    eip8483_fork_version: [u8; 4],
+    #[serde(default)]
+    #[serde(serialize_with = "serialize_fork_epoch")]
+    #[serde(deserialize_with = "deserialize_fork_epoch")]
+    pub eip8483_fork_epoch: Option<MaybeQuoted<Epoch>>,
 
     #[serde(default = "default_pq_fork_version")]
     #[serde(with = "serde_utils::bytes_4_hex")]
@@ -2704,6 +2720,11 @@ fn default_fulu_fork_version() -> [u8; 4] {
 fn default_gloas_fork_version() -> [u8; 4] {
     // This value shouldn't be used.
     [0xff, 0xff, 0xff, 0xff]
+}
+
+fn default_eip8483_fork_version() -> [u8; 4] {
+    // Missing optional YAML field: preset fallback is allowed only while unscheduled.
+    [0xff; 4]
 }
 
 fn default_pq_fork_version() -> [u8; 4] {
@@ -3166,6 +3187,8 @@ impl Config {
                 .map(|epoch| MaybeQuoted { value: epoch }),
 
             gloas_fork_version: spec.gloas_fork_version,
+            eip8483_fork_version: spec.eip8483_fork_version,
+            eip8483_fork_epoch: spec.eip8483_fork_epoch.map(|value| MaybeQuoted { value }),
             gloas_fork_epoch: spec
                 .gloas_fork_epoch
                 .map(|epoch| MaybeQuoted { value: epoch }),
@@ -3337,6 +3360,8 @@ impl Config {
             fulu_fork_version,
             gloas_fork_version,
             gloas_fork_epoch,
+            eip8483_fork_version,
+            eip8483_fork_epoch,
             pq_fork_version,
             pq_fork_epoch,
             x_max_committee_count_per_slot,
@@ -3429,6 +3454,18 @@ impl Config {
             return None;
         }
 
+        // Legacy YAML omits this optional, unscheduled experiment. Preserve the
+        // network preset's version without activating the fork. A scheduled
+        // fork must provide its own version instead of using the unset sentinel.
+        let eip8483_fork_version = if eip8483_fork_version == default_eip8483_fork_version() {
+            if eip8483_fork_epoch.is_some() {
+                return None;
+            }
+            chain_spec.eip8483_fork_version
+        } else {
+            eip8483_fork_version
+        };
+
         // Fail if seconds_per_slot and slot_duration_ms are both set but are inconsistent.
         if let (Some(seconds_per_slot), Some(slot_duration_ms)) =
             (seconds_per_slot, slot_duration_ms)
@@ -3485,6 +3522,8 @@ impl Config {
             fulu_fork_version,
             gloas_fork_version,
             gloas_fork_epoch: gloas_fork_epoch.map(|q| q.value),
+            eip8483_fork_version,
+            eip8483_fork_epoch: eip8483_fork_epoch.map(|q| q.value),
             pq_fork_version,
             pq_fork_epoch: pq_fork_epoch.map(|q| q.value),
             x_max_committee_count_per_slot: x_max_committee_count_per_slot
@@ -3884,6 +3923,7 @@ mod tests {
 #[cfg(test)]
 mod yaml_tests {
     use super::*;
+    use crate::GnosisEthSpec;
     use crate::core::MinimalEthSpec;
     use paste::paste;
     use std::collections::BTreeSet;
@@ -5100,10 +5140,53 @@ mod yaml_tests {
             upstream_config.x_max_committee_count_per_slot =
                 our_config.x_max_committee_count_per_slot;
         }
+        // Omitted optional EIP-8483 metadata inherits the preset only while
+        // unscheduled, exactly as apply_to_chain_spec does for legacy YAML.
+        if !upstream_keys.contains("EIP8483_FORK_VERSION") {
+            assert!(upstream_config.eip8483_fork_epoch.is_none());
+            assert_eq!(
+                upstream_config.eip8483_fork_version,
+                default_eip8483_fork_version()
+            );
+            upstream_config.eip8483_fork_version = our_config.eip8483_fork_version;
+        }
         assert_eq!(
             upstream_config, our_config,
             "Config mismatch for {config_name}"
         );
+    }
+
+    #[test]
+    fn legacy_yaml_preserves_disabled_preset_and_requires_explicit_activation_version() {
+        fn check<E: EthSpec>(preset: ChainSpec, expected_version: [u8; 4]) {
+            let yaml = yaml_serde::to_string(&Config::from_chain_spec::<E>(&preset)).unwrap();
+            let legacy_yaml = yaml
+                .lines()
+                .filter(|line| {
+                    !line.starts_with("EIP8483_FORK_VERSION:")
+                        && !line.starts_with("EIP8483_FORK_EPOCH:")
+                })
+                .collect::<Vec<_>>()
+                .join("\n");
+            let mut config: Config = yaml_serde::from_str(&legacy_yaml).unwrap();
+            let restored = config.apply_to_chain_spec::<E>(&preset).unwrap();
+            assert_eq!(restored, preset);
+            assert_eq!(restored.eip8483_fork_version, expected_version);
+            assert!(restored.eip8483_fork_epoch.is_none());
+
+            config.eip8483_fork_epoch = Some(MaybeQuoted {
+                value: Epoch::new(1),
+            });
+            assert!(config.apply_to_chain_spec::<E>(&preset).is_none());
+            config.eip8483_fork_version = [19, 23, 29, 31];
+            let explicit = config.apply_to_chain_spec::<E>(&preset).unwrap();
+            assert_eq!(explicit.eip8483_fork_version, [19, 23, 29, 31]);
+            assert_eq!(explicit.eip8483_fork_epoch, Some(Epoch::new(1)));
+            assert_eq!(Config::from_chain_spec::<E>(&explicit), config);
+        }
+        check::<MainnetEthSpec>(ChainSpec::mainnet(), [0xe8, 0x48, 0x30, 0]);
+        check::<MinimalEthSpec>(ChainSpec::minimal(), [0xe8, 0x48, 0x30, 1]);
+        check::<GnosisEthSpec>(ChainSpec::gnosis(), [0xe8, 0x48, 0x30, 0x64]);
     }
 
     #[test]

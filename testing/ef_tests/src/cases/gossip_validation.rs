@@ -901,6 +901,29 @@ impl<E: EthSpec> GossipTester<E> {
         let result = self.block_on_dangerous(async {
             let envelope = match envelope {
                 types::SignedExecutionPayloadEnvelope::Gloas(envelope) => envelope,
+                types::SignedExecutionPayloadEnvelope::Eip8483(envelope) => {
+                    let verified = self
+                        .harness
+                        .chain
+                        .verify_eip8483_envelope_for_rpc(Arc::new(envelope))
+                        .await
+                        .map_err(|error| {
+                            Error::InternalError(format!(
+                                "EIP-8483 setup payload {name} verification: {error:?}"
+                            ))
+                        })?;
+                    return self
+                        .harness
+                        .chain
+                        .process_verified_eip8483_envelope(verified)
+                        .await
+                        .map(|_| ())
+                        .map_err(|error| {
+                            Error::InternalError(format!(
+                                "EIP-8483 setup payload {name} import: {error:?}"
+                            ))
+                        });
+                }
                 types::SignedExecutionPayloadEnvelope::Pq(envelope) => {
                     let verified = self
                         .harness

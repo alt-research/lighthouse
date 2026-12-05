@@ -1137,7 +1137,7 @@ impl HttpJsonRpc {
         match fork_name {
             // TODO(heze): deliberately reusing the Gloas response containers while the Heze
             // payload is identical to the Gloas one. Switch to the Heze types if it diverges
-            ForkName::Gloas | ForkName::Pq | ForkName::Heze => {
+            ForkName::Gloas | ForkName::Eip8483 | ForkName::Pq | ForkName::Heze => {
                 let response: JsonGetPayloadResponseGloas<E> = self
                     .rpc_request(
                         ENGINE_GET_PAYLOAD_V6,
@@ -1145,9 +1145,16 @@ impl HttpJsonRpc {
                         ENGINE_GET_PAYLOAD_TIMEOUT * self.execution_timeout_multiplier,
                     )
                     .await?;
-                JsonGetPayloadResponse::Gloas(response)
-                    .try_into()
-                    .map_err(Error::BadResponse)
+                if fork_name == ForkName::Eip8483 {
+                    response
+                        .into_eip8483()
+                        .map(GetPayloadResponse::Eip8483)
+                        .map_err(Error::BadResponse)
+                } else {
+                    JsonGetPayloadResponse::Gloas(response)
+                        .try_into()
+                        .map_err(Error::BadResponse)
+                }
             }
             _ => Err(Error::UnsupportedForkVariant(format!(
                 "called get_payload_v6 with {}",
@@ -1578,7 +1585,7 @@ impl HttpJsonRpc {
                     Err(Error::RequiredMethodUnsupported("engine_getPayloadv5"))
                 }
             }
-            ForkName::Gloas | ForkName::Pq | ForkName::Heze => {
+            ForkName::Gloas | ForkName::Eip8483 | ForkName::Pq | ForkName::Heze => {
                 if engine_capabilities.get_payload_v6 {
                     self.get_payload_v6(fork_name, payload_id).await
                 } else {

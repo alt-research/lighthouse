@@ -3395,7 +3395,19 @@ impl BeaconNodeHttpClient {
                 |response, headers| async move {
                     let metadata = ProduceBlockV4Metadata::try_from(&headers)
                         .map_err(Error::InvalidHeaders)?;
-                    let block_response = if metadata.execution_payload_included {
+                    let block_response = if metadata.execution_payload_included
+                        && metadata.consensus_version == ForkName::Eip8483
+                    {
+                        ProduceBlockV4Response::Eip8483BlockAndEnvelope(
+                            response
+                                .json::<ForkVersionedResponse<
+                                    Eip8483BlockAndEnvelope<E>,
+                                    ProduceBlockV4Metadata,
+                                >>()
+                                .await?
+                                .data,
+                        )
+                    } else if metadata.execution_payload_included {
                         ProduceBlockV4Response::BlockAndEnvelope(
                             response
                                 .json::<ForkVersionedResponse<
@@ -3490,7 +3502,17 @@ impl BeaconNodeHttpClient {
                     let metadata = ProduceBlockV4Metadata::try_from(&headers)
                         .map_err(Error::InvalidHeaders)?;
                     let response_bytes = response.bytes().await?;
-                    let block_response = if metadata.execution_payload_included {
+                    let block_response = if metadata.execution_payload_included
+                        && metadata.consensus_version == ForkName::Eip8483
+                    {
+                        ProduceBlockV4Response::Eip8483BlockAndEnvelope(
+                            Eip8483BlockAndEnvelope::from_ssz_bytes_for_fork(
+                                &response_bytes,
+                                metadata.consensus_version,
+                            )
+                            .map_err(Error::InvalidSsz)?,
+                        )
+                    } else if metadata.execution_payload_included {
                         ProduceBlockV4Response::BlockAndEnvelope(
                             BlockAndEnvelope::from_ssz_bytes_for_fork(
                                 &response_bytes,
@@ -3514,6 +3536,49 @@ impl BeaconNodeHttpClient {
             .await?;
 
         opt_response.ok_or(Error::StatusCode(StatusCode::NOT_FOUND))
+    }
+
+    /// `GET v1/validator/execution_payload_envelopes/{slot}/{beacon_block_root}`
+    pub async fn get_validator_execution_payload_envelopes_eip8483<E: EthSpec>(
+        &self,
+        slot: Slot,
+        beacon_block_root: Hash256,
+    ) -> Result<ForkVersionedResponse<types::ExecutionPayloadEnvelopeEip8483<E>>, Error> {
+        let mut path = self.eth_path(V1)?;
+
+        path.path_segments_mut()
+            .map_err(|()| Error::InvalidUrl(self.server.clone()))?
+            .push("validator")
+            .push("execution_payload_envelopes")
+            .push(&slot.to_string())
+            .push(&beacon_block_root.to_string());
+
+        self.get(path).await
+    }
+
+    /// `GET v1/validator/execution_payload_envelopes/{slot}/{beacon_block_root}` in SSZ format
+    pub async fn get_validator_execution_payload_envelopes_eip8483_ssz<E: EthSpec>(
+        &self,
+        slot: Slot,
+        beacon_block_root: Hash256,
+    ) -> Result<types::ExecutionPayloadEnvelopeEip8483<E>, Error> {
+        let mut path = self.eth_path(V1)?;
+
+        path.path_segments_mut()
+            .map_err(|()| Error::InvalidUrl(self.server.clone()))?
+            .push("validator")
+            .push("execution_payload_envelopes")
+            .push(&slot.to_string())
+            .push(&beacon_block_root.to_string());
+
+        let opt_response = self
+            .get_bytes_opt_accept_header(path, Accept::Ssz, self.timeouts.get_validator_block)
+            .await?;
+
+        let response_bytes = opt_response.ok_or(Error::StatusCode(StatusCode::NOT_FOUND))?;
+
+        types::ExecutionPayloadEnvelopeEip8483::from_ssz_bytes(&response_bytes)
+            .map_err(Error::InvalidSsz)
     }
 
     /// `GET v1/validator/execution_payload_envelopes/{slot}/{beacon_block_root}`
@@ -3606,6 +3671,27 @@ impl BeaconNodeHttpClient {
     /// `POST v1/beacon/execution_payload_envelopes` in SSZ format
     ///
     /// See [`Self::post_beacon_execution_payload_envelopes`] for the request semantics.
+    pub async fn post_beacon_execution_payload_envelopes_eip8483_ssz<E: EthSpec>(
+        &self,
+        envelope: &types::SignedExecutionPayloadEnvelopeEip8483<E>,
+        fork_name: ForkName,
+        validation_level: Option<BroadcastValidation>,
+    ) -> Result<(), Error> {
+        let path = self.post_beacon_execution_payload_envelopes_path(validation_level)?;
+
+        self.post_generic_with_envelope_headers_and_ssz_body(
+            path,
+            envelope.as_ssz_bytes(),
+            Some(self.timeouts.proposal),
+            fork_name,
+            Some(false),
+            None,
+        )
+        .await?;
+
+        Ok(())
+    }
+
     pub async fn post_beacon_execution_payload_envelopes_ssz<E: EthSpec>(
         &self,
         envelope: &SignedExecutionPayloadEnvelopeGloas<E>,
@@ -3672,6 +3758,25 @@ impl BeaconNodeHttpClient {
         )
         .await?;
 
+        Ok(())
+    }
+
+    /// `POST v1/beacon/execution_payload_bids`
+    pub async fn post_beacon_execution_payload_envelope_eip8483<E: EthSpec>(
+        &self,
+        contents: &Eip8483SignedEnvelopeContents<E>,
+    ) -> Result<(), Error> {
+        let path = self
+            .post_beacon_execution_payload_envelopes_path(Some(BroadcastValidation::Consensus))?;
+        self.post_generic_with_envelope_headers_and_ssz_body(
+            path,
+            contents.as_ssz_bytes(),
+            Some(self.timeouts.proposal),
+            ForkName::Eip8483,
+            Some(true),
+            None,
+        )
+        .await?;
         Ok(())
     }
 
@@ -3797,6 +3902,41 @@ impl BeaconNodeHttpClient {
         self.get_opt(path)
             .await
             .map(|opt| opt.map(BeaconResponse::ForkVersioned))
+    }
+
+    /// Read a native EIP-8483 envelope without projecting its registration requests.
+    pub async fn get_beacon_execution_payload_envelopes_eip8483<E: EthSpec>(
+        &self,
+        block_id: BlockId,
+    ) -> Result<
+        Option<
+            ExecutionOptimisticFinalizedBeaconResponse<
+                types::SignedExecutionPayloadEnvelopeEip8483<E>,
+            >,
+        >,
+        Error,
+    > {
+        let path = self.get_beacon_execution_payload_envelopes_path(block_id)?;
+        self.get_opt(path)
+            .await
+            .map(|opt| opt.map(BeaconResponse::ForkVersioned))
+    }
+
+    /// Read the exact native EIP-8483 signed-envelope SSZ bytes.
+    pub async fn get_beacon_execution_payload_envelopes_eip8483_ssz<E: EthSpec>(
+        &self,
+        block_id: BlockId,
+    ) -> Result<Option<types::SignedExecutionPayloadEnvelopeEip8483<E>>, Error> {
+        let path = self.get_beacon_execution_payload_envelopes_path(block_id)?;
+        let response = self
+            .get_bytes_opt_accept_header(path, Accept::Ssz, self.timeouts.get_beacon_blocks_ssz)
+            .await?;
+        response
+            .map(|bytes| {
+                types::SignedExecutionPayloadEnvelopeEip8483::from_ssz_bytes(&bytes)
+                    .map_err(Error::InvalidSsz)
+            })
+            .transpose()
     }
 
     /// `GET v1/beacon/execution_payload_envelopes/{block_id}` in SSZ format

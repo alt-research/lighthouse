@@ -1382,6 +1382,8 @@ async fn http_published_gloas_block_fetches_columns(
             .insert(PendingEnvelopeData {
                 envelope: Arc::new(envelope.message),
                 blobs: Some(Arc::new(BlobsList::<E>::default())),
+
+                eip8483_requests: None,
             });
     }
 

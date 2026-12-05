@@ -1018,15 +1018,20 @@ fn test_tcp_blocks_by_root_chunked_rpc() {
 
         // keep count of the number of messages received
         let mut messages_received = 0;
-        // build the sender future
-        let sender_future = async {
+        // Real peers make transport progress independently, including while the
+        // other endpoint serializes a full block.
+        let sender_request = rpc_request.clone();
+        let expected_base = rpc_response_base.clone();
+        let expected_altair = rpc_response_altair.clone();
+        let expected_bellatrix = rpc_response_bellatrix_small.clone();
+        let mut sender_task = tokio::spawn(async move {
             loop {
                 match sender.next_event().await {
                     NetworkEvent::PeerConnectedOutgoing(peer_id) => {
                         // Send a STATUS message
                         debug!("Sending RPC");
                         sender
-                            .send_request(peer_id, None, rpc_request.clone())
+                            .send_request(peer_id, None, sender_request.clone())
                             .unwrap();
                     }
                     NetworkEvent::ResponseReceived {
@@ -1036,11 +1041,11 @@ fn test_tcp_blocks_by_root_chunked_rpc() {
                     } => match response {
                         Response::BlocksByRoot(Some(_)) => {
                             if messages_received < 2 {
-                                assert_eq!(response, rpc_response_base.clone());
+                                assert_eq!(response, expected_base);
                             } else if messages_received < 4 {
-                                assert_eq!(response, rpc_response_altair.clone());
+                                assert_eq!(response, expected_altair);
                             } else {
-                                assert_eq!(response, rpc_response_bellatrix_small.clone());
+                                assert_eq!(response, expected_bellatrix);
                             }
                             messages_received += 1;
                             debug!("Chunk received");
@@ -1053,56 +1058,77 @@ fn test_tcp_blocks_by_root_chunked_rpc() {
                         }
                         _ => {} // Ignore other RPC messages
                     },
+                    NetworkEvent::RPCFailed { error, .. } => {
+                        panic!("Block RPC failed after {messages_received}/{messages_to_send} chunks: {error:?}");
+                    }
+                    NetworkEvent::PeerDisconnected(peer_id) => {
+                        panic!("Block RPC peer {peer_id} disconnected after {messages_received}/{messages_to_send} chunks");
+                    }
                     _ => {} // Ignore other behaviour events
                 }
             }
         }
-        .instrument(info_span!("Sender"));
+        .instrument(info_span!("Sender")));
 
-        // build the receiver future
-        let receiver_future = async {
+        // Poll the network before every application submission, as production
+        // does. Bulk enqueueing can starve the stream while its timers run.
+        let mut receiver_task = tokio::spawn(async move {
+            let mut pending_response = None;
             loop {
-                match receiver.next_event().await {
-                    NetworkEvent::RequestReceived {
-                        peer_id,
-                        inbound_request_id,
-                        request_type,
-                    } if request_type == rpc_request => {
-                        // send the response
-                        debug!("Receiver got request");
-
-                        for i in 0..messages_to_send {
-                            // Send equal base, altair and bellatrix blocks
-                            let rpc_response = if i < 2 {
+                tokio::select! {
+                    biased;
+                    event = receiver.next_event() => match event {
+                        NetworkEvent::RequestReceived {
+                            peer_id,
+                            inbound_request_id,
+                            request_type,
+                        } if request_type == rpc_request => {
+                            assert!(pending_response.is_none());
+                            pending_response = Some((peer_id, inbound_request_id, 0));
+                        }
+                        NetworkEvent::RPCFailed { error, .. } => {
+                            panic!("Block responder RPC failed: {error:?}");
+                        }
+                        _ => {}
+                    },
+                    () = std::future::ready(()), if pending_response.is_some() => {
+                        let (peer_id, inbound_request_id, next) =
+                            pending_response.as_mut().expect("response is pending");
+                        if *next == messages_to_send {
+                            receiver.send_response(
+                                *peer_id,
+                                *inbound_request_id,
+                                Response::BlocksByRoot(None),
+                            );
+                            pending_response = None;
+                        } else {
+                            let response = if *next < 2 {
                                 rpc_response_base.clone()
-                            } else if i < 4 {
+                            } else if *next < 4 {
                                 rpc_response_altair.clone()
                             } else {
                                 rpc_response_bellatrix_small.clone()
                             };
-                            receiver.send_response(peer_id, inbound_request_id, rpc_response);
-                            debug!("Sending message");
+                            receiver.send_response(*peer_id, *inbound_request_id, response);
+                            *next += 1;
                         }
-                        // send the stream termination
-                        receiver.send_response(
-                            peer_id,
-                            inbound_request_id,
-                            Response::BlocksByRange(None),
-                        );
-                        debug!("Send stream term");
                     }
-                    _ => {} // Ignore other events
                 }
             }
         }
-        .instrument(info_span!("Receiver"));
+        .instrument(info_span!("Receiver")));
         tokio::select! {
-            _ = sender_future => {}
-            _ = receiver_future => {}
+            result = &mut sender_task => { result.expect("requester task must succeed"); }
+            result = &mut receiver_task => {
+                result.expect("responder task must succeed");
+                panic!("block responder terminated before the requester completed");
+            }
             _ = sleep(Duration::from_secs(300)) => {
                     panic!("Future timed out");
             }
         }
+        sender_task.abort();
+        receiver_task.abort();
     })
 }
 

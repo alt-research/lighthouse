@@ -40,6 +40,7 @@ pub enum ForkName {
     Electra,
     Fulu,
     Gloas,
+    Eip8483,
     Pq,
     Heze,
 }
@@ -103,6 +104,8 @@ pub enum Web3SignerObject<'a, E: EthSpec, Payload: AbstractExecPayload<E>> {
     ContributionAndProof(&'a ContributionAndProof<E>),
     ValidatorRegistration(&'a ValidatorRegistrationData),
     #[serde(rename = "execution_payload_envelope")]
+    ExecutionPayloadEnvelopeEip8483(VersionedForkData<'a, ExecutionPayloadEnvelopeEip8483<E>>),
+    #[serde(rename = "execution_payload_envelope")]
     ExecutionPayloadEnvelopeGloas(VersionedForkData<'a, ExecutionPayloadEnvelopeGloas<E>>),
     #[serde(rename = "payload_attestation_message")]
     PayloadAttestationMessageGloas(VersionedForkData<'a, PayloadAttestationData>),
@@ -154,6 +157,11 @@ impl<'a, E: EthSpec, Payload: AbstractExecPayload<E>> Web3SignerObject<'a, E, Pa
                 block: None,
                 block_header: Some(block.block_header()),
             }),
+            BeaconBlock::Eip8483(_) => Ok(Web3SignerObject::BeaconBlock {
+                version: ForkName::Eip8483,
+                block: None,
+                block_header: Some(block.block_header()),
+            }),
             BeaconBlock::Pq(_) => Ok(Web3SignerObject::BeaconBlock {
                 version: ForkName::Pq,
                 block: None,
@@ -165,6 +173,15 @@ impl<'a, E: EthSpec, Payload: AbstractExecPayload<E>> Web3SignerObject<'a, E, Pa
                 block_header: Some(block.block_header()),
             }),
         }
+    }
+
+    pub fn execution_payload_envelope_eip8483(
+        envelope: &'a ExecutionPayloadEnvelopeEip8483<E>,
+    ) -> Self {
+        Self::ExecutionPayloadEnvelopeEip8483(VersionedForkData {
+            version: ForkName::Eip8483,
+            data: envelope,
+        })
     }
 
     pub fn execution_payload_envelope(envelope: &'a ExecutionPayloadEnvelopeGloas<E>) -> Self {
@@ -207,7 +224,8 @@ impl<'a, E: EthSpec, Payload: AbstractExecPayload<E>> Web3SignerObject<'a, E, Pa
                 MessageType::SyncCommitteeContributionAndProof
             }
             Web3SignerObject::ValidatorRegistration(_) => MessageType::ValidatorRegistration,
-            Web3SignerObject::ExecutionPayloadEnvelopeGloas(_) => {
+            Web3SignerObject::ExecutionPayloadEnvelopeGloas(_)
+            | Web3SignerObject::ExecutionPayloadEnvelopeEip8483(_) => {
                 MessageType::ExecutionPayloadEnvelopeGloas
             }
             Web3SignerObject::PayloadAttestationMessageGloas(_) => {
@@ -271,6 +289,44 @@ mod tests {
             object,
         })
         .expect("signing request should serialize")
+    }
+
+    #[test]
+    fn eip8483_envelope_request_preserves_native_version_and_registrations() {
+        let mut envelope = ExecutionPayloadEnvelopeEip8483::<E>::empty();
+        envelope
+            .execution_requests
+            .builder_pq_registrations
+            .push(BuilderPqRegistrationRequest {
+                source_address: Address::repeat_byte(1),
+                builder_pubkey: PublicKeyBytes::deserialize(&[2; 48]).unwrap(),
+                pq_data: [3; 32].into(),
+            })
+            .unwrap();
+        let value = serialize(
+            MessageType::ExecutionPayloadEnvelopeGloas,
+            Some(dummy_fork_info()),
+            Web3SignerObject::execution_payload_envelope_eip8483(&envelope),
+        );
+        assert_eq!(value["type"], "EXECUTION_PAYLOAD_ENVELOPE");
+        assert_eq!(value["execution_payload_envelope"]["version"], "EIP8483");
+        let restored: ExecutionPayloadEnvelopeEip8483<E> =
+            serde_json::from_value(value["execution_payload_envelope"]["data"].clone()).unwrap();
+        assert_eq!(restored, envelope);
+        let domain = Hash256::repeat_byte(9);
+        let message =
+            super::super::SignableMessage::<E, FullPayload<E>>::ExecutionPayloadEnvelopeEip8483(
+                &envelope,
+            );
+        assert_eq!(message.signing_root(domain), envelope.signing_root(domain));
+        let common = ExecutionPayloadEnvelopeGloas {
+            payload: envelope.payload.clone(),
+            execution_requests: envelope.execution_requests.common_requests(),
+            builder_index: envelope.builder_index,
+            beacon_block_root: envelope.beacon_block_root,
+            parent_beacon_block_root: envelope.parent_beacon_block_root,
+        };
+        assert_ne!(message.signing_root(domain), common.signing_root(domain));
     }
 
     #[test]

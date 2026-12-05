@@ -37,6 +37,23 @@ pub fn migrate_schema<T: BeaconChainTypes>(
         (SchemaVersion(32), SchemaVersion(33)) | (SchemaVersion(33), SchemaVersion(32)) => {
             db.store_schema_version_atomically(to, vec![])
         }
+        // Schema 34 retains native EIP-8483 requests separately from old payload summaries.
+        // Older readers cannot serve native predecessor data. Keep lossless BLS-only
+        // metadata changes available, and reject retained incompatible history first.
+        (_, _)
+            if from.as_u64() >= 34
+                && to.as_u64() < 34
+                && (db.has_eip8483_registry_history()? || db.has_pq_registry_history()?) =>
+        {
+            Err(HotColdDBError::UnsupportedSchemaVersion {
+                target_version: to,
+                current_version: from,
+            }
+            .into())
+        }
+        (SchemaVersion(33), SchemaVersion(34)) | (SchemaVersion(34), SchemaVersion(33)) => {
+            db.store_schema_version_atomically(to, vec![])
+        }
         // Upgrade across multiple versions by recursively migrating one step at a time.
         (_, _) if from.as_u64() + 1 < to.as_u64() => {
             let next = SchemaVersion(from.as_u64() + 1);
@@ -174,5 +191,166 @@ mod legacy_registry_tests {
                 bytes
             );
         }
+    }
+}
+
+#[cfg(test)]
+mod eip8483_schema_tests {
+    use super::*;
+    use crate::test_utils::EphemeralHarnessType;
+    use store::{DBColumn, KeyValueStore, MemoryStore, StoreConfig};
+    use types::{EthSpec, Hash256, MinimalEthSpec};
+
+    #[test]
+    fn schema_34_legacy_bls_round_trips_without_rewriting_records() {
+        type E = MinimalEthSpec;
+        type T = EphemeralHarnessType<E>;
+        let mut spec = types::ForkName::Gloas.make_genesis_spec(E::default_spec());
+        spec.eip8483_fork_epoch = Some(types::Epoch::new(2));
+        let db = Arc::new(
+            HotColdDB::<E, MemoryStore, MemoryStore>::open_ephemeral(
+                StoreConfig::default(),
+                Arc::new(spec),
+            )
+            .unwrap(),
+        );
+        let key = Hash256::repeat_byte(1);
+        let bytes = types::test_utils::generate_deterministic_keypair(0)
+            .pk
+            .compress()
+            .serialize();
+        db.hot_db
+            .put_bytes(DBColumn::PubkeyCache, key.as_slice(), &bytes)
+            .unwrap();
+        db.store_schema_version(SchemaVersion(32)).unwrap();
+        for (from, to) in [(32, 34), (34, 32), (32, 33), (33, 34), (34, 33)] {
+            migrate_schema::<T>(db.clone(), SchemaVersion(from), SchemaVersion(to)).unwrap();
+            assert_eq!(
+                db.get_item::<SchemaVersion>(&store::metadata::SCHEMA_VERSION_KEY)
+                    .unwrap(),
+                Some(SchemaVersion(to))
+            );
+            assert_eq!(
+                db.hot_db
+                    .get_bytes(DBColumn::PubkeyCache, key.as_slice())
+                    .unwrap()
+                    .unwrap(),
+                bytes
+            );
+        }
+    }
+
+    #[test]
+    fn schema_34_retained_native_history_rejects_before_any_metadata_change() {
+        use ssz::Encode;
+        use store::hot_cold_store::OptionalDiffBaseState;
+        type E = MinimalEthSpec;
+        type T = EphemeralHarnessType<E>;
+        let slot = types::Epoch::new(2).start_slot(E::slots_per_epoch());
+        let root = Hash256::repeat_byte(1);
+        let hot = store::HotStateSummary {
+            slot,
+            latest_block_root: root,
+            latest_block_slot: slot,
+            diff_base_state: OptionalDiffBaseState::Snapshot(0),
+            previous_state_root: Hash256::ZERO,
+        }
+        .as_ssz_bytes();
+        // ColdStateSummary is a fixed SSZ container containing only its slot.
+        for (column, cold, bytes) in [
+            (DBColumn::BeaconStateHotSummary, false, hot),
+            (DBColumn::BeaconColdStateSummary, true, slot.as_ssz_bytes()),
+            (DBColumn::Eip8483PayloadSummary, false, vec![0]),
+        ] {
+            let mut spec = types::ForkName::Gloas.make_genesis_spec(E::default_spec());
+            spec.eip8483_fork_epoch = Some(types::Epoch::new(2));
+            let db = Arc::new(
+                HotColdDB::<E, MemoryStore, MemoryStore>::open_ephemeral(
+                    StoreConfig::default(),
+                    Arc::new(spec),
+                )
+                .unwrap(),
+            );
+            if cold {
+                db.cold_db
+                    .put_bytes(column, root.as_slice(), &bytes)
+                    .unwrap();
+            } else {
+                db.hot_db
+                    .put_bytes(column, root.as_slice(), &bytes)
+                    .unwrap();
+            }
+            db.store_schema_version(SchemaVersion(34)).unwrap();
+            for target in [33, 32, 28] {
+                assert!(
+                    migrate_schema::<T>(db.clone(), SchemaVersion(34), SchemaVersion(target))
+                        .is_err()
+                );
+                assert_eq!(
+                    db.get_item::<SchemaVersion>(&store::metadata::SCHEMA_VERSION_KEY)
+                        .unwrap(),
+                    Some(SchemaVersion(34))
+                );
+                let retained = if cold {
+                    db.cold_db.get_bytes(column, root.as_slice())
+                } else {
+                    db.hot_db.get_bytes(column, root.as_slice())
+                };
+                assert_eq!(retained.unwrap().unwrap(), bytes);
+            }
+        }
+    }
+
+    #[test]
+    fn schema_34_preserves_existing_bls_and_pq_records_and_rejects_downgrade() {
+        type E = MinimalEthSpec;
+        type T = EphemeralHarnessType<E>;
+        let db = Arc::new(
+            HotColdDB::<E, MemoryStore, MemoryStore>::open_ephemeral(
+                StoreConfig::default(),
+                Arc::new(E::default_spec()),
+            )
+            .unwrap(),
+        );
+        let key = types::test_utils::generate_deterministic_keypair(0)
+            .pk
+            .compress();
+        let bls_bytes = key.serialize().to_vec();
+        let pq_bytes = ssz::Encode::as_ssz_bytes(&types::compute_legacy_xmss_pubkey(&key));
+        let bls_index = Hash256::repeat_byte(1);
+        let pq_index = Hash256::repeat_byte(2);
+        db.hot_db
+            .put_bytes(DBColumn::PubkeyCache, bls_index.as_slice(), &bls_bytes)
+            .unwrap();
+        db.hot_db
+            .put_bytes(DBColumn::PubkeyCache, pq_index.as_slice(), &pq_bytes)
+            .unwrap();
+        db.store_schema_version(SchemaVersion(33)).unwrap();
+        migrate_schema::<T>(db.clone(), SchemaVersion(33), SchemaVersion(34)).unwrap();
+        assert_eq!(
+            db.get_item::<SchemaVersion>(&store::metadata::SCHEMA_VERSION_KEY)
+                .unwrap(),
+            Some(SchemaVersion(34))
+        );
+        assert_eq!(
+            db.hot_db
+                .get_bytes(DBColumn::PubkeyCache, bls_index.as_slice())
+                .unwrap()
+                .unwrap(),
+            bls_bytes
+        );
+        assert_eq!(
+            db.hot_db
+                .get_bytes(DBColumn::PubkeyCache, pq_index.as_slice())
+                .unwrap()
+                .unwrap(),
+            pq_bytes
+        );
+        assert!(migrate_schema::<T>(db.clone(), SchemaVersion(34), SchemaVersion(33)).is_err());
+        assert_eq!(
+            db.get_item::<SchemaVersion>(&store::metadata::SCHEMA_VERSION_KEY)
+                .unwrap(),
+            Some(SchemaVersion(34))
+        );
     }
 }

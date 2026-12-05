@@ -165,6 +165,9 @@ impl<E: EthSpec> DataColumnSidecar<E> {
             ForkName::Gloas | ForkName::Pq | ForkName::Heze => Ok(DataColumnSidecar::Gloas(
                 DataColumnSidecarGloas::from_ssz_bytes(bytes)?,
             )),
+            ForkName::Eip8483 => Ok(DataColumnSidecar::Gloas(
+                DataColumnSidecarGloas::from_ssz_bytes(bytes)?,
+            )),
         }
     }
 

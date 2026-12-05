@@ -1,0 +1,22 @@
+{
+  "revision": "66f143ec87da07452e3059b0954584014043125e",
+  "input_sha256": "38255f13864bb58833c9879c9a2f84ed040cce77c1fc85c7cf1dc29c8d3f0a40",
+  "state_root": "2355b2e37b9ec2642917056ba461b893d9639be73b54cb4d5d6a47a52f58f07f",
+  "proofs": {
+    "current": {
+      "gindex": 2945,
+      "sha256": "407545a4513fc4141d4b7208d091f0e25fda132802986b65f0c3b52d2cfd1c55",
+      "length": 11
+    },
+    "next": {
+      "gindex": 2946,
+      "sha256": "8504335a607e845689fac5dd0e9b3a29f19573413b35b9ece2c928c97f010bf0",
+      "length": 11
+    },
+    "finalized": {
+      "gindex": 735,
+      "sha256": "c16f2b853714a5c7adf5ede68bb57b2628449fa42e0dac02439cba52fe11d90d",
+      "length": 9
+    }
+  }
+}

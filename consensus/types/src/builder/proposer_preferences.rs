@@ -57,6 +57,9 @@ impl ForkVersionDecode for SignedProposerPreferences {
             ForkName::Gloas | ForkName::Heze => {
                 SignedProposerPreferencesGloas::from_ssz_bytes(bytes).map(Self::Gloas)
             }
+            ForkName::Eip8483 => {
+                SignedProposerPreferencesGloas::from_ssz_bytes(bytes).map(Self::Gloas)
+            }
             _ => Err(ssz::DecodeError::BytesInvalid(format!(
                 "unsupported fork for SignedProposerPreferences: {fork}"
             ))),
@@ -72,6 +75,9 @@ impl<'de> ContextDeserialize<'de, ForkName> for SignedProposerPreferences {
         match fork {
             ForkName::Pq => SignedProposerPreferencesPq::deserialize(deserializer).map(Self::Pq),
             ForkName::Gloas | ForkName::Heze => {
+                SignedProposerPreferencesGloas::deserialize(deserializer).map(Self::Gloas)
+            }
+            ForkName::Eip8483 => {
                 SignedProposerPreferencesGloas::deserialize(deserializer).map(Self::Gloas)
             }
             _ => Err(serde::de::Error::custom(format!(

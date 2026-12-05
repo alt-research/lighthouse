@@ -44,6 +44,7 @@ fn gwei_to_wei(gwei: u64) -> Uint256 {
 pub struct ExecutionPayloadData<E: EthSpec> {
     pub payload: ExecutionPayloadGloas<E>,
     pub execution_requests: ExecutionRequestsGloas<E>,
+    pub eip8483_requests: Option<types::ExecutionRequestsEip8483<E>>,
     pub builder_index: u64,
     pub slot: Slot,
     pub blobs_and_proofs: (types::BlobsList<E>, types::KzgProofs<E>),
@@ -357,6 +358,7 @@ mod tests {
             ExecutionPayloadData {
                 payload: ExecutionPayloadGloas::default(),
                 execution_requests: ExecutionRequestsGloas::default(),
+                eip8483_requests: None,
                 builder_index: LOCAL_BUILDER,
                 slot: Slot::new(0),
                 blobs_and_proofs: (VariableList::empty(), VariableList::empty()),

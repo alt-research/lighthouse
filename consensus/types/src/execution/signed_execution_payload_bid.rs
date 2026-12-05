@@ -128,8 +128,10 @@ impl<'a, E: EthSpec> SignedExecutionPayloadBidRef<'a, E> {
         let fork_at_slot = spec.fork_name_at_slot::<E>(self.slot());
         let object_fork = self.fork_name_unchecked();
 
-        if fork_at_slot == object_fork {
-            Ok(object_fork)
+        if fork_at_slot == object_fork
+            || (fork_at_slot == ForkName::Eip8483 && object_fork == ForkName::Gloas)
+        {
+            Ok(fork_at_slot)
         } else {
             Err(InconsistentFork {
                 fork_at_slot,
@@ -202,6 +204,9 @@ impl<E: EthSpec> ForkVersionDecode for SignedExecutionPayloadBid<E> {
             ForkName::Gloas => {
                 SignedExecutionPayloadBidGloas::from_ssz_bytes(bytes).map(Self::Gloas)
             }
+            ForkName::Eip8483 => {
+                SignedExecutionPayloadBidGloas::from_ssz_bytes(bytes).map(Self::Gloas)
+            }
             ForkName::Pq => SignedExecutionPayloadBidPq::from_ssz_bytes(bytes).map(Self::Pq),
             ForkName::Heze => SignedExecutionPayloadBidHeze::from_ssz_bytes(bytes).map(Self::Heze),
         }
@@ -233,6 +238,9 @@ impl<'de, E: EthSpec> ContextDeserialize<'de, ForkName> for SignedExecutionPaylo
                 )));
             }
             ForkName::Gloas => {
+                Self::Gloas(Deserialize::deserialize(deserializer).map_err(convert_err)?)
+            }
+            ForkName::Eip8483 => {
                 Self::Gloas(Deserialize::deserialize(deserializer).map_err(convert_err)?)
             }
             ForkName::Pq => Self::Pq(Deserialize::deserialize(deserializer).map_err(convert_err)?),

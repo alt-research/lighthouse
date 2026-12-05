@@ -5,8 +5,8 @@ use crate::GloasVerificationContext;
 use crate::common::DepositDataTree;
 use crate::upgrade::electra::upgrade_state_to_electra;
 use crate::upgrade::{
-    upgrade_to_altair, upgrade_to_bellatrix, upgrade_to_capella, upgrade_to_deneb, upgrade_to_fulu,
-    upgrade_to_gloas, upgrade_to_heze, upgrade_to_pq,
+    upgrade_to_altair, upgrade_to_bellatrix, upgrade_to_capella, upgrade_to_deneb,
+    upgrade_to_eip8483, upgrade_to_fulu, upgrade_to_gloas, upgrade_to_heze, upgrade_to_pq,
 };
 use fixed_bytes::FixedBytesExtended;
 use safe_arith::{ArithError, SafeArith};
@@ -231,6 +231,11 @@ fn complete_genesis_upgrades<E: EthSpec>(
         bid.block_hash = ExecutionBlockHash::default();
     }
 
+    if spec.eip8483_fork_epoch == Some(E::genesis_epoch()) {
+        upgrade_to_eip8483(&mut state, spec)?;
+        state.fork_mut().previous_version = spec.eip8483_fork_version;
+    }
+
     // Upgrade to pq if configured from genesis. Heze builds on Gloas, not on Pq: when both are
     // configured from genesis the state goes from Gloas to Heze directly.
     if spec
@@ -337,6 +342,10 @@ pub fn genesis_block<E: EthSpec>(
         | BeaconBlock::Fulu(_) => {}
         BeaconBlock::Gloas(gloas_block) => {
             gloas_block.body.signed_execution_payload_bid.message =
+                state.latest_execution_payload_bid_gloas()?.clone();
+        }
+        BeaconBlock::Eip8483(block) => {
+            block.body.signed_execution_payload_bid.message =
                 state.latest_execution_payload_bid_gloas()?.clone();
         }
         BeaconBlock::Pq(pq_block) => {

@@ -138,6 +138,7 @@ impl<E: EthSpec> ForkVersionDecode for ExecutionPayloadBid<E> {
             ForkName::Gloas | ForkName::Pq => {
                 ExecutionPayloadBidGloas::from_ssz_bytes(bytes).map(Self::Gloas)
             }
+            ForkName::Eip8483 => ExecutionPayloadBidGloas::from_ssz_bytes(bytes).map(Self::Gloas),
             ForkName::Heze => ExecutionPayloadBidHeze::from_ssz_bytes(bytes).map(Self::Heze),
         }
     }
@@ -170,6 +171,9 @@ impl<'de, E: EthSpec> ContextDeserialize<'de, ForkName> for ExecutionPayloadBid<
             ForkName::Gloas | ForkName::Pq => {
                 Self::Gloas(Deserialize::deserialize(deserializer).map_err(convert_err)?)
             }
+            ForkName::Eip8483 => {
+                Self::Gloas(Deserialize::deserialize(deserializer).map_err(convert_err)?)
+            }
             ForkName::Heze => {
                 Self::Heze(Deserialize::deserialize(deserializer).map_err(convert_err)?)
             }
@@ -191,7 +195,8 @@ impl<'a, E: EthSpec> ExecutionPayloadBidRef<'a, E> {
         let object_fork = self.fork_name_unchecked();
 
         if fork_at_slot == object_fork
-            || (fork_at_slot == ForkName::Pq && object_fork == ForkName::Gloas)
+            || (matches!(fork_at_slot, ForkName::Pq | ForkName::Eip8483)
+                && object_fork == ForkName::Gloas)
         {
             Ok(fork_at_slot)
         } else {

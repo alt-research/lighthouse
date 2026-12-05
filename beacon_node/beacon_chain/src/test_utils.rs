@@ -904,6 +904,12 @@ pub type GloasBlockAndEnvelope<E> = (
     Option<SignedExecutionPayloadEnvelopeGloas<E>>,
     BeaconState<E>,
 );
+/// A native BLS envelope keeps the selected fork's exact request commitment.
+type NativeBlsBlockAndEnvelope<E> = (
+    SignedBlockContentsTuple<E>,
+    Option<types::SignedExecutionPayloadEnvelope<E>>,
+    BeaconState<E>,
+);
 pub type HarnessAttestations<E> =
     Vec<(CommitteeAttestations<E>, Option<SignedAggregateAndProof<E>>)>;
 
@@ -1247,8 +1253,7 @@ where
         // For Gloas, blinded and full blocks are structurally identical (no payload in body).
         // Produce via the Gloas path and convert to blinded.
         if self.spec.fork_name_at_slot::<E>(slot).gloas_enabled() {
-            let (block_contents, _envelope, pending_state) =
-                Box::pin(self.make_block_with_envelope(state, slot)).await;
+            let (block_contents, pending_state) = Box::pin(self.make_block(state, slot)).await;
             let (signed_block, _blobs) = block_contents;
             let signed_blinded = signed_block.clone_as_blinded();
             let (mut blinded_block, _signature) = signed_blinded.deconstruct();
@@ -1328,6 +1333,19 @@ where
     ) -> (SignedBlockContentsTuple<E>, BeaconState<E>) {
         assert_ne!(slot, 0, "can't produce a block at slot 0");
         assert!(slot >= state.slot());
+
+        if self.spec.fork_name_at_slot::<E>(slot) == ForkName::Eip8483 {
+            let status = self
+                .chain
+                .canonical_head
+                .cached_head()
+                .head_payload_status();
+            let (contents, _envelope, state) =
+                Box::pin(self.try_make_bls_block_with_native_envelope_on(state, slot, status))
+                    .await
+                    .expect("native BLS block production should succeed");
+            return (contents, state);
+        }
 
         // For Gloas forks, delegate to make_block_with_envelope and discard the envelope.
         if self.spec.fork_name_at_slot::<E>(slot).gloas_enabled() {
@@ -1664,10 +1682,27 @@ where
     /// production error instead of panicking, for tests that expect production to fail.
     pub async fn try_make_gloas_block_with_envelope_on(
         &self,
-        mut state: BeaconState<E>,
+        state: BeaconState<E>,
         slot: Slot,
         parent_payload_status: PayloadStatus,
     ) -> Result<GloasBlockAndEnvelope<E>, BlockProductionError> {
+        let (contents, envelope, state) = Box::pin(
+            self.try_make_bls_block_with_native_envelope_on(state, slot, parent_payload_status),
+        )
+        .await?;
+        let envelope = envelope.map(|envelope| match envelope {
+            types::SignedExecutionPayloadEnvelope::Gloas(envelope) => envelope,
+            _ => panic!("legacy helper cannot return a native fork envelope"),
+        });
+        Ok((contents, envelope, state))
+    }
+
+    async fn try_make_bls_block_with_native_envelope_on(
+        &self,
+        mut state: BeaconState<E>,
+        slot: Slot,
+        parent_payload_status: PayloadStatus,
+    ) -> Result<NativeBlsBlockAndEnvelope<E>, BlockProductionError> {
         assert_ne!(slot, 0, "can't produce a block at slot 0");
         assert!(slot >= state.slot());
 
@@ -1702,21 +1737,19 @@ where
             _execution_payload_value,
             _payload_contents,
             _builder_url,
-        ) = self
-            .chain
-            .produce_block_on_state_gloas(
-                state,
-                None,
-                parent_root,
-                parent_payload_status,
-                parent_envelope,
-                slot,
-                randao_reveal,
-                graffiti_settings,
-                ProduceBlockVerification::VerifyRandao,
-                eth2::types::BuilderConfig::empty(),
-            )
-            .await?;
+        ) = Box::pin(self.chain.produce_block_on_state_gloas(
+            state,
+            None,
+            parent_root,
+            parent_payload_status,
+            parent_envelope,
+            slot,
+            randao_reveal,
+            graffiti_settings,
+            ProduceBlockVerification::VerifyRandao,
+            eth2::types::BuilderConfig::empty(),
+        ))
+        .await?;
 
         let signed_block = Arc::new(
             block
@@ -1729,27 +1762,43 @@ where
                 .unwrap(),
         );
 
-        // Retrieve the cached envelope produced during block production and sign it.
-        let signed_envelope = self
+        // Retrieve the native message before removing its producer-local entry.
+        let root = signed_block.canonical_root();
+        let envelope = self
             .chain
             .pending_payload_envelopes
-            .write()
-            .remove(signed_block.canonical_root())
-            .map(|envelope| {
-                let epoch = slot.epoch(E::slots_per_epoch());
-                let domain = self.spec.get_domain(
-                    epoch,
-                    Domain::BeaconBuilder,
-                    &post_block_state.fork(),
-                    post_block_state.genesis_validators_root(),
-                );
-                let message = envelope.signing_root(domain);
-                let signature = self.validator_keypairs[proposer_index].sk.sign(message);
-                SignedExecutionPayloadEnvelopeGloas {
-                    message: Arc::unwrap_or_clone(envelope),
-                    signature,
+            .read()
+            .get_native_by_block_root(root);
+        self.chain.pending_payload_envelopes.write().remove(root);
+        let signed_envelope = envelope.map(|envelope| {
+            let domain = self.spec.get_domain(
+                slot.epoch(E::slots_per_epoch()),
+                Domain::BeaconBuilder,
+                &post_block_state.fork(),
+                post_block_state.genesis_validators_root(),
+            );
+            match envelope {
+                types::ExecutionPayloadEnvelope::Gloas(message) => {
+                    let signature = self.validator_keypairs[proposer_index]
+                        .sk
+                        .sign(message.signing_root(domain));
+                    types::SignedExecutionPayloadEnvelope::Gloas(
+                        SignedExecutionPayloadEnvelopeGloas { message, signature },
+                    )
                 }
-            });
+                types::ExecutionPayloadEnvelope::Eip8483(message) => {
+                    let signature = self.validator_keypairs[proposer_index]
+                        .sk
+                        .sign(message.signing_root(domain));
+                    types::SignedExecutionPayloadEnvelope::Eip8483(
+                        types::SignedExecutionPayloadEnvelopeEip8483 { message, signature },
+                    )
+                }
+                types::ExecutionPayloadEnvelope::Pq(_) => {
+                    panic!("native BLS producer returned PQ envelope")
+                }
+            }
+        });
 
         let block_contents: SignedBlockContentsTuple<E> = (signed_block, None);
         Ok((block_contents, signed_envelope, post_block_state))
@@ -1775,8 +1824,7 @@ where
                 s.build_caches(&self.spec).expect("should build caches");
                 s
             };
-            let (block_contents, _envelope, _state) =
-                Box::pin(self.make_block_with_envelope(state, slot)).await;
+            let (block_contents, _state) = Box::pin(self.make_block(state, slot)).await;
             return (block_contents, pre_state);
         }
 
@@ -3552,20 +3600,51 @@ where
         state: &BeaconState<E>,
         block_state_root: Hash256,
     ) {
-        debug!(
-            slot = %signed_envelope.slot(),
-            "Processing execution payload envelope"
-        );
-        let payload_block_hash = signed_envelope.message.payload.block_hash;
-
-        state_processing::envelope_processing::verify_execution_payload_envelope(
+        Box::pin(self.process_native_bls_envelope(
+            block_root,
+            types::SignedExecutionPayloadEnvelope::Gloas(signed_envelope),
             state,
-            &signed_envelope,
-            state_processing::VerifySignatures::True,
             block_state_root,
-            &self.spec,
-        )
-        .expect("should verify envelope");
+        ))
+        .await;
+    }
+
+    async fn process_native_bls_envelope(
+        &self,
+        block_root: Hash256,
+        signed_envelope: types::SignedExecutionPayloadEnvelope<E>,
+        state: &BeaconState<E>,
+        block_state_root: Hash256,
+    ) {
+        let (signed_envelope, eip8483_requests) = match signed_envelope {
+            types::SignedExecutionPayloadEnvelope::Gloas(envelope) => {
+                state_processing::envelope_processing::verify_execution_payload_envelope(
+                    state,
+                    &envelope,
+                    state_processing::VerifySignatures::True,
+                    block_state_root,
+                    &self.spec,
+                )
+                .expect("should verify Gloas envelope");
+                (envelope, None)
+            }
+            types::SignedExecutionPayloadEnvelope::Eip8483(envelope) => {
+                state_processing::envelope_processing::verify_eip8483_execution_payload_envelope(
+                    state,
+                    &envelope,
+                    state_processing::VerifySignatures::True,
+                    block_state_root,
+                    &self.spec,
+                )
+                .expect("should verify native EIP-8483 envelope");
+                let (projected, requests) = envelope.into_projection();
+                (projected, Some(requests))
+            }
+            types::SignedExecutionPayloadEnvelope::Pq(_) => {
+                panic!("BLS harness received PQ envelope")
+            }
+        };
+        let payload_block_hash = signed_envelope.message.payload.block_hash;
 
         // Notify the EL of the new payload so forkchoiceUpdated can reference it.
         let block = self
@@ -3592,9 +3671,12 @@ where
             execution_payload: &signed_envelope.message.payload,
             versioned_hashes,
             parent_beacon_block_root: block.message().parent_root(),
-            execution_requests: types::ExecutionRequestsRef::Gloas(
-                &signed_envelope.message.execution_requests,
-            ),
+            execution_requests: match &eip8483_requests {
+                Some(requests) => types::ExecutionRequestsRef::Eip8483(requests),
+                None => {
+                    types::ExecutionRequestsRef::Gloas(&signed_envelope.message.execution_requests)
+                }
+            },
         });
 
         self.chain
@@ -3632,6 +3714,20 @@ where
             )
         {
             ops.push(store_op);
+        }
+        if let Some(requests) = eip8483_requests {
+            let native = types::SignedExecutionPayloadEnvelopeEip8483::from_projection(
+                signed_envelope.clone(),
+                requests,
+            );
+            let summary = types::SignedExecutionPayloadEnvelopeSummaryEip8483::from(&native);
+            ops.push(store::StoreOp::KeyValueOp(
+                store::KeyValueStoreOp::PutKeyValue(
+                    store::DBColumn::Eip8483PayloadSummary,
+                    block_root.as_slice().to_vec(),
+                    summary.as_ssz_bytes(),
+                ),
+            ));
         }
         ops.push(store::StoreOp::PutPayloadEnvelope(
             block_root,
@@ -3899,7 +3995,24 @@ where
     > {
         self.set_current_slot(slot);
         let (block_contents, opt_envelope, new_state) =
-            Box::pin(self.make_block_with_envelope(state, slot)).await;
+            if self.spec.fork_name_at_slot::<E>(slot) == ForkName::Eip8483 {
+                let status = self
+                    .chain
+                    .canonical_head
+                    .cached_head()
+                    .head_payload_status();
+                Box::pin(self.try_make_bls_block_with_native_envelope_on(state, slot, status))
+                    .await
+                    .expect("native BLS block production should succeed")
+            } else {
+                let (contents, envelope, state) =
+                    Box::pin(self.make_block_with_envelope(state, slot)).await;
+                (
+                    contents,
+                    envelope.map(types::SignedExecutionPayloadEnvelope::Gloas),
+                    state,
+                )
+            };
 
         let block_hash = self
             .process_block(
@@ -3911,8 +4024,13 @@ where
 
         if let Some(envelope) = opt_envelope {
             let block_state_root = block_contents.0.state_root();
-            self.process_envelope(block_hash.into(), envelope, &new_state, block_state_root)
-                .await;
+            Box::pin(self.process_native_bls_envelope(
+                block_hash.into(),
+                envelope,
+                &new_state,
+                block_state_root,
+            ))
+            .await;
         }
         Ok((block_hash, block_contents, new_state))
     }
@@ -3972,7 +4090,10 @@ where
                 .await?;
             return Ok((block_hash, post_state));
         }
-        let (block_hash, block, mut new_state) = self.add_block_at_slot(slot, state).await?;
+        // Keep native production/import futures out of the enclosing chain
+        // construction state machine so Debug fits the default thread stack.
+        let (block_hash, block, mut new_state) =
+            Box::pin(self.add_block_at_slot(slot, state)).await?;
         let new_state_root = new_state.canonical_root().unwrap();
         self.attest_block(&new_state, new_state_root, block_hash, &block.0, validators);
 
@@ -4073,8 +4194,7 @@ where
             return;
         };
 
-        let _ = self
-            .chain
+        self.chain
             .light_client_server_cache
             .cache_aggregate_for_test(
                 self.chain.store.clone(),
@@ -4082,7 +4202,8 @@ where
                 &block_root,
                 &sync_aggregate,
                 &self.spec,
-            );
+            )
+            .expect("light-client fixture cache construction must succeed");
     }
 
     pub async fn add_attested_blocks_at_slots_with_lc_data(

@@ -1110,6 +1110,15 @@ impl<'de, E: EthSpec> ContextDeserialize<'de, ForkName> for PqBlockAndEnvelope<E
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Encode, Decode)]
 #[serde(bound = "E: EthSpec")]
+pub struct Eip8483SignedEnvelopeContents<E: EthSpec> {
+    pub signed_execution_payload_envelope: types::SignedExecutionPayloadEnvelopeEip8483<E>,
+    pub kzg_proofs: KzgProofs<E>,
+    #[serde(with = "ssz_types::serde_utils::list_of_hex_fixed_vec")]
+    pub blobs: BlobsList<E>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Encode, Decode)]
+#[serde(bound = "E: EthSpec")]
 pub struct PqSignedEnvelopeContents<E: EthSpec> {
     pub signed_execution_payload_envelope: SignedExecutionPayloadEnvelopePq<E>,
     pub kzg_proofs: KzgProofs<E>,
@@ -1539,6 +1548,7 @@ impl<'de> ContextDeserialize<'de, ForkName> for SsePayloadAttributes {
             | ForkName::Electra
             | ForkName::Fulu
             | ForkName::Gloas
+            | ForkName::Eip8483
             | ForkName::Pq
             | ForkName::Heze => {
                 Self::V3(Deserialize::deserialize(deserializer).map_err(convert_err)?)
@@ -2242,6 +2252,70 @@ pub struct ProduceBlockV4Metadata {
 
 #[derive(Debug, Clone, PartialEq, Serialize, Encode)]
 #[serde(bound = "E: EthSpec")]
+pub struct Eip8483BlockAndEnvelope<E: EthSpec> {
+    pub block: BeaconBlock<E>,
+    pub execution_payload_envelope: types::ExecutionPayloadEnvelopeEip8483<E>,
+    pub kzg_proofs: KzgProofs<E>,
+    #[serde(with = "ssz_types::serde_utils::list_of_hex_fixed_vec")]
+    pub blobs: BlobsList<E>,
+}
+
+impl<'de, E: EthSpec> ContextDeserialize<'de, ForkName> for Eip8483BlockAndEnvelope<E> {
+    fn context_deserialize<D>(deserializer: D, context: ForkName) -> Result<Self, D::Error>
+    where
+        D: Deserializer<'de>,
+    {
+        #[derive(Deserialize)]
+        #[serde(bound = "E: EthSpec")]
+        struct Helper<E: EthSpec> {
+            block: serde_json::Value,
+            execution_payload_envelope: types::ExecutionPayloadEnvelopeEip8483<E>,
+            kzg_proofs: KzgProofs<E>,
+            #[serde(with = "ssz_types::serde_utils::list_of_hex_fixed_vec")]
+            blobs: BlobsList<E>,
+        }
+        let helper = Helper::<E>::deserialize(deserializer).map_err(serde::de::Error::custom)?;
+
+        let block = BeaconBlock::context_deserialize(helper.block, context)
+            .map_err(serde::de::Error::custom)?;
+
+        Ok(Self {
+            block,
+            execution_payload_envelope: helper.execution_payload_envelope,
+            kzg_proofs: helper.kzg_proofs,
+            blobs: helper.blobs,
+        })
+    }
+}
+
+impl<E: EthSpec> Eip8483BlockAndEnvelope<E> {
+    /// SSZ decode with fork variant passed in explicitly (the `block` field is fork-versioned).
+    pub fn from_ssz_bytes_for_fork(bytes: &[u8], fork_name: ForkName) -> Result<Self, DecodeError> {
+        let mut builder = ssz::SszDecoderBuilder::new(bytes);
+
+        builder.register_anonymous_variable_length_item()?;
+        builder.register_type::<types::ExecutionPayloadEnvelopeEip8483<E>>()?;
+        builder.register_type::<KzgProofs<E>>()?;
+        builder.register_type::<BlobsList<E>>()?;
+
+        let mut decoder = builder.build()?;
+        let block = decoder
+            .decode_next_with(|bytes| BeaconBlock::from_ssz_bytes_for_fork(bytes, fork_name))?;
+        let execution_payload_envelope = decoder.decode_next()?;
+        let kzg_proofs = decoder.decode_next()?;
+        let blobs = decoder.decode_next()?;
+
+        Ok(Self {
+            block,
+            execution_payload_envelope,
+            kzg_proofs,
+            blobs,
+        })
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Encode)]
+#[serde(bound = "E: EthSpec")]
 pub struct BlockAndEnvelope<E: EthSpec> {
     pub block: BeaconBlock<E>,
     pub execution_payload_envelope: ExecutionPayloadEnvelopeGloas<E>,
@@ -2312,6 +2386,7 @@ impl<E: EthSpec> BlockAndEnvelope<E> {
 pub enum ProduceBlockV4Response<E: EthSpec> {
     BlockOnly(BeaconBlock<E>),
     BlockAndEnvelope(BlockAndEnvelope<E>),
+    Eip8483BlockAndEnvelope(Eip8483BlockAndEnvelope<E>),
 }
 
 impl<E: EthSpec> ProduceBlockV4Response<E> {
@@ -2319,6 +2394,7 @@ impl<E: EthSpec> ProduceBlockV4Response<E> {
         match self {
             ProduceBlockV4Response::BlockOnly(block) => block,
             ProduceBlockV4Response::BlockAndEnvelope(contents) => &contents.block,
+            ProduceBlockV4Response::Eip8483BlockAndEnvelope(contents) => &contents.block,
         }
     }
 
@@ -2326,6 +2402,7 @@ impl<E: EthSpec> ProduceBlockV4Response<E> {
         match self {
             ProduceBlockV4Response::BlockOnly(block) => block,
             ProduceBlockV4Response::BlockAndEnvelope(contents) => contents.block,
+            ProduceBlockV4Response::Eip8483BlockAndEnvelope(contents) => contents.block,
         }
     }
 }
@@ -3026,6 +3103,57 @@ mod test {
     }
 
     #[test]
+    fn eip8483_produced_contents_json_and_ssz_retain_seven_request_lists() {
+        type E = MinimalEthSpec;
+        let spec = ForkName::Eip8483.make_genesis_spec(E::default_spec());
+        let mut envelope = ExecutionPayloadEnvelopeEip8483::<E>::empty();
+        envelope
+            .execution_requests
+            .builder_pq_registrations
+            .push(BuilderPqRegistrationRequest {
+                source_address: Address::repeat_byte(1),
+                builder_pubkey: PublicKeyBytes::deserialize(&[2; 48]).unwrap(),
+                pq_data: [3; 32].into(),
+            })
+            .unwrap();
+        let contents = Eip8483BlockAndEnvelope {
+            block: BeaconBlock::empty(&spec),
+            execution_payload_envelope: envelope,
+            kzg_proofs: Default::default(),
+            blobs: Default::default(),
+        };
+        let bytes = contents.as_ssz_bytes();
+        assert_eq!(
+            Eip8483BlockAndEnvelope::from_ssz_bytes_for_fork(&bytes, ForkName::Eip8483).unwrap(),
+            contents
+        );
+        assert!(BlockAndEnvelope::<E>::from_ssz_bytes_for_fork(&bytes, ForkName::Eip8483).is_err());
+        let json = serde_json::to_value(&contents).unwrap();
+        let restored =
+            Eip8483BlockAndEnvelope::context_deserialize(json, ForkName::Eip8483).unwrap();
+        assert_eq!(restored, contents);
+        let signed = Eip8483SignedEnvelopeContents {
+            signed_execution_payload_envelope: SignedExecutionPayloadEnvelopeEip8483 {
+                message: contents.execution_payload_envelope,
+                signature: Signature::empty(),
+            },
+            kzg_proofs: contents.kzg_proofs,
+            blobs: contents.blobs,
+        };
+        assert_eq!(
+            Eip8483SignedEnvelopeContents::from_ssz_bytes(&signed.as_ssz_bytes()).unwrap(),
+            signed
+        );
+        assert_eq!(
+            serde_json::from_value::<Eip8483SignedEnvelopeContents<E>>(
+                serde_json::to_value(&signed).unwrap()
+            )
+            .unwrap(),
+            signed
+        );
+    }
+
+    #[test]
     fn pq_aggregate_json_and_ssz_round_trip() {
         let mut committee_bits = types::CommitteeBitsPq::<types::MinimalEthSpec>::default();
         committee_bits.set(3, true).unwrap();
@@ -3178,14 +3306,12 @@ mod test {
             ExecutionPayload::Electra(ExecutionPayloadElectra::<Spec>::arbitrary(&mut u).unwrap()),
             ExecutionPayload::Fulu(ExecutionPayloadFulu::<Spec>::arbitrary(&mut u).unwrap()),
             ExecutionPayload::Gloas(ExecutionPayloadGloas::<Spec>::arbitrary(&mut u).unwrap()),
+            // EIP-8483 and PQ retain the Gloas execution payload wire type.
+            ExecutionPayload::Gloas(ExecutionPayloadGloas::<Spec>::arbitrary(&mut u).unwrap()),
+            ExecutionPayload::Gloas(ExecutionPayloadGloas::<Spec>::arbitrary(&mut u).unwrap()),
             ExecutionPayload::Heze(ExecutionPayloadHeze::<Spec>::arbitrary(&mut u).unwrap()),
         ];
-        // Pq has no `ExecutionPayload` variant of its own (it reuses the Gloas payload).
-        let merged_forks = &ForkName::list_all()[2..]
-            .iter()
-            .copied()
-            .filter(|fork_name| *fork_name != ForkName::Pq)
-            .collect::<Vec<_>>();
+        let merged_forks = &ForkName::list_all()[2..];
         assert_eq!(
             payloads.len(),
             merged_forks.len(),
@@ -3193,7 +3319,12 @@ mod test {
         );
 
         for (payload, &fork_name) in payloads.into_iter().zip(merged_forks) {
-            assert_eq!(payload.fork_name(), fork_name);
+            let wire_fork = if matches!(fork_name, ForkName::Eip8483 | ForkName::Pq) {
+                ForkName::Gloas
+            } else {
+                fork_name
+            };
+            assert_eq!(payload.fork_name(), wire_fork);
             let payload_str = serde_json::to_string(&payload).unwrap();
             let mut de = serde_json::Deserializer::from_str(&payload_str);
             generic_deserialize_by_fork(&mut de, payload, fork_name);
@@ -3245,6 +3376,27 @@ mod test {
                     blobs_bundle,
                 }
             },
+            // Exercise both wire-identical fork contexts as well.
+            {
+                let execution_payload = ExecutionPayload::Gloas(
+                    ExecutionPayloadGloas::<Spec>::arbitrary(&mut u).unwrap(),
+                );
+                let blobs_bundle = BlobsBundle::<Spec>::arbitrary(&mut u).unwrap();
+                ExecutionPayloadAndBlobs {
+                    execution_payload,
+                    blobs_bundle,
+                }
+            },
+            {
+                let execution_payload = ExecutionPayload::Gloas(
+                    ExecutionPayloadGloas::<Spec>::arbitrary(&mut u).unwrap(),
+                );
+                let blobs_bundle = BlobsBundle::<Spec>::arbitrary(&mut u).unwrap();
+                ExecutionPayloadAndBlobs {
+                    execution_payload,
+                    blobs_bundle,
+                }
+            },
             {
                 let execution_payload = ExecutionPayload::Heze(
                     ExecutionPayloadHeze::<Spec>::arbitrary(&mut u).unwrap(),
@@ -3256,12 +3408,7 @@ mod test {
                 }
             },
         ];
-        // Pq has no `ExecutionPayload` variant of its own (it reuses the Gloas payload).
-        let blob_forks = &ForkName::list_all()[4..]
-            .iter()
-            .copied()
-            .filter(|fork_name| *fork_name != ForkName::Pq)
-            .collect::<Vec<_>>();
+        let blob_forks = &ForkName::list_all()[4..];
 
         assert_eq!(
             payloads.len(),
@@ -3270,7 +3417,12 @@ mod test {
         );
 
         for (payload, &fork_name) in payloads.into_iter().zip(blob_forks) {
-            assert_eq!(payload.execution_payload.fork_name(), fork_name);
+            let wire_fork = if matches!(fork_name, ForkName::Eip8483 | ForkName::Pq) {
+                ForkName::Gloas
+            } else {
+                fork_name
+            };
+            assert_eq!(payload.execution_payload.fork_name(), wire_fork);
             let payload_str = serde_json::to_string(&payload).unwrap();
             let mut de = serde_json::Deserializer::from_str(&payload_str);
             generic_deserialize_by_fork(&mut de, payload, fork_name);

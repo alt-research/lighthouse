@@ -116,6 +116,9 @@ impl<E: EthSpec> LightClientHeader<E> {
             ForkName::Gloas => LightClientHeader::Gloas(
                 LightClientHeaderGloas::block_to_light_client_header(block)?,
             ),
+            ForkName::Eip8483 => LightClientHeader::Gloas(
+                LightClientHeaderGloas::block_to_light_client_header(block)?,
+            ),
             ForkName::Pq => return Err(LightClientError::PqNotImplemented),
             ForkName::Heze => return Err(LightClientError::HezeNotImplemented),
         };
@@ -140,6 +143,9 @@ impl<E: EthSpec> LightClientHeader<E> {
                 LightClientHeader::Fulu(LightClientHeaderFulu::from_ssz_bytes(bytes)?)
             }
             ForkName::Gloas => {
+                LightClientHeader::Gloas(LightClientHeaderGloas::from_ssz_bytes(bytes)?)
+            }
+            ForkName::Eip8483 => {
                 LightClientHeader::Gloas(LightClientHeaderGloas::from_ssz_bytes(bytes)?)
             }
             ForkName::Base | ForkName::Pq | ForkName::Heze => {
@@ -477,15 +483,16 @@ impl<E: EthSpec> LightClientHeaderGloas<E> {
             return LightClientHeaderFulu::block_to_light_client_header(block)?.upgrade_to_gloas();
         }
 
-        let body_gloas = block
-            .message()
-            .body_gloas()
-            .map_err(|_| LightClientError::BeaconBlockBodyError)?;
-
-        let execution_block_hash = body_gloas
-            .signed_execution_payload_bid
-            .message
-            .parent_block_hash;
+        let execution_block_hash = match block.message().body() {
+            BeaconBlockBodyRef::Gloas(body) => {
+                body.signed_execution_payload_bid.message.parent_block_hash
+            }
+            // The predecessor inherits Gloas light-client wire types and field indices.
+            BeaconBlockBodyRef::Eip8483(body) => {
+                body.signed_execution_payload_bid.message.parent_block_hash
+            }
+            _ => return Err(LightClientError::BeaconBlockBodyError),
+        };
 
         let execution_branch = Self::execution_block_hash_merkle_proof(block.message().body())?;
 
@@ -549,6 +556,9 @@ impl<'de, E: EthSpec> ContextDeserialize<'de, ForkName> for LightClientHeader<E>
                 Self::Fulu(Deserialize::deserialize(deserializer).map_err(convert_err)?)
             }
             ForkName::Gloas => {
+                Self::Gloas(Deserialize::deserialize(deserializer).map_err(convert_err)?)
+            }
+            ForkName::Eip8483 => {
                 Self::Gloas(Deserialize::deserialize(deserializer).map_err(convert_err)?)
             }
         })
@@ -624,6 +634,34 @@ mod tests {
                 branch,
                 depth,
                 EXECUTION_BLOCK_HASH_GINDEX_DENEB - (1 << depth),
+                header.beacon.body_root,
+            ));
+        }
+
+        #[test]
+        fn eip8483_header_proves_native_body_execution_hash() {
+            use crate::{
+                BeaconBlockEip8483, EmptyBlock, EthSpec, ForkName, Hash256,
+                light_client::consts::EXECUTION_BLOCK_HASH_INDEX_GLOAS,
+            };
+            let spec = ForkName::Eip8483.make_genesis_spec(Spec::default_spec());
+            let mut native = BeaconBlockEip8483::<Spec>::empty(&spec);
+            native
+                .body
+                .signed_execution_payload_bid
+                .message
+                .parent_block_hash = Hash256::repeat_byte(42).into();
+            let expected_body_root = native.body.tree_hash_root();
+            let block = SignedBeaconBlock::with_empty_signature(BeaconBlock::Eip8483(native))
+                .clone_as_blinded();
+            let header = LightClientHeaderGloas::block_to_light_client_header(&block).unwrap();
+            assert_eq!(header.beacon.body_root, expected_body_root);
+            let depth = EXECUTION_BLOCK_HASH_INDEX_GLOAS.ilog2() as usize;
+            assert!(merkle_proof::verify_merkle_proof(
+                header.execution_block_hash.into_root(),
+                &header.execution_branch,
+                depth,
+                EXECUTION_BLOCK_HASH_INDEX_GLOAS - (1 << depth),
                 header.beacon.body_root,
             ));
         }

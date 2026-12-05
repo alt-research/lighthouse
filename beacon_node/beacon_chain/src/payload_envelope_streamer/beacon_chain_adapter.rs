@@ -37,6 +37,14 @@ impl<T: BeaconChainTypes> EnvelopeStreamerBeaconAdapter<T> {
         self.chain.store.get_payload_envelope_summary(root)
     }
 
+    pub(crate) fn get_eip8483_payload_envelope_summary(
+        &self,
+        root: &Hash256,
+    ) -> Result<Option<types::SignedExecutionPayloadEnvelopeSummaryEip8483<T::EthSpec>>, store::Error>
+    {
+        self.chain.store.get_eip8483_payload_envelope_summary(root)
+    }
+
     pub(crate) fn get_pq_payload_envelope_auth(
         &self,
         root: &Hash256,

@@ -8,9 +8,7 @@ use ssz_derive::{Decode, Encode};
 
 use crate::core::{ChainSpec, Epoch};
 
-#[derive(
-    Debug, Clone, Copy, Decode, Encode, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize,
-)]
+#[derive(Debug, Clone, Copy, Decode, Encode, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(try_from = "String")]
 #[serde(into = "String")]
 #[ssz(enum_behaviour = "tag")]
@@ -25,6 +23,32 @@ pub enum ForkName {
     Gloas,
     Pq,
     Heze,
+    // Append new persisted selectors; logical fork ordering is separate.
+    Eip8483,
+}
+
+impl PartialOrd for ForkName {
+    fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
+        Some(self.cmp(other))
+    }
+}
+impl Ord for ForkName {
+    fn cmp(&self, other: &Self) -> std::cmp::Ordering {
+        let rank = |fork: &Self| match fork {
+            Self::Base => 0,
+            Self::Altair => 1,
+            Self::Bellatrix => 2,
+            Self::Capella => 3,
+            Self::Deneb => 4,
+            Self::Electra => 5,
+            Self::Fulu => 6,
+            Self::Gloas => 7,
+            Self::Eip8483 => 8,
+            Self::Pq => 9,
+            Self::Heze => 10,
+        };
+        rank(self).cmp(&rank(other))
+    }
 }
 
 impl ForkName {
@@ -38,6 +62,7 @@ impl ForkName {
             ForkName::Electra,
             ForkName::Fulu,
             ForkName::Gloas,
+            ForkName::Eip8483,
             ForkName::Pq,
             ForkName::Heze,
         ]
@@ -75,6 +100,7 @@ impl ForkName {
                 spec.electra_fork_epoch = None;
                 spec.fulu_fork_epoch = None;
                 spec.gloas_fork_epoch = None;
+                spec.eip8483_fork_epoch = None;
                 spec.pq_fork_epoch = None;
                 spec.heze_fork_epoch = None;
                 spec
@@ -87,6 +113,7 @@ impl ForkName {
                 spec.electra_fork_epoch = None;
                 spec.fulu_fork_epoch = None;
                 spec.gloas_fork_epoch = None;
+                spec.eip8483_fork_epoch = None;
                 spec.pq_fork_epoch = None;
                 spec.heze_fork_epoch = None;
                 spec
@@ -99,6 +126,7 @@ impl ForkName {
                 spec.electra_fork_epoch = None;
                 spec.fulu_fork_epoch = None;
                 spec.gloas_fork_epoch = None;
+                spec.eip8483_fork_epoch = None;
                 spec.pq_fork_epoch = None;
                 spec.heze_fork_epoch = None;
                 spec
@@ -111,6 +139,7 @@ impl ForkName {
                 spec.electra_fork_epoch = None;
                 spec.fulu_fork_epoch = None;
                 spec.gloas_fork_epoch = None;
+                spec.eip8483_fork_epoch = None;
                 spec.pq_fork_epoch = None;
                 spec.heze_fork_epoch = None;
                 spec
@@ -123,6 +152,7 @@ impl ForkName {
                 spec.electra_fork_epoch = None;
                 spec.fulu_fork_epoch = None;
                 spec.gloas_fork_epoch = None;
+                spec.eip8483_fork_epoch = None;
                 spec.pq_fork_epoch = None;
                 spec.heze_fork_epoch = None;
                 spec
@@ -135,6 +165,7 @@ impl ForkName {
                 spec.electra_fork_epoch = Some(Epoch::new(0));
                 spec.fulu_fork_epoch = None;
                 spec.gloas_fork_epoch = None;
+                spec.eip8483_fork_epoch = None;
                 spec.pq_fork_epoch = None;
                 spec.heze_fork_epoch = None;
                 spec
@@ -147,6 +178,7 @@ impl ForkName {
                 spec.electra_fork_epoch = Some(Epoch::new(0));
                 spec.fulu_fork_epoch = Some(Epoch::new(0));
                 spec.gloas_fork_epoch = None;
+                spec.eip8483_fork_epoch = None;
                 spec.pq_fork_epoch = None;
                 spec.heze_fork_epoch = None;
                 spec
@@ -159,6 +191,20 @@ impl ForkName {
                 spec.electra_fork_epoch = Some(Epoch::new(0));
                 spec.fulu_fork_epoch = Some(Epoch::new(0));
                 spec.gloas_fork_epoch = Some(Epoch::new(0));
+                spec.eip8483_fork_epoch = None;
+                spec.pq_fork_epoch = None;
+                spec.heze_fork_epoch = None;
+                spec
+            }
+            ForkName::Eip8483 => {
+                spec.altair_fork_epoch = Some(Epoch::new(0));
+                spec.bellatrix_fork_epoch = Some(Epoch::new(0));
+                spec.capella_fork_epoch = Some(Epoch::new(0));
+                spec.deneb_fork_epoch = Some(Epoch::new(0));
+                spec.electra_fork_epoch = Some(Epoch::new(0));
+                spec.fulu_fork_epoch = Some(Epoch::new(0));
+                spec.gloas_fork_epoch = Some(Epoch::new(0));
+                spec.eip8483_fork_epoch = Some(Epoch::new(0));
                 spec.pq_fork_epoch = None;
                 spec.heze_fork_epoch = None;
                 spec
@@ -171,6 +217,7 @@ impl ForkName {
                 spec.electra_fork_epoch = Some(Epoch::new(0));
                 spec.fulu_fork_epoch = Some(Epoch::new(0));
                 spec.gloas_fork_epoch = Some(Epoch::new(0));
+                spec.eip8483_fork_epoch = None;
                 spec.pq_fork_epoch = Some(Epoch::new(0));
                 spec.heze_fork_epoch = None;
                 spec
@@ -183,6 +230,7 @@ impl ForkName {
                 spec.electra_fork_epoch = Some(Epoch::new(0));
                 spec.fulu_fork_epoch = Some(Epoch::new(0));
                 spec.gloas_fork_epoch = Some(Epoch::new(0));
+                spec.eip8483_fork_epoch = None;
                 spec.pq_fork_epoch = Some(Epoch::new(0));
                 spec.heze_fork_epoch = Some(Epoch::new(0));
                 spec
@@ -203,7 +251,8 @@ impl ForkName {
             ForkName::Electra => Some(ForkName::Deneb),
             ForkName::Fulu => Some(ForkName::Electra),
             ForkName::Gloas => Some(ForkName::Fulu),
-            ForkName::Pq => Some(ForkName::Gloas),
+            ForkName::Eip8483 => Some(ForkName::Gloas),
+            ForkName::Pq => Some(ForkName::Eip8483),
             ForkName::Heze => Some(ForkName::Pq),
         }
     }
@@ -220,7 +269,8 @@ impl ForkName {
             ForkName::Deneb => Some(ForkName::Electra),
             ForkName::Electra => Some(ForkName::Fulu),
             ForkName::Fulu => Some(ForkName::Gloas),
-            ForkName::Gloas => Some(ForkName::Pq),
+            ForkName::Gloas => Some(ForkName::Eip8483),
+            ForkName::Eip8483 => Some(ForkName::Pq),
             ForkName::Pq => Some(ForkName::Heze),
             ForkName::Heze => None,
         }
@@ -317,6 +367,7 @@ impl FromStr for ForkName {
             "electra" => ForkName::Electra,
             "fulu" => ForkName::Fulu,
             "gloas" => ForkName::Gloas,
+            "eip8483" => ForkName::Eip8483,
             "pq" => ForkName::Pq,
             "heze" => ForkName::Heze,
             _ => return Err(format!("unknown fork name: {}", fork_name)),
@@ -335,6 +386,7 @@ impl Display for ForkName {
             ForkName::Electra => "electra".fmt(f),
             ForkName::Fulu => "fulu".fmt(f),
             ForkName::Gloas => "gloas".fmt(f),
+            ForkName::Eip8483 => "eip8483".fmt(f),
             ForkName::Pq => "pq".fmt(f),
             ForkName::Heze => "heze".fmt(f),
         }
@@ -365,6 +417,20 @@ pub struct InconsistentFork {
 mod test {
     use super::*;
     use itertools::Itertools;
+
+    #[test]
+    fn persisted_fork_selectors_remain_stable() {
+        use ssz::{Decode, Encode};
+        for (fork, selector) in [
+            (ForkName::Gloas, 7),
+            (ForkName::Pq, 8),
+            (ForkName::Heze, 9),
+            (ForkName::Eip8483, 10),
+        ] {
+            assert_eq!(fork.as_ssz_bytes(), vec![selector]);
+            assert_eq!(ForkName::from_ssz_bytes(&[selector]), Ok(fork));
+        }
+    }
 
     #[test]
     fn heze_retains_bls_registry_and_gloas_features() {

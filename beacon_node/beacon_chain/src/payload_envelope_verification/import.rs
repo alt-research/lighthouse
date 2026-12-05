@@ -336,11 +336,25 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
         // Store the envelope, its post-state, and any data columns.
         // If the write fails, shut down and restore the last persisted fork choice on restart.
         // See https://github.com/sigp/lighthouse/issues/2028
+        let eip8483_requests = signed_envelope.eip8483_requests.clone();
         let pq_auth = signed_envelope.pq_auth.clone();
         let is_pq = pq_auth.is_some();
         let (signed_envelope, columns) = signed_envelope.deconstruct();
 
         let mut ops = vec![];
+        if let Some(requests) = eip8483_requests {
+            use ssz::Encode;
+            let native = types::SignedExecutionPayloadEnvelopeEip8483::from_projection(
+                signed_envelope.as_ref().clone(),
+                requests.as_ref().clone(),
+            );
+            let summary = types::SignedExecutionPayloadEnvelopeSummaryEip8483::from(&native);
+            ops.push(StoreOp::KeyValueOp(store::KeyValueStoreOp::PutKeyValue(
+                store::DBColumn::Eip8483PayloadSummary,
+                block_root.as_slice().to_vec(),
+                summary.as_ssz_bytes(),
+            )));
+        }
         if let Some(auth) = pq_auth {
             use ssz::Encode;
             ops.push(StoreOp::KeyValueOp(store::KeyValueStoreOp::PutKeyValue(
@@ -484,6 +498,31 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
         block_root: Hash256,
         block: Arc<SignedBeaconBlock<T::EthSpec>>,
     ) -> Result<(), EnvelopeError> {
+        if let Some(envelope) = available_envelope.eip8483_envelope() {
+            let verified = match self
+                .verify_eip8483_envelope_for_rpc(Arc::new(envelope))
+                .await
+            {
+                Ok(verified) => verified,
+                Err(EnvelopeError::EnvelopeAlreadySeen { .. }) => return Ok(()),
+                Err(error) => return Err(error),
+            };
+            let (executed, _) = self.execute_eip8483_envelope(verified).await?;
+            let status = executed
+                .payload_verification_outcome
+                .payload_verification_status;
+            let chain = self.clone();
+            self.spawn_blocking_handle(
+                move || {
+                    chain.import_execution_payload_envelope(available_envelope, block_root, status)
+                },
+                "range_sync_eip8483_envelope_import",
+            )
+            .await
+            .map_err(|error| EnvelopeError::BeaconChainError(Box::new(error)))??;
+            return Ok(());
+        }
+
         if let Some(envelope) = available_envelope.pq_envelope() {
             let verified = match self.verify_pq_envelope_for_rpc(Arc::new(envelope)).await {
                 Ok(verified) => verified,

@@ -1,3 +1,23 @@
+## 2026-12-05: Remaining Gloas/minimal preparation failures
+
+- [x] Inspect the complete four-preset hosted chain matrix: all but five Gloas/minimal preparation controls pass.
+- [x] Build EIP-7251 consolidation fixtures with full pre-PQ BLS keys while retaining the PQ padded-key encoding.
+- [x] Replay all 13 minimal preparation controls with CI features and unchanged withdrawal/root assertions.
+- [x] Pass actual consolidation application in both presets with native BLS/PQ keys, ownership rejection, exact queued deposits and idempotence.
+- [ ] Pass default-stack debug for the added control, optimized lints and the complete updated hosted matrix.
+
+## 2026-12-05: Complete cold-runner WOOF qualification
+
+- [x] Inspect the complete timeout log: real admission, portable transport, history and all four native PQ nodes passed before final validator-store compilation.
+- [x] Budget the entire cold two-core workflow without changing test commands, assertions or runtime deadlines.
+- [ ] Re-execute every gate through artifact publication before accepting the workflow.
+
+## 2026-12-05: Debug column RPC duplex isolation
+
+- [x] Drive each TCP endpoint on an independent task so bulk response encoding cannot prevent the requester from being polled.
+- [x] Fail immediately on RPC errors/disconnection and retain the full response count, bytes and deadline.
+- [ ] Execute Fulu/Gloas controls, full debug replay and hosted CI without exclusions or changed roots.
+
 ## 2026-12-05: Lossless BLS schema-34 compatibility
 
 - [x] Permit metadata-only BLS 32/33/34 round trips when no incompatible retained history exists.

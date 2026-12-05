@@ -1,3 +1,77 @@
+## 2026-12-05: Native consolidation regression in both presets
+
+A new real state-processing control passes across mainnet/minimal and BLS/PQ
+registries. It verifies the complete legacy key or unchanged padded XMSS key,
+rejects the wrong withdrawal owner, applies the actual compounding transition,
+preserves the native public key in the queued excess deposit, and proves a
+repeated request does not queue funds twice. This covers mainnet behavior even
+though the existing preparation module is registered only in the minimal test
+binary; the attempted mainnet preparation filter selected zero cases and is
+not counted as a pass. The 13 minimal preparation controls remain successful.
+Default-stack debug, optimized lint and updated hosted qualification are open.
+
+## 2026-12-05: Last hosted Gloas/minimal preparation fixtures corrected
+
+The complete ninth hosted chain matrix passes all 567 Fulu/mainnet, 684 Fulu/
+minimal and 567 Gloas/mainnet cases. Gloas/minimal runs every case and passes
+679/684; its five failures share an EIP-7251 request fixture still encoding a
+projected PQ identity instead of the complete 48-byte legacy BLS public key.
+The harness now obtains its concrete BLS key before PQ and retains the padded
+XMSS key only for PQ. All 13 minimal preparation controls pass with the actual
+CI portable/fork-from-env/LMDB features, including the five failures and all
+existing withdrawal-difference assertions. Mainnet and updated hosted checks
+remain required. No original fixture, expected root or assertion is changed.
+
+The same hosted head passes all 518 HTTP cases across both presets/forks with
+zero skipped tests, all 2,048 release cases (six inherited ignored), both EF
+presets, network, analyzer and all 12,195 independent current-reference cases.
+Debug's one RPC timeout and WOOF's cold-build job budget are corrected locally;
+complete new-head qualification is pending. No eth2030 merge has been made.
+
+## 2026-12-05: Cold WOOF workflow budget
+
+Run 47483903948 passes the raw PROOF bridge, CLI/profile controls, all 146 network
+units, both 67-case transport profiles, real aggregate admission, the SDK leaf
+policy/cache controls, 11 real prover cases, 47 durable history cases, scheduler
+control and all four native PQ nodes. Its fixed 60-minute job budget expires
+while compiling the final validator-store target. No test failed, but the
+workflow is cancelled and does not qualify the head. The cold-runner job budget
+is now 90 minutes. Every test command, assertion, feature composition and runtime
+deadline remains byte-identical; the full workflow must be rerun through its
+artifact step. Hosted release separately passes all 2,048 cases (six inherited
+ignored), and HTTP has completed successfully; full chain remains in progress.
+
+## 2026-12-05: Registration draft/profile reconciliation
+
+Rechecked EIP-8483 edba685d7f9a and consensus-specs pq 2f2bf7128c. The draft's
+provisional 0x06/0x07 prefixes differ from the consensus profiles' 0x05/0x06;
+final numbering is explicitly coordinated by consensus-specs. The follow-up plan
+now pins both, preserves historical encodings, and records the missing EL
+predeploy/system-call acceptance, proof-of-possession leaf-0 signing history,
+and explicit devnet deployment parameters. Draft addresses remain TBD. The
+plan also replaces the stale already-PQ-only migration assessment with current
+component evidence and the still-open full-node activation gates.
+
+## 2026-12-05: Current hosted legacy replay and duplex RPC correction
+
+PR28 merge candidate 3fcb6f1ed923b8f7815bdd130a88eebfaf5bd8ec contains head
+8d4ae4413 and eth2030 e2aba439b. Its independent current-reference artifact
+reports all 12,195 cases passing, including the formerly misrouted static
+registries; network and independent peer component checks also pass. Debug
+passes 1,389 cases before the Gloas column RPC reaches its unchanged 300-second
+deadline, leaving 98 cases unrun under fail-fast. This is not a complete pass.
+
+The column RPC harness now drives each peer on an independent Tokio task,
+retaining every response assertion and existing deadlines. RPC failures and
+requester disconnects fail immediately with the received chunk count instead
+of being ignored until the outer timeout. Both complete Fulu/Gloas controls
+pass locally. The complete portable/default-stack debug replay passes all 1,487
+local-platform tests, with nine inherited ignored cases and no new exclusions.
+Fulu/Gloas column RPCs pass in 10.1/12.2 seconds under the full run; real PQ
+prove/merge/wrong-claim rejection also passes. Updated hosted CI is pending.
+The isolated-target real-crypto PQ node campaign passes all four tests at
+8d4ae4413 with the original 40-block reference root unchanged.
+
 ## 2026-12-05: Lossless legacy BLS schema-34 migration
 
 Schema 34 now retains metadata-only 32/33/34 round trips for BLS-only databases

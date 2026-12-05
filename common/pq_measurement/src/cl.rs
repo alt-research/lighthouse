@@ -1203,10 +1203,7 @@ pub(crate) fn check_test_records(records: &[Value]) {
         .unwrap();
     assert_ne!(cl_context["context_id"], pq_context["context_id"]);
     assert_eq!(cl_context["process_id"], pq_context["process_id"]);
-    let mut sequences = std::collections::BTreeSet::new();
-    for record in records {
-        assert!(sequences.insert(record["event_seq"].as_u64().unwrap()));
-    }
+    check_test_record_sequences(records);
     for event in cl.iter().filter(|r| r["event_name"] == PROCESSED) {
         assert_eq!(event["context_id"], cl_context["context_id"]);
         let receipt = cl
@@ -1609,5 +1606,58 @@ pub(crate) fn check_registry_regression_records(records: &[Value]) {
             assert!(mono(&data["validation_started"]) <= mono(&data["validation_finished"]));
             assert!(mono(&data["validation_finished"]) <= mono(&data["closed"]["at"]));
         }
+    }
+}
+
+// Contexts can be reannounced after an ambiguous acknowledgement or a failed
+// data export. Their immutable logical identity is deliberately retained.
+#[cfg(test)]
+fn check_test_record_sequences(records: &[Value]) {
+    let mut sequences = std::collections::BTreeMap::new();
+    for record in records {
+        let sequence = record["event_seq"].as_u64().unwrap();
+        if let Some(previous) = sequences.insert(sequence, record) {
+            assert!(
+                matches!(
+                    record["event_name"].as_str(),
+                    Some("pq.context" | "eth.cl.context" | "eth.cl.traffic_context")
+                ),
+                "data events must not reuse a sequence"
+            );
+            assert_eq!(
+                previous, record,
+                "reannounced context must retain identical content"
+            );
+        }
+    }
+}
+
+#[cfg(test)]
+mod sequence_tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn identical_context_reannouncements_retain_one_logical_identity() {
+        for name in ["pq.context", "eth.cl.context", "eth.cl.traffic_context"] {
+            let context = json!({"event_seq": 0, "event_name": name, "context_id": "one", "data": {"value": 1}});
+            check_test_record_sequences(&[context.clone(), context]);
+        }
+    }
+
+    #[test]
+    #[should_panic(expected = "reannounced context must retain identical content")]
+    fn changed_context_cannot_reuse_a_sequence() {
+        check_test_record_sequences(&[
+            json!({"event_seq":0,"event_name":"pq.context","context_id":"one"}),
+            json!({"event_seq":0,"event_name":"pq.context","context_id":"two"}),
+        ]);
+    }
+
+    #[test]
+    #[should_panic(expected = "data events must not reuse a sequence")]
+    fn repeated_data_event_remains_a_failure() {
+        let event = json!({"event_seq":1,"event_name":"eth.cl.object_processed"});
+        check_test_record_sequences(&[event.clone(), event]);
     }
 }

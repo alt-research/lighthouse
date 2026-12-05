@@ -903,7 +903,7 @@ impl ApiTester {
         for state_id in self.interesting_state_ids() {
             for validator_indices in self.interesting_validator_indices() {
                 let state_opt = state_id.state(&self.chain).ok();
-                let validators: Vec<Validator> = match state_opt.as_ref() {
+                let validators: Vec<types::ValidatorRegistryEntry> = match state_opt.as_ref() {
                     Some((state, _execution_optimistic, _finalized)) => state.validators().to_vec(),
                     None => vec![],
                 };
@@ -997,7 +997,7 @@ impl ApiTester {
     pub async fn test_beacon_states_validator_balances_ssz(self) -> Self {
         for state_id in self.interesting_state_ids() {
             let state_opt = state_id.state(&self.chain).ok();
-            let validators: Vec<Validator> = match state_opt.as_ref() {
+            let validators: Vec<types::ValidatorRegistryEntry> = match state_opt.as_ref() {
                 Some((state, _, _)) => state.validators().to_vec(),
                 None => vec![],
             };
@@ -1138,7 +1138,7 @@ impl ApiTester {
         for state_id in self.interesting_state_ids() {
             for validator_indices in self.interesting_validator_indices() {
                 let state_opt = state_id.state(&self.chain).ok();
-                let validators: Vec<Validator> = match state_opt.as_ref() {
+                let validators: Vec<types::ValidatorRegistryEntry> = match state_opt.as_ref() {
                     Some((state, _execution_optimistic, _finalized)) => state.validators().to_vec(),
                     None => vec![],
                 };
@@ -1163,13 +1163,16 @@ impl ApiTester {
 
                 let result_index_ids = self
                     .client
-                    .post_beacon_states_validator_identities(state_id.0, validator_index_ids)
+                    .post_beacon_states_legacy_validator_identities(state_id.0, validator_index_ids)
                     .await
                     .unwrap()
                     .map(|res| res.data);
                 let result_pubkey_ids = self
                     .client
-                    .post_beacon_states_validator_identities(state_id.0, validator_pubkey_ids)
+                    .post_beacon_states_legacy_validator_identities(
+                        state_id.0,
+                        validator_pubkey_ids,
+                    )
                     .await
                     .unwrap()
                     .map(|res| res.data);
@@ -1181,9 +1184,9 @@ impl ApiTester {
                             .validators()
                             .iter()
                             .enumerate()
-                            .map(|(index, validator)| ValidatorIdentityData {
+                            .map(|(index, validator)| LegacyValidatorIdentityData {
                                 index: index as u64,
-                                pubkey: validator.pubkey,
+                                pubkey: *state.get_bls_validator_pubkey_bytes(index).unwrap(),
                                 activation_epoch: validator.activation_epoch,
                             })
                             .collect()
@@ -1192,11 +1195,13 @@ impl ApiTester {
 
                         for i in validator_indices {
                             if i < state.validators().len() as u64 {
-                                // access each validator, and then transform the data into ValidatorIdentityData
+                                // access each validator, and then transform the data into LegacyValidatorIdentityData
                                 let validator = state.validators().get(i as usize).unwrap();
-                                validators.push(ValidatorIdentityData {
+                                validators.push(LegacyValidatorIdentityData {
                                     index: i,
-                                    pubkey: validator.pubkey,
+                                    pubkey: *state
+                                        .get_bls_validator_pubkey_bytes(i as usize)
+                                        .unwrap(),
                                     activation_epoch: validator.activation_epoch,
                                 });
                             }
@@ -1218,7 +1223,7 @@ impl ApiTester {
             for validator_indices in self.interesting_validator_indices() {
                 let state_opt = state_id.state(&self.chain).ok();
 
-                let validators: Vec<Validator> = match state_opt.as_ref() {
+                let validators: Vec<types::ValidatorRegistryEntry> = match state_opt.as_ref() {
                     Some((state, _, _)) => state.validators().to_vec(),
                     None => vec![],
                 };
@@ -1255,8 +1260,9 @@ impl ApiTester {
                 }
 
                 let ssz_bytes = ssz_result.expect("response should exist");
-                let result_index_ids = Vec::<ValidatorIdentityData>::from_ssz_bytes(&ssz_bytes)
-                    .expect("should decode SSZ validator identities");
+                let result_index_ids =
+                    Vec::<LegacyValidatorIdentityData>::from_ssz_bytes(&ssz_bytes)
+                        .expect("should decode SSZ validator identities");
 
                 let ssz_bytes_pubkey = self
                     .client
@@ -1265,19 +1271,19 @@ impl ApiTester {
                     .unwrap()
                     .expect("response should exist");
                 let result_pubkey_ids =
-                    Vec::<ValidatorIdentityData>::from_ssz_bytes(&ssz_bytes_pubkey)
+                    Vec::<LegacyValidatorIdentityData>::from_ssz_bytes(&ssz_bytes_pubkey)
                         .expect("should decode SSZ validator identities");
 
-                let expected: Vec<ValidatorIdentityData> = {
+                let expected: Vec<LegacyValidatorIdentityData> = {
                     let (state, _, _) = state_opt.as_ref().expect("state should exist");
                     if validator_indices.is_empty() {
                         state
                             .validators()
                             .iter()
                             .enumerate()
-                            .map(|(index, validator)| ValidatorIdentityData {
+                            .map(|(index, validator)| LegacyValidatorIdentityData {
                                 index: index as u64,
-                                pubkey: validator.pubkey,
+                                pubkey: *state.get_bls_validator_pubkey_bytes(index).unwrap(),
                                 activation_epoch: validator.activation_epoch,
                             })
                             .collect()
@@ -1286,9 +1292,11 @@ impl ApiTester {
                         for i in validator_indices {
                             if i < state.validators().len() as u64 {
                                 let validator = state.validators().get(i as usize).unwrap();
-                                validators.push(ValidatorIdentityData {
+                                validators.push(LegacyValidatorIdentityData {
                                     index: i,
-                                    pubkey: validator.pubkey,
+                                    pubkey: *state
+                                        .get_bls_validator_pubkey_bytes(i as usize)
+                                        .unwrap(),
                                     activation_epoch: validator.activation_epoch,
                                 });
                             }
@@ -1312,7 +1320,7 @@ impl ApiTester {
                         .state(&self.chain)
                         .ok()
                         .map(|(state, _execution_optimistic, _finalized)| state);
-                    let validators: Vec<Validator> = match state_opt.as_ref() {
+                    let validators: Vec<types::ValidatorRegistryEntry> = match state_opt.as_ref() {
                         Some(state) => state.validators().to_vec(),
                         None => vec![],
                     };
@@ -1390,7 +1398,7 @@ impl ApiTester {
                             if i >= state.validators().len() as u64 {
                                 continue;
                             }
-                            let validator = state.validators().get(i as usize).unwrap().clone();
+                            let validator = state.validator_entry(i as usize).unwrap();
                             let status = ValidatorStatus::from_validator(
                                 &validator,
                                 epoch,
@@ -1431,23 +1439,27 @@ impl ApiTester {
             "precondition: finalized epoch permits an active builder"
         );
 
-        let builder =
-            |keypair_index: usize, deposit_epoch: Epoch, withdrawable_epoch: Epoch| Builder {
-                pubkey: types::compute_deposit_pubkey(
-                    &self.validator_keypairs()[keypair_index].pk.compress(),
-                ),
-                version: PAYLOAD_BUILDER_VERSION,
-                execution_address: Address::repeat_byte(keypair_index as u8 + 1),
-                balance: self.chain.spec.min_deposit_amount,
-                deposit_epoch,
-                withdrawable_epoch,
-            };
+        let builder = |keypair_index: usize, deposit_epoch: Epoch, withdrawable_epoch: Epoch| {
+            types::LegacyBuilder::new(
+                self.validator_keypairs()[keypair_index].pk.compress(),
+                Builder {
+                    pubkey: types::compute_deposit_pubkey(
+                        &self.validator_keypairs()[keypair_index].pk.compress(),
+                    ),
+                    version: PAYLOAD_BUILDER_VERSION,
+                    execution_address: Address::repeat_byte(keypair_index as u8 + 1),
+                    balance: self.chain.spec.min_deposit_amount,
+                    deposit_epoch,
+                    withdrawable_epoch,
+                },
+            )
+        };
 
         let active = builder(0, Epoch::new(0), self.chain.spec.far_future_epoch);
         let pending = builder(1, finalized_epoch, self.chain.spec.far_future_epoch);
-        let pending_id = BuilderId::PublicKey(pending.pubkey);
+        let pending_id = BuilderId::BlsPublicKey(*pending.bls_pubkey());
         let exited = builder(2, Epoch::new(0), state.current_epoch());
-        let builders = state.builders_mut().unwrap();
+        let mut builders = state.builders_mut().unwrap();
         assert!(builders.is_empty());
         builders.push(active).unwrap();
         builders.push(pending).unwrap();
@@ -13349,4 +13361,95 @@ async fn inclusion_list_api() {
         .await
         .test_inclusion_list_post_known_is_not_republished()
         .await;
+}
+
+#[tokio::test]
+async fn native_validator_identity_endpoints_keep_full_bls_and_existing_pq_bytes() {
+    use http_api::test_utils::InteractiveTester;
+    type M = types::MinimalEthSpec;
+    for fork in [ForkName::Base, ForkName::Gloas, ForkName::Pq] {
+        let spec = fork.make_genesis_spec(M::default_spec());
+        let tester = InteractiveTester::<M>::new_with_initializer_and_mutator(
+            Some(spec),
+            M::slots_per_epoch() as usize,
+            None,
+            None,
+            http_api::Config::default(),
+            false,
+            NodeCustodyType::Fullnode,
+        )
+        .await;
+        let native = tester
+            .client
+            .post_beacon_states_validator_identities_native(
+                CoreStateId::Head,
+                vec![ValidatorId::Index(0)],
+            )
+            .await
+            .unwrap()
+            .unwrap()
+            .data;
+        let bytes = tester
+            .client
+            .post_beacon_states_validator_identities_ssz(
+                CoreStateId::Head,
+                vec![ValidatorId::Index(0)],
+            )
+            .await
+            .unwrap()
+            .unwrap();
+        match native {
+            ValidatorIdentities::Legacy(entries) => {
+                assert_ne!(fork, ForkName::Pq);
+                assert_eq!(entries.len(), 1);
+                let expected_key = tester.harness.validator_keypairs[0].pk.compress();
+                assert_eq!(entries[0].pubkey, expected_key);
+                assert_eq!(bytes.len(), 64);
+                assert_eq!(
+                    Vec::<LegacyValidatorIdentityData>::from_ssz_bytes(&bytes).unwrap(),
+                    entries
+                );
+                let by_key = tester
+                    .client
+                    .post_beacon_states_legacy_validator_identities(
+                        CoreStateId::Head,
+                        vec![ValidatorId::BlsPublicKey(expected_key)],
+                    )
+                    .await
+                    .unwrap()
+                    .unwrap()
+                    .data;
+                assert_eq!(by_key, entries);
+            }
+            ValidatorIdentities::Pq(entries) => {
+                assert_eq!(fork, ForkName::Pq);
+                assert_eq!(entries.len(), 1);
+                assert_eq!(
+                    entries[0].pubkey,
+                    tester
+                        .harness
+                        .get_current_state()
+                        .get_validator(0)
+                        .unwrap()
+                        .pubkey
+                );
+                assert_eq!(bytes.len(), 48);
+                assert_eq!(
+                    Vec::<ValidatorIdentityData>::from_ssz_bytes(&bytes).unwrap(),
+                    entries
+                );
+                let existing_client = tester
+                    .client
+                    .post_beacon_states_validator_identities(
+                        CoreStateId::Head,
+                        vec![ValidatorId::PublicKey(entries[0].pubkey)],
+                    )
+                    .await
+                    .unwrap()
+                    .unwrap()
+                    .data;
+                assert_eq!(existing_client, entries);
+            }
+        }
+    }
 }

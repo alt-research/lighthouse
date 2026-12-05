@@ -1,3 +1,5 @@
+mod legacy_builder;
+pub use legacy_builder::LegacyBuilder;
 mod builder;
 mod builder_bid;
 mod builder_deposit_request;

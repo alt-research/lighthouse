@@ -11,7 +11,7 @@ pub fn consume<E: EthSpec + TypeName>(name: &str, path: &Path) -> Result<Vec<Cas
         "AttestationData" => run!(AttestationData),
         "BLSToExecutionChange" => run!(BlsToExecutionChange),
         "BeaconBlockHeader" => run!(BeaconBlockHeader),
-        "Builder" => run!(Builder),
+        "Builder" => run!(LegacyBuilder),
         "BuilderDepositRequest" => run!(BuilderDepositRequest),
         "BuilderExitRequest" => run!(BuilderExitRequest),
         "BuilderPendingPayment" => run!(BuilderPendingPayment),
@@ -40,7 +40,7 @@ pub fn consume<E: EthSpec + TypeName>(name: &str, path: &Path) -> Result<Vec<Cas
         "SingleAttestation" => run!(SingleAttestationElectra),
         "SyncAggregatorSelectionData" => run!(SyncAggregatorSelectionData),
         "SyncCommitteeMessage" => run!(SyncCommitteeMessage),
-        "Validator" => run!(Validator),
+        "Validator" => run!(LegacyValidator),
         "VoluntaryExit" => run!(VoluntaryExit),
         "Withdrawal" => run!(Withdrawal),
         "WithdrawalRequest" => run!(WithdrawalRequest),
@@ -308,4 +308,40 @@ fn helpers<E: EthSpec>(name: &str, path: &Path) -> Result<Vec<CaseResult>, Strin
             }
         })
         .collect())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn snapshot_routes_preserve_legacy_bls_registry_bytes_and_roots() {
+        for preset in ["mainnet", "minimal"] {
+            for name in ["Builder", "Validator"] {
+                let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+                    .join("consensus-spec-tests/tests")
+                    .join(preset)
+                    .join("gloas/ssz_static")
+                    .join(name);
+                let results = if preset == "mainnet" {
+                    consume::<MainnetEthSpec>(name, &path)
+                } else {
+                    consume::<MinimalEthSpec>(name, &path)
+                }
+                .unwrap();
+                assert!(
+                    !results.is_empty(),
+                    "independent {preset}/{name} vectors are required"
+                );
+                for case in results {
+                    assert!(
+                        case.result.is_ok(),
+                        "{preset}/{name} {:?}: {:?}",
+                        case.path,
+                        case.result
+                    );
+                }
+            }
+        }
+    }
 }

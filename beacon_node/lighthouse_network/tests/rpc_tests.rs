@@ -1205,14 +1205,19 @@ fn test_tcp_columns_by_root_chunked_rpc_for_fork(fork_name: ForkName) {
         // keep count of the number of messages received
         let mut messages_received = 0;
         // build the sender future
-        let sender_future = async {
+        // Run the two network services independently, as real peers are. A bulk
+        // response must not hold the requester's future inside the same select
+        // while its RPC response timer is running.
+        let expected_column = data_column.clone();
+        let sender_request = rpc_request.clone();
+        let mut sender_task = tokio::spawn(async move {
             loop {
                 match sender.next_event().await {
                     NetworkEvent::PeerConnectedOutgoing(peer_id) => {
                         info!("Sending RPC");
                         tokio::time::sleep(Duration::from_secs(1)).await;
                         sender
-                            .send_request(peer_id, None, rpc_request.clone())
+                            .send_request(peer_id, None, sender_request.clone())
                             .unwrap();
                     }
                     NetworkEvent::ResponseReceived {
@@ -1221,7 +1226,7 @@ fn test_tcp_columns_by_root_chunked_rpc_for_fork(fork_name: ForkName) {
                         response,
                     } => match response {
                         Response::DataColumnsByRoot(Some(sidecar)) => {
-                            assert_eq!(sidecar, data_column.clone());
+                            assert_eq!(sidecar, expected_column);
                             messages_received += 1;
                             info!("Chunk received");
                         }
@@ -1233,54 +1238,78 @@ fn test_tcp_columns_by_root_chunked_rpc_for_fork(fork_name: ForkName) {
                         }
                         _ => {} // Ignore other RPC messages
                     },
+                    NetworkEvent::RPCFailed { error, .. } => {
+                        panic!("Column RPC failed after {messages_received}/{messages_to_send} chunks: {error:?}");
+                    }
+                    NetworkEvent::PeerDisconnected(peer_id) => {
+                        panic!("Column RPC peer {peer_id} disconnected after {messages_received}/{messages_to_send} chunks");
+                    }
                     _ => {} // Ignore other behaviour events
                 }
             }
         }
-        .instrument(info_span!("Sender"));
+        .instrument(info_span!("Sender")));
 
-        // build the receiver future
-        let receiver_future = async {
+        // Drive the transport before submitting each application response. The
+        // production loop polls network events alongside application commands;
+        // enqueuing the entire response here without polling the swarm can
+        // starve its connection/multiplexer while the RPC timers keep running.
+        let mut receiver_task = tokio::spawn(async move {
+            let mut pending_response = None;
             loop {
-                match receiver.next_event().await {
-                    NetworkEvent::RequestReceived {
-                        peer_id,
-                        inbound_request_id,
-                        request_type,
-                    } if request_type == rpc_request => {
-                        // send the response
-                        info!("Receiver got request");
-
-                        for _ in 0..messages_to_send {
-                            receiver.send_response(
-                                peer_id,
-                                inbound_request_id,
-                                rpc_response.clone(),
-                            );
-                            info!("Sending message");
-                        }
-                        // send the stream termination
-                        receiver.send_response(
+                tokio::select! {
+                    biased;
+                    event = receiver.next_event() => match event {
+                        NetworkEvent::RequestReceived {
                             peer_id,
                             inbound_request_id,
-                            Response::DataColumnsByRoot(None),
-                        );
-                        info!("Send stream term");
+                            request_type,
+                        } if request_type == rpc_request => {
+                            assert!(pending_response.is_none());
+                            pending_response = Some((peer_id, inbound_request_id, messages_to_send));
+                        }
+                        NetworkEvent::RPCFailed { error, .. } => {
+                            panic!("Column responder RPC failed: {error:?}");
+                        }
+                        e => {
+                            info!(?e, "Got event");
+                        }
+                    },
+                    () = std::future::ready(()), if pending_response.is_some() => {
+                        let (peer_id, inbound_request_id, remaining) =
+                            pending_response.as_mut().expect("response is pending");
+                        if *remaining == 0 {
+                            receiver.send_response(
+                                *peer_id,
+                                *inbound_request_id,
+                                Response::DataColumnsByRoot(None),
+                            );
+                            pending_response = None;
+                        } else {
+                            receiver.send_response(
+                                *peer_id,
+                                *inbound_request_id,
+                                rpc_response.clone(),
+                            );
+                            *remaining -= 1;
+                        }
                     }
-                    e => {
-                        info!(?e, "Got event");
-                    } // Ignore other events
                 }
             }
         }
-        .instrument(info_span!("Receiver"));
+        .instrument(info_span!("Receiver")));
         tokio::select! {
-            _ = sender_future => {}
-            _ = receiver_future => {}
+            result = &mut sender_task => { result.expect("requester task must succeed"); }
+            result = &mut receiver_task => {
+                result.expect("responder task must succeed");
+                panic!("column responder terminated before the requester completed");
+            }
             _ = sleep(Duration::from_secs(300)) => {
                     panic!("Future timed out");
             }
         }
+        sender_task.abort();
+        receiver_task.abort();
     })
 }
 

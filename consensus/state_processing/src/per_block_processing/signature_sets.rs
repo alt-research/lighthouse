@@ -66,8 +66,12 @@ pub fn get_bls_pubkey_from_state<E: EthSpec>(
     state: &BeaconState<E>,
     validator_index: usize,
 ) -> Result<Cow<'_, PublicKey>> {
-    state.get_validator(validator_index)?;
-    Err(BeaconStateError::BlsRegistryKeysUnavailable.into())
+    let key = state.get_bls_validator_pubkey_bytes(validator_index)?;
+    key.decompress()
+        .map(Cow::Owned)
+        .map_err(|_| Error::BadBlsBytes {
+            validator_index: validator_index as u64,
+        })
 }
 
 /// Resolving a BLS builder key from the PQ-only registry is unsupported.
@@ -75,8 +79,10 @@ pub fn get_bls_builder_pubkey_from_state<E: EthSpec>(
     state: &BeaconState<E>,
     builder_index: BuilderIndex,
 ) -> Result<Cow<'_, PublicKey>> {
-    state.get_builder(builder_index)?;
-    Err(BeaconStateError::BlsRegistryKeysUnavailable.into())
+    let key = state.get_bls_builder_pubkey_bytes(builder_index)?;
+    key.decompress()
+        .map(Cow::Owned)
+        .map_err(|_| Error::PublicKeyDecompressionFailed)
 }
 
 /// A signature set that is valid if a block was signed by the expected block producer.

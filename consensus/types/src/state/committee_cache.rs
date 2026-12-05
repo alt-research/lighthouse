@@ -135,7 +135,7 @@ impl CommitteeCache {
 
         let active_validator_indices = get_active_validator_indices(state.validators(), epoch);
 
-        if active_validator_indices.is_empty() {
+        if active_validator_indices.is_empty() && state.fork_name_unchecked() != ForkName::Pq {
             return Err(BeaconStateError::InsufficientValidators);
         }
 
@@ -147,13 +147,19 @@ impl CommitteeCache {
 
         let seed = state.get_seed(epoch, Domain::BeaconAttester, spec)?;
 
-        let shuffling = shuffle_list(
-            active_validator_indices,
-            spec.shuffle_round_count,
-            &seed[..],
-            false,
-        )
-        .ok_or(BeaconStateError::UnableToShuffle)?;
+        // At the PQ fork every unregistered validator exits. The spec still
+        // constructs empty beacon/aggregation committees if no validator registered.
+        let shuffling = if active_validator_indices.is_empty() {
+            vec![]
+        } else {
+            shuffle_list(
+                active_validator_indices,
+                spec.shuffle_round_count,
+                &seed[..],
+                false,
+            )
+            .ok_or(BeaconStateError::UnableToShuffle)?
+        };
 
         let mut shuffling_positions = vec![<_>::default(); state.validators().len()];
         for (i, &v) in shuffling.iter().enumerate() {

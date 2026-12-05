@@ -779,8 +779,8 @@ pub fn get_beacon_state_validators_id<T: BeaconChainTypes>(
                                     ValidatorId::PublicKey(pubkey) => state
                                         .find_validator_index(pubkey)
                                         .map_err(warp_utils::reject::beacon_state_error)?,
-                                    ValidatorId::BlsPublicKey(_) => {
-                                        return Err(crate::validators::bls_id_unsupported());
+                                    ValidatorId::BlsPublicKey(pubkey) => {
+                                        state.find_bls_validator_index(pubkey)
                                     }
                                     ValidatorId::Index(index) => Some(*index as usize),
                                 };
@@ -802,7 +802,7 @@ pub fn get_beacon_state_validators_id<T: BeaconChainTypes>(
                                                         epoch,
                                                         far_future_epoch,
                                                     ),
-                                                validator: validator.clone(),
+                                                validator: state.validator_entry(index).ok()?,
                                             })
                                         })
                                         .ok_or_else(|| {

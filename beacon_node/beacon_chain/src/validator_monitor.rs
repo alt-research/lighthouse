@@ -2221,7 +2221,10 @@ mod tests {
 
             // Leave the append and the new validator's pubkey update pending in Milhouse.
             state.validators_mut().push(validators[31].clone()).unwrap();
-            state.validators_mut().get_mut(32).unwrap().pubkey = validators[32].pubkey;
+            state
+                .validators_mut()
+                .set(32, validators[32].clone())
+                .unwrap();
             assert!(state.validators().has_pending_updates());
             monitor.process_valid_state(Epoch::new(0), &state, &spec);
             assert_eq!(monitor.validators[&validators[32].pubkey].index, Some(32));

@@ -23,19 +23,26 @@ fn get_state<E: EthSpec>(validator_count: usize) -> BeaconState<E> {
             .expect("should add balance");
     }
 
-    let validators: Vec<Validator> = (0..validator_count)
+    let validators: Vec<types::LegacyValidator> = (0..validator_count)
         .collect::<Vec<_>>()
         .par_iter()
-        .map(|&i| Validator {
-            pubkey: Hash256::from_low_u64_le(i as u64).0.into(),
-            vrf_root: Hash256::from_low_u64_be(i as u64),
-            withdrawal_credentials: Hash256::from_low_u64_le(i as u64),
-            effective_balance: spec.max_effective_balance,
-            slashed: false,
-            activation_eligibility_epoch: Epoch::new(0),
-            activation_epoch: Epoch::new(0),
-            exit_epoch: Epoch::from(u64::MAX),
-            withdrawable_epoch: Epoch::from(u64::MAX),
+        .map(|&i| {
+            let mut key = [0; 48];
+            key[..8].copy_from_slice(&(i as u64).to_le_bytes());
+            types::LegacyValidator::new(
+                bls::PublicKeyBytes::deserialize(&key).expect("fixed-size BLS bytes"),
+                Validator {
+                    pubkey: Hash256::from_low_u64_le(i as u64).0.into(),
+                    vrf_root: Hash256::from_low_u64_be(i as u64),
+                    withdrawal_credentials: Hash256::from_low_u64_le(i as u64),
+                    effective_balance: spec.max_effective_balance,
+                    slashed: false,
+                    activation_eligibility_epoch: Epoch::new(0),
+                    activation_epoch: Epoch::new(0),
+                    exit_epoch: Epoch::from(u64::MAX),
+                    withdrawable_epoch: Epoch::from(u64::MAX),
+                },
+            )
         })
         .collect();
     state.set_validators_from_iter(validators).unwrap();
@@ -149,7 +156,10 @@ fn all_benches(c: &mut Criterion) {
                     for _ in 0..16 {
                         state
                             .validators_mut()
-                            .push(Validator::default())
+                            .push(types::LegacyValidator::new(
+                                bls::PublicKeyBytes::empty(),
+                                Validator::default(),
+                            ))
                             .expect("should push validator");
                         state
                             .balances_mut()

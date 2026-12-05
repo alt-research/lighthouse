@@ -10,11 +10,16 @@ use std::ops::RangeInclusive;
 use std::str::FromStr;
 use superstruct::superstruct;
 use types::state::HistoricalSummary;
-use types::{BeaconState, ChainSpec, Epoch, EthSpec, Hash256, Slot, Validator};
+use types::state::registry::RegistryEntry;
+use types::{
+    BeaconState, ChainSpec, Epoch, EthSpec, Hash256, LegacyValidator, Slot, Validator,
+    ValidatorRegistryEntry,
+};
 
 #[derive(Debug)]
 pub enum Error {
     InvalidHierarchy,
+    InvalidRegistrySchema,
     DiffDeletionsNotSupported,
     UnableToComputeDiff(xdelta3::Error),
     UnableToApplyDiff(xdelta3::Error),
@@ -97,7 +102,8 @@ pub struct HDiffBuffer {
     state: Vec<u8>,
     balances: Vec<u64>,
     inactivity_scores: Vec<u64>,
-    validators: Vec<Validator>,
+    validators: Vec<ValidatorRegistryEntry>,
+    validators_are_pq: bool,
     historical_roots: Vec<Hash256>,
     historical_summaries: Vec<HistoricalSummary>,
 }
@@ -179,6 +185,7 @@ impl HDiffBuffer {
             // is post altair, all its items will show up in the diff as is.
             vec![]
         };
+        let validators_are_pq = beacon_state.fork_name_unchecked() == types::ForkName::Pq;
         let validators = beacon_state.take_validators().to_vec();
         let historical_roots = std::mem::take(beacon_state.historical_roots_mut()).to_vec();
         let historical_summaries =
@@ -199,6 +206,7 @@ impl HDiffBuffer {
             balances,
             inactivity_scores,
             validators,
+            validators_are_pq,
             historical_roots,
             historical_summaries,
         }
@@ -259,8 +267,13 @@ impl HDiff {
             &target.inactivity_scores,
             config,
         )?;
-        let validators_diff =
-            ValidatorsDiff::compute(&source.validators, &target.validators, config)?;
+        let validators_diff = ValidatorsDiff::compute_registry(
+            &source.validators,
+            source.validators_are_pq,
+            &target.validators,
+            target.validators_are_pq,
+            config,
+        )?;
         let historical_roots =
             AppendOnlyDiff::compute(&source.historical_roots, &target.historical_roots)?;
         let historical_summaries =
@@ -282,8 +295,11 @@ impl HDiff {
         self.balances_diff().apply(&mut source.balances, config)?;
         self.inactivity_scores_diff()
             .apply(&mut source.inactivity_scores, config)?;
-        self.validators_diff()
-            .apply(&mut source.validators, config)?;
+        self.validators_diff().apply_registry(
+            &mut source.validators,
+            &mut source.validators_are_pq,
+            config,
+        )?;
         self.historical_roots().apply(&mut source.historical_roots);
         self.historical_summaries()
             .apply(&mut source.historical_summaries);
@@ -498,6 +514,246 @@ impl ValidatorsDiff {
     /// Byte size of this instance
     pub fn size(&self) -> usize {
         self.bytes.len()
+    }
+}
+
+// Existing BLS diffs use the historical zero-sentinel/delta encoding (128 bytes).
+// PQ diffs retain their 145-byte XOR encoding. An explicit impossible index and
+// versioned marker switches schemas only at a fork, including empty registries.
+const REGISTRY_SWITCH_MAGIC: &[u8; 4] = b"PQF1";
+#[derive(Debug, Encode, Decode)]
+struct LegacyValidatorDiffEntry {
+    index: u64,
+    validator_diff: LegacyValidator,
+}
+
+impl ValidatorsDiff {
+    fn compute_registry(
+        xs: &[ValidatorRegistryEntry],
+        source_pq: bool,
+        ys: &[ValidatorRegistryEntry],
+        target_pq: bool,
+        config: &StoreConfig,
+    ) -> Result<Self, Error> {
+        if xs.len() > ys.len() {
+            return Err(Error::DiffDeletionsNotSupported);
+        }
+        let mut raw = Vec::new();
+        if source_pq != target_pq {
+            raw.extend_from_slice(&u64::MAX.to_le_bytes());
+            raw.extend_from_slice(REGISTRY_SWITCH_MAGIC);
+            raw.push(u8::from(target_pq));
+        }
+        if target_pq {
+            let before = if source_pq {
+                xs.iter()
+                    .map(|v| match v {
+                        RegistryEntry::Pq(v) => Ok(v.clone()),
+                        _ => Err(Error::InvalidRegistrySchema),
+                    })
+                    .collect::<Result<Vec<_>, _>>()?
+            } else {
+                vec![]
+            };
+            let after = ys
+                .iter()
+                .map(|v| match v {
+                    RegistryEntry::Pq(v) => Ok(v.clone()),
+                    _ => Err(Error::InvalidRegistrySchema),
+                })
+                .collect::<Result<Vec<_>, _>>()?;
+            let diff = Self::compute(&before, &after, config)?;
+            if source_pq {
+                return Ok(diff);
+            }
+            raw.extend_from_slice(
+                &config
+                    .decompress_bytes(&diff.bytes)
+                    .map_err(Error::Compression)?,
+            );
+        } else {
+            for (i, entry) in ys.iter().enumerate() {
+                let RegistryEntry::Legacy(y) = entry else {
+                    return Err(Error::InvalidRegistrySchema);
+                };
+                let x = if source_pq {
+                    None
+                } else {
+                    match xs.get(i) {
+                        Some(RegistryEntry::Legacy(x)) => Some(x),
+                        None => None,
+                        _ => return Err(Error::InvalidRegistrySchema),
+                    }
+                };
+                if x == Some(y) {
+                    continue;
+                }
+                let diff = if let Some(x) = x {
+                    let changed = x.bls_pubkey() != y.bls_pubkey();
+                    let key = if changed {
+                        *y.bls_pubkey()
+                    } else {
+                        bls::PublicKeyBytes::empty()
+                    };
+                    let value = Validator {
+                        pubkey: types::XmssPublicKey::empty(),
+                        vrf_root: Hash256::ZERO,
+                        withdrawal_credentials: if changed
+                            || x.withdrawal_credentials != y.withdrawal_credentials
+                        {
+                            y.withdrawal_credentials
+                        } else {
+                            Hash256::ZERO
+                        },
+                        effective_balance: y.effective_balance.wrapping_sub(x.effective_balance),
+                        slashed: y.slashed,
+                        activation_eligibility_epoch: if x.activation_eligibility_epoch
+                            != y.activation_eligibility_epoch
+                        {
+                            y.activation_eligibility_epoch
+                        } else {
+                            Epoch::new(0)
+                        },
+                        activation_epoch: if x.activation_epoch != y.activation_epoch {
+                            y.activation_epoch
+                        } else {
+                            Epoch::new(0)
+                        },
+                        exit_epoch: if x.exit_epoch != y.exit_epoch {
+                            y.exit_epoch
+                        } else {
+                            Epoch::new(0)
+                        },
+                        withdrawable_epoch: if x.withdrawable_epoch != y.withdrawable_epoch {
+                            y.withdrawable_epoch
+                        } else {
+                            Epoch::new(0)
+                        },
+                    };
+                    LegacyValidator::new(key, value)
+                } else {
+                    y.clone()
+                };
+                raw.extend_from_slice(
+                    &LegacyValidatorDiffEntry {
+                        index: i as u64,
+                        validator_diff: diff,
+                    }
+                    .as_ssz_bytes(),
+                );
+            }
+        }
+        Ok(Self {
+            bytes: config.compress_bytes(&raw).map_err(Error::Compression)?,
+        })
+    }
+    fn apply_registry(
+        &self,
+        xs: &mut Vec<ValidatorRegistryEntry>,
+        is_pq: &mut bool,
+        config: &StoreConfig,
+    ) -> Result<(), Error> {
+        let raw = config
+            .decompress_bytes(&self.bytes)
+            .map_err(Error::Compression)?;
+        let sentinel = raw.get(..8) == Some(u64::MAX.to_le_bytes().as_slice());
+        let (target_pq, body) = if sentinel {
+            if raw.get(8..12) != Some(REGISTRY_SWITCH_MAGIC.as_slice()) {
+                return Err(Error::InvalidRegistrySchema);
+            }
+            let target = match raw.get(12) {
+                Some(0) => false,
+                Some(1) => true,
+                _ => return Err(Error::InvalidRegistrySchema),
+            };
+            if target == *is_pq {
+                return Err(Error::InvalidRegistrySchema);
+            }
+            (target, raw.get(13..).ok_or(Error::InvalidRegistrySchema)?)
+        } else {
+            (*is_pq, raw.as_slice())
+        };
+        let mut entries = if sentinel { vec![] } else { xs.clone() };
+        if target_pq {
+            let mut values = entries
+                .iter()
+                .map(|v| match v {
+                    RegistryEntry::Pq(v) => Ok(v.clone()),
+                    _ => Err(Error::InvalidRegistrySchema),
+                })
+                .collect::<Result<Vec<_>, _>>()?;
+            if sentinel {
+                let chunks = body.chunks_exact(<ValidatorDiffEntry as Decode>::ssz_fixed_len());
+                if !chunks.remainder().is_empty() {
+                    return Err(Error::InvalidRegistrySchema);
+                }
+                for chunk in chunks {
+                    let entry = ValidatorDiffEntry::from_ssz_bytes(chunk)
+                        .map_err(Error::InvalidValidatorDiff)?;
+                    if entry.index != values.len() as u64 {
+                        return Err(Error::InvalidValidatorDiffIndex(entry.index));
+                    }
+                    values.push(entry.validator_diff);
+                }
+            } else {
+                self.apply(&mut values, config)?;
+            }
+            entries = values.into_iter().map(RegistryEntry::Pq).collect();
+        } else {
+            let chunks = body.chunks_exact(<LegacyValidatorDiffEntry as Decode>::ssz_fixed_len());
+            if !chunks.remainder().is_empty() {
+                return Err(Error::InvalidRegistrySchema);
+            }
+            for chunk in chunks {
+                let LegacyValidatorDiffEntry {
+                    index,
+                    validator_diff: diff,
+                } = LegacyValidatorDiffEntry::from_ssz_bytes(chunk)
+                    .map_err(Error::InvalidValidatorDiff)?;
+                let i =
+                    usize::try_from(index).map_err(|_| Error::InvalidValidatorDiffIndex(index))?;
+                if let Some(entry) = entries.get_mut(i) {
+                    let RegistryEntry::Legacy(x) = entry else {
+                        return Err(Error::InvalidRegistrySchema);
+                    };
+                    let mut value = (**x).clone();
+                    let changed = *diff.bls_pubkey() != bls::PublicKeyBytes::empty();
+                    let key = if changed {
+                        *diff.bls_pubkey()
+                    } else {
+                        *x.bls_pubkey()
+                    };
+                    if changed || diff.withdrawal_credentials != Hash256::ZERO {
+                        value.withdrawal_credentials = diff.withdrawal_credentials;
+                    }
+                    value.effective_balance =
+                        value.effective_balance.wrapping_add(diff.effective_balance);
+                    if changed || diff.slashed {
+                        value.slashed = diff.slashed;
+                    }
+                    if diff.activation_eligibility_epoch != Epoch::new(0) {
+                        value.activation_eligibility_epoch = diff.activation_eligibility_epoch;
+                    }
+                    if diff.activation_epoch != Epoch::new(0) {
+                        value.activation_epoch = diff.activation_epoch;
+                    }
+                    if diff.exit_epoch != Epoch::new(0) {
+                        value.exit_epoch = diff.exit_epoch;
+                    }
+                    if diff.withdrawable_epoch != Epoch::new(0) {
+                        value.withdrawable_epoch = diff.withdrawable_epoch;
+                    }
+                    *x = LegacyValidator::new(key, value);
+                } else if i == entries.len() {
+                    entries.push(RegistryEntry::Legacy(diff));
+                } else {
+                    return Err(Error::InvalidValidatorDiffIndex(index));
+                }
+            }
+        }
+        *xs = entries;
+        *is_pq = target_pq;
+        Ok(())
     }
 }
 
@@ -928,6 +1184,80 @@ mod tests {
         assert_eq!(restored.canonical_root().unwrap(), target_root);
     }
 
+    #[test]
+    fn legacy_registry_diff_retains_historical_bytes_and_crosses_pq_boundary() {
+        let config = StoreConfig::default();
+        let key = types::test_utils::generate_deterministic_keypair(3)
+            .pk
+            .compress();
+        let before = LegacyValidator::new(
+            key,
+            Validator {
+                effective_balance: 32_000_000_000,
+                ..Validator::default()
+            },
+        );
+        let mut after = before.clone();
+        after.effective_balance -= 1;
+        after.slashed = true;
+        let xs = vec![RegistryEntry::Legacy(before)];
+        let ys = vec![RegistryEntry::Legacy(after)];
+        let diff = ValidatorsDiff::compute_registry(&xs, false, &ys, false, &config).unwrap();
+        let bytes = config.decompress_bytes(&diff.bytes).unwrap();
+        // Historical SSZ: index (8), BLS pubkey (48), credentials (32),
+        // wrapping balance delta (8), bool (1), and four epochs (32).
+        let mut expected = vec![0; 8 + 48 + 32];
+        expected.extend_from_slice(&u64::MAX.to_le_bytes());
+        expected.push(1);
+        expected.extend_from_slice(&[0; 32]);
+        assert_eq!(bytes, expected);
+        let mut restored = xs;
+        let mut is_pq = false;
+        diff.apply_registry(&mut restored, &mut is_pq, &config)
+            .unwrap();
+        assert_eq!(restored, ys);
+        let target = vec![RegistryEntry::Pq(Validator {
+            pubkey: [42; 32].into(),
+            vrf_root: Hash256::repeat_byte(9),
+            ..Validator::default()
+        })];
+        let diff =
+            ValidatorsDiff::compute_registry(&restored, false, &target, true, &config).unwrap();
+        diff.apply_registry(&mut restored, &mut is_pq, &config)
+            .unwrap();
+        assert!(is_pq);
+        assert_eq!(restored, target);
+        let back = ValidatorsDiff::compute_registry(&restored, true, &ys, false, &config).unwrap();
+        back.apply_registry(&mut restored, &mut is_pq, &config)
+            .unwrap();
+        assert!(!is_pq);
+        assert_eq!(restored, ys);
+    }
+
+    #[test]
+    fn empty_registry_fork_diff_and_malformed_transition_are_atomic() {
+        let config = StoreConfig::default();
+        let diff = ValidatorsDiff::compute_registry(&[], false, &[], true, &config).unwrap();
+        let mut entries = vec![];
+        let mut is_pq = false;
+        diff.apply_registry(&mut entries, &mut is_pq, &config)
+            .unwrap();
+        assert!(is_pq);
+        assert!(entries.is_empty());
+        let mut raw = u64::MAX.to_le_bytes().to_vec();
+        raw.extend_from_slice(b"PQF1");
+        raw.extend_from_slice(&[0, 1]);
+        let bad = ValidatorsDiff {
+            bytes: config.compress_bytes(&raw).unwrap(),
+        };
+        assert!(
+            bad.apply_registry(&mut entries, &mut is_pq, &config)
+                .is_err()
+        );
+        assert!(is_pq);
+        assert!(entries.is_empty());
+    }
+
     fn rand_validator(mut rng: impl Rng) -> Validator {
         let pubkey: [u8; 32] = rng.random();
         let vrf_root: [u8; 32] = rng.random();
@@ -972,7 +1302,8 @@ mod tests {
             state: vec![0, 1, 2, 3, 3, 2, 1, 0],
             balances: pre_balances,
             inactivity_scores: pre_inactivity_scores,
-            validators: pre_validators,
+            validators: pre_validators.into_iter().map(RegistryEntry::Pq).collect(),
+            validators_are_pq: true,
             historical_roots: pre_historical_roots,
             historical_summaries: pre_historical_summaries,
         };
@@ -980,7 +1311,8 @@ mod tests {
             state: vec![0, 1, 3, 2, 2, 3, 1, 1],
             balances: post_balances,
             inactivity_scores: post_inactivity_scores,
-            validators: post_validators,
+            validators: post_validators.into_iter().map(RegistryEntry::Pq).collect(),
+            validators_are_pq: true,
             historical_roots: post_historical_roots,
             historical_summaries: post_historical_summaries,
         };

@@ -313,6 +313,7 @@ impl From<ValidatorId> for String {
 #[serde(try_from = "std::borrow::Cow<str>")]
 pub enum BuilderId {
     PublicKey(XmssPublicKey),
+    BlsPublicKey(PublicKeyBytes),
     Index(u64),
 }
 
@@ -328,7 +329,11 @@ impl FromStr for BuilderId {
     type Err = String;
 
     fn from_str(s: &str) -> Result<Self, Self::Err> {
-        if s.starts_with("0x") {
+        if s.starts_with("0x") && s.len() == 98 {
+            PublicKeyBytes::from_str(s)
+                .map(Self::BlsPublicKey)
+                .map_err(|e| format!("Invalid BLS builder public key: {e}"))
+        } else if s.starts_with("0x") {
             XmssPublicKey::from_str(s)
                 .map(BuilderId::PublicKey)
                 .map_err(|e| format!("{} cannot be parsed as a public key: {}", s, e))
@@ -344,6 +349,7 @@ impl fmt::Display for BuilderId {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             BuilderId::PublicKey(pubkey) => write!(f, "{pubkey}"),
+            BuilderId::BlsPublicKey(pubkey) => write!(f, "{pubkey:?}"),
             BuilderId::Index(index) => write!(f, "{}", index),
         }
     }
@@ -362,7 +368,7 @@ pub struct ValidatorData {
     #[serde(with = "serde_utils::quoted_u64")]
     pub balance: u64,
     pub status: ValidatorStatus,
-    pub validator: Validator,
+    pub validator: types::ValidatorRegistryEntry,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Encode, Decode)]
@@ -381,12 +387,31 @@ pub struct ValidatorIdentityData {
     pub activation_epoch: Epoch,
 }
 
+/// Historical identity response: the full 48-byte BLS key is part of the API value.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Encode, Decode)]
+pub struct LegacyValidatorIdentityData {
+    #[serde(with = "serde_utils::quoted_u64")]
+    pub index: u64,
+    pub pubkey: PublicKeyBytes,
+    pub activation_epoch: Epoch,
+}
+
+/// A state's identities have one native wire format. The outer variant adds no JSON
+/// tag or SSZ selector/offset, preserving both the old BLS and existing PQ list bytes.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Encode)]
+#[serde(untagged)]
+#[ssz(enum_behaviour = "transparent")]
+pub enum ValidatorIdentities {
+    Legacy(Vec<LegacyValidatorIdentityData>),
+    Pq(Vec<ValidatorIdentityData>),
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct BuilderData {
     #[serde(with = "serde_utils::quoted_u64")]
     pub index: u64,
     pub status: BuilderStatus,
-    pub builder: Builder,
+    pub builder: types::BuilderRegistryEntry,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -2957,6 +2982,48 @@ mod test {
     use arbitrary::Arbitrary;
 
     use super::*;
+
+    #[test]
+    fn native_validator_identities_preserve_bls_and_pq_list_encodings() {
+        let legacy = LegacyValidatorIdentityData {
+            index: 7,
+            pubkey: PublicKeyBytes::deserialize(&[3; 48]).unwrap(),
+            activation_epoch: Epoch::new(9),
+        };
+        let pq = ValidatorIdentityData {
+            index: 7,
+            pubkey: XmssPublicKey::from([4; 32]),
+            activation_epoch: Epoch::new(9),
+        };
+        let legacy_bytes = vec![legacy.clone()].as_ssz_bytes();
+        let pq_bytes = vec![pq.clone()].as_ssz_bytes();
+        assert_eq!(legacy_bytes.len(), 64);
+        assert_eq!(pq_bytes.len(), 48);
+        for (native, bytes) in [
+            (
+                ValidatorIdentities::Legacy(vec![legacy.clone()]),
+                legacy_bytes.clone(),
+            ),
+            (ValidatorIdentities::Pq(vec![pq.clone()]), pq_bytes.clone()),
+        ] {
+            assert_eq!(native.as_ssz_bytes(), bytes);
+            assert_eq!(
+                serde_json::from_value::<ValidatorIdentities>(
+                    serde_json::to_value(&native).unwrap()
+                )
+                .unwrap(),
+                native
+            );
+        }
+        assert_eq!(
+            Vec::<LegacyValidatorIdentityData>::from_ssz_bytes(&legacy_bytes).unwrap(),
+            vec![legacy]
+        );
+        assert_eq!(
+            Vec::<ValidatorIdentityData>::from_ssz_bytes(&pq_bytes).unwrap(),
+            vec![pq]
+        );
+    }
 
     #[test]
     fn pq_aggregate_json_and_ssz_round_trip() {

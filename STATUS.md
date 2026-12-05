@@ -1,3 +1,202 @@
+## 2026-12-05: Poll transport between column response submissions
+
+Hosted debug run 47492054456 fails explicitly after receiving 1,770/4,096 Gloas
+column responses with a truncated stream. The independent endpoint tasks still
+submitted the entire application response queue before polling the responder
+swarm. The harness now polls its transport before each response submission,
+matching the production network/application select loop. Both complete Fulu and
+Gloas controls pass locally (12.618s/13.428s). Every chunk equality assertion,
+response count, 10-second production timer and 300-second overall deadline is
+unchanged. Full debug and updated hosted qualification remain required.
+
+The added real consolidation regression also passes default-stack debug across
+both presets and BLS/PQ registries. Both optimized workspace lint presets and
+the actual blst/mainnet release build pass at a525d636d; that binary is frozen
+separately with SHA-256 23c6b6fa057da8f52860156f78165c2c25712ec82b5f27f0dff0d71cabd05f46.
+The independent current-reference workflow for that head completes successfully.
+The separate EIP-8483 integration head 77a52ee4d passes all 690 Gloas/minimal
+chain controls, both optimized workspace lint presets and its real release build.
+No original fixture/root was changed, and no eth2030 merge has been performed.
+
+## 2026-12-05: Native consolidation regression in both presets
+
+A new real state-processing control passes across mainnet/minimal and BLS/PQ
+registries. It verifies the complete legacy key or unchanged padded XMSS key,
+rejects the wrong withdrawal owner, applies the actual compounding transition,
+preserves the native public key in the queued excess deposit, and proves a
+repeated request does not queue funds twice. This covers mainnet behavior even
+though the existing preparation module is registered only in the minimal test
+binary; the attempted mainnet preparation filter selected zero cases and is
+not counted as a pass. The 13 minimal preparation controls remain successful.
+Default-stack debug, optimized lint and updated hosted qualification are open.
+
+## 2026-12-05: Last hosted Gloas/minimal preparation fixtures corrected
+
+The complete ninth hosted chain matrix passes all 567 Fulu/mainnet, 684 Fulu/
+minimal and 567 Gloas/mainnet cases. Gloas/minimal runs every case and passes
+679/684; its five failures share an EIP-7251 request fixture still encoding a
+projected PQ identity instead of the complete 48-byte legacy BLS public key.
+The harness now obtains its concrete BLS key before PQ and retains the padded
+XMSS key only for PQ. All 13 minimal preparation controls pass with the actual
+CI portable/fork-from-env/LMDB features, including the five failures and all
+existing withdrawal-difference assertions. Mainnet and updated hosted checks
+remain required. No original fixture, expected root or assertion is changed.
+
+The same hosted head passes all 518 HTTP cases across both presets/forks with
+zero skipped tests, all 2,048 release cases (six inherited ignored), both EF
+presets, network, analyzer and all 12,195 independent current-reference cases.
+Debug's one RPC timeout and WOOF's cold-build job budget are corrected locally;
+complete new-head qualification is pending. No eth2030 merge has been made.
+
+## 2026-12-05: Cold WOOF workflow budget
+
+Run 47483903948 passes the raw PROOF bridge, CLI/profile controls, all 146 network
+units, both 67-case transport profiles, real aggregate admission, the SDK leaf
+policy/cache controls, 11 real prover cases, 47 durable history cases, scheduler
+control and all four native PQ nodes. Its fixed 60-minute job budget expires
+while compiling the final validator-store target. No test failed, but the
+workflow is cancelled and does not qualify the head. The cold-runner job budget
+is now 90 minutes. Every test command, assertion, feature composition and runtime
+deadline remains byte-identical; the full workflow must be rerun through its
+artifact step. Hosted release separately passes all 2,048 cases (six inherited
+ignored), and HTTP has completed successfully; full chain remains in progress.
+
+## 2026-12-05: Registration draft/profile reconciliation
+
+Rechecked EIP-8483 edba685d7f9a and consensus-specs pq 2f2bf7128c. The draft's
+provisional 0x06/0x07 prefixes differ from the consensus profiles' 0x05/0x06;
+final numbering is explicitly coordinated by consensus-specs. The follow-up plan
+now pins both, preserves historical encodings, and records the missing EL
+predeploy/system-call acceptance, proof-of-possession leaf-0 signing history,
+and explicit devnet deployment parameters. Draft addresses remain TBD. The
+plan also replaces the stale already-PQ-only migration assessment with current
+component evidence and the still-open full-node activation gates.
+
+## 2026-12-05: Current hosted legacy replay and duplex RPC correction
+
+PR28 merge candidate 3fcb6f1ed923b8f7815bdd130a88eebfaf5bd8ec contains head
+8d4ae4413 and eth2030 e2aba439b. Its independent current-reference artifact
+reports all 12,195 cases passing, including the formerly misrouted static
+registries; network and independent peer component checks also pass. Debug
+passes 1,389 cases before the Gloas column RPC reaches its unchanged 300-second
+deadline, leaving 98 cases unrun under fail-fast. This is not a complete pass.
+
+The column RPC harness now drives each peer on an independent Tokio task,
+retaining every response assertion and existing deadlines. RPC failures and
+requester disconnects fail immediately with the received chunk count instead
+of being ignored until the outer timeout. Both complete Fulu/Gloas controls
+pass locally. The complete portable/default-stack debug replay passes all 1,487
+local-platform tests, with nine inherited ignored cases and no new exclusions.
+Fulu/Gloas column RPCs pass in 10.1/12.2 seconds under the full run; real PQ
+prove/merge/wrong-claim rejection also passes. Updated hosted CI is pending.
+The isolated-target real-crypto PQ node campaign passes all four tests at
+8d4ae4413 with the original 40-block reference root unchanged.
+
+## 2026-12-05: Native validator identity API compatibility
+
+The custom identity endpoint now returns complete 48-byte BLS keys from legacy
+states. A separate native list wrapper preserves the existing 32-byte PQ JSON
+and SSZ response and PQ client method; legacy and native JSON client methods
+are additive. Exact codec controls pass (64-byte legacy records, unchanged
+48-byte PQ records). A real HTTP regression covers phase0, Gloas and PQ genesis,
+index/key queries and both JSON/SSZ formats, including the unchanged PQ client.
+The source including tests passes cargo check and optimized minimal lint.
+
+At b882c1dd3 the complete default-stack portable debug campaign runs all 1,486
+tests successfully, with nine inherited ignored cases and no new exclusions.
+The previously timed-out column RPC passes under the full load in 10.5 seconds.
+Optimized mainnet lint and all 120 Fulu/minimal store/cache/schema controls pass.
+The independent static registry consumer now passes all retained mainnet and
+minimal Builder/Validator fixture bodies locally. Updated hosted qualification
+and complete predecessor/current-profile migration remain open; no target merge
+has been made.
+
+## 2026-12-05: Exact cache invariants and legacy schema migration
+
+Hosted run 47477598725 passes all 565 ordinary Fulu chain cases, then exposes
+29 minimal store failures. Exact cache records now retain 48-byte BLS and
+84-byte migrated dual encodings in the invariant context instead of reconstructing
+32-byte projected records. Lossless BLS schema 32/33 migration is restored;
+PQ cache/authentication and retained hot/cold PQ history reject older readers
+before metadata changes. The Fulu top-up fixture now supplies its full BLS key.
+All 120 focused store/cache/schema cases pass with the CI Fulu, minimal,
+portable and LMDB feature composition. Existing roots and assertions remain.
+
+The independent current-reference consumer also had two remaining static
+registry routes pointing at PQ records. Both now select concrete legacy BLS
+records; its full unchanged vector replay is pending. The seventh hosted debug
+campaign passes 1,387 tests before one Gloas column RPC timeout (local identical
+test passes in 9.3 seconds); the remaining full hosted matrix is still open.
+No eth2030 merge has been performed.
+
+## 2026-12-05: Remaining debug CLI fixture corrected
+
+Hosted run 47475775234 at 22ebc53f1 passes check-code, mainnet EF, minimal
+normal, op-pool, fork-choice, Engine integration, state vectors, MSRV, beta,
+feature and dependency checks. Debug runs 1,369 tests: 1,368 pass and one
+standalone validator CLI fixture fails clap's debug validation because its
+parent-provided global datadir argument is missing. The fixture now supplies
+the real parent argument as the existing CLI tests do; all five validator-client
+debug tests pass with zero skipped tests, and cargo check including tests passes.
+No production parsing rule, assertion, captured byte or expected root changed.
+The remaining full hosted matrix is not yet qualified.
+
+## 2026-12-05: Additional default-stack and network qualification
+
+All five builder debug cases now pass with the default test-thread stack.
+The focused chain/state/store/genesis run passes 179 of 180 cases; its remaining
+Fulu test used the penultimate slot for epoch processing. Advancing the fixture
+to the actual dependent root slot fixes that case, which now passes separately.
+All 114 Gloas sync/service/persisted-DHT cases pass with fake BLS/KZG and real
+XMSS/leanVM, including the 29 prior network failures. All four native PQ node
+tests pass again with the existing independent 40-block root unchanged and
+zero skipped tests. No existing captured bytes or expected roots were replaced.
+Hosted full-matrix qualification and predecessor-node integration remain open.
+
+## 2026-12-05: Legacy BLS compatibility restoration (in progress)
+
+Work is isolated on `codex/bls-state-fork-compatibility`, based on the complete
+`eth2030` head e2aba439b. Concrete legacy validator/builder records now retain
+48-byte keys, historical SSZ field order and roots independently of PQ records.
+State processing, sync committees, signatures, APIs and historical state diffs
+use fork-specific records. The existing 137-byte PQ validator and 145-byte XOR
+diff remain unchanged. A typed key-cache migration retains both BLS and PQ
+identities across restart rather than discarding historical BLS metadata.
+
+The workspace/all-target check, all six genesis tests, 23 store tests (including
+unchanged PQ snapshot roots), 85 state-processing tests, five cache tests and
+three focused fork-migration tests pass locally. The full minimal preset passes
+424 type, 86 state-processing and 23 store tests. Four real PQ node tests retain
+the independently replayed 40-block final root. A bootstrap lookahead regression
+was found and fixed without changing that expected root. Both mixed and fully
+unregistered migration outputs match complete SSZ bytes and roots generated by
+the current official Python fork transition. The first hosted campaign
+passes state-transition vectors and exposes HTTP fixtures gated by
+`fork_from_env`; those fixtures are being updated to retain typed BLS records.
+Full unchanged legacy suites, hosted CI and actual EIP-8483 predecessor-node
+integration are still being completed. No CI skip,
+capture replacement, expected-root change or eth2030 merge has been made.
+
+The latest checked PQ head is 2f2bf7128c2431f947d4c605fbeda819b9301212,
+which moves EIP-8483/PQ onto Heze and removes Eth1 fields. The independent
+0e087acf migration vectors retain their original profile and roots; current
+profile node support remains separate and open. Historical profile 66f retains
+its explicit SDK scheduled-leaf-binding guard.
+
+Hosted run 47472429184 at c4764f8ac passes op-pool, fork-choice,
+state-transition vectors, spec-minimal, Engine integration, MSRV, beta, udeps
+and feature checks. Debug CI exposes three builder-fixture stack overflows;
+a no-fail-fast local replay exposes all five related cases. The chain suite
+runs all 565 tests and exposes seven fixture/schema inventory failures.
+All five builder cases now pass locally on the default debug stack after
+bounding nested harness futures. Complete typed BLS builder fixtures, full-key
+interop credential hashing and the inherited pqa column inventory are fixed;
+the focused chain cases pass. The Gloas/Heze mock genesis now has a valid gas
+limit for nonempty payloads; the separately pinned PQ genesis bytes are kept.
+The whole workspace/all-target check with fork_from_env passes. Full network
+and updated hosted qualification remain pending. Both optimized lint presets
+pass at c4764f8ac. No eth2030 merge has occurred.
+
 ## 2026-12-05: PQ compatibility, build and signer qualification
 
 Runtime source 3ba59e319 is integrated into eth2030 with all 38 observed fork

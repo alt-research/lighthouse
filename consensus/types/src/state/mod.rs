@@ -1,6 +1,7 @@
 mod activation_queue;
 mod balance;
 mod beacon_state;
+pub mod registry;
 #[macro_use]
 mod committee_cache;
 mod epoch_cache;
@@ -18,8 +19,9 @@ pub use beacon_state::{
     Balances, BalancesGloas, BalancesMut, BalancesOwned, BalancesRef, BeaconState,
     BeaconStateAltair, BeaconStateBase, BeaconStateBellatrix, BeaconStateCapella, BeaconStateDeneb,
     BeaconStateElectra, BeaconStateError, BeaconStateFulu, BeaconStateGloas, BeaconStateHash,
-    BeaconStateHeze, BeaconStatePq, BeaconStateRef, CACHED_EPOCHS, DEFAULT_PRE_ELECTRA_WS_PERIOD,
-    Validators, ValidatorsGloas, ValidatorsMut, ValidatorsOwned, ValidatorsRef,
+    BeaconStateHeze, BeaconStatePq, BeaconStateRef, BuilderRegistryEntry, CACHED_EPOCHS,
+    DEFAULT_PRE_ELECTRA_WS_PERIOD, ValidatorRegistryEntry, Validators, ValidatorsGloas,
+    ValidatorsMut, ValidatorsOwned, ValidatorsPq, ValidatorsRef,
 };
 pub use committee_cache::{
     CommitteeCache, compute_committee_index_in_epoch, compute_committee_range_in_epoch,

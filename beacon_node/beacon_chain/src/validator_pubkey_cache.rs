@@ -5,7 +5,7 @@ use fixed_bytes::FixedBytesExtended;
 use ssz::{Decode, Encode};
 use ssz_derive::{Decode, Encode};
 use state_processing::per_block_processing::signature_sets;
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use std::marker::PhantomData;
 use store::{DBColumn, Error as StoreError, StoreItem, StoreOp};
 use tracing::instrument;
@@ -19,6 +19,7 @@ pub struct ValidatorPubkeyCache<T: BeaconChainTypes> {
     pubkeys: Vec<XmssPublicKey>,
     legacy_bls_pubkeys: Vec<Option<PublicKey>>,
     indices: HashMap<XmssPublicKey, usize>,
+    pq_identities: Vec<bool>,
     _phantom: PhantomData<T>,
 }
 
@@ -28,6 +29,7 @@ impl<T: BeaconChainTypes> ValidatorPubkeyCache<T> {
             pubkeys: Vec::new(),
             legacy_bls_pubkeys: Vec::new(),
             indices: HashMap::new(),
+            pq_identities: Vec::new(),
             _phantom: PhantomData,
         }
     }
@@ -52,6 +54,7 @@ impl<T: BeaconChainTypes> ValidatorPubkeyCache<T> {
             let Some(DatabasePubkey {
                 pubkey,
                 legacy_bls_pubkey,
+                pq_identity,
             }) = store.get_item(&DatabasePubkey::key_for_index(validator_index))?
             else {
                 break;
@@ -59,12 +62,23 @@ impl<T: BeaconChainTypes> ValidatorPubkeyCache<T> {
             if cache.indices.insert(pubkey, validator_index).is_some() {
                 return Err(BeaconChainError::DuplicateValidatorPublicKey);
             }
+            if let Some(key) = legacy_bls_pubkey {
+                let alias = types::compute_legacy_xmss_pubkey(&key);
+                if cache
+                    .indices
+                    .insert(alias, validator_index)
+                    .is_some_and(|index| index != validator_index)
+                {
+                    return Err(BeaconChainError::DuplicateValidatorPublicKey);
+                }
+            }
             let legacy = legacy_bls_pubkey
                 .map(|key| key.decompress())
                 .transpose()
                 .map_err(BeaconChainError::InvalidValidatorPubkeyBytes)?;
             cache.legacy_bls_pubkeys.push(legacy);
             cache.pubkeys.push(pubkey);
+            cache.pq_identities.push(pq_identity);
         }
         Ok(cache)
     }
@@ -77,34 +91,76 @@ impl<T: BeaconChainTypes> ValidatorPubkeyCache<T> {
         &mut self,
         state: &BeaconState<T::EthSpec>,
     ) -> Result<Vec<StoreOp<'static, T::EthSpec>>, BeaconChainError> {
-        if state.validators().len() <= self.len() {
-            return Ok(vec![]);
+        let is_pq = state.fork_name_unchecked() == types::ForkName::Pq;
+        let start = if is_pq && self.pq_identities.iter().any(|value| !value) {
+            0
+        } else {
+            self.len()
+        };
+        let mut updates = Vec::new();
+        let mut seen = HashMap::new();
+        for index in start..state.validators().len() {
+            let entry = state.validator_entry(index)?;
+            let (pubkey, legacy) = match entry {
+                types::ValidatorRegistryEntry::Legacy(v) => (
+                    v.pubkey,
+                    Some(
+                        v.bls_pubkey()
+                            .decompress()
+                            .map_err(BeaconChainError::InvalidValidatorPubkeyBytes)?,
+                    ),
+                ),
+                types::ValidatorRegistryEntry::Pq(v) => (
+                    v.pubkey,
+                    self.legacy_bls_pubkeys.get(index).cloned().flatten(),
+                ),
+            };
+            // Keep the historical BLS alias when the PQ fork changes the key at the same index.
+            let aliases = std::iter::once(pubkey).chain(
+                legacy
+                    .as_ref()
+                    .map(|key| types::compute_legacy_xmss_pubkey(&key.compress())),
+            );
+            for alias in aliases {
+                if self.indices.get(&alias).is_some_and(|old| *old != index)
+                    || seen.insert(alias, index).is_some_and(|old| old != index)
+                {
+                    return Err(BeaconChainError::DuplicateValidatorPublicKey);
+                }
+            }
+            let record = DatabasePubkey {
+                pubkey,
+                legacy_bls_pubkey: legacy.as_ref().map(PublicKey::compress),
+                pq_identity: is_pq,
+            };
+            updates.push((index, pubkey, legacy, record));
         }
-        let validator_keys = state
-            .validators()
-            .iter_from(self.len())?
-            .map(|v| v.pubkey)
-            .collect::<Vec<_>>();
-        let mut seen = HashSet::with_capacity(validator_keys.len());
-        for &pubkey in &validator_keys {
-            if self.indices.contains_key(&pubkey) || !seen.insert(pubkey) {
-                return Err(BeaconChainError::DuplicateValidatorPublicKey);
+        // Validate the entire batch before changing either the in-memory cache or the I/O batch.
+        let mut store_ops = Vec::with_capacity(updates.len());
+        for (index, pubkey, legacy, record) in updates {
+            store_ops.push(StoreOp::KeyValueOp(
+                record.as_kv_store_op(DatabasePubkey::key_for_index(index)),
+            ));
+            if index == self.len() {
+                self.pubkeys.push(pubkey);
+                self.legacy_bls_pubkeys.push(legacy);
+                self.pq_identities.push(is_pq);
+            } else {
+                *self
+                    .pubkeys
+                    .get_mut(index)
+                    .ok_or(BeaconStateError::UnknownValidator(index))? = pubkey;
+                *self
+                    .legacy_bls_pubkeys
+                    .get_mut(index)
+                    .ok_or(BeaconStateError::UnknownValidator(index))? = legacy;
+                *self
+                    .pq_identities
+                    .get_mut(index)
+                    .ok_or(BeaconStateError::UnknownValidator(index))? = is_pq;
             }
         }
-
-        self.pubkeys.reserve(validator_keys.len());
-        self.indices.reserve(validator_keys.len());
-        let mut store_ops = Vec::with_capacity(validator_keys.len());
-        for pubkey in validator_keys {
-            let index = self.pubkeys.len();
-            store_ops.push(StoreOp::KeyValueOp(
-                DatabasePubkey::from_pubkey(&pubkey)
-                    .as_kv_store_op(DatabasePubkey::key_for_index(index)),
-            ));
-            self.legacy_bls_pubkeys.push(None);
-            self.pubkeys.push(pubkey);
-            self.indices.insert(pubkey, index);
-        }
+        self.indices.extend(seen);
         Ok(store_ops)
     }
 
@@ -124,12 +180,26 @@ impl<T: BeaconChainTypes> ValidatorPubkeyCache<T> {
 
     /// Resolve only a retained BLS identity, never a padded or hashed XMSS key.
     pub fn get_bls_index(&self, public_key: &PublicKeyBytes) -> Option<usize> {
-        let index = self.get_index(&types::compute_deposit_pubkey(public_key))?;
+        let index = self.get_index(&types::compute_legacy_xmss_pubkey(public_key))?;
         (self.get_bls(index).ok()?.compress() == *public_key).then_some(index)
     }
 
     pub fn get_index(&self, pubkey: &XmssPublicKey) -> Option<usize> {
         self.indices.get(pubkey).copied()
+    }
+
+    /// Exact records used by persistence and database invariant checks. A projected XMSS
+    /// identity cannot stand in for a legacy BLS or a migrated dual-identity record.
+    pub fn database_records(&self) -> impl Iterator<Item = DatabasePubkey> + '_ {
+        self.pubkeys
+            .iter()
+            .zip(&self.legacy_bls_pubkeys)
+            .zip(&self.pq_identities)
+            .map(|((&pubkey, legacy), &pq_identity)| DatabasePubkey {
+                pubkey,
+                legacy_bls_pubkey: legacy.as_ref().map(PublicKey::compress),
+                pq_identity,
+            })
     }
 
     pub fn len(&self) -> usize {
@@ -147,6 +217,8 @@ pub struct DatabasePubkey {
     pubkey: XmssPublicKey,
     #[ssz(skip_serializing, skip_deserializing)]
     legacy_bls_pubkey: Option<PublicKeyBytes>,
+    #[ssz(skip_serializing, skip_deserializing)]
+    pq_identity: bool,
 }
 
 impl StoreItem for DatabasePubkey {
@@ -155,19 +227,41 @@ impl StoreItem for DatabasePubkey {
     }
 
     fn as_store_bytes(&self) -> Vec<u8> {
-        self.legacy_bls_pubkey
-            .map_or_else(|| self.as_ssz_bytes(), |key| key.as_ssz_bytes())
+        match (self.legacy_bls_pubkey, self.pq_identity) {
+            (Some(key), true) => {
+                let mut bytes = b"LHP1".to_vec();
+                bytes.extend_from_slice(key.as_serialized());
+                bytes.extend_from_slice(self.pubkey.as_bytes());
+                bytes
+            }
+            (Some(key), false) => key.as_ssz_bytes(),
+            (None, _) => self.as_ssz_bytes(),
+        }
     }
 
     fn from_store_bytes(bytes: &[u8]) -> Result<Self, StoreError> {
         if bytes.len() == bls::PUBLIC_KEY_BYTES_LEN {
             let legacy = PublicKeyBytes::from_ssz_bytes(bytes)?;
             return Ok(Self {
-                pubkey: types::compute_deposit_pubkey(&legacy),
+                pubkey: types::compute_legacy_xmss_pubkey(&legacy),
                 legacy_bls_pubkey: Some(legacy),
+                pq_identity: false,
             });
         }
-        Ok(Self::from_ssz_bytes(bytes)?)
+        if bytes.len() == 84 && bytes.starts_with(b"LHP1") {
+            return Ok(Self {
+                legacy_bls_pubkey: Some(PublicKeyBytes::from_ssz_bytes(bytes.get(4..52).ok_or(
+                    StoreError::SszDecodeError(ssz::DecodeError::BytesInvalid("hybrid key".into())),
+                )?)?),
+                pubkey: XmssPublicKey::from_ssz_bytes(bytes.get(52..84).ok_or(
+                    StoreError::SszDecodeError(ssz::DecodeError::BytesInvalid("hybrid key".into())),
+                )?)?,
+                pq_identity: true,
+            });
+        }
+        let mut record = Self::from_ssz_bytes(bytes)?;
+        record.pq_identity = true;
+        Ok(record)
     }
 }
 
@@ -180,6 +274,7 @@ impl DatabasePubkey {
         Self {
             pubkey: *pubkey,
             legacy_bls_pubkey: None,
+            pq_identity: true,
         }
     }
 }
@@ -190,21 +285,36 @@ mod tests {
     use crate::test_utils::EphemeralHarnessType;
     use std::sync::Arc;
     use store::HotColdDB;
-    use types::{Eth1Data, EthSpec, Spec, Validator};
+    use types::{EthSpec, Spec};
 
     type T = EphemeralHarnessType<Spec>;
 
     fn state_with_keys(count: u8) -> BeaconState<Spec> {
-        let mut state = BeaconState::new(0, Eth1Data::default(), &Spec::default_spec());
-        for i in 0..count {
-            state
-                .validators_mut()
-                .push(Validator {
-                    pubkey: [i; 32].into(),
-                    ..Validator::default()
-                })
-                .unwrap();
-        }
+        let spec = types::ForkName::Pq.make_genesis_spec(Spec::default_spec());
+        let validators = (0..count.max(Spec::slots_per_epoch() as u8))
+            .map(|i| state_processing::genesis::PqGenesisValidator {
+                pubkey: [i; 32].into(),
+                vrf_root: Hash256::ZERO,
+                withdrawal_credentials: Hash256::ZERO,
+                balance: spec.min_activation_balance,
+            })
+            .collect();
+        let mut state = state_processing::genesis::initialize_pq_genesis(
+            Hash256::ZERO,
+            0,
+            validators,
+            None,
+            &spec,
+        )
+        .unwrap();
+        // Cache tests need short and duplicate registries, independent of committee
+        // feasibility. Build a real PQ state, then select just the requested prefix.
+        let entries = state
+            .validators()
+            .to_vec()
+            .into_iter()
+            .take(usize::from(count));
+        state.set_validators_from_iter(entries).unwrap();
         state
     }
 
@@ -278,6 +388,53 @@ mod tests {
         for length in [0, 31, 33, 47, 49, 64] {
             assert!(DatabasePubkey::from_store_bytes(&vec![0; length]).is_err());
         }
+    }
+
+    #[test]
+    fn registered_key_migration_preserves_bls_alias_across_restart_and_reorg() {
+        let store = store();
+        let spec = Spec::default_spec();
+        let key = types::test_utils::generate_deterministic_keypair(7).pk;
+        let mut legacy = BeaconState::new(0, types::Eth1Data::default(), &spec);
+        legacy
+            .add_legacy_validator_to_registry(
+                key.compress(),
+                Hash256::ZERO,
+                spec.min_activation_balance,
+                &spec,
+            )
+            .unwrap();
+        let mut cache = ValidatorPubkeyCache::<T>::new(&legacy, store.clone()).unwrap();
+        assert_eq!(cache.get_bls_index(&key.compress()), Some(0));
+        assert_eq!(
+            cache.database_records().next().unwrap().as_store_bytes(),
+            key.compress().as_ssz_bytes()
+        );
+        let pq = state_with_keys(1);
+        let ops = cache.import_new_pubkeys(&pq).unwrap();
+        assert_eq!(ops.len(), 1);
+        store.do_atomically_with_block_and_blobs_cache(ops).unwrap();
+        let expected = cache.database_records().next().unwrap().as_store_bytes();
+        assert_eq!(expected.len(), 84);
+        assert_eq!(
+            store
+                .get_item::<DatabasePubkey>(&DatabasePubkey::key_for_index(0))
+                .unwrap()
+                .unwrap()
+                .as_store_bytes(),
+            expected
+        );
+        let mut restored = ValidatorPubkeyCache::<T>::load_from_store(store).unwrap();
+        assert_eq!(
+            restored.database_records().next().unwrap().as_store_bytes(),
+            expected
+        );
+        assert_eq!(restored.get(0), Some(&XmssPublicKey::empty()));
+        assert_eq!(restored.get_bls(0).unwrap(), &key);
+        assert_eq!(restored.get_bls_index(&key.compress()), Some(0));
+        assert_eq!(restored.get_index(&XmssPublicKey::empty()), Some(0));
+        assert!(restored.import_new_pubkeys(&legacy).unwrap().is_empty());
+        assert!(restored.import_new_pubkeys(&pq).unwrap().is_empty());
     }
 
     #[test]

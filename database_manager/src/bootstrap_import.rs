@@ -150,13 +150,14 @@ mod tests {
             .mock_execution_layer()
             .build();
         harness.advance_slot();
-        let block_root = harness
-            .extend_chain(
-                2,
-                BlockStrategy::OnCanonicalHead,
-                AttestationStrategy::AllValidators,
-            )
-            .await;
+        // Chain construction carries several complete states across awaits. Keep
+        // that future on the heap so debug tests fit the default thread stack.
+        let block_root = Box::pin(harness.extend_chain(
+            2,
+            BlockStrategy::OnCanonicalHead,
+            AttestationStrategy::AllValidators,
+        ))
+        .await;
         let database = &harness.chain.store;
         let block = database.get_blinded_block(&block_root).unwrap().unwrap();
         let mut state: BeaconState<E> = database

@@ -38,14 +38,17 @@ async fn fixture() -> (Harness, BeaconState<E>) {
     state
         .builders_mut()
         .unwrap()
-        .push(Builder {
-            pubkey: types::compute_deposit_pubkey(&(&harness.validator_keypairs[0].pk).into()),
-            version: PAYLOAD_BUILDER_VERSION,
-            execution_address: Address::repeat_byte(0x44),
-            balance: INITIAL,
-            deposit_epoch: Epoch::new(0),
-            withdrawable_epoch: harness.spec.far_future_epoch,
-        })
+        .push(types::LegacyBuilder::new(
+            harness.validator_keypairs[0].pk.compress(),
+            Builder {
+                pubkey: types::compute_deposit_pubkey(&(&harness.validator_keypairs[0].pk).into()),
+                version: PAYLOAD_BUILDER_VERSION,
+                execution_address: Address::repeat_byte(0x44),
+                balance: INITIAL,
+                deposit_epoch: Epoch::new(0),
+                withdrawable_epoch: harness.spec.far_future_epoch,
+            },
+        ))
         .unwrap();
     let bid = ExecutionPayloadBidGloas {
         parent_block_hash: *state.latest_block_hash().unwrap(),

@@ -18,8 +18,7 @@ use typenum::Unsigned;
 use types::{
     ActivationQueue, BeaconState, BeaconStateError, BuilderPendingPayment, ChainSpec, Checkpoint,
     CommitteeCache, DepositData, Epoch, EthSpec, ExitCache, ForkName, ParticipationFlags,
-    PendingDeposit, ProgressiveBalancesCache, RelativeEpoch, Validator, compute_deposit_pubkey,
-    compute_deposit_vrf_root,
+    PendingDeposit, ProgressiveBalancesCache, RelativeEpoch, Validator,
     consts::altair::{
         NUM_FLAG_INDICES, PARTICIPATION_FLAG_WEIGHTS, TIMELY_HEAD_FLAG_INDEX,
         TIMELY_TARGET_FLAG_INDEX, WEIGHT_DENOMINATOR,
@@ -405,7 +404,7 @@ pub fn process_epoch_single_pass<E: EthSpec>(
             };
             // Only check the signature if this is the first deposit for the validator,
             // following the logic from `apply_pending_deposit` in the spec.
-            let pubkey = compute_deposit_pubkey(&deposit_data.pubkey);
+            let pubkey = state.deposit_pubkey(&deposit_data.pubkey);
             if let Some(validator_index) = state.get_validator_index(&pubkey)? {
                 state
                     .get_balance_mut(validator_index)?
@@ -414,13 +413,8 @@ pub fn process_epoch_single_pass<E: EthSpec>(
                 || is_valid_deposit_signature(&deposit_data, spec).is_ok()
             {
                 // Apply the new deposit to the state
-                let validator_index = state.add_validator_to_registry(
-                    pubkey,
-                    compute_deposit_vrf_root(&deposit_data.pubkey, &deposit_data.signature),
-                    deposit_data.withdrawal_credentials,
-                    deposit_data.amount,
-                    spec,
-                )?;
+                let validator_index =
+                    state.add_validator_from_deposit(&deposit_data, deposit_data.amount, spec)?;
                 if fork_name == ForkName::Pq && is_legacy_deposit_pubkey(&deposit_data.pubkey) {
                     let validator = state.get_validator_mut(validator_index)?;
                     validator.exit_epoch = current_epoch;
@@ -896,7 +890,7 @@ impl RewardsAndPenaltiesContext {
 
 #[allow(clippy::too_many_arguments)]
 fn process_single_registry_update(
-    validator: &mut Cow<Validator>,
+    validator: &mut types::state::registry::RegistryCow<'_, types::LegacyValidator, Validator>,
     validator_info: &ValidatorInfo,
     exit_cache: &mut ExitCache,
     activation_queues: Option<(&BTreeSet<usize>, &mut ActivationQueue)>,
@@ -930,7 +924,7 @@ fn process_single_registry_update(
 }
 
 fn process_single_registry_update_pre_electra(
-    validator: &mut Cow<Validator>,
+    validator: &mut types::state::registry::RegistryCow<'_, types::LegacyValidator, Validator>,
     validator_info: &ValidatorInfo,
     exit_cache: &mut ExitCache,
     activation_queue: &BTreeSet<usize>,
@@ -966,7 +960,7 @@ fn process_single_registry_update_pre_electra(
 }
 
 fn process_single_registry_update_post_electra(
-    validator: &mut Cow<Validator>,
+    validator: &mut types::state::registry::RegistryCow<'_, types::LegacyValidator, Validator>,
     exit_cache: &mut ExitCache,
     state_ctxt: &StateContext,
     earliest_exit_epoch: &mut Epoch,
@@ -1003,7 +997,7 @@ fn process_single_registry_update_post_electra(
 }
 
 fn initiate_validator_exit(
-    validator: &mut Cow<Validator>,
+    validator: &mut types::state::registry::RegistryCow<'_, types::LegacyValidator, Validator>,
     exit_cache: &mut ExitCache,
     state_ctxt: &StateContext,
     earliest_exit_epoch: Option<&mut Epoch>,
@@ -1047,7 +1041,7 @@ fn initiate_validator_exit(
 }
 
 fn compute_exit_epoch_and_update_churn(
-    validator: &mut Cow<Validator>,
+    validator: &mut types::state::registry::RegistryCow<'_, types::LegacyValidator, Validator>,
     state_ctxt: &StateContext,
     earliest_exit_epoch_state: &mut Epoch,
     exit_balance_to_consume_state: &mut u64,
@@ -1231,7 +1225,7 @@ impl PendingDepositsContext {
             // take, just whether it is non-default. Nor do we need to know the value of
             // `withdrawable_epoch`, because `next_epoch <= withdrawable_epoch` will evaluate to
             // `true` both for the actual value & the default placeholder value (`FAR_FUTURE_EPOCH`).
-            let pubkey = compute_deposit_pubkey(&deposit.pubkey);
+            let pubkey = state.deposit_pubkey(&deposit.pubkey);
             let legacy_deposit = is_pq && is_legacy_deposit_pubkey(&deposit.pubkey);
             let mut is_validator_exited = new_keys.get(&pubkey).copied().unwrap_or(false);
             let mut is_validator_withdrawn =
@@ -1446,7 +1440,7 @@ impl EffectiveBalancesContext {
 /// `PreEpochCache` we must register _some_ effective balance for them immediately.
 fn process_single_dummy_effective_balance_update(
     validator_index: usize,
-    validator: &Cow<Validator>,
+    validator: &types::state::registry::RegistryCow<'_, types::LegacyValidator, Validator>,
     next_epoch_cache: &mut PreEpochCache,
     state_ctxt: &StateContext,
 ) -> Result<(), Error> {
@@ -1467,7 +1461,7 @@ fn process_single_dummy_effective_balance_update(
 fn process_single_effective_balance_update(
     validator_index: usize,
     balance: u64,
-    validator: &mut Cow<Validator>,
+    validator: &mut types::state::registry::RegistryCow<'_, types::LegacyValidator, Validator>,
     validator_current_epoch_participation: ParticipationFlags,
     next_epoch_cache: &mut PreEpochCache,
     progressive_balances: &mut ProgressiveBalancesCache,

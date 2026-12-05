@@ -1,3 +1,42 @@
+## 2026-12-05: Column responder backpressure
+
+- [x] Preserve the hosted failure showing a truncated stream after 1,770 of 4,096 Gloas responses.
+- [x] Poll the responder transport between application response submissions, matching the production network loop.
+- [x] Retain every chunk assertion, response count, production timeout and overall test deadline.
+- [ ] Replay both fork controls, full default-stack debug and the complete hosted matrix.
+
+## 2026-12-05: Remaining Gloas/minimal preparation failures
+
+- [x] Inspect the complete four-preset hosted chain matrix: all but five Gloas/minimal preparation controls pass.
+- [x] Build EIP-7251 consolidation fixtures with full pre-PQ BLS keys while retaining the PQ padded-key encoding.
+- [x] Replay all 13 minimal preparation controls with CI features and unchanged withdrawal/root assertions.
+- [x] Pass actual consolidation application in both presets with native BLS/PQ keys, ownership rejection, exact queued deposits and idempotence.
+- [ ] Pass default-stack debug for the added control, optimized lints and the complete updated hosted matrix.
+
+## 2026-12-05: Complete cold-runner WOOF qualification
+
+- [x] Inspect the complete timeout log: real admission, portable transport, history and all four native PQ nodes passed before final validator-store compilation.
+- [x] Budget the entire cold two-core workflow without changing test commands, assertions or runtime deadlines.
+- [ ] Re-execute every gate through artifact publication before accepting the workflow.
+
+## 2026-12-05: Debug column RPC duplex isolation
+
+- [x] Drive each TCP endpoint on an independent task so bulk response encoding cannot prevent the requester from being polled.
+- [x] Fail immediately on RPC errors/disconnection and retain the full response count, bytes and deadline.
+- [ ] Execute Fulu/Gloas controls, full debug replay and hosted CI without exclusions or changed roots.
+
+## 2026-12-05: Native validator identity API compatibility
+
+- [x] Restore full BLS identity JSON/SSZ while retaining the existing PQ response bytes and client method.
+- [x] Execute identity endpoint integration controls and exact BLS/PQ codec tests.
+
+## 2026-12-05: Remaining hosted store compatibility failures
+
+- [x] Compare invariant cache records using their exact BLS/PQ/dual persistence encodings.
+- [x] Restore lossless pre-PQ schema 32/33 migration with fail-closed PQ history checks.
+- [x] Correct the Fulu top-up fixture to use the full historical BLS key.
+- [ ] Replay all exposed minimal store failures and full hosted checks without skips or root changes.
+
 ## Runtime stall and truthful qualification gates (2026-11-22)
 
 - [x] Preserve failed03 raw records, independently authenticate its entire signed prefix, and scan the native/Geth execution prefix.
@@ -112,3 +151,24 @@ and source identities. Network passes do not waive the remaining gates.
 - [x] Execute all three protected CL transport profiles and the current native EL pair.
 - [x] Reject keystore-only replacement, then restore complete offline history without initialization flags; retain all 698 prior leaves and add 317.
 - [x] Reconcile hosted analyzer/component results and publish source-bound process receipts; normal legacy failures remain open.
+
+## 2026-12-05: Legacy BLS state and normative PQ fork migration
+
+- [x] Freeze eth2030 ancestry and both selected/current normative specifications; preserve all PQ implementations.
+- [x] Restore concrete pre-PQ BLS Validator/Builder wire types and fork-aware registry views, unchanged SSZ bytes and roots.
+- [ ] Restore BLS genesis, signatures, sync committees, APIs, caches and persisted state/diff compatibility.
+- [ ] Implement source-selected preregistration migration, unregistered/slashed exits, pending deposits/payments, committees and first-parent request handling.
+- [ ] Add migration/round-trip/restart regressions and execute unchanged failing legacy suites plus existing real PQ controls.
+- [ ] Pass builds, lint and the 13 previously failing hosted CI tasks without skips or expected-root changes.
+- [ ] Publish source-bound evidence and fast-forward eth2030 with preserved branch ancestry.
+
+## 2026-12-05: Remaining hosted CI failures after typed BLS restoration
+
+- [x] Preserve the failed c4764f8ac hosted campaign and reproduce all five builder debug stack failures without raising stack limits.
+- [x] Identify old BLS builder fixtures using PQ-only registry insertion and interop withdrawal hash using the projected key.
+- [x] Identify the inherited pqa column absent from the stability inventory; preserve column identifiers and encoded data.
+- [x] Trace Gloas network envelope failures to zero-gas mock genesis parents with nonempty execution payloads.
+- [x] Verify heap-bounded harness future composition on the default debug stack, including all five builder cases.
+- [ ] Replay the unchanged full hosted CI matrix after passing all focused chain cases and all 114 Gloas network cases.
+- [ ] Recheck existing independent PQ root fixtures and exact-source builds before integration.
+- [ ] Keep current Heze/EIP-8483/PQ profile work isolated until independently qualified; preserve historical profiles and all existing implementations.

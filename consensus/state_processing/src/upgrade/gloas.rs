@@ -13,7 +13,7 @@ use typenum::Unsigned;
 use types::{
     Address, BeaconState, BeaconStateError as Error, BeaconStateGloas, Builder,
     BuilderPendingPayment, ChainSpec, EthSpec, ExecutionPayloadBidGloas, ExecutionRequestsGloas,
-    Fork, PendingDeposit, ProgressiveKzgCommitments, compute_deposit_pubkey,
+    Fork, PendingDeposit, ProgressiveKzgCommitments, compute_legacy_xmss_pubkey,
     consts::gloas::{BUILDER_INDEX_SELF_BUILD, PAYLOAD_BUILDER_VERSION},
     is_builder_withdrawal_credential,
 };
@@ -187,7 +187,12 @@ pub fn upgrade_state_to_gloas<E: EthSpec>(
 
     // [New in Gloas:EIP7732]
     onboard_builders_from_pending_deposits(&mut post, context.cache(), spec)?;
-    initialize_ptc_window(&mut post, spec)?;
+    if !(post.slot() == spec.genesis_slot
+        && post.validators().is_empty()
+        && spec.fork_name_at_slot::<E>(spec.genesis_slot) == types::ForkName::Pq)
+    {
+        initialize_ptc_window(&mut post, spec)?;
+    }
 
     Ok(post)
 }
@@ -197,7 +202,7 @@ pub fn upgrade_state_to_gloas<E: EthSpec>(
 /// The window contains:
 /// - One epoch of empty entries (previous epoch)
 /// - Computed PTC for the current epoch through `1 + MIN_SEED_LOOKAHEAD` epochs
-pub(super) fn initialize_ptc_window<E: EthSpec>(
+pub(crate) fn initialize_ptc_window<E: EthSpec>(
     state: &mut BeaconState<E>,
     spec: &ChainSpec,
 ) -> Result<(), Error> {
@@ -261,7 +266,7 @@ fn onboard_builders_from_pending_deposits<E: EthSpec>(
     // entry to remain queued as a validator top-up. They do not block registration.
     let mut valid_pending_validator_pubkeys: HashSet<PublicKeyBytes> = HashSet::new();
 
-    let mut builders: Vec<Builder> = Vec::new();
+    let mut builders: Vec<types::LegacyBuilder> = Vec::new();
     let mut builder_pubkey_to_index: HashMap<PublicKeyBytes, u64> = HashMap::new();
 
     for deposit in &current_pending_deposits {
@@ -269,7 +274,7 @@ fn onboard_builders_from_pending_deposits<E: EthSpec>(
         if !is_builder_withdrawal_credential(deposit.withdrawal_credentials, spec) {
             pending_deposits.push(deposit.clone());
             if state
-                .get_validator_index(&compute_deposit_pubkey(&deposit.pubkey))?
+                .get_validator_index(&compute_legacy_xmss_pubkey(&deposit.pubkey))?
                 .is_none()
                 && is_valid_deposit_signature_cached(builder_onboarding_cache, deposit, spec)
             {
@@ -290,7 +295,7 @@ fn onboard_builders_from_pending_deposits<E: EthSpec>(
             // Invalid builder registrations can still be validator top-ups. Only
             // earlier retained deposits establish a pending validator here.
             if state
-                .get_validator_index(&compute_deposit_pubkey(&deposit.pubkey))?
+                .get_validator_index(&compute_legacy_xmss_pubkey(&deposit.pubkey))?
                 .is_some()
                 || valid_pending_validator_pubkeys.contains(&deposit.pubkey)
             {
@@ -301,14 +306,17 @@ fn onboard_builders_from_pending_deposits<E: EthSpec>(
 
         // A valid builder registration is independent of the validator registry.
         builder_pubkey_to_index.insert(deposit.pubkey, builders.len() as u64);
-        builders.push(Builder::from_deposit(
-            compute_deposit_pubkey(&deposit.pubkey),
-            PAYLOAD_BUILDER_VERSION,
-            deposit.withdrawal_credentials,
-            deposit.amount,
-            deposit.slot.epoch(E::slots_per_epoch()),
-            spec,
-        )?);
+        builders.push(types::LegacyBuilder::new(
+            deposit.pubkey,
+            Builder::from_deposit(
+                compute_legacy_xmss_pubkey(&deposit.pubkey),
+                PAYLOAD_BUILDER_VERSION,
+                deposit.withdrawal_credentials,
+                deposit.amount,
+                deposit.slot.epoch(E::slots_per_epoch()),
+                spec,
+            )?,
+        ));
     }
 
     debug!(
@@ -318,7 +326,7 @@ fn onboard_builders_from_pending_deposits<E: EthSpec>(
         "Onboarded builders at the gloas fork transition"
     );
 
-    *state.builders_mut()? = ProgressiveList::try_from_iter(builders)?;
+    state.as_gloas_mut()?.builders = ProgressiveList::try_from_iter(builders)?;
     state.set_pending_deposits_from_iter(pending_deposits)?;
 
     Ok(())
@@ -509,7 +517,7 @@ mod tests {
             ] {
                 assert_eq!(
                     builder.pubkey,
-                    types::compute_deposit_pubkey(&key.pk.compress())
+                    types::compute_legacy_xmss_pubkey(&key.pk.compress())
                 );
                 assert_eq!(builder.balance, balance);
             }
@@ -758,7 +766,7 @@ mod tests {
                 256_000_000_000,
             ),
         ] {
-            assert_eq!(builder.pubkey, compute_deposit_pubkey(&pubkey));
+            assert_eq!(builder.pubkey, compute_legacy_xmss_pubkey(&pubkey));
             assert_eq!(builder.balance, balance);
         }
 

@@ -10,13 +10,9 @@ pub(crate) fn bls_id_unsupported() -> warp::Rejection {
     warp_utils::reject::custom_bad_request("The validator registry uses XMSS public keys".into())
 }
 
-pub(crate) fn validate_ids(ids: &[ValidatorId]) -> Result<(), warp::Rejection> {
-    if ids
-        .iter()
-        .any(|id| matches!(id, ValidatorId::BlsPublicKey(_)))
-    {
-        return Err(bls_id_unsupported());
-    }
+// Both historical BLS and PQ identities are valid query formats. Resolve them against
+// the requested state, rather than assuming the current head's registry format.
+pub(crate) fn validate_ids(_ids: &[ValidatorId]) -> Result<(), warp::Rejection> {
     Ok(())
 }
 
@@ -57,6 +53,9 @@ pub fn get_beacon_state_validators<T: BeaconChainTypes>(
                             ids_filter_set.as_ref().is_none_or(|ids_set| {
                                 ids_set.contains(&ValidatorId::PublicKey(validator.pubkey))
                                     || ids_set.contains(&ValidatorId::Index(*index as u64))
+                                    || state.get_bls_validator_pubkey_bytes(*index).is_ok_and(
+                                        |key| ids_set.contains(&ValidatorId::BlsPublicKey(*key)),
+                                    )
                             })
                         })
                         // filter by status(es) if provided and map the result
@@ -78,7 +77,7 @@ pub fn get_beacon_state_validators<T: BeaconChainTypes>(
                                     index: index as u64,
                                     balance: *balance,
                                     status,
-                                    validator: validator.clone(),
+                                    validator: state.validator_entry(index).ok()?,
                                 })
                             } else {
                                 None
@@ -127,6 +126,9 @@ pub fn get_beacon_state_validator_balances<T: BeaconChainTypes>(
                             ids_filter_set.as_ref().is_none_or(|ids_set| {
                                 ids_set.contains(&ValidatorId::PublicKey(validator.pubkey))
                                     || ids_set.contains(&ValidatorId::Index(*index as u64))
+                                    || state.get_bls_validator_pubkey_bytes(*index).is_ok_and(
+                                        |key| ids_set.contains(&ValidatorId::BlsPublicKey(*key)),
+                                    )
                             })
                         })
                         .map(|(index, (_, balance))| ValidatorBalanceData {
@@ -151,7 +153,7 @@ pub fn get_beacon_state_validator_identities<T: BeaconChainTypes>(
     state_id: StateId,
     chain: Arc<BeaconChain<T>>,
     optional_ids: Option<&[ValidatorId]>,
-) -> Result<ExecutionOptimisticFinalizedResponse<Vec<ValidatorIdentityData>>, warp::Rejection> {
+) -> Result<ExecutionOptimisticFinalizedResponse<api_types::ValidatorIdentities>, warp::Rejection> {
     validate_ids(optional_ids.unwrap_or_default())?;
     let (data, execution_optimistic, finalized) = state_id
         .map_state_and_execution_optimistic_and_finalized(
@@ -165,24 +167,57 @@ pub fn get_beacon_state_validator_identities<T: BeaconChainTypes>(
                 };
 
                 Ok((
-                    // From the BeaconState, extract the Validator data and convert it into ValidatorIdentityData type
-                    state
-                        .validators()
-                        .iter()
-                        .enumerate()
-                        // filter by validator id(s) if provided
-                        .filter(|(index, validator)| {
-                            ids_filter_set.as_ref().is_none_or(|ids_set| {
-                                ids_set.contains(&ValidatorId::PublicKey(validator.pubkey))
-                                    || ids_set.contains(&ValidatorId::Index(*index as u64))
+                    {
+                        let registry = state.validators();
+                        let entries = registry
+                            .iter()
+                            .enumerate()
+                            // filter by validator id(s) if provided
+                            .filter(|(index, validator)| {
+                                ids_filter_set.as_ref().is_none_or(|ids_set| {
+                                    ids_set.contains(&ValidatorId::PublicKey(validator.pubkey))
+                                        || ids_set.contains(&ValidatorId::Index(*index as u64))
+                                        || state.get_bls_validator_pubkey_bytes(*index).is_ok_and(
+                                            |key| {
+                                                ids_set.contains(&ValidatorId::BlsPublicKey(*key))
+                                            },
+                                        )
+                                })
                             })
-                        })
-                        .map(|(index, validator)| ValidatorIdentityData {
-                            index: index as u64,
-                            pubkey: validator.pubkey,
-                            activation_epoch: validator.activation_epoch,
-                        })
-                        .collect::<Vec<_>>(),
+                            .collect::<Vec<_>>();
+                        if state.fork_name_unchecked() == types::ForkName::Pq {
+                            api_types::ValidatorIdentities::Pq(
+                                entries
+                                    .into_iter()
+                                    .map(|(index, validator)| ValidatorIdentityData {
+                                        index: index as u64,
+                                        pubkey: validator.pubkey,
+                                        activation_epoch: validator.activation_epoch,
+                                    })
+                                    .collect(),
+                            )
+                        } else {
+                            api_types::ValidatorIdentities::Legacy(
+                                entries
+                                    .into_iter()
+                                    .map(|(index, validator)| {
+                                        let pubkey = *state
+                                            .get_bls_validator_pubkey_bytes(index)
+                                            .map_err(|error| {
+                                            warp_utils::reject::custom_server_error(format!(
+                                                "Missing legacy BLS identity: {error:?}"
+                                            ))
+                                        })?;
+                                        Ok(api_types::LegacyValidatorIdentityData {
+                                            index: index as u64,
+                                            pubkey,
+                                            activation_epoch: validator.activation_epoch,
+                                        })
+                                    })
+                                    .collect::<Result<Vec<_>, warp::Rejection>>()?,
+                            )
+                        }
+                    },
                     execution_optimistic,
                     finalized,
                 ))

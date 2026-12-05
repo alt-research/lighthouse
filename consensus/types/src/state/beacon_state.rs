@@ -1,6 +1,6 @@
 use std::{fmt, hash::Hash, mem, sync::Arc};
 
-use bls::Signature;
+use bls::{AggregatePublicKey, Signature};
 use compare_fields::CompareFields;
 use context_deserialize::ContextDeserialize;
 use educe::Educe;
@@ -30,7 +30,9 @@ use crate::{
         ParticipationFlags, PendingAttestation,
     },
     block::{BeaconBlock, BeaconBlockHeader, SignedBeaconBlockHash},
-    builder::{Builder, BuilderIndex, BuilderPendingPayment, BuilderPendingWithdrawal},
+    builder::{
+        Builder, BuilderIndex, BuilderPendingPayment, BuilderPendingWithdrawal, LegacyBuilder,
+    },
     consolidation::PendingConsolidation,
     core::{ChainSpec, Domain, Epoch, EthSpec, Hash256, RelativeEpoch, RelativeEpochError, Slot},
     deposit::{PendingDeposit, encode_deposit_pubkey},
@@ -53,7 +55,7 @@ use crate::{
         get_active_validator_indices,
     },
     sync_committee::{SyncCommittee, SyncDuty},
-    validator::Validator,
+    validator::{LegacyValidator, Validator},
     withdrawal::PendingPartialWithdrawal,
 };
 
@@ -75,30 +77,68 @@ const MAX_RANDOM_VALUE: u64 = (1 << 16) - 1;
 const SAFETY_DECAY: u64 = 10;
 
 pub type Validators<E> =
-    List<Validator, <E as EthSpec>::ValidatorRegistryLimit, BTreeMap<usize, Validator>>;
+    List<LegacyValidator, <E as EthSpec>::ValidatorRegistryLimit, BTreeMap<usize, LegacyValidator>>;
 pub type Balances<E> = List<u64, <E as EthSpec>::ValidatorRegistryLimit>;
 
 // Progressive (EIP-7688) variants of the above, used from Gloas onwards.
-pub type ValidatorsGloas = ProgressiveList<Validator, BTreeMap<usize, Validator>>;
+pub type ValidatorsGloas = ProgressiveList<LegacyValidator, BTreeMap<usize, LegacyValidator>>;
+pub type ValidatorsPq = ProgressiveList<Validator, BTreeMap<usize, Validator>>;
 pub type BalancesGloas = ProgressiveList<u64>;
 
 // Views over list fields that are (fixed-capacity) `List`s pre-Gloas and `ProgressiveList`s
 // from Gloas onwards (EIP-7688).
-pub type ValidatorsRef<'a, E> =
-    AnyListRef<'a, Validator, <E as EthSpec>::ValidatorRegistryLimit, BTreeMap<usize, Validator>>;
-pub type ValidatorsMut<'a, E> =
-    AnyListMut<'a, Validator, <E as EthSpec>::ValidatorRegistryLimit, BTreeMap<usize, Validator>>;
+pub type ValidatorRegistryEntry = super::registry::RegistryEntry<LegacyValidator, Validator>;
+pub type BuilderRegistryEntry = super::registry::RegistryEntry<LegacyBuilder, Builder>;
+pub type ValidatorsRef<'a, E> = super::registry::RegistryRef<
+    'a,
+    LegacyValidator,
+    Validator,
+    <E as EthSpec>::ValidatorRegistryLimit,
+    BTreeMap<usize, LegacyValidator>,
+    BTreeMap<usize, Validator>,
+>;
+pub type ValidatorsMut<'a, E> = super::registry::RegistryMut<
+    'a,
+    LegacyValidator,
+    Validator,
+    <E as EthSpec>::ValidatorRegistryLimit,
+    BTreeMap<usize, LegacyValidator>,
+    BTreeMap<usize, Validator>,
+>;
+pub type ValidatorsOwned<E> = super::registry::RegistryOwned<
+    LegacyValidator,
+    Validator,
+    <E as EthSpec>::ValidatorRegistryLimit,
+    BTreeMap<usize, LegacyValidator>,
+    BTreeMap<usize, Validator>,
+>;
+pub type BuildersRef<'a> = super::registry::RegistryRef<
+    'a,
+    LegacyBuilder,
+    Builder,
+    typenum::U0,
+    milhouse::update_map::MaxMap<vec_map::VecMap<LegacyBuilder>>,
+    milhouse::update_map::MaxMap<vec_map::VecMap<Builder>>,
+>;
+pub type BuildersMut<'a> = super::registry::RegistryMut<
+    'a,
+    LegacyBuilder,
+    Builder,
+    typenum::U0,
+    milhouse::update_map::MaxMap<vec_map::VecMap<LegacyBuilder>>,
+    milhouse::update_map::MaxMap<vec_map::VecMap<Builder>>,
+>;
 pub type BalancesRef<'a, E> = AnyListRef<'a, u64, <E as EthSpec>::ValidatorRegistryLimit>;
 pub type BalancesMut<'a, E> = AnyListMut<'a, u64, <E as EthSpec>::ValidatorRegistryLimit>;
-pub type ValidatorsOwned<E> =
-    AnyList<Validator, <E as EthSpec>::ValidatorRegistryLimit, BTreeMap<usize, Validator>>;
 pub type BalancesOwned<E> = AnyList<u64, <E as EthSpec>::ValidatorRegistryLimit>;
+use super::registry::{RegistryCow, RegistryEntry, RegistryMut, RegistryOwned, RegistryRef};
 
 #[derive(Debug, PartialEq, Clone)]
 pub enum BeaconStateError {
     /// A state for a different hard-fork was required -- a severe logic error.
     IncorrectStateVariant,
     InvalidPqCommitteeConfig(String),
+    InvalidPqRegistration,
     /// The operation is not implemented for the Pq fork yet. The string names the operation.
     PqUnsupported(&'static str),
     EpochOutOfBounds,
@@ -576,11 +616,12 @@ where
     pub validators: Validators<E>,
     #[compare_fields(as_iter)]
     #[cfg_attr(feature = "arbitrary", arbitrary(default))]
-    #[superstruct(
-        only(Gloas, Pq, Heze),
-        partial_getter(rename = "validators_progressive")
-    )]
+    #[superstruct(only(Gloas, Heze), partial_getter(rename = "validators_progressive"))]
     pub validators: ValidatorsGloas,
+    #[compare_fields(as_iter)]
+    #[cfg_attr(feature = "arbitrary", arbitrary(default))]
+    #[superstruct(only(Pq), partial_getter(rename = "validators_pq"))]
+    pub validators: ValidatorsPq,
     #[serde(with = "ssz_types::serde_utils::quoted_u64_var_list")]
     #[compare_fields(as_iter)]
     #[cfg_attr(feature = "arbitrary", arbitrary(default))]
@@ -806,7 +847,11 @@ where
     // Gloas
     #[compare_fields(as_iter)]
     #[cfg_attr(feature = "arbitrary", arbitrary(default))]
-    #[superstruct(only(Gloas, Pq, Heze))]
+    #[superstruct(only(Gloas, Heze), partial_getter(rename = "builders_legacy"))]
+    pub builders: ProgressiveList<LegacyBuilder>,
+    #[compare_fields(as_iter)]
+    #[cfg_attr(feature = "arbitrary", arbitrary(default))]
+    #[superstruct(only(Pq), partial_getter(rename = "builders_pq"))]
     pub builders: ProgressiveList<Builder>,
 
     #[metastruct(exclude_from(tree_lists))]
@@ -969,14 +1014,82 @@ impl<E: EthSpec> BeaconState<E> {
     // Accessors for the dual-representation (EIP-7688) list fields. These intentionally use the
     // same names as the getters superstruct used to generate, so that call sites which only use
     // the API common to `List` and `ProgressiveList` keep working unchanged.
-    impl_any_list_accessors!(
-        validators,
-        validators_mut,
-        ValidatorsRef<'_, E>,
-        ValidatorsMut<'_, E>,
-        basic(Base, Altair, Bellatrix, Capella, Deneb, Electra, Fulu),
-        progressive(Gloas, Pq, Heze)
-    );
+    pub fn validators(&self) -> ValidatorsRef<'_, E> {
+        match self {
+            Self::Base(s) => RegistryRef::Legacy(AnyListRef::Basic(&s.validators)),
+            Self::Altair(s) => RegistryRef::Legacy(AnyListRef::Basic(&s.validators)),
+            Self::Bellatrix(s) => RegistryRef::Legacy(AnyListRef::Basic(&s.validators)),
+            Self::Capella(s) => RegistryRef::Legacy(AnyListRef::Basic(&s.validators)),
+            Self::Deneb(s) => RegistryRef::Legacy(AnyListRef::Basic(&s.validators)),
+            Self::Electra(s) => RegistryRef::Legacy(AnyListRef::Basic(&s.validators)),
+            Self::Fulu(s) => RegistryRef::Legacy(AnyListRef::Basic(&s.validators)),
+            Self::Gloas(s) => RegistryRef::Legacy(AnyListRef::Progressive(&s.validators)),
+            Self::Heze(s) => RegistryRef::Legacy(AnyListRef::Progressive(&s.validators)),
+            Self::Pq(s) => RegistryRef::Pq(&s.validators),
+        }
+    }
+    pub fn validators_mut(&mut self) -> ValidatorsMut<'_, E> {
+        match self {
+            Self::Base(s) => RegistryMut::Legacy(AnyListMut::Basic(&mut s.validators)),
+            Self::Altair(s) => RegistryMut::Legacy(AnyListMut::Basic(&mut s.validators)),
+            Self::Bellatrix(s) => RegistryMut::Legacy(AnyListMut::Basic(&mut s.validators)),
+            Self::Capella(s) => RegistryMut::Legacy(AnyListMut::Basic(&mut s.validators)),
+            Self::Deneb(s) => RegistryMut::Legacy(AnyListMut::Basic(&mut s.validators)),
+            Self::Electra(s) => RegistryMut::Legacy(AnyListMut::Basic(&mut s.validators)),
+            Self::Fulu(s) => RegistryMut::Legacy(AnyListMut::Basic(&mut s.validators)),
+            Self::Gloas(s) => RegistryMut::Legacy(AnyListMut::Progressive(&mut s.validators)),
+            Self::Heze(s) => RegistryMut::Legacy(AnyListMut::Progressive(&mut s.validators)),
+            Self::Pq(s) => RegistryMut::Pq(&mut s.validators),
+        }
+    }
+    pub fn builders(&self) -> Result<BuildersRef<'_>, BeaconStateError> {
+        match self {
+            Self::Gloas(s) => Ok(RegistryRef::Legacy(AnyListRef::Progressive(&s.builders))),
+            Self::Heze(s) => Ok(RegistryRef::Legacy(AnyListRef::Progressive(&s.builders))),
+            Self::Pq(s) => Ok(RegistryRef::Pq(&s.builders)),
+            _ => Err(BeaconStateError::IncorrectStateVariant),
+        }
+    }
+    pub fn builders_mut(&mut self) -> Result<BuildersMut<'_>, BeaconStateError> {
+        match self {
+            Self::Gloas(s) => Ok(RegistryMut::Legacy(AnyListMut::Progressive(
+                &mut s.builders,
+            ))),
+            Self::Heze(s) => Ok(RegistryMut::Legacy(AnyListMut::Progressive(
+                &mut s.builders,
+            ))),
+            Self::Pq(s) => Ok(RegistryMut::Pq(&mut s.builders)),
+            _ => Err(BeaconStateError::IncorrectStateVariant),
+        }
+    }
+    pub fn get_bls_validator_pubkey_bytes(
+        &self,
+        index: usize,
+    ) -> Result<&bls::PublicKeyBytes, BeaconStateError> {
+        self.get_validator(index)?;
+        self.validators()
+            .get_legacy(index)
+            .map(LegacyValidator::bls_pubkey)
+            .ok_or(BeaconStateError::BlsRegistryKeysUnavailable)
+    }
+    pub fn get_bls_builder_pubkey_bytes(
+        &self,
+        index: BuilderIndex,
+    ) -> Result<&bls::PublicKeyBytes, BeaconStateError> {
+        self.get_builder(index)?;
+        self.builders()?
+            .get_legacy(index as usize)
+            .map(LegacyBuilder::bls_pubkey)
+            .ok_or(BeaconStateError::BlsRegistryKeysUnavailable)
+    }
+    pub fn validator_entry(
+        &self,
+        index: usize,
+    ) -> Result<ValidatorRegistryEntry, BeaconStateError> {
+        self.validators()
+            .entry(index)
+            .ok_or(BeaconStateError::UnknownValidator(index))
+    }
 
     impl_any_list_accessors!(
         balances,
@@ -1170,6 +1283,24 @@ impl<E: EthSpec> BeaconState<E> {
     ) -> Result<Option<usize>, BeaconStateError> {
         self.update_pubkey_cache()?;
         Ok(self.pubkey_cache().get(pubkey))
+    }
+
+    /// Interpret a deposit key using the schema of this state. Pre-PQ fields always
+    /// contain BLS keys, including zero-prefixed keys used by the official fake-crypto vectors.
+    pub fn deposit_pubkey(&self, key: &bls::PublicKeyBytes) -> XmssPublicKey {
+        if self.fork_name_unchecked() == ForkName::Pq {
+            crate::compute_deposit_pubkey(key)
+        } else {
+            crate::compute_legacy_xmss_pubkey(key)
+        }
+    }
+
+    /// Resolve a full legacy BLS identity only in a legacy registry.
+    pub fn find_bls_validator_index(&self, key: &bls::PublicKeyBytes) -> Option<usize> {
+        match self.validators() {
+            RegistryRef::Legacy(registry) => registry.iter().position(|v| v.bls_pubkey() == key),
+            RegistryRef::Pq(_) => None,
+        }
     }
 
     /// Resolve an XMSS key in a read-only state, scanning only the uncached suffix.
@@ -1837,27 +1968,117 @@ impl<E: EthSpec> BeaconState<E> {
     /// Resolve the members of a BLS sync committee against the validator registry.
     pub fn get_sync_committee_indices(
         &mut self,
-        _sync_committee: &SyncCommittee<E>,
+        sync_committee: &SyncCommittee<E>,
     ) -> Result<Vec<usize>, BeaconStateError> {
-        Err(BeaconStateError::BlsRegistryKeysUnavailable)
+        self.update_pubkey_cache()?;
+        sync_committee
+            .pubkeys
+            .iter()
+            .map(|pubkey| {
+                self.pubkey_cache()
+                    .get(&crate::compute_legacy_xmss_pubkey(pubkey))
+                    .ok_or(BeaconStateError::PubkeyCacheInconsistent)
+            })
+            .collect()
     }
 
     /// Compute the next BLS sync committee.
+    fn get_next_sync_committee_indices(
+        &self,
+        spec: &ChainSpec,
+    ) -> Result<Vec<usize>, BeaconStateError> {
+        let epoch = self.current_epoch().safe_add(1)?;
+
+        let active_validator_indices = self.get_active_validator_indices(epoch, spec)?;
+        let seed = self.get_seed(epoch, Domain::SyncCommittee, spec)?;
+
+        if self.fork_name_unchecked().gloas_enabled() {
+            self.compute_balance_weighted_selection(
+                &active_validator_indices,
+                seed.as_slice(),
+                E::SyncCommitteeSize::to_usize(),
+                true,
+                spec,
+            )
+        } else {
+            let active_validator_count = active_validator_indices.len();
+            let max_effective_balance =
+                spec.max_effective_balance_for_fork(self.fork_name_unchecked());
+            let max_random_value = if self.fork_name_unchecked().electra_enabled() {
+                MAX_RANDOM_VALUE
+            } else {
+                MAX_RANDOM_BYTE
+            };
+
+            let mut i = 0;
+            let mut sync_committee_indices = Vec::with_capacity(E::SyncCommitteeSize::to_usize());
+            while sync_committee_indices.len() < E::SyncCommitteeSize::to_usize() {
+                let shuffled_index = compute_shuffled_index(
+                    i.safe_rem(active_validator_count)?,
+                    active_validator_count,
+                    seed.as_slice(),
+                    spec.shuffle_round_count,
+                )
+                .ok_or(BeaconStateError::UnableToShuffle)?;
+                let candidate_index = *active_validator_indices
+                    .get(shuffled_index)
+                    .ok_or(BeaconStateError::ShuffleIndexOutOfBounds(shuffled_index))?;
+                let random_value = self.shuffling_random_value(i, seed.as_slice())?;
+                let effective_balance = self.get_validator(candidate_index)?.effective_balance;
+                if effective_balance.safe_mul(max_random_value)?
+                    >= max_effective_balance.safe_mul(random_value)?
+                {
+                    sync_committee_indices.push(candidate_index);
+                }
+                i.safe_add_assign(1)?;
+            }
+            Ok(sync_committee_indices)
+        }
+    }
+
     pub fn get_next_sync_committee(
         &self,
-        _spec: &ChainSpec,
+        spec: &ChainSpec,
     ) -> Result<SyncCommittee<E>, BeaconStateError> {
-        Err(BeaconStateError::BlsRegistryKeysUnavailable)
+        let sync_committee_indices = self.get_next_sync_committee_indices(spec)?;
+
+        let pubkeys = sync_committee_indices
+            .iter()
+            .map(|&index| self.get_bls_validator_pubkey_bytes(index).copied())
+            .collect::<Result<Vec<_>, _>>()?;
+        let decompressed_pubkeys = pubkeys
+            .iter()
+            .map(|pk| pk.decompress())
+            .collect::<Result<Vec<_>, _>>()?;
+        let aggregate_pubkey = AggregatePublicKey::aggregate(&decompressed_pubkeys)?;
+
+        Ok(SyncCommittee {
+            pubkeys: FixedVector::new(pubkeys)?,
+            aggregate_pubkey: aggregate_pubkey.to_public_key().compress(),
+        })
     }
 
     /// Get the BLS sync committee duties for a list of validator indices.
     pub fn get_sync_committee_duties(
         &self,
-        _epoch: Epoch,
-        _validator_indices: &[u64],
-        _spec: &ChainSpec,
+        epoch: Epoch,
+        validator_indices: &[u64],
+        spec: &ChainSpec,
     ) -> Result<Vec<Result<Option<SyncDuty>, BeaconStateError>>, BeaconStateError> {
-        Err(BeaconStateError::BlsRegistryKeysUnavailable)
+        let sync_committee = self.get_built_sync_committee(epoch, spec)?;
+
+        Ok(validator_indices
+            .iter()
+            .map(|&validator_index| {
+                let pubkey = *self.get_bls_validator_pubkey_bytes(validator_index as usize)?;
+
+                Ok(SyncDuty::from_sync_committee(
+                    validator_index,
+                    pubkey,
+                    sync_committee,
+                ))
+            })
+            .collect())
     }
 
     /// Get the canonical root of the `latest_block_header`, filling in its state root if necessary.
@@ -2106,7 +2327,7 @@ impl<E: EthSpec> BeaconState<E> {
         macro_rules! validators_and_balances {
             ($state:expr, $list_variant:ident) => {
                 (
-                    AnyListMut::$list_variant(&mut $state.validators),
+                    RegistryMut::Legacy(AnyListMut::$list_variant(&mut $state.validators)),
                     AnyListMut::$list_variant(&mut $state.balances),
                     &mut $state.progressive_balances_cache,
                 )
@@ -2122,7 +2343,11 @@ impl<E: EthSpec> BeaconState<E> {
             Self::Electra(state) => validators_and_balances!(state, Basic),
             Self::Fulu(state) => validators_and_balances!(state, Basic),
             Self::Gloas(state) => validators_and_balances!(state, Progressive),
-            Self::Pq(state) => validators_and_balances!(state, Progressive),
+            Self::Pq(state) => (
+                RegistryMut::Pq(&mut state.validators),
+                AnyListMut::Progressive(&mut state.balances),
+                &mut state.progressive_balances_cache,
+            ),
             Self::Heze(state) => validators_and_balances!(state, Progressive),
         }
     }
@@ -2146,7 +2371,7 @@ impl<E: EthSpec> BeaconState<E> {
         macro_rules! mutable_validator_fields {
             ($state:expr, $list_variant:ident) => {
                 Ok((
-                    AnyListMut::$list_variant(&mut $state.validators),
+                    RegistryMut::Legacy(AnyListMut::$list_variant(&mut $state.validators)),
                     AnyListMut::$list_variant(&mut $state.balances),
                     AnyListRef::$list_variant(&$state.previous_epoch_participation),
                     AnyListRef::$list_variant(&$state.current_epoch_participation),
@@ -2167,7 +2392,16 @@ impl<E: EthSpec> BeaconState<E> {
             BeaconState::Electra(state) => mutable_validator_fields!(state, Basic),
             BeaconState::Fulu(state) => mutable_validator_fields!(state, Basic),
             BeaconState::Gloas(state) => mutable_validator_fields!(state, Progressive),
-            BeaconState::Pq(state) => mutable_validator_fields!(state, Progressive),
+            BeaconState::Pq(state) => Ok((
+                RegistryMut::Pq(&mut state.validators),
+                AnyListMut::Progressive(&mut state.balances),
+                AnyListRef::Progressive(&state.previous_epoch_participation),
+                AnyListRef::Progressive(&state.current_epoch_participation),
+                AnyListMut::Progressive(&mut state.inactivity_scores),
+                &mut state.progressive_balances_cache,
+                &mut state.exit_cache,
+                &mut state.epoch_cache,
+            )),
             BeaconState::Heze(state) => mutable_validator_fields!(state, Progressive),
         }
     }
@@ -2175,30 +2409,61 @@ impl<E: EthSpec> BeaconState<E> {
     /// Take ownership of the validators list, leaving an empty list in its place.
     ///
     /// Used by the database layer for efficient diffing.
-    pub fn take_validators<'a>(&'a mut self) -> ValidatorsOwned<E> {
+    pub fn take_validators(&mut self) -> ValidatorsOwned<E> {
         self.drop_pubkey_cache();
-        map_beacon_state_ref_mut!(&'a _, self.to_mut(), |inner, cons| {
-            let _: fn(_) -> BeaconStateRefMut<'a, E> = cons;
-            std::mem::take(&mut inner.validators).into()
-        })
-    }
-
-    /// Replace the validators list, preserving the fork-appropriate representation.
-    pub fn set_validators_from_iter(
-        &mut self,
-        iter: impl IntoIterator<Item = Validator>,
-    ) -> Result<(), BeaconStateError> {
         match self {
-            Self::Base(state) => state.validators = List::try_from_iter(iter)?,
-            Self::Altair(state) => state.validators = List::try_from_iter(iter)?,
-            Self::Bellatrix(state) => state.validators = List::try_from_iter(iter)?,
-            Self::Capella(state) => state.validators = List::try_from_iter(iter)?,
-            Self::Deneb(state) => state.validators = List::try_from_iter(iter)?,
-            Self::Electra(state) => state.validators = List::try_from_iter(iter)?,
-            Self::Fulu(state) => state.validators = List::try_from_iter(iter)?,
-            Self::Gloas(state) => state.validators = ProgressiveList::try_from_iter(iter)?,
-            Self::Pq(state) => state.validators = ProgressiveList::try_from_iter(iter)?,
-            Self::Heze(state) => state.validators = ProgressiveList::try_from_iter(iter)?,
+            Self::Base(s) => RegistryOwned::Legacy(AnyList::Basic(mem::take(&mut s.validators))),
+            Self::Altair(s) => RegistryOwned::Legacy(AnyList::Basic(mem::take(&mut s.validators))),
+            Self::Bellatrix(s) => {
+                RegistryOwned::Legacy(AnyList::Basic(mem::take(&mut s.validators)))
+            }
+            Self::Capella(s) => RegistryOwned::Legacy(AnyList::Basic(mem::take(&mut s.validators))),
+            Self::Deneb(s) => RegistryOwned::Legacy(AnyList::Basic(mem::take(&mut s.validators))),
+            Self::Electra(s) => RegistryOwned::Legacy(AnyList::Basic(mem::take(&mut s.validators))),
+            Self::Fulu(s) => RegistryOwned::Legacy(AnyList::Basic(mem::take(&mut s.validators))),
+            Self::Gloas(s) => {
+                RegistryOwned::Legacy(AnyList::Progressive(mem::take(&mut s.validators)))
+            }
+            Self::Heze(s) => {
+                RegistryOwned::Legacy(AnyList::Progressive(mem::take(&mut s.validators)))
+            }
+            Self::Pq(s) => RegistryOwned::Pq(mem::take(&mut s.validators)),
+        }
+    }
+    pub fn set_validators_from_iter<V: Into<ValidatorRegistryEntry>>(
+        &mut self,
+        iter: impl IntoIterator<Item = V>,
+    ) -> Result<(), BeaconStateError> {
+        let entries = iter.into_iter().map(Into::into).collect::<Vec<_>>();
+        if let Self::Pq(s) = self {
+            let values = entries
+                .into_iter()
+                .map(|v| match v {
+                    RegistryEntry::Pq(v) => Ok(v),
+                    _ => Err(BeaconStateError::IncorrectStateVariant),
+                })
+                .collect::<Result<Vec<_>, _>>()?;
+            s.validators = ProgressiveList::try_from_iter(values)?;
+        } else {
+            let values = entries
+                .into_iter()
+                .map(|v| match v {
+                    RegistryEntry::Legacy(v) => Ok(v),
+                    _ => Err(BeaconStateError::IncorrectStateVariant),
+                })
+                .collect::<Result<Vec<_>, _>>()?;
+            match self {
+                Self::Base(s) => s.validators = List::try_from_iter(values)?,
+                Self::Altair(s) => s.validators = List::try_from_iter(values)?,
+                Self::Bellatrix(s) => s.validators = List::try_from_iter(values)?,
+                Self::Capella(s) => s.validators = List::try_from_iter(values)?,
+                Self::Deneb(s) => s.validators = List::try_from_iter(values)?,
+                Self::Electra(s) => s.validators = List::try_from_iter(values)?,
+                Self::Fulu(s) => s.validators = List::try_from_iter(values)?,
+                Self::Gloas(s) => s.validators = ProgressiveList::try_from_iter(values)?,
+                Self::Heze(s) => s.validators = ProgressiveList::try_from_iter(values)?,
+                Self::Pq(_) => return Err(BeaconStateError::IncorrectStateVariant),
+            }
         }
         self.drop_pubkey_cache();
         Ok(())
@@ -2443,16 +2708,64 @@ impl<E: EthSpec> BeaconState<E> {
         amount: u64,
         spec: &ChainSpec,
     ) -> Result<usize, BeaconStateError> {
-        let index = self.validators().len();
-        let fork_name = self.fork_name_unchecked();
-        self.validators_mut().push(Validator::from_deposit(
+        let value = Validator::from_deposit(
             pubkey,
             vrf_root,
             withdrawal_credentials,
             amount,
-            fork_name,
+            self.fork_name_unchecked(),
             spec,
-        ))?;
+        );
+        self.add_validator_entry(value.into(), amount)
+    }
+    pub fn add_legacy_validator_to_registry(
+        &mut self,
+        pubkey: bls::PublicKeyBytes,
+        withdrawal_credentials: Hash256,
+        amount: u64,
+        spec: &ChainSpec,
+    ) -> Result<usize, BeaconStateError> {
+        let value = Validator::from_deposit(
+            crate::compute_deposit_pubkey(&pubkey),
+            Hash256::ZERO,
+            withdrawal_credentials,
+            amount,
+            self.fork_name_unchecked(),
+            spec,
+        );
+        self.add_validator_entry(LegacyValidator::new(pubkey, value).into(), amount)
+    }
+    pub fn add_validator_from_deposit(
+        &mut self,
+        deposit: &crate::DepositData,
+        amount: u64,
+        spec: &ChainSpec,
+    ) -> Result<usize, BeaconStateError> {
+        if self.fork_name_unchecked() == ForkName::Pq {
+            self.add_validator_to_registry(
+                crate::compute_deposit_pubkey(&deposit.pubkey),
+                crate::compute_deposit_vrf_root(&deposit.pubkey, &deposit.signature),
+                deposit.withdrawal_credentials,
+                amount,
+                spec,
+            )
+        } else {
+            self.add_legacy_validator_to_registry(
+                deposit.pubkey,
+                deposit.withdrawal_credentials,
+                amount,
+                spec,
+            )
+        }
+    }
+    fn add_validator_entry(
+        &mut self,
+        entry: ValidatorRegistryEntry,
+        amount: u64,
+    ) -> Result<usize, BeaconStateError> {
+        let index = self.validators().len();
+        let pubkey = entry.pubkey;
+        self.validators_mut().push(entry)?;
         self.balances_mut().push(amount)?;
 
         // Altair or later initializations.
@@ -2492,11 +2805,7 @@ impl<E: EthSpec> BeaconState<E> {
         slot: Slot,
         spec: &ChainSpec,
     ) -> Result<BuilderIndex, BeaconStateError> {
-        // We are not yet using the spec's `set_or_append_list`, but could consider it if it crops
-        // up elsewhere. It has been retconned into the spec to support index reuse but so far
-        // index reuse is only relevant for builders.
-        let builder_index = self.get_index_for_new_builder()?;
-        let builder = Builder::from_deposit(
+        let value = Builder::from_deposit(
             pubkey,
             version,
             withdrawal_credentials,
@@ -2504,16 +2813,44 @@ impl<E: EthSpec> BeaconState<E> {
             slot.epoch(E::slots_per_epoch()),
             spec,
         )?;
-        let builders = self.builders_mut()?;
-
-        if builder_index == builders.len() as u64 {
-            builders.push(builder)?;
+        self.add_builder_entry(value.into())
+    }
+    pub fn add_builder_from_deposit(
+        &mut self,
+        pubkey: bls::PublicKeyBytes,
+        version: u8,
+        withdrawal_credentials: Hash256,
+        amount: u64,
+        slot: Slot,
+        spec: &ChainSpec,
+    ) -> Result<BuilderIndex, BeaconStateError> {
+        let value = Builder::from_deposit(
+            crate::compute_deposit_pubkey(&pubkey),
+            version,
+            withdrawal_credentials,
+            amount,
+            slot.epoch(E::slots_per_epoch()),
+            spec,
+        )?;
+        let entry = if self.fork_name_unchecked() == ForkName::Pq {
+            RegistryEntry::Pq(value)
         } else {
-            *builders
-                .get_mut(builder_index as usize)
-                .ok_or(BeaconStateError::UnknownBuilder(builder_index))? = builder;
+            RegistryEntry::Legacy(LegacyBuilder::new(pubkey, value))
+        };
+        self.add_builder_entry(entry)
+    }
+    fn add_builder_entry(
+        &mut self,
+        entry: BuilderRegistryEntry,
+    ) -> Result<BuilderIndex, BeaconStateError> {
+        let index = self.get_index_for_new_builder()?;
+        let mut builders = self.builders_mut()?;
+        if index == builders.len() as u64 {
+            builders.push(entry)?;
+        } else {
+            builders.set(index as usize, entry)?;
         }
-        Ok(builder_index)
+        Ok(index)
     }
 
     // TODO(gloas): Optimize this function if we see a lot of registered builders on-chain.
@@ -2534,7 +2871,7 @@ impl<E: EthSpec> BeaconState<E> {
     pub fn get_validator_cow(
         &mut self,
         validator_index: usize,
-    ) -> Result<milhouse::Cow<'_, Validator>, BeaconStateError> {
+    ) -> Result<RegistryCow<'_, LegacyValidator, Validator>, BeaconStateError> {
         self.validators_mut()
             .into_get_cow(validator_index)
             .ok_or(BeaconStateError::UnknownValidator(validator_index))
@@ -3300,8 +3637,13 @@ impl<E: EthSpec> BeaconState<E> {
             } else {
                 Signature::infinity()?.into()
             };
+            let pubkey = if self.fork_name_unchecked() == ForkName::Pq {
+                encode_deposit_pubkey(validator.pubkey)?
+            } else {
+                *self.get_bls_validator_pubkey_bytes(validator_index)?
+            };
             self.pending_deposits_mut()?.push(PendingDeposit {
-                pubkey: encode_deposit_pubkey(validator.pubkey)?,
+                pubkey,
                 withdrawal_credentials: validator.withdrawal_credentials,
                 amount: excess_balance,
                 signature,

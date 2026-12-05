@@ -118,7 +118,9 @@ pub fn upgrade_to_altair<E: EthSpec>(
     });
 
     // Fill in previous epoch participation from the pre state's pending attestations.
-    translate_participation(&mut post, &pre.previous_epoch_attestations, spec)?;
+    if !(pq_genesis && pre.validators.is_empty()) {
+        translate_participation(&mut post, &pre.previous_epoch_attestations, spec)?;
+    }
 
     initialize_progressive_balances_cache(&mut post, spec)?;
 

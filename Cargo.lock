@@ -11390,6 +11390,7 @@ dependencies = [
  "tree_hash_derive",
  "typenum",
  "types",
+ "vec_map",
  "xmss",
  "yaml_serde",
 ]

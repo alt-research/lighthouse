@@ -66,7 +66,7 @@ pub struct InvariantContext {
     pub state_cache_roots: Vec<Hash256>,
     /// Custody columns for the current epoch (invariant 7).
     pub custody_columns: Vec<ColumnIndex>,
-    /// Compressed pubkey bytes from the in-memory validator pubkey cache, indexed by validator index
+    /// Exact persistence bytes (legacy BLS, PQ or migrated dual identities), indexed by validator index
     /// (invariant 9).
     pub pubkey_cache_pubkeys: Vec<Vec<u8>>,
 }

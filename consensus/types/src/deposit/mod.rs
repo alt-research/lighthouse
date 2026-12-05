@@ -33,9 +33,7 @@ pub fn compute_deposit_pubkey(pubkey: &PublicKeyBytes) -> XmssPublicKey {
         return (*key).into();
     }
 
-    keccak256([pubkey.as_serialized(), &LEGACY_XMSS_PUBKEY_DOMAIN].concat())
-        .0
-        .into()
+    compute_legacy_xmss_pubkey(pubkey)
 }
 
 /// Read the VRF commitment of a PQ deposit or compute the legacy deposit commitment.
@@ -46,9 +44,7 @@ pub fn compute_deposit_vrf_root(pubkey: &PublicKeyBytes, signature: &SignatureBy
         return (*root).into();
     }
 
-    keccak256([pubkey.as_serialized(), &LEGACY_VRF_ROOT_DOMAIN].concat())
-        .0
-        .into()
+    compute_legacy_vrf_root(pubkey)
 }
 
 /// Represent a registry key in the 48-byte deposit key format.
@@ -62,6 +58,18 @@ pub fn encode_deposit_pubkey(pubkey: XmssPublicKey) -> Result<PublicKeyBytes, bl
         *byte = key_byte;
     }
     PublicKeyBytes::deserialize(&bytes)
+}
+
+/// The fork mapping always treats this typed input as a BLS key, including zero test keys.
+pub fn compute_legacy_xmss_pubkey(pubkey: &PublicKeyBytes) -> XmssPublicKey {
+    keccak256([pubkey.as_serialized(), &LEGACY_XMSS_PUBKEY_DOMAIN].concat())
+        .0
+        .into()
+}
+pub fn compute_legacy_vrf_root(pubkey: &PublicKeyBytes) -> Hash256 {
+    keccak256([pubkey.as_serialized(), &LEGACY_VRF_ROOT_DOMAIN].concat())
+        .0
+        .into()
 }
 
 #[cfg(test)]

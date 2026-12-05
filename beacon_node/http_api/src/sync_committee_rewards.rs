@@ -33,7 +33,9 @@ pub fn compute_sync_committee_rewards<T: BeaconChainTypes>(
                 .filter(|reward| {
                     validators.iter().any(|validator| match validator {
                         ValidatorId::Index(i) => reward.validator_index == *i,
-                        ValidatorId::BlsPublicKey(_) => false,
+                        ValidatorId::BlsPublicKey(pubkey) => state
+                            .find_bls_validator_index(pubkey)
+                            .is_some_and(|index| reward.validator_index == index as u64),
                         ValidatorId::PublicKey(pubkey) => match state.get_validator_index(pubkey) {
                             Ok(Some(i)) => reward.validator_index == i as u64,
                             _ => false,

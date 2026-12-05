@@ -344,19 +344,26 @@ impl<E: EthSpec> Builder<EphemeralHarnessType<E>> {
             .expect("should generate interop state");
             for (validator_index, balance) in genesis_builders {
                 let keypair = &validator_keypairs[validator_index];
-                genesis_state
-                    .add_builder_to_registry(
-                        pq_keys.as_ref().map_or_else(
-                            || types::compute_deposit_pubkey(&keypair.pk.compress()),
-                            |keys| keys[validator_index].xmss.public_key(),
-                        ),
+                let result = if let Some(keys) = &pq_keys {
+                    genesis_state.add_builder_to_registry(
+                        keys[validator_index].xmss.public_key(),
                         PAYLOAD_BUILDER_VERSION,
                         builder_withdrawal_credentials(&keypair.pk, spec),
                         balance,
                         Slot::new(0),
                         spec,
                     )
-                    .expect("genesis builders require a Gloas genesis state");
+                } else {
+                    genesis_state.add_builder_from_deposit(
+                        keypair.pk.compress(),
+                        PAYLOAD_BUILDER_VERSION,
+                        builder_withdrawal_credentials(&keypair.pk, spec),
+                        balance,
+                        Slot::new(0),
+                        spec,
+                    )
+                };
+                result.expect("genesis builders require a Gloas genesis state");
             }
             // For post-Bellatrix forks, verify the merge is complete at genesis
             if header.is_some() {
@@ -1010,7 +1017,14 @@ where
             .get_execution_withdrawal_address(&self.spec)
             .expect("validator should have execution withdrawal address");
 
-        let pubkey = types::encode_deposit_pubkey(validator.pubkey).expect("valid deposit key");
+        let pubkey = if head_state.fork_name_unchecked() == ForkName::Pq {
+            types::encode_deposit_pubkey(validator.pubkey).expect("valid PQ deposit key")
+        } else {
+            head_state
+                .get_bls_validator_pubkey_bytes(validator_index)
+                .copied()
+                .expect("legacy consolidation request requires the complete BLS key")
+        };
         ConsolidationRequest {
             source_address,
             source_pubkey: pubkey,
@@ -4267,7 +4281,8 @@ where
             .checked_add(1)
             .unwrap();
 
-        self.extend_slots(num_slots).await
+        // Keep the nested chain-production future off the default debug test stack.
+        Box::pin(self.extend_slots(num_slots)).await
     }
 
     /// Uses `Self::extend_chain` to `num_slots` blocks.
@@ -4327,13 +4342,13 @@ where
         block_strategy: BlockStrategy,
         attestation_strategy: AttestationStrategy,
     ) -> Hash256 {
-        self.extend_chain_with_sync(
+        Box::pin(self.extend_chain_with_sync(
             num_blocks,
             block_strategy,
             attestation_strategy,
             SyncCommitteeStrategy::NoValidators,
             LightClientStrategy::Disabled,
-        )
+        ))
         .await
     }
 
@@ -4343,13 +4358,13 @@ where
         block_strategy: BlockStrategy,
         attestation_strategy: AttestationStrategy,
     ) -> Hash256 {
-        self.extend_chain_with_sync(
+        Box::pin(self.extend_chain_with_sync(
             num_blocks,
             block_strategy,
             attestation_strategy,
             SyncCommitteeStrategy::NoValidators,
             LightClientStrategy::Enabled,
-        )
+        ))
         .await
     }
 
@@ -4807,4 +4822,70 @@ pub fn generate_data_column_indices_rand_order<E: EthSpec>() -> Vec<CustodyIndex
     let mut indices = (0..E::number_of_columns() as u64).collect::<Vec<_>>();
     indices.shuffle(&mut StdRng::seed_from_u64(42));
     indices
+}
+
+#[cfg(test)]
+mod consolidation_fixture_tests {
+    use super::*;
+
+    async fn check_native_request<E: EthSpec>() {
+        for fork in [ForkName::Gloas, ForkName::Pq] {
+            let spec = Arc::new(fork.make_genesis_spec(E::default_spec()));
+            let harness = BeaconChainHarness::<EphemeralHarnessType<E>>::builder(E::default())
+                .spec(spec.clone())
+                .deterministic_keypairs(E::slots_per_epoch() as usize)
+                .fresh_ephemeral_store()
+                .mock_execution_layer()
+                .build();
+            let request = harness.make_switch_to_compounding_request(1);
+            let mut state = harness.get_current_state();
+            let expected_key = if fork == ForkName::Pq {
+                types::encode_deposit_pubkey(state.get_validator(1).unwrap().pubkey).unwrap()
+            } else {
+                harness.validator_keypairs[1].pk.compress()
+            };
+            assert_eq!(request.source_pubkey, expected_key);
+            assert_eq!(request.target_pubkey, expected_key);
+            let balance = spec.min_activation_balance + 123;
+            *state.get_balance_mut(1).unwrap() = balance;
+            let queued = state.pending_deposits().unwrap().len();
+            let mut invalid = request.clone();
+            invalid.source_address = Address::repeat_byte(239);
+            state_processing::per_block_processing::process_operations::process_consolidation_request(
+                &mut state, &invalid, &spec,
+            ).unwrap();
+            assert!(
+                state
+                    .get_validator(1)
+                    .unwrap()
+                    .has_eth1_withdrawal_credential(&spec)
+            );
+            assert_eq!(state.get_balance(1).unwrap(), balance);
+            assert_eq!(state.pending_deposits().unwrap().len(), queued);
+            state_processing::per_block_processing::process_operations::process_consolidation_request(
+                &mut state, &request, &spec,
+            ).unwrap();
+            assert!(
+                state
+                    .get_validator(1)
+                    .unwrap()
+                    .has_compounding_withdrawal_credential(&spec)
+            );
+            assert_eq!(state.get_balance(1).unwrap(), spec.min_activation_balance);
+            assert_eq!(state.pending_deposits().unwrap().len(), queued + 1);
+            let deposit = state.pending_deposits().unwrap().get(queued).unwrap();
+            assert_eq!(deposit.pubkey, expected_key);
+            assert_eq!(deposit.amount, 123);
+            state_processing::per_block_processing::process_operations::process_consolidation_request(
+                &mut state, &request, &spec,
+            ).unwrap();
+            assert_eq!(state.pending_deposits().unwrap().len(), queued + 1);
+        }
+    }
+
+    #[tokio::test]
+    async fn consolidation_fixture_preserves_native_keys_and_applies_in_both_presets() {
+        Box::pin(check_native_request::<types::MainnetEthSpec>()).await;
+        Box::pin(check_native_request::<types::MinimalEthSpec>()).await;
+    }
 }

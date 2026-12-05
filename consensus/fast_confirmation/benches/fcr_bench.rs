@@ -263,13 +263,18 @@ fn build_chain_inner(
     for _ in 0..seed_validators {
         seed_state
             .validators_mut()
-            .push(Validator {
-                effective_balance: spec.max_effective_balance,
-                activation_epoch: Epoch::new(0),
-                exit_epoch: spec.far_future_epoch,
-                withdrawable_epoch: spec.far_future_epoch,
-                ..Default::default()
-            })
+            .push(types::LegacyValidator::new(
+                types::test_utils::generate_deterministic_keypair(0)
+                    .pk
+                    .compress(),
+                Validator {
+                    effective_balance: spec.max_effective_balance,
+                    activation_epoch: Epoch::new(0),
+                    exit_epoch: spec.far_future_epoch,
+                    withdrawable_epoch: spec.far_future_epoch,
+                    ..Default::default()
+                },
+            ))
             .expect("push validator");
         seed_state
             .balances_mut()

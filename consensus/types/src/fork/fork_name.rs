@@ -255,7 +255,8 @@ impl ForkName {
     }
 
     pub fn pq_enabled(self) -> bool {
-        self >= ForkName::Pq
+        // Heze is an independent BLS upgrade from Gloas, not a PQ successor.
+        self == ForkName::Pq
     }
 
     pub fn heze_enabled(self) -> bool {
@@ -364,6 +365,14 @@ pub struct InconsistentFork {
 mod test {
     use super::*;
     use itertools::Itertools;
+
+    #[test]
+    fn heze_retains_bls_registry_and_gloas_features() {
+        assert!(ForkName::Pq.pq_enabled());
+        assert!(!ForkName::Gloas.pq_enabled());
+        assert!(!ForkName::Heze.pq_enabled());
+        assert!(ForkName::Heze.gloas_enabled());
+    }
 
     #[test]
     fn previous_and_next_fork_consistent() {

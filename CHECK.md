@@ -122,3 +122,12 @@ and source identities. Network passes do not waive the remaining gates.
 - [ ] Add migration/round-trip/restart regressions and execute unchanged failing legacy suites plus existing real PQ controls.
 - [ ] Pass builds, lint and the 13 previously failing hosted CI tasks without skips or expected-root changes.
 - [ ] Publish source-bound evidence and fast-forward eth2030 with preserved branch ancestry.
+
+## 2026-12-05: Explicit EIP-8483 predecessor activation
+
+- [ ] Add a separate, unscheduled EIP-8483 fork with 48-field BLS state and seven-list execution requests; retain legacy Gloas and selected PQ roots.
+- [ ] Process authenticated validator/builder registrations and remove them on exit/consolidation/index reuse.
+- [ ] Preserve pre-fork bid commitments and verify the first full parent's requests using its actual schema.
+- [ ] Feed persisted predecessor registrations into the real PQ node transition and validate against independent current pyspec states.
+- [ ] Reconcile the selected/current PQ aggregate and wire profiles explicitly, without removing historical guards.
+- [ ] Execute builds, original legacy/PQ tests and hosted acceptance before merging the completed work to eth2030.

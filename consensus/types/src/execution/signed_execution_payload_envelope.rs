@@ -202,7 +202,7 @@ impl<E: EthSpec> SignedExecutionPayloadEnvelopeGloas<E> {
     pub fn verify_signature_with_state(
         &self,
         state: &BeaconState<E>,
-        _spec: &ChainSpec,
+        spec: &ChainSpec,
     ) -> Result<bool, BeaconStateError> {
         // Ensure the state's epoch matches the message's epoch before determining the Fork.
         if self.epoch() != state.current_epoch() {
@@ -212,7 +212,21 @@ impl<E: EthSpec> SignedExecutionPayloadEnvelopeGloas<E> {
             });
         }
 
-        Err(BeaconStateError::BlsRegistryKeysUnavailable)
+        let pubkey_bytes =
+            if self.message.builder_index == crate::consts::gloas::BUILDER_INDEX_SELF_BUILD {
+                state.get_bls_validator_pubkey_bytes(
+                    state.latest_block_header().proposer_index as usize,
+                )?
+            } else {
+                state.get_bls_builder_pubkey_bytes(self.message.builder_index)?
+            };
+        let pubkey = pubkey_bytes.decompress()?;
+        Ok(self.verify_signature(
+            &pubkey,
+            &state.fork(),
+            state.genesis_validators_root(),
+            spec,
+        ))
     }
 }
 

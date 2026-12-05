@@ -17,7 +17,7 @@ pub fn upgrade_to_fulu<E: EthSpec>(
     Ok(())
 }
 
-fn initialize_proposer_lookahead<E: EthSpec>(
+pub(crate) fn initialize_proposer_lookahead<E: EthSpec>(
     state: &BeaconState<E>,
     spec: &ChainSpec,
 ) -> Result<Vector<u64, E::ProposerLookaheadSlots>, Error> {
@@ -40,7 +40,14 @@ pub fn upgrade_state_to_fulu<E: EthSpec>(
     spec: &ChainSpec,
 ) -> Result<BeaconState<E>, Error> {
     let epoch = pre_state.current_epoch();
-    let proposer_lookahead = initialize_proposer_lookahead(pre_state, spec)?;
+    let empty_pq_bootstrap = pre_state.slot() == spec.genesis_slot
+        && pre_state.validators().is_empty()
+        && spec.fork_name_at_slot::<E>(spec.genesis_slot) == types::ForkName::Pq;
+    let proposer_lookahead = if empty_pq_bootstrap {
+        Vector::from_elem(0)?
+    } else {
+        initialize_proposer_lookahead(pre_state, spec)?
+    };
     let pre = pre_state.as_electra_mut()?;
     // Where possible, use something like `mem::take` to move fields from behind the &mut
     // reference. For other fields that don't have a good default value, use `clone`.

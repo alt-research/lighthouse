@@ -362,7 +362,7 @@ pub struct ValidatorData {
     #[serde(with = "serde_utils::quoted_u64")]
     pub balance: u64,
     pub status: ValidatorStatus,
-    pub validator: Validator,
+    pub validator: types::ValidatorRegistryEntry,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Encode, Decode)]

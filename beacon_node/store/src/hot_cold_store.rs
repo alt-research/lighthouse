@@ -4231,7 +4231,7 @@ mod tests {
         assert_eq!(state.validators().len(), 8);
         assert_eq!(state.builders().unwrap().len(), 1);
         assert_eq!(
-            state.validators_progressive().unwrap().tree_hash_root(),
+            state.validators_pq().unwrap().tree_hash_root(),
             validators_root
         );
         assert_eq!(state.genesis_validators_root(), validators_root);

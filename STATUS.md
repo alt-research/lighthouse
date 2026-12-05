@@ -1,3 +1,25 @@
+## 2026-12-05: Legacy BLS compatibility restoration (in progress)
+
+Work is isolated on `codex/bls-state-fork-compatibility`, based on the complete
+`eth2030` head e2aba439b. Concrete legacy validator/builder records now retain
+48-byte keys, historical SSZ field order and roots independently of PQ records.
+State processing, sync committees, signatures, APIs and historical state diffs
+use fork-specific records. The existing 137-byte PQ validator and 145-byte XOR
+diff remain unchanged. A typed key-cache migration retains both BLS and PQ
+identities across restart rather than discarding historical BLS metadata.
+
+The workspace/all-target check passes at the first integration checkpoint.
+Focused compatibility tests, full unchanged legacy suites, hosted CI and actual
+EIP-8483 predecessor-node integration are still being completed. No CI skip,
+capture replacement, expected-root change or eth2030 merge has been made.
+
+The current PQ branch head is 3cb570681ce901ae66c01a718926ae12f23ee7f8;
+its PQ/EIP-8483 files are unchanged from normative source 0e087acfaeba568e4c5dae16ac6044ce86316b14.
+It removes consensus scheduled-leaf binding; historical profile 66f retains its
+explicit SDK-binding guard. Do not confuse the two security contracts. The
+migration algorithm is implemented separately from predecessor registration
+schema integration, which is not yet qualified.
+
 ## 2026-12-05: PQ compatibility, build and signer qualification
 
 Runtime source 3ba59e319 is integrated into eth2030 with all 38 observed fork

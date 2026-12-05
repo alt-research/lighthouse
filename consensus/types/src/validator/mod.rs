@@ -1,3 +1,5 @@
+mod legacy_validator;
+pub use legacy_validator::LegacyValidator;
 mod proposer_preparation_data;
 mod validator;
 mod validator_registration_data;

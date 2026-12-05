@@ -315,7 +315,7 @@ mod test {
             );
         }
 
-        for v in state.validators() {
+        for (validator_index, v) in state.validators().iter().enumerate() {
             let creds = v.withdrawal_credentials;
             assert_eq!(
                 creds.as_slice()[0],
@@ -324,7 +324,12 @@ mod test {
             );
             assert_eq!(
                 &creds.as_slice()[1..],
-                &hash(&v.pubkey.as_ssz_bytes())[1..],
+                &hash(
+                    &state
+                        .get_bls_validator_pubkey_bytes(validator_index)
+                        .unwrap()
+                        .as_ssz_bytes()
+                )[1..],
                 "rest of withdrawal creds should be pubkey hash"
             )
         }
@@ -483,7 +488,12 @@ mod test {
                 );
                 assert_eq!(
                     &creds[1..],
-                    &hash(&v.pubkey.as_ssz_bytes())[1..],
+                    &hash(
+                        &state
+                            .get_bls_validator_pubkey_bytes(index)
+                            .unwrap()
+                            .as_ssz_bytes()
+                    )[1..],
                     "rest of withdrawal creds should be pubkey hash"
                 );
             } else {
@@ -498,7 +508,12 @@ mod test {
                 );
                 assert_eq!(
                     &creds[12..],
-                    &hash(&v.pubkey.as_ssz_bytes())[0..20],
+                    &hash(
+                        &state
+                            .get_bls_validator_pubkey_bytes(index)
+                            .unwrap()
+                            .as_ssz_bytes()
+                    )[0..20],
                     "rest of withdrawal creds should be first 20 bytes of pubkey hash"
                 )
             }

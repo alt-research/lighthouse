@@ -3,6 +3,8 @@
 //! The fork-versioned containers that the PQ spec modifies live next to their pre-PQ variants
 //! (e.g. `AttestationPq` in `attestation`). This module holds the types that are new in PQ.
 
+mod registrations;
+pub use registrations::*;
 mod aggregate_header;
 mod aggregate_transport;
 mod aggregation_committee;

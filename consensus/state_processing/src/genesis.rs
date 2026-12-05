@@ -48,7 +48,7 @@ pub fn initialize_beacon_state_from_eth1<E: EthSpec>(
         apply_deposit(&mut state, data, Some(proof), true, spec)?;
     }
 
-    complete_genesis_upgrades(state, execution_payload_header, spec)
+    complete_genesis_upgrades(state, execution_payload_header, spec, None)
 }
 
 /// A funded validator whose keys are supplied directly by the PQ genesis builder.
@@ -80,29 +80,23 @@ pub fn initialize_pq_genesis<E: EthSpec>(
     };
     let mut state = BeaconState::new(genesis_time, eth1_data, spec);
     state.fill_randao_mixes_with(el_hash)?;
-    for validator in validators {
-        state.add_validator_to_registry(
-            validator.pubkey,
-            validator.vrf_root,
-            validator.withdrawal_credentials,
-            validator.balance,
-            spec,
-        )?;
-    }
-    complete_genesis_upgrades(state, execution_payload_header, spec)
+    complete_genesis_upgrades(state, execution_payload_header, spec, Some(validators))
 }
 
 fn complete_genesis_upgrades<E: EthSpec>(
     mut state: BeaconState<E>,
     execution_payload_header: Option<ExecutionPayloadHeader<E>>,
     spec: &ChainSpec,
+    pq_validators: Option<Vec<PqGenesisValidator>>,
 ) -> Result<BeaconState<E>, BlockProcessingError> {
     process_activations(&mut state, spec)?;
     let active = state
         .get_active_validator_indices(E::genesis_epoch(), spec)?
         .len();
-    spec.validate_pq_committee_genesis::<E>(active)
-        .map_err(BeaconStateError::InvalidPqCommitteeConfig)?;
+    if pq_validators.is_none() {
+        spec.validate_pq_committee_genesis::<E>(active)
+            .map_err(BeaconStateError::InvalidPqCommitteeConfig)?;
+    }
 
     // To support testnets with Altair enabled from genesis, perform a possible state upgrade here.
     // This must happen *after* deposits and activations are processed or the calculation of sync
@@ -247,6 +241,28 @@ fn complete_genesis_upgrades<E: EthSpec>(
             .is_none_or(|fork_epoch| fork_epoch != E::genesis_epoch())
     {
         upgrade_to_pq(&mut state, spec)?;
+        if let Some(validators) = pq_validators {
+            for validator in validators {
+                state.add_validator_to_registry(
+                    validator.pubkey,
+                    validator.vrf_root,
+                    validator.withdrawal_credentials,
+                    validator.balance,
+                    spec,
+                )?;
+            }
+            process_activations(&mut state, spec)?;
+            let active = state
+                .get_active_validator_indices(E::genesis_epoch(), spec)?
+                .len();
+            spec.validate_pq_committee_genesis::<E>(active)
+                .map_err(BeaconStateError::InvalidPqCommitteeConfig)?;
+            crate::common::update_progressive_balances_cache::initialize_progressive_balances_cache(&mut state,spec)?;
+            let lookahead = crate::upgrade::fulu::initialize_proposer_lookahead(&state, spec)?;
+            *state.proposer_lookahead_mut()? = lookahead;
+            crate::pq::initialize_aggregation_committee_window(&mut state, spec)?;
+            crate::upgrade::gloas::initialize_ptc_window(&mut state, spec)?;
+        }
 
         // PQ genesis uses the Gloas version as its previous version.
         let el_genesis_hash = ExecutionBlockHash::from_root(state.eth1_data().block_hash);

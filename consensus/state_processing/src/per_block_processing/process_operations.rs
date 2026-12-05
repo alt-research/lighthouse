@@ -657,7 +657,7 @@ fn initiate_builder_exit<E: EthSpec>(
     let current_epoch = state.current_epoch();
     let builder = state
         .builders_mut()?
-        .get_mut(builder_index as usize)
+        .into_get_mut(builder_index as usize)
         .ok_or(BeaconStateError::UnknownBuilder(builder_index))?;
 
     // Return if builder already initiated exit
@@ -809,10 +809,8 @@ pub fn apply_deposit<E: EthSpec>(
             return Ok(());
         }
 
-        state.add_validator_to_registry(
-            compute_deposit_pubkey(&deposit_data.pubkey),
-            compute_deposit_vrf_root(&deposit_data.pubkey, &deposit_data.signature),
-            deposit_data.withdrawal_credentials,
+        state.add_validator_from_deposit(
+            &deposit_data,
             if state.fork_name_unchecked() >= ForkName::Electra {
                 0
             } else {
@@ -861,7 +859,7 @@ pub fn process_withdrawal_requests<E: EthSpec>(
         // Verify pubkey exists
         let Some(validator_index) = state
             .pubkey_cache()
-            .get(&compute_deposit_pubkey(&request.validator_pubkey))
+            .get(&state.deposit_pubkey(&request.validator_pubkey))
         else {
             continue;
         };
@@ -947,7 +945,7 @@ pub fn process_deposit_requests<E: EthSpec>(
 ) -> Result<(), BlockProcessingError> {
     for request in deposit_requests {
         if state.fork_name_unchecked() == ForkName::Pq {
-            let pubkey = compute_deposit_pubkey(&request.pubkey);
+            let pubkey = state.deposit_pubkey(&request.pubkey);
             let pq_state = state.as_pq_mut()?;
             // The spec's `get_validator_preregistration` matches on the public key alone. A
             // stored record is live until the epoch sweep removes it, so no expiry comparison
@@ -1019,7 +1017,7 @@ pub fn process_validator_preregistration_requests<E: EthSpec>(
             || state
                 .pending_deposits()?
                 .iter()
-                .any(|deposit| compute_deposit_pubkey(&deposit.pubkey) == request.pubkey)
+                .any(|deposit| state.deposit_pubkey(&deposit.pubkey) == request.pubkey)
         {
             continue;
         }
@@ -1122,7 +1120,7 @@ fn process_builder_deposit_request<E: EthSpec>(
         return Ok(());
     }
 
-    let pubkey = compute_deposit_pubkey(&builder_deposit_request.pubkey);
+    let pubkey = state.deposit_pubkey(&builder_deposit_request.pubkey);
     let is_pq = state.fork_name_unchecked() == ForkName::Pq;
     if is_pq {
         let pq_state = state.as_pq_mut()?;
@@ -1155,8 +1153,8 @@ fn process_builder_deposit_request<E: EthSpec>(
         None => {
             if is_pq || builder_deposit_request.is_valid_builder_deposit_signature(spec) {
                 let slot = state.slot();
-                let index = state.add_builder_to_registry(
-                    pubkey,
+                let index = state.add_builder_from_deposit(
+                    builder_deposit_request.pubkey,
                     PAYLOAD_BUILDER_VERSION,
                     builder_deposit_request.withdrawal_credentials,
                     builder_deposit_request.amount,
@@ -1172,7 +1170,7 @@ fn process_builder_deposit_request<E: EthSpec>(
             let current_epoch = state.current_epoch();
             let builder = state
                 .builders_mut()?
-                .get_mut(builder_index)
+                .into_get_mut(builder_index)
                 .ok_or(BeaconStateError::UnknownBuilder(builder_index as u64))?;
 
             if builder.withdrawable_epoch != spec.far_future_epoch && builder.balance == 0 {
@@ -1215,7 +1213,7 @@ fn process_builder_exit_request<E: EthSpec>(
             .ok_or(BeaconStateError::IncorrectStateVariant)?;
         XmssPublicKey::from(*key)
     } else {
-        compute_deposit_pubkey(&builder_exit_request.pubkey)
+        state.deposit_pubkey(&builder_exit_request.pubkey)
     };
     let Some(builder_index) = state
         .builders()?
@@ -1267,9 +1265,10 @@ fn is_valid_switch_to_compounding_request<E: EthSpec>(
     }
 
     // Verify pubkey exists
-    let Some(source_index) = state.pubkey_cache().get(&compute_deposit_pubkey(
-        &consolidation_request.source_pubkey,
-    )) else {
+    let Some(source_index) = state
+        .pubkey_cache()
+        .get(&state.deposit_pubkey(&consolidation_request.source_pubkey))
+    else {
         // source validator doesn't exist
         return Ok(false);
     };
@@ -1322,9 +1321,10 @@ pub fn process_consolidation_request<E: EthSpec>(
         return Ok(());
     }
     if is_valid_switch_to_compounding_request(state, consolidation_request, spec)? {
-        let Some(source_index) = state.pubkey_cache().get(&compute_deposit_pubkey(
-            &consolidation_request.source_pubkey,
-        )) else {
+        let Some(source_index) = state
+            .pubkey_cache()
+            .get(&state.deposit_pubkey(&consolidation_request.source_pubkey))
+        else {
             // source validator doesn't exist. This is unreachable as `is_valid_switch_to_compounding_request`
             // will return false in that case.
             return Ok(());
@@ -1347,15 +1347,17 @@ pub fn process_consolidation_request<E: EthSpec>(
         return Ok(());
     }
 
-    let Some(source_index) = state.pubkey_cache().get(&compute_deposit_pubkey(
-        &consolidation_request.source_pubkey,
-    )) else {
+    let Some(source_index) = state
+        .pubkey_cache()
+        .get(&state.deposit_pubkey(&consolidation_request.source_pubkey))
+    else {
         // source validator doesn't exist
         return Ok(());
     };
-    let Some(target_index) = state.pubkey_cache().get(&compute_deposit_pubkey(
-        &consolidation_request.target_pubkey,
-    )) else {
+    let Some(target_index) = state
+        .pubkey_cache()
+        .get(&state.deposit_pubkey(&consolidation_request.target_pubkey))
+    else {
         // target validator doesn't exist
         return Ok(());
     };

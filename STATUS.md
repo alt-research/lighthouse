@@ -1,3 +1,23 @@
+## 2026-12-05: Poll transport between column response submissions
+
+Hosted debug run 47492054456 fails explicitly after receiving 1,770/4,096 Gloas
+column responses with a truncated stream. The independent endpoint tasks still
+submitted the entire application response queue before polling the responder
+swarm. The harness now polls its transport before each response submission,
+matching the production network/application select loop. Both complete Fulu and
+Gloas controls pass locally (12.618s/13.428s). Every chunk equality assertion,
+response count, 10-second production timer and 300-second overall deadline is
+unchanged. Full debug and updated hosted qualification remain required.
+
+The added real consolidation regression also passes default-stack debug across
+both presets and BLS/PQ registries. Both optimized workspace lint presets and
+the actual blst/mainnet release build pass at a525d636d; that binary is frozen
+separately with SHA-256 23c6b6fa057da8f52860156f78165c2c25712ec82b5f27f0dff0d71cabd05f46.
+The independent current-reference workflow for that head completes successfully.
+The separate EIP-8483 integration head 77a52ee4d passes all 690 Gloas/minimal
+chain controls, both optimized workspace lint presets and its real release build.
+No original fixture/root was changed, and no eth2030 merge has been performed.
+
 ## 2026-12-05: Native consolidation regression in both presets
 
 A new real state-processing control passes across mainnet/minimal and BLS/PQ

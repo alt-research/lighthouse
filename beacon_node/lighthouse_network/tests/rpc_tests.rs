@@ -1250,40 +1250,50 @@ fn test_tcp_columns_by_root_chunked_rpc_for_fork(fork_name: ForkName) {
         }
         .instrument(info_span!("Sender")));
 
-        // build the receiver future
+        // Drive the transport before submitting each application response. The
+        // production loop polls network events alongside application commands;
+        // enqueuing the entire response here without polling the swarm can
+        // starve its connection/multiplexer while the RPC timers keep running.
         let mut receiver_task = tokio::spawn(async move {
+            let mut pending_response = None;
             loop {
-                match receiver.next_event().await {
-                    NetworkEvent::RequestReceived {
-                        peer_id,
-                        inbound_request_id,
-                        request_type,
-                    } if request_type == rpc_request => {
-                        // send the response
-                        info!("Receiver got request");
-
-                        for _ in 0..messages_to_send {
-                            receiver.send_response(
-                                peer_id,
-                                inbound_request_id,
-                                rpc_response.clone(),
-                            );
-                            info!("Sending message");
-                        }
-                        // send the stream termination
-                        receiver.send_response(
+                tokio::select! {
+                    biased;
+                    event = receiver.next_event() => match event {
+                        NetworkEvent::RequestReceived {
                             peer_id,
                             inbound_request_id,
-                            Response::DataColumnsByRoot(None),
-                        );
-                        info!("Send stream term");
+                            request_type,
+                        } if request_type == rpc_request => {
+                            assert!(pending_response.is_none());
+                            pending_response = Some((peer_id, inbound_request_id, messages_to_send));
+                        }
+                        NetworkEvent::RPCFailed { error, .. } => {
+                            panic!("Column responder RPC failed: {error:?}");
+                        }
+                        e => {
+                            info!(?e, "Got event");
+                        }
+                    },
+                    () = std::future::ready(()), if pending_response.is_some() => {
+                        let (peer_id, inbound_request_id, remaining) =
+                            pending_response.as_mut().expect("response is pending");
+                        if *remaining == 0 {
+                            receiver.send_response(
+                                *peer_id,
+                                *inbound_request_id,
+                                Response::DataColumnsByRoot(None),
+                            );
+                            pending_response = None;
+                        } else {
+                            receiver.send_response(
+                                *peer_id,
+                                *inbound_request_id,
+                                rpc_response.clone(),
+                            );
+                            *remaining -= 1;
+                        }
                     }
-                    NetworkEvent::RPCFailed { error, .. } => {
-                        panic!("Column responder RPC failed: {error:?}");
-                    }
-                    e => {
-                        info!(?e, "Got event");
-                    } // Ignore other events
                 }
             }
         }

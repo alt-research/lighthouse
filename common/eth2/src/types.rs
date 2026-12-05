@@ -387,6 +387,25 @@ pub struct ValidatorIdentityData {
     pub activation_epoch: Epoch,
 }
 
+/// Historical identity response: the full 48-byte BLS key is part of the API value.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Encode, Decode)]
+pub struct LegacyValidatorIdentityData {
+    #[serde(with = "serde_utils::quoted_u64")]
+    pub index: u64,
+    pub pubkey: PublicKeyBytes,
+    pub activation_epoch: Epoch,
+}
+
+/// A state's identities have one native wire format. The outer variant adds no JSON
+/// tag or SSZ selector/offset, preserving both the old BLS and existing PQ list bytes.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Encode)]
+#[serde(untagged)]
+#[ssz(enum_behaviour = "transparent")]
+pub enum ValidatorIdentities {
+    Legacy(Vec<LegacyValidatorIdentityData>),
+    Pq(Vec<ValidatorIdentityData>),
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct BuilderData {
     #[serde(with = "serde_utils::quoted_u64")]
@@ -3040,6 +3059,48 @@ mod test {
     use arbitrary::Arbitrary;
 
     use super::*;
+
+    #[test]
+    fn native_validator_identities_preserve_bls_and_pq_list_encodings() {
+        let legacy = LegacyValidatorIdentityData {
+            index: 7,
+            pubkey: PublicKeyBytes::deserialize(&[3; 48]).unwrap(),
+            activation_epoch: Epoch::new(9),
+        };
+        let pq = ValidatorIdentityData {
+            index: 7,
+            pubkey: XmssPublicKey::from([4; 32]),
+            activation_epoch: Epoch::new(9),
+        };
+        let legacy_bytes = vec![legacy.clone()].as_ssz_bytes();
+        let pq_bytes = vec![pq.clone()].as_ssz_bytes();
+        assert_eq!(legacy_bytes.len(), 64);
+        assert_eq!(pq_bytes.len(), 48);
+        for (native, bytes) in [
+            (
+                ValidatorIdentities::Legacy(vec![legacy.clone()]),
+                legacy_bytes.clone(),
+            ),
+            (ValidatorIdentities::Pq(vec![pq.clone()]), pq_bytes.clone()),
+        ] {
+            assert_eq!(native.as_ssz_bytes(), bytes);
+            assert_eq!(
+                serde_json::from_value::<ValidatorIdentities>(
+                    serde_json::to_value(&native).unwrap()
+                )
+                .unwrap(),
+                native
+            );
+        }
+        assert_eq!(
+            Vec::<LegacyValidatorIdentityData>::from_ssz_bytes(&legacy_bytes).unwrap(),
+            vec![legacy]
+        );
+        assert_eq!(
+            Vec::<ValidatorIdentityData>::from_ssz_bytes(&pq_bytes).unwrap(),
+            vec![pq]
+        );
+    }
 
     #[test]
     fn eip8483_produced_contents_json_and_ssz_retain_seven_request_lists() {

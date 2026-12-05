@@ -7,6 +7,11 @@
 - [ ] Merge the isolated BLS candidate's current cache/schema corrections without losing either implementation.
 - [ ] Complete all node/API/migration lifecycle controls, latest Heze profile and unchanged PQ replay.
 - [ ] Pass full source-matched builds/lints/hosted checks before eth2030 integration.
+## 2026-12-05: Native validator identity API compatibility
+
+- [x] Restore full BLS identity JSON/SSZ while retaining the existing PQ response bytes and client method.
+- [x] Execute identity endpoint integration controls and exact BLS/PQ codec tests.
+
 ## 2026-12-05: Remaining hosted store compatibility failures
 
 - [x] Compare invariant cache records using their exact BLS/PQ/dual persistence encodings.

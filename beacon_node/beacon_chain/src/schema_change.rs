@@ -25,6 +25,20 @@ pub fn migrate_schema<T: BeaconChainTypes>(
     match (from, to) {
         // Migrating from the current schema version to itself is always OK, a no-op.
         (_, _) if from == to && to == CURRENT_SCHEMA_VERSION => Ok(()),
+        // Current Heze removes physical fields and uses native extended authentication.
+        // Reject incompatible retained history before any metadata is changed.
+        (_, _)
+            if from.as_u64() >= 35 && to.as_u64() < 35 && db.has_current_profile_history()? =>
+        {
+            Err(HotColdDBError::UnsupportedSchemaVersion {
+                target_version: to,
+                current_version: from,
+            }
+            .into())
+        }
+        (SchemaVersion(34), SchemaVersion(35)) | (SchemaVersion(35), SchemaVersion(34)) => {
+            db.store_schema_version_atomically(to, vec![])
+        }
         // Pre-PQ BLS registries retain their schema-32 bytes. PQ registries, XOR
         // diffs and retained dual identities must never be exposed to an older reader.
         (_, _) if (from.as_u64() < 33) != (to.as_u64() < 33) && db.has_pq_registry_history()? => {
@@ -123,6 +137,66 @@ mod legacy_registry_tests {
     use types::{EthSpec, Hash256, MinimalEthSpec};
     type E = MinimalEthSpec;
     type T = EphemeralHarnessType<E>;
+
+    #[test]
+    fn schema_35_legacy_round_trip_and_native_authentication_fence_preserve_every_byte() {
+        use types::{EthSpec, ForkName};
+        let spec = Arc::new(ForkName::HezeCurrent.make_genesis_spec(E::default_spec()));
+        let db = Arc::new(
+            HotColdDB::<E, MemoryStore, MemoryStore>::open_ephemeral(StoreConfig::default(), spec)
+                .unwrap(),
+        );
+        let key = Hash256::repeat_byte(0x35);
+        let legacy = types::test_utils::generate_deterministic_keypair(0)
+            .pk
+            .compress()
+            .serialize();
+        db.hot_db
+            .put_bytes(DBColumn::PubkeyCache, key.as_slice(), &legacy)
+            .unwrap();
+        db.store_schema_version(SchemaVersion(34)).unwrap();
+        migrate_schema::<T>(db.clone(), SchemaVersion(34), SchemaVersion(35)).unwrap();
+        migrate_schema::<T>(db.clone(), SchemaVersion(35), SchemaVersion(34)).unwrap();
+        assert_eq!(
+            db.hot_db
+                .get_bytes(DBColumn::PubkeyCache, key.as_slice())
+                .unwrap()
+                .unwrap(),
+            legacy
+        );
+        migrate_schema::<T>(db.clone(), SchemaVersion(34), SchemaVersion(35)).unwrap();
+        let auth =
+            types::CurrentEnvelopeAuth::<E>::Heze((Default::default(), bls::Signature::empty()));
+        use ssz::Encode;
+        let bytes = auth.as_ssz_bytes();
+        db.hot_db
+            .put_bytes(DBColumn::CurrentPayloadAuth, key.as_slice(), &bytes)
+            .unwrap();
+        for target in [34, 33, 32] {
+            assert!(
+                migrate_schema::<T>(db.clone(), SchemaVersion(35), SchemaVersion(target)).is_err()
+            );
+            assert_eq!(
+                db.get_item::<SchemaVersion>(&store::metadata::SCHEMA_VERSION_KEY)
+                    .unwrap(),
+                Some(SchemaVersion(35))
+            );
+            assert_eq!(
+                db.hot_db
+                    .get_bytes(DBColumn::CurrentPayloadAuth, key.as_slice())
+                    .unwrap()
+                    .unwrap(),
+                bytes
+            );
+            assert_eq!(
+                db.hot_db
+                    .get_bytes(DBColumn::PubkeyCache, key.as_slice())
+                    .unwrap()
+                    .unwrap(),
+                legacy
+            );
+        }
+    }
 
     #[test]
     fn legacy_registry_schema_round_trip_preserves_full_bls_records() {

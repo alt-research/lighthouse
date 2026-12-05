@@ -19,11 +19,28 @@ pub(crate) struct Provers<E: EthSpec> {
 }
 
 impl<E: EthSpec> Provers<E> {
+    #[cfg(test)]
     pub(crate) fn connect(config: &PqProverConfig) -> Result<Self, String> {
+        Self::connect_for_profile(config, types::ConsensusProfile::Historical)
+    }
+
+    pub(crate) fn connect_for_profile(
+        config: &PqProverConfig,
+        profile: types::ConsensusProfile,
+    ) -> Result<Self, String> {
+        let current_profile = !profile.is_historical();
         match config {
             PqProverConfig::Reference => Ok(Self {
-                aggregate: Arc::new(ReferenceBackend),
-                block: Arc::new(ReferenceBackend),
+                aggregate: if current_profile {
+                    Arc::new(pq_prover::CurrentReferenceBackend)
+                } else {
+                    Arc::new(ReferenceBackend)
+                },
+                block: if current_profile {
+                    Arc::new(pq_prover::CurrentReferenceBackend)
+                } else {
+                    Arc::new(ReferenceBackend)
+                },
                 scheduler: Arc::default(),
                 local_duties: duties::LocalDuties::default(),
             }),
@@ -31,21 +48,28 @@ impl<E: EthSpec> Provers<E> {
                 threads,
                 allow_unbound_leaves,
             } => {
-                if !pq_prover::AGGREGATE_CLAIMS_BIND_LEAF_INDEX && !allow_unbound_leaves {
+                if !current_profile
+                    && !pq_prover::AGGREGATE_CLAIMS_BIND_LEAF_INDEX
+                    && !allow_unbound_leaves
+                {
                     return Err(
                         "The pinned leanVM aggregate claims do not bind scheduled XMSS leaf indices. \
                          Only experimental devnets may explicitly select --allow-unbound-pq-aggregate-leaves; \
                          see leanEthereum/leanVM#787 and ethereum/consensus-specs#5829".into()
                     );
                 }
-                if !pq_prover::AGGREGATE_CLAIMS_BIND_LEAF_INDEX {
+                if !current_profile && !pq_prover::AGGREGATE_CLAIMS_BIND_LEAF_INDEX {
                     tracing::warn!(
                         "Experimental PQ SDK exception: aggregate proofs do not attest scheduled XMSS leaves"
                     );
                 }
                 let backend = Arc::new(
-                    pq_prover::InProcessBackend::new(*threads, 2)
-                        .map_err(|error| format!("Unable to initialize leanVM: {error}"))?,
+                    (if current_profile {
+                        pq_prover::InProcessBackend::new_current(*threads, 2)
+                    } else {
+                        pq_prover::InProcessBackend::new(*threads, 2)
+                    })
+                    .map_err(|error| format!("Unable to initialize leanVM: {error}"))?,
                 );
                 tracing::info!(
                     leanvm_revision = pq_prover::LEANVM_REV,

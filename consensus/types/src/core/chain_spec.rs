@@ -405,8 +405,70 @@ pub struct ChainSpec {
 }
 
 impl ChainSpec {
+    /// Validate the complete current fork lineage before constructing any runtime state.
+    /// Resolve canonical API names only under this explicitly selected lineage.
+    pub fn resolve_wire_fork(&self, fork: ForkName) -> ForkName {
+        if self.consensus_profile.is_historical() {
+            return fork;
+        }
+        match fork {
+            ForkName::Heze => ForkName::HezeCurrent,
+            ForkName::Eip8483 => ForkName::Eip8483Current,
+            ForkName::Pq => ForkName::PqCurrent,
+            other => other,
+        }
+    }
+
+    pub fn validate_consensus_profile(&self) -> Result<(), String> {
+        if self.consensus_profile.is_historical() {
+            return Ok(());
+        }
+        let scheduled =
+            |epoch: Option<Epoch>| epoch.filter(|epoch| *epoch != self.far_future_epoch);
+        let forks = [
+            (
+                "Gloas",
+                scheduled(self.gloas_fork_epoch),
+                self.gloas_fork_version,
+            ),
+            (
+                "Heze",
+                scheduled(self.heze_fork_epoch),
+                self.heze_fork_version,
+            ),
+            (
+                "EIP-8483",
+                scheduled(self.eip8483_fork_epoch),
+                self.eip8483_fork_version,
+            ),
+            ("PQ", scheduled(self.pq_fork_epoch), self.pq_fork_version),
+        ];
+        let mut previous = None;
+        let mut versions = std::collections::HashSet::new();
+        let mut disabled = false;
+        for (name, epoch, version) in forks {
+            match epoch {
+                None => disabled = true,
+                Some(epoch) => {
+                    if disabled {
+                        return Err(format!("Current {name} requires every predecessor fork"));
+                    }
+                    if previous.is_some_and(|previous| epoch < previous) {
+                        return Err(format!("Current {name} activates before its predecessor"));
+                    }
+                    if !versions.insert(version) {
+                        return Err(format!("Current {name} reuses a scheduled fork version"));
+                    }
+                    previous = Some(epoch);
+                }
+            }
+        }
+        Ok(())
+    }
+
     /// Setup-time checks only; runtime stage selection never repairs the schedule.
     pub fn validate_pq_committee_config<E: EthSpec>(&self) -> Result<(), String> {
+        self.validate_consensus_profile()?;
         let cap = self.x_max_committee_count_per_slot;
         if cap == 0 || cap > E::max_committees_per_slot_pq() {
             return Err("X_MAX_COMMITTEE_COUNT_PER_SLOT outside preset bounds".into());
@@ -650,8 +712,10 @@ impl ChainSpec {
 
     /// Returns true if `HEZE_FORK_EPOCH` is set and is not set to `FAR_FUTURE_EPOCH`.
     pub fn is_heze_scheduled(&self) -> bool {
-        self.heze_fork_epoch
-            .is_some_and(|heze_fork_epoch| heze_fork_epoch != self.far_future_epoch)
+        self.consensus_profile.is_historical()
+            && self
+                .heze_fork_epoch
+                .is_some_and(|heze_fork_epoch| heze_fork_epoch != self.far_future_epoch)
     }
 
     /// Returns a full `Fork` struct for a given epoch.

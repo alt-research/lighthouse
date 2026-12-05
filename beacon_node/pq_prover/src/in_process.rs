@@ -1,6 +1,7 @@
 //! leanVM's pinned in-process API. No child process or socket is involved.
 use crate::{
-    Error, Proof, ProverBackend, Statement, check_packed_claims, check_shape, statements_to_claims,
+    Error, Proof, ProverBackend, Statement, check_packed_claims, check_shape, check_shape_current,
+    statements_to_claims,
 };
 use lean_vm::{AggregateClaims, AggregateProof, OutputClaims};
 use lean_xmss::{LeanXmssPublicKey, LeanXmssSignature};
@@ -18,6 +19,7 @@ static FAILED: AtomicBool = AtomicBool::new(false);
 
 pub struct InProcessBackend {
     log_inv_rate: usize,
+    current_profile: bool,
 }
 
 impl InProcessBackend {
@@ -41,7 +43,17 @@ impl InProcessBackend {
         result
             .as_ref()
             .map_err(|error| Error::Initialization(error.clone()))?;
-        Ok(Self { log_inv_rate })
+        Ok(Self {
+            log_inv_rate,
+            current_profile: false,
+        })
+    }
+
+    /// Current PQ claims bind (key, message); historical construction remains fail-closed.
+    pub fn new_current(threads: usize, log_inv_rate: u8) -> Result<Self, Error> {
+        let mut backend = Self::new(threads, log_inv_rate)?;
+        backend.current_profile = true;
+        Ok(backend)
     }
 
     pub fn protocol_version(&self) -> u32 {
@@ -130,7 +142,11 @@ impl ProverBackend for InProcessBackend {
         statements: &[Statement],
         signatures: &[Vec<XmssSignature>],
     ) -> Result<Proof, Error> {
-        check_shape(statements, signatures)?;
+        if self.current_profile {
+            check_shape_current(statements, signatures)?;
+        } else {
+            check_shape(statements, signatures)?;
+        }
         let expected = statements_to_claims(statements);
         if expected.lean_xmss.is_empty() {
             return Ok(Proof::default());
@@ -302,6 +318,50 @@ mod tests {
         );
         assert!(backend.prove(&statements[..1], &[]).is_err());
         assert!(backend.verify(&[], &Proof::default()).unwrap());
+    }
+
+    #[test]
+    fn current_sdk_proves_a_carried_leaf_and_keeps_historical_admission_strict() {
+        let fixture: serde_json::Value = serde_json::from_str(include_str!(
+            "../../../crypto/xmss/test_vectors/registration-pop-edba685d.json"
+        ))
+        .unwrap();
+        let bytes = |name: &str| {
+            fixture[name]
+                .as_str()
+                .unwrap()
+                .as_bytes()
+                .chunks_exact(2)
+                .map(|pair| u8::from_str_radix(std::str::from_utf8(pair).unwrap(), 16).unwrap())
+                .collect::<Vec<_>>()
+        };
+        let statement = Statement {
+            pubkeys: vec![xmss::XmssPublicKey::from_bytes(&bytes("xmss_pubkey")).unwrap()],
+            leaf_index: 0,
+            message: bytes("message").try_into().unwrap(),
+        };
+        let signature = XmssSignature::from_bytes(&bytes("nonzero_leaf_signature")).unwrap();
+        assert!(
+            InProcessBackend::new(0, 2)
+                .unwrap()
+                .prove(std::slice::from_ref(&statement), &[vec![signature.clone()]])
+                .is_err()
+        );
+        let backend = InProcessBackend::new_current(0, 2).unwrap();
+        let proof = backend
+            .prove(std::slice::from_ref(&statement), &[vec![signature]])
+            .unwrap();
+        assert!(
+            backend
+                .verify(std::slice::from_ref(&statement), &proof)
+                .unwrap()
+        );
+        let mut wrong = statement.clone();
+        wrong.message[0] ^= 1;
+        assert!(!backend.verify(&[wrong], &proof).unwrap());
+        let mut other_hint = statement;
+        other_hint.leaf_index = 99;
+        assert!(backend.verify(&[other_hint], &proof).unwrap());
     }
 
     #[test]

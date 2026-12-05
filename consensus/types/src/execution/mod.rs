@@ -8,6 +8,7 @@ mod execution_payload_bid;
 mod execution_payload_envelope;
 #[macro_use]
 mod execution_payload_header;
+mod current_envelope_auth;
 mod execution_proof;
 mod execution_requests;
 mod inclusion_list;
@@ -15,6 +16,7 @@ mod payload;
 mod signed_bls_to_execution_change;
 mod signed_execution_payload_bid;
 mod signed_execution_payload_envelope;
+pub use current_envelope_auth::CurrentEnvelopeAuth;
 mod signed_inclusion_list;
 
 pub use bls_to_execution_change::BlsToExecutionChange;

@@ -2739,11 +2739,15 @@ dependencies = [
 name = "current_profile"
 version = "0.1.0"
 dependencies = [
+ "bls",
+ "context_deserialize",
  "ethereum_ssz",
  "hex",
+ "serde_json",
  "state_processing",
  "tree_hash",
  "types",
+ "xmss",
 ]
 
 [[package]]

@@ -93,7 +93,7 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
                     block.slot = slot;
                     block.proposer_index = proposer_index as u64;
                     block.parent_root = parent_root;
-                    block.body.eth1_data = state.eth1_data().clone();
+                    block.body.eth1_data = state.eth1_data()?.clone();
                     block.body.randao_reveal = randao_reveal;
                     block.body.graffiti = graffiti;
                     block.body.proposer_slashings = ssz_types::ProgressiveVariableList::new(

@@ -672,6 +672,36 @@ impl<T: BeaconChainTypes> NetworkBeaconProcessor<T> {
         result
     }
 
+    pub fn send_gossip_execution_payload_current(
+        self: &Arc<Self>,
+        message_id: MessageId,
+        peer_id: PeerId,
+        envelope: Box<types::SignedExecutionPayloadEnvelope<T::EthSpec>>,
+    ) -> Result<(), Error<T::EthSpec>> {
+        let cl_id =
+            pq_measurement::cl_global().map(|_| format!("0x{}", hex::encode(&message_id.0)));
+        let cl_guard = cl_id.as_deref().and_then(pq_measurement::cl::submit);
+        let submission = cl_guard
+            .as_ref()
+            .map(pq_measurement::cl::Attempt::submission);
+        let processor = Arc::clone(self);
+        let result = self.try_send(BeaconWorkEvent {
+            drop_during_sync: false,
+            work: Work::GossipExecutionPayload(Box::pin(async move {
+                processor
+                    .process_gossip_execution_payload_current(
+                        message_id,
+                        peer_id,
+                        Arc::from(envelope),
+                        cl_guard,
+                    )
+                    .await;
+            })),
+        });
+        Self::observe_cl_send(submission, &result);
+        result
+    }
+
     pub fn send_gossip_execution_payload_eip8483(
         self: &Arc<Self>,
         message_id: MessageId,

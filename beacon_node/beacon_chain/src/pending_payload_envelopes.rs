@@ -11,6 +11,7 @@ use types::{BlobsList, EthSpec, ExecutionPayloadEnvelopeGloas, Hash256, Slot};
 pub struct PendingEnvelopeData<E: EthSpec> {
     pub envelope: Arc<ExecutionPayloadEnvelopeGloas<E>>,
     pub eip8483_requests: Option<Arc<types::ExecutionRequestsEip8483<E>>>,
+    pub current_requests: Option<Arc<types::ExecutionRequests<E>>>,
     pub blobs: Option<Arc<BlobsList<E>>>,
 }
 
@@ -64,6 +65,9 @@ impl<E: EthSpec> PendingPayloadEnvelopes<E> {
     ) -> Option<types::ExecutionPayloadEnvelope<E>> {
         let data = self.envelopes.get(&root)?;
         let projected = data.envelope.as_ref().clone();
+        if let Some(requests) = data.current_requests.as_deref() {
+            return requests.clone().into_current_envelope(projected).ok();
+        }
         Some(match &data.eip8483_requests {
             Some(requests) => {
                 types::ExecutionPayloadEnvelope::Eip8483(types::ExecutionPayloadEnvelopeEip8483 {
@@ -149,6 +153,7 @@ mod tests {
                 parent_beacon_block_root: Hash256::ZERO,
             }),
             eip8483_requests: None,
+            current_requests: None,
             blobs: None,
         }
     }
@@ -215,6 +220,7 @@ mod tests {
         let data = PendingEnvelopeData {
             envelope: make_envelope(slot, block_root).envelope,
             eip8483_requests: None,
+            current_requests: None,
             blobs: Some(blobs),
         };
         cache.insert(data);

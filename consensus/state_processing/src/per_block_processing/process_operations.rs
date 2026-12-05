@@ -41,7 +41,14 @@ pub fn process_operations<E: EthSpec, Payload: AbstractExecPayload<E>>(
                 found: body.deposits.len()
             }
         );
-        for (index, slashing) in body.proposer_slashings.iter().enumerate() {
+    }
+    let pq_proposer_slashings = match block_body {
+        BeaconBlockBodyRef::Pq(body) => Some(&body.proposer_slashings),
+        BeaconBlockBodyRef::PqCurrent(body) => Some(&body.proposer_slashings),
+        _ => None,
+    };
+    if let Some(slashings) = pq_proposer_slashings {
+        for (index, slashing) in slashings.iter().enumerate() {
             super::verify_proposer_slashing::verify_proposer_slashing_pq(slashing, state, spec)
                 .map_err(|err| err.into_with_index(index))?;
             slash_validator(
@@ -64,7 +71,10 @@ pub fn process_operations<E: EthSpec, Payload: AbstractExecPayload<E>>(
     process_attester_slashings(
         state,
         block_body.attester_slashings(),
-        if matches!(block_body, BeaconBlockBodyRef::Pq(_)) {
+        if matches!(
+            block_body,
+            BeaconBlockBodyRef::Pq(_) | BeaconBlockBodyRef::PqCurrent(_)
+        ) {
             VerifySignatures::True
         } else {
             verify_signatures
@@ -90,7 +100,16 @@ pub fn process_operations<E: EthSpec, Payload: AbstractExecPayload<E>>(
             Ok(())
         };
     }
-    process_deposits(state, &block_body.deposits().to_cow_slice(), spec)?;
+    if let BeaconBlockBodyRef::PqCurrent(body) = block_body {
+        return if verify_signatures.is_true() {
+            crate::pq::process_stark_current(state, body, spec)
+        } else {
+            Ok(())
+        };
+    }
+    if state.fork_name_unchecked().has_eth1_data() {
+        process_deposits(state, &block_body.deposits().to_cow_slice(), spec)?;
+    }
     process_exits(
         state,
         &block_body.voluntary_exits()?.to_cow_slice(),
@@ -150,7 +169,10 @@ pub fn verify_operation_list_lengths<E: EthSpec, Payload: AbstractExecPayload<E>
             "attestations",
             block_body.attestations_len(),
             // [Modified in Pq]
-            if matches!(block_body, BeaconBlockBodyRef::Pq(_)) {
+            if matches!(
+                block_body,
+                BeaconBlockBodyRef::Pq(_) | BeaconBlockBodyRef::PqCurrent(_)
+            ) {
                 E::MaxAttestationsPq::to_usize()
             } else {
                 E::MaxAttestationsElectra::to_usize()
@@ -859,7 +881,7 @@ pub fn process_withdrawal_requests<E: EthSpec>(
     spec: &ChainSpec,
 ) -> Result<(), BlockProcessingError> {
     for request in requests {
-        if state.fork_name_unchecked() == ForkName::Pq
+        if state.fork_name_unchecked().pq_enabled()
             && is_legacy_deposit_pubkey(&request.validator_pubkey)
         {
             continue;
@@ -962,14 +984,13 @@ pub fn process_deposit_requests<E: EthSpec>(
     spec: &ChainSpec,
 ) -> Result<(), BlockProcessingError> {
     for request in deposit_requests {
-        if state.fork_name_unchecked() == ForkName::Pq {
+        if state.fork_name_unchecked().pq_enabled() {
             let pubkey = state.deposit_pubkey(&request.pubkey);
-            let pq_state = state.as_pq_mut()?;
+            let preregistrations = state.validator_preregistrations_mut()?;
             // The spec's `get_validator_preregistration` matches on the public key alone. A
             // stored record is live until the epoch sweep removes it, so no expiry comparison
             // belongs here.
-            if let Some(binding) = pq_state
-                .validator_preregistrations
+            if let Some(binding) = preregistrations
                 .iter()
                 .find(|record| record.pubkey == pubkey)
             {
@@ -979,9 +1000,8 @@ pub fn process_deposit_requests<E: EthSpec>(
                 {
                     continue;
                 }
-                pq_state.validator_preregistrations = milhouse::ProgressiveList::new(
-                    pq_state
-                        .validator_preregistrations
+                *preregistrations = milhouse::ProgressiveList::new(
+                    preregistrations
                         .iter()
                         .filter(|record| record.pubkey != pubkey)
                         .cloned()
@@ -1025,10 +1045,9 @@ pub fn process_validator_preregistration_requests<E: EthSpec>(
         let expiry_epoch = state
             .current_epoch()
             .safe_add(spec.preregistration_expiry_epochs)?;
-        if state.as_pq()?.validator_preregistrations.len() as u64 >= spec.preregistrations_limit
+        if state.validator_preregistrations()?.len() as u64 >= spec.preregistrations_limit
             || state
-                .as_pq()?
-                .validator_preregistrations
+                .validator_preregistrations()?
                 .iter()
                 .any(|record| record.pubkey == request.pubkey)
             || state.pubkey_cache().get(&request.pubkey).is_some()
@@ -1040,8 +1059,7 @@ pub fn process_validator_preregistration_requests<E: EthSpec>(
             continue;
         }
         state
-            .as_pq_mut()?
-            .validator_preregistrations
+            .validator_preregistrations_mut()?
             .push(ValidatorPreregistration {
                 pubkey: request.pubkey,
                 withdrawal_credentials: request.withdrawal_credentials,
@@ -1062,10 +1080,9 @@ pub fn process_builder_preregistration_requests<E: EthSpec>(
         let expiry_epoch = state
             .current_epoch()
             .safe_add(spec.preregistration_expiry_epochs)?;
-        if state.as_pq()?.builder_preregistrations.len() as u64 >= spec.preregistrations_limit
+        if state.builder_preregistrations()?.len() as u64 >= spec.preregistrations_limit
             || state
-                .as_pq()?
-                .builder_preregistrations
+                .builder_preregistrations()?
                 .iter()
                 .any(|record| record.pubkey == request.pubkey)
             || state
@@ -1076,8 +1093,7 @@ pub fn process_builder_preregistration_requests<E: EthSpec>(
             continue;
         }
         state
-            .as_pq_mut()?
-            .builder_preregistrations
+            .builder_preregistrations_mut()?
             .push(BuilderPreregistration {
                 pubkey: request.pubkey,
                 withdrawal_credentials: request.withdrawal_credentials,
@@ -1139,22 +1155,20 @@ fn process_builder_deposit_request<E: EthSpec>(
     }
 
     let pubkey = state.deposit_pubkey(&builder_deposit_request.pubkey);
-    let is_pq = state.fork_name_unchecked() == ForkName::Pq;
+    let is_pq = state.fork_name_unchecked().pq_enabled();
     if is_pq {
-        let pq_state = state.as_pq_mut()?;
+        let preregistrations = state.builder_preregistrations_mut()?;
         // As for validators, the spec's `get_builder_preregistration` matches on the public key
         // alone.
-        if let Some(binding) = pq_state
-            .builder_preregistrations
+        if let Some(binding) = preregistrations
             .iter()
             .find(|record| record.pubkey == pubkey)
         {
             if builder_deposit_request.withdrawal_credentials != binding.withdrawal_credentials {
                 return Ok(());
             }
-            pq_state.builder_preregistrations = milhouse::ProgressiveList::new(
-                pq_state
-                    .builder_preregistrations
+            *preregistrations = milhouse::ProgressiveList::new(
+                preregistrations
                     .iter()
                     .filter(|record| record.pubkey != pubkey)
                     .cloned()
@@ -1222,7 +1236,7 @@ fn process_builder_exit_request<E: EthSpec>(
     builder_exit_request: &BuilderExitRequest,
     spec: &ChainSpec,
 ) -> Result<(), BlockProcessingError> {
-    let pubkey = if state.fork_name_unchecked() == ForkName::Pq {
+    let pubkey = if state.fork_name_unchecked().pq_enabled() {
         // The builder exit request names the suffix regardless of its prefix.
         let (_, key) = builder_exit_request
             .pubkey
@@ -1332,7 +1346,7 @@ pub fn process_consolidation_request<E: EthSpec>(
     consolidation_request: &ConsolidationRequest,
     spec: &ChainSpec,
 ) -> Result<(), BlockProcessingError> {
-    if state.fork_name_unchecked() == ForkName::Pq
+    if state.fork_name_unchecked().pq_enabled()
         && (is_legacy_deposit_pubkey(&consolidation_request.source_pubkey)
             || is_legacy_deposit_pubkey(&consolidation_request.target_pubkey))
     {

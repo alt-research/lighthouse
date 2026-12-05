@@ -156,7 +156,10 @@ pub fn rpc_block_limits_by_fork(current_fork: ForkName) -> RpcLimits {
         | ForkName::Gloas
         | ForkName::Eip8483
         | ForkName::Pq
-        | ForkName::Heze => RpcLimits::new(
+        | ForkName::Heze
+        | ForkName::HezeCurrent
+        | ForkName::Eip8483Current
+        | ForkName::PqCurrent => RpcLimits::new(
             *SIGNED_BEACON_BLOCK_BASE_MIN,
             *SIGNED_BEACON_BLOCK_BELLATRIX_MAX,
         ),
@@ -165,6 +168,27 @@ pub fn rpc_block_limits_by_fork(current_fork: ForkName) -> RpcLimits {
 
 /// Returns the rpc limits for payload_envelope_by_range and payload_envelope_by_root responses.
 fn rpc_payload_limits(response_fork: Option<ForkName>, spec: &ChainSpec) -> RpcLimits {
+    let current_min = match response_fork {
+        Some(ForkName::HezeCurrent) => Some(types::SignedExecutionPayloadEnvelopeHezeCurrent::<
+            MainnetEthSpec,
+        >::min_size()),
+        Some(ForkName::Eip8483Current) => {
+            Some(types::SignedExecutionPayloadEnvelopeEip8483Current::<
+                MainnetEthSpec,
+            >::min_size())
+        }
+        Some(ForkName::PqCurrent) => Some(types::SignedExecutionPayloadEnvelopePqCurrent::<
+            MainnetEthSpec,
+        >::min_size()),
+        _ => None,
+    };
+    if let Some(minimum) = current_min {
+        return RpcLimits::new(
+            minimum,
+            usize::try_from(spec.max_payload_size).unwrap_or(usize::MAX),
+        );
+    }
+
     if response_fork == Some(ForkName::Eip8483) {
         return RpcLimits::new(
             types::SignedExecutionPayloadEnvelopeEip8483::<MainnetEthSpec>::min_size(),
@@ -204,7 +228,10 @@ fn rpc_light_client_updates_by_range_limits_by_fork(current_fork: ForkName) -> R
         | ForkName::Gloas
         | ForkName::Eip8483
         | ForkName::Pq
-        | ForkName::Heze => {
+        | ForkName::Heze
+        | ForkName::HezeCurrent
+        | ForkName::Eip8483Current
+        | ForkName::PqCurrent => {
             RpcLimits::new(altair_fixed_len, *LIGHT_CLIENT_UPDATES_BY_RANGE_ELECTRA_MAX)
         }
     }
@@ -229,7 +256,10 @@ fn rpc_light_client_finality_update_limits_by_fork(current_fork: ForkName) -> Rp
         | ForkName::Gloas
         | ForkName::Eip8483
         | ForkName::Pq
-        | ForkName::Heze => {
+        | ForkName::Heze
+        | ForkName::HezeCurrent
+        | ForkName::Eip8483Current
+        | ForkName::PqCurrent => {
             RpcLimits::new(altair_fixed_len, *LIGHT_CLIENT_FINALITY_UPDATE_ELECTRA_MAX)
         }
     }
@@ -255,7 +285,10 @@ fn rpc_light_client_optimistic_update_limits_by_fork(current_fork: ForkName) -> 
         | ForkName::Gloas
         | ForkName::Eip8483
         | ForkName::Pq
-        | ForkName::Heze => RpcLimits::new(
+        | ForkName::Heze
+        | ForkName::HezeCurrent
+        | ForkName::Eip8483Current
+        | ForkName::PqCurrent => RpcLimits::new(
             altair_fixed_len,
             *LIGHT_CLIENT_OPTIMISTIC_UPDATE_ELECTRA_MAX,
         ),
@@ -277,7 +310,12 @@ fn rpc_light_client_bootstrap_limits_by_fork(current_fork: ForkName) -> RpcLimit
         | ForkName::Gloas
         | ForkName::Eip8483
         | ForkName::Pq
-        | ForkName::Heze => RpcLimits::new(altair_fixed_len, *LIGHT_CLIENT_BOOTSTRAP_ELECTRA_MAX),
+        | ForkName::Heze
+        | ForkName::HezeCurrent
+        | ForkName::Eip8483Current
+        | ForkName::PqCurrent => {
+            RpcLimits::new(altair_fixed_len, *LIGHT_CLIENT_BOOTSTRAP_ELECTRA_MAX)
+        }
     }
 }
 

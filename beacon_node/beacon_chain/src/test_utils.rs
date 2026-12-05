@@ -1794,7 +1794,24 @@ where
                         types::SignedExecutionPayloadEnvelopeEip8483 { message, signature },
                     )
                 }
-                types::ExecutionPayloadEnvelope::Pq(_) => {
+                types::ExecutionPayloadEnvelope::HezeCurrent(message) => {
+                    let signature = self.validator_keypairs[proposer_index]
+                        .sk
+                        .sign(message.signing_root(domain));
+                    types::SignedExecutionPayloadEnvelope::HezeCurrent(
+                        types::SignedExecutionPayloadEnvelopeHezeCurrent { message, signature },
+                    )
+                }
+                types::ExecutionPayloadEnvelope::Eip8483Current(message) => {
+                    let signature = self.validator_keypairs[proposer_index]
+                        .sk
+                        .sign(message.signing_root(domain));
+                    types::SignedExecutionPayloadEnvelope::Eip8483Current(
+                        types::SignedExecutionPayloadEnvelopeEip8483Current { message, signature },
+                    )
+                }
+                types::ExecutionPayloadEnvelope::Pq(_)
+                | types::ExecutionPayloadEnvelope::PqCurrent(_) => {
                     panic!("native BLS producer returned PQ envelope")
                 }
             }
@@ -1983,7 +2000,7 @@ where
             state_root: Hash256::zero(),
             body: BeaconBlockBodyBellatrix {
                 randao_reveal,
-                eth1_data: state.eth1_data().clone(),
+                eth1_data: state.eth1_data().expect("legacy Eth1 state").clone(),
                 graffiti: Graffiti::default(),
                 proposer_slashings: VariableList::empty(),
                 attester_slashings: VariableList::empty(),
@@ -3460,9 +3477,15 @@ where
         let deposit_data_list = VariableList::<_, U4294967296>::try_from(leaves.clone()).unwrap();
 
         // Setting the deposit_root to be the tree_hash_root of the VarList
-        state.eth1_data_mut().deposit_root = deposit_data_list.tree_hash_root();
-        state.eth1_data_mut().deposit_count = num_deposits as u64;
-        *state.eth1_deposit_index_mut() = 0;
+        state
+            .eth1_data_mut()
+            .expect("legacy Eth1 state")
+            .deposit_root = deposit_data_list.tree_hash_root();
+        state
+            .eth1_data_mut()
+            .expect("legacy Eth1 state")
+            .deposit_count = num_deposits as u64;
+        *state.eth1_deposit_index_mut().expect("legacy Eth1 state") = 0;
 
         // Building the merkle tree used for generating proofs
         let tree = MerkleTree::create(&leaves[..], self.spec.deposit_contract_tree_depth as usize);
@@ -3616,7 +3639,7 @@ where
         state: &BeaconState<E>,
         block_state_root: Hash256,
     ) {
-        let (signed_envelope, eip8483_requests) = match signed_envelope {
+        let (signed_envelope, eip8483_requests, current_auth) = match signed_envelope {
             types::SignedExecutionPayloadEnvelope::Gloas(envelope) => {
                 state_processing::envelope_processing::verify_execution_payload_envelope(
                     state,
@@ -3626,7 +3649,7 @@ where
                     &self.spec,
                 )
                 .expect("should verify Gloas envelope");
-                (envelope, None)
+                (envelope, None, None)
             }
             types::SignedExecutionPayloadEnvelope::Eip8483(envelope) => {
                 state_processing::envelope_processing::verify_eip8483_execution_payload_envelope(
@@ -3638,9 +3661,25 @@ where
                 )
                 .expect("should verify native EIP-8483 envelope");
                 let (projected, requests) = envelope.into_projection();
-                (projected, Some(requests))
+                (projected, Some(requests), None)
             }
-            types::SignedExecutionPayloadEnvelope::Pq(_) => {
+            native @ (types::SignedExecutionPayloadEnvelope::HezeCurrent(_)
+            | types::SignedExecutionPayloadEnvelope::Eip8483Current(_)) => {
+                state_processing::envelope_processing::verify_current_execution_payload_envelope(
+                    state,
+                    &native,
+                    state_processing::VerifySignatures::True,
+                    block_state_root,
+                    &self.spec,
+                )
+                .expect("verify native current BLS envelope");
+                let (projected, auth) = native
+                    .into_current_projection()
+                    .expect("current projection");
+                (projected, None, Some(auth))
+            }
+            types::SignedExecutionPayloadEnvelope::Pq(_)
+            | types::SignedExecutionPayloadEnvelope::PqCurrent(_) => {
                 panic!("BLS harness received PQ envelope")
             }
         };
@@ -3671,11 +3710,22 @@ where
             execution_payload: &signed_envelope.message.payload,
             versioned_hashes,
             parent_beacon_block_root: block.message().parent_root(),
-            execution_requests: match &eip8483_requests {
-                Some(requests) => types::ExecutionRequestsRef::Eip8483(requests),
-                None => {
-                    types::ExecutionRequestsRef::Gloas(&signed_envelope.message.execution_requests)
+            execution_requests: match &current_auth {
+                Some(types::CurrentEnvelopeAuth::Heze((requests, _))) => {
+                    types::ExecutionRequestsRef::HezeCurrent(requests)
                 }
+                Some(types::CurrentEnvelopeAuth::Eip8483((requests, _))) => {
+                    types::ExecutionRequestsRef::Eip8483Current(requests)
+                }
+                Some(types::CurrentEnvelopeAuth::Pq((requests, _))) => {
+                    types::ExecutionRequestsRef::PqCurrent(requests)
+                }
+                None => match &eip8483_requests {
+                    Some(requests) => types::ExecutionRequestsRef::Eip8483(requests),
+                    None => types::ExecutionRequestsRef::Gloas(
+                        &signed_envelope.message.execution_requests,
+                    ),
+                },
             },
         });
 
@@ -3726,6 +3776,15 @@ where
                     store::DBColumn::Eip8483PayloadSummary,
                     block_root.as_slice().to_vec(),
                     summary.as_ssz_bytes(),
+                ),
+            ));
+        }
+        if let Some(auth) = current_auth {
+            ops.push(store::StoreOp::KeyValueOp(
+                store::KeyValueStoreOp::PutKeyValue(
+                    store::DBColumn::CurrentPayloadAuth,
+                    block_root.as_slice().to_vec(),
+                    auth.as_ssz_bytes(),
                 ),
             ));
         }

@@ -1110,6 +1110,33 @@ impl<'de, E: EthSpec> ContextDeserialize<'de, ForkName> for PqBlockAndEnvelope<E
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Encode, Decode)]
 #[serde(bound = "E: EthSpec")]
+pub struct HezeCurrentSignedEnvelopeContents<E: EthSpec> {
+    pub signed_execution_payload_envelope: types::SignedExecutionPayloadEnvelopeHezeCurrent<E>,
+    pub kzg_proofs: KzgProofs<E>,
+    #[serde(with = "ssz_types::serde_utils::list_of_hex_fixed_vec")]
+    pub blobs: BlobsList<E>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Encode, Decode)]
+#[serde(bound = "E: EthSpec")]
+pub struct Eip8483CurrentSignedEnvelopeContents<E: EthSpec> {
+    pub signed_execution_payload_envelope: types::SignedExecutionPayloadEnvelopeEip8483Current<E>,
+    pub kzg_proofs: KzgProofs<E>,
+    #[serde(with = "ssz_types::serde_utils::list_of_hex_fixed_vec")]
+    pub blobs: BlobsList<E>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Encode, Decode)]
+#[serde(bound = "E: EthSpec")]
+pub struct PqCurrentSignedEnvelopeContents<E: EthSpec> {
+    pub signed_execution_payload_envelope: types::SignedExecutionPayloadEnvelopePqCurrent<E>,
+    pub kzg_proofs: KzgProofs<E>,
+    #[serde(with = "ssz_types::serde_utils::list_of_hex_fixed_vec")]
+    pub blobs: BlobsList<E>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Encode, Decode)]
+#[serde(bound = "E: EthSpec")]
 pub struct Eip8483SignedEnvelopeContents<E: EthSpec> {
     pub signed_execution_payload_envelope: types::SignedExecutionPayloadEnvelopeEip8483<E>,
     pub kzg_proofs: KzgProofs<E>,

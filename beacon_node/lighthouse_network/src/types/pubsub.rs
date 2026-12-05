@@ -51,6 +51,7 @@ pub enum PubsubMessage<E: EthSpec> {
     ExecutionPayload(Box<SignedExecutionPayloadEnvelopeGloas<E>>),
     ExecutionPayloadEip8483(Box<SignedExecutionPayloadEnvelopeEip8483<E>>),
     ExecutionPayloadPq(Box<SignedExecutionPayloadEnvelopePq<E>>),
+    ExecutionPayloadCurrent(Box<types::SignedExecutionPayloadEnvelope<E>>),
     /// Gossipsub message providing notification of a payload attestation message.
     PayloadAttestation(Box<PayloadAttestationMessageGloas>),
     PayloadAttestationPq(Box<PayloadAttestationMessagePq>),
@@ -185,6 +186,12 @@ impl<E: EthSpec> PubsubMessage<E> {
                 format!("{:#x}", envelope.message.beacon_block_root),
                 format!("{:#x}", envelope.message.payload.block_hash.0),
             ),
+            Self::ExecutionPayloadCurrent(envelope) => envelope_object(
+                envelope.slot().as_u64(),
+                envelope.builder_index(),
+                format!("{:#x}", envelope.beacon_block_root()),
+                format!("{:#x}", envelope.payload().block_hash.0),
+            ),
             Self::ExecutionPayloadPq(envelope) => envelope_object(
                 envelope.message.payload.slot_number.as_u64(),
                 envelope.message.builder_index,
@@ -223,7 +230,8 @@ impl<E: EthSpec> PubsubMessage<E> {
             PubsubMessage::BlsToExecutionChange(_) => GossipKind::BlsToExecutionChange,
             PubsubMessage::ExecutionPayload(_)
             | PubsubMessage::ExecutionPayloadEip8483(_)
-            | PubsubMessage::ExecutionPayloadPq(_) => GossipKind::ExecutionPayload,
+            | PubsubMessage::ExecutionPayloadPq(_)
+            | PubsubMessage::ExecutionPayloadCurrent(_) => GossipKind::ExecutionPayload,
             PubsubMessage::PayloadAttestation(_) | PubsubMessage::PayloadAttestationPq(_) => {
                 GossipKind::PayloadAttestation
             }
@@ -478,6 +486,18 @@ impl<E: EthSpec> PubsubMessage<E> {
                         )))
                     }
                     GossipKind::ExecutionPayload => {
+                        if let Some(fork) = fork_context
+                            .get_fork_from_context_bytes(gossip_topic.fork_digest)
+                            .filter(|fork| fork.is_current_profile())
+                        {
+                            return types::SignedExecutionPayloadEnvelope::from_ssz_bytes_by_fork(
+                                data, *fork,
+                            )
+                            .map(|envelope| {
+                                PubsubMessage::ExecutionPayloadCurrent(Box::new(envelope))
+                            })
+                            .map_err(|error| format!("{error:?}"));
+                        }
                         if fork_context.get_fork_from_context_bytes(gossip_topic.fork_digest)
                             == Some(&ForkName::Eip8483)
                         {
@@ -647,6 +667,7 @@ impl<E: EthSpec> PubsubMessage<E> {
             PubsubMessage::ExecutionPayload(data) => data.as_ssz_bytes(),
             PubsubMessage::ExecutionPayloadEip8483(data) => data.as_ssz_bytes(),
             PubsubMessage::ExecutionPayloadPq(data) => data.as_ssz_bytes(),
+            PubsubMessage::ExecutionPayloadCurrent(data) => data.as_ssz_bytes(),
             PubsubMessage::PayloadAttestation(data) => data.as_ssz_bytes(),
             PubsubMessage::PayloadAttestationPq(data) => data.as_ssz_bytes(),
             PubsubMessage::ExecutionPayloadBid(data) => data.as_ssz_bytes(),
@@ -804,6 +825,12 @@ impl<E: EthSpec> std::fmt::Display for PubsubMessage<E> {
                 f,
                 "Signed EIP-8483 execution payload envelope at slot {} for {:?}",
                 data.message.payload.slot_number, data.message.beacon_block_root
+            ),
+            PubsubMessage::ExecutionPayloadCurrent(data) => write!(
+                f,
+                "Signed current-profile envelope at slot {} for {:?}",
+                data.slot(),
+                data.beacon_block_root()
             ),
             PubsubMessage::ExecutionPayloadPq(data) => write!(
                 f,

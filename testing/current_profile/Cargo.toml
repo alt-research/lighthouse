@@ -5,8 +5,12 @@ edition = { workspace = true }
 publish = false
 
 [dev-dependencies]
+bls = { workspace = true }
+context_deserialize = { workspace = true }
 ethereum_ssz = { workspace = true }
 hex = { workspace = true }
+serde_json = { workspace = true }
 state_processing = { workspace = true }
 tree_hash = { workspace = true }
 types = { workspace = true, features = ["spec-minimal"] }
+xmss = { workspace = true }

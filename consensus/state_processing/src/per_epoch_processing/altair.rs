@@ -34,7 +34,7 @@ pub fn process_epoch<E: EthSpec>(
     initialize_epoch_cache(state, spec)?;
     initialize_progressive_balances_cache::<E>(state, spec)?;
 
-    let is_pq = state.fork_name_unchecked() == types::ForkName::Pq;
+    let is_pq = state.fork_name_unchecked().pq_enabled();
     if is_pq && !spec.x_committee_counts.is_empty() {
         let current = state
             .committee_cache(RelativeEpoch::Current)?

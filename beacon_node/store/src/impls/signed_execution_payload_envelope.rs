@@ -40,6 +40,75 @@ mod tests {
     };
 
     #[test]
+    fn current_authentication_survives_body_pruning_and_is_deleted_with_its_summary() {
+        use crate::{KeyValueStore, KeyValueStoreOp, StoreOp};
+        use ssz::Decode;
+        type E = types::MinimalEthSpec;
+        let spec = Arc::new(types::ForkName::Eip8483Current.make_genesis_spec(E::default_spec()));
+        let db =
+            HotColdDB::<E, MemoryStore, MemoryStore>::open_ephemeral(StoreConfig::default(), spec)
+                .unwrap();
+        let requests = types::ExecutionRequestsEip8483Current::<E>::from_ssz_bytes(
+            &std::fs::read(std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(
+                "../../consensus/types/tests/fixtures/eip8483-caps-2f2bf7128c/builders-17.ssz",
+            ))
+            .unwrap(),
+        )
+        .unwrap();
+        let mut message = types::ExecutionPayloadEnvelopeEip8483Current::empty();
+        message.execution_requests = requests;
+        let native = types::SignedExecutionPayloadEnvelope::Eip8483Current(
+            types::SignedExecutionPayloadEnvelopeEip8483Current {
+                message,
+                signature: bls::Signature::empty(),
+            },
+        );
+        let original = native.as_ssz_bytes();
+        let (projected, auth) = native.into_current_projection().unwrap();
+        let root = types::Hash256::repeat_byte(0xa5);
+        db.do_atomically_with_block_and_blobs_cache(vec![
+            StoreOp::PutPayloadEnvelope(root, Arc::new(projected.clone())),
+            StoreOp::KeyValueOp(KeyValueStoreOp::PutKeyValue(
+                DBColumn::CurrentPayloadAuth,
+                root.as_slice().to_vec(),
+                auth.as_ssz_bytes(),
+            )),
+        ])
+        .unwrap();
+        let restored = db
+            .get_current_payload_envelope_auth(&root)
+            .unwrap()
+            .unwrap();
+        assert!(
+            restored.matches_summary(&types::SignedExecutionPayloadEnvelopeSummary::from(
+                &projected
+            ))
+        );
+        assert_eq!(restored.restore(projected.clone()).as_ssz_bytes(), original);
+        assert!(db.has_current_profile_history().unwrap());
+        db.do_atomically_with_block_and_blobs_cache(vec![StoreOp::DeletePayload(root)])
+            .unwrap();
+        assert!(db.get_payload_body(&root).unwrap().is_none());
+        assert_eq!(
+            db.get_current_payload_envelope_auth(&root)
+                .unwrap()
+                .unwrap()
+                .as_ssz_bytes(),
+            auth.as_ssz_bytes()
+        );
+        assert!(db.get_payload_envelope_summary(&root).unwrap().is_some());
+        db.do_atomically_with_block_and_blobs_cache(vec![StoreOp::DeletePayloadWithSummary(root)])
+            .unwrap();
+        assert!(
+            db.hot_db
+                .get_bytes(DBColumn::CurrentPayloadAuth, root.as_slice())
+                .unwrap()
+                .is_none()
+        );
+        assert!(db.get_payload_envelope_summary(&root).unwrap().is_none());
+    }
+
+    #[test]
     fn distinct_summary_column_retains_exact_registrations_and_legacy_bytes() {
         type E = MinimalEthSpec;
         let spec = Arc::new(ForkName::Eip8483.make_genesis_spec(E::default_spec()));

@@ -189,7 +189,7 @@ pub fn upgrade_state_to_gloas<E: EthSpec>(
     onboard_builders_from_pending_deposits(&mut post, context.cache(), spec)?;
     if !(post.slot() == spec.genesis_slot
         && post.validators().is_empty()
-        && spec.fork_name_at_slot::<E>(spec.genesis_slot) == types::ForkName::Pq)
+        && spec.fork_name_at_slot::<E>(spec.genesis_slot).pq_enabled())
     {
         initialize_ptc_window(&mut post, spec)?;
     }

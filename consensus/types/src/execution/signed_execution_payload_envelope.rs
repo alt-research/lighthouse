@@ -69,6 +69,17 @@ pub struct SignedExecutionPayloadEnvelope<E: EthSpec> {
 }
 
 impl<E: EthSpec> SignedExecutionPayloadEnvelope<E> {
+    pub fn builder_index(&self) -> u64 {
+        match self {
+            Self::Gloas(envelope) => envelope.message.builder_index,
+            Self::Eip8483(envelope) => envelope.message.builder_index,
+            Self::Pq(envelope) => envelope.message.builder_index,
+            Self::HezeCurrent(envelope) => envelope.message.builder_index,
+            Self::Eip8483Current(envelope) => envelope.message.builder_index,
+            Self::PqCurrent(envelope) => envelope.message.builder_index,
+        }
+    }
+
     pub fn slot(&self) -> Slot {
         self.payload().slot_number
     }
@@ -1019,10 +1030,14 @@ impl<E: EthSpec> ForkVersionDecode for SignedExecutionPayloadEnvelope<E> {
     fn from_ssz_bytes_by_fork(bytes: &[u8], fork: ForkName) -> Result<Self, ssz::DecodeError> {
         match fork {
             ForkName::Pq => SignedExecutionPayloadEnvelopePq::from_ssz_bytes(bytes).map(Self::Pq),
+            ForkName::HezeCurrent => {
+                SignedExecutionPayloadEnvelopeHezeCurrent::from_ssz_bytes(bytes)
+                    .map(Self::HezeCurrent)
+            }
             ForkName::PqCurrent => {
                 SignedExecutionPayloadEnvelopePqCurrent::from_ssz_bytes(bytes).map(Self::PqCurrent)
             }
-            ForkName::Gloas | ForkName::Heze | ForkName::HezeCurrent => {
+            ForkName::Gloas | ForkName::Heze => {
                 SignedExecutionPayloadEnvelopeGloas::from_ssz_bytes(bytes).map(Self::Gloas)
             }
             ForkName::Eip8483 => {
@@ -1048,11 +1063,15 @@ impl<'de, E: EthSpec> ContextDeserialize<'de, ForkName> for SignedExecutionPaylo
             ForkName::Pq => {
                 SignedExecutionPayloadEnvelopePq::deserialize(deserializer).map(Self::Pq)
             }
+            ForkName::HezeCurrent => {
+                SignedExecutionPayloadEnvelopeHezeCurrent::deserialize(deserializer)
+                    .map(Self::HezeCurrent)
+            }
             ForkName::PqCurrent => {
                 SignedExecutionPayloadEnvelopePqCurrent::deserialize(deserializer)
                     .map(Self::PqCurrent)
             }
-            ForkName::Gloas | ForkName::Heze | ForkName::HezeCurrent => {
+            ForkName::Gloas | ForkName::Heze => {
                 SignedExecutionPayloadEnvelopeGloas::deserialize(deserializer).map(Self::Gloas)
             }
             ForkName::Eip8483 => {

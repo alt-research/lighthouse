@@ -238,6 +238,67 @@ fn execution_requests_hash(requests_list: &[Bytes]) -> Hash256 {
 }
 
 impl<E: EthSpec> ExecutionRequests<E> {
+    /// Forward-only conversion of all parent requests across current-profile forks.
+    pub fn into_current_fork(self, target: ForkName) -> Result<Self, Self> {
+        match (self, target) {
+            (Self::Gloas(requests), ForkName::HezeCurrent) => {
+                Ok(Self::HezeCurrent((&requests).into()))
+            }
+            (Self::Gloas(requests), ForkName::Eip8483Current) => Ok(Self::Eip8483Current(
+                (&crate::ExecutionRequestsHezeCurrent::from(&requests)).into(),
+            )),
+            (Self::Gloas(requests), ForkName::PqCurrent) => Ok(Self::PqCurrent(
+                (&crate::ExecutionRequestsHezeCurrent::from(&requests)).into(),
+            )),
+            (Self::HezeCurrent(requests), ForkName::HezeCurrent) => Ok(Self::HezeCurrent(requests)),
+            (Self::HezeCurrent(requests), ForkName::Eip8483Current) => {
+                Ok(Self::Eip8483Current((&requests).into()))
+            }
+            (Self::HezeCurrent(requests), ForkName::PqCurrent) => {
+                Ok(Self::PqCurrent((&requests).into()))
+            }
+            (Self::Eip8483Current(requests), ForkName::Eip8483Current) => {
+                Ok(Self::Eip8483Current(requests))
+            }
+            (Self::Eip8483Current(requests), ForkName::PqCurrent) => {
+                Ok(Self::PqCurrent((&requests).into()))
+            }
+            (Self::PqCurrent(requests), ForkName::PqCurrent) => Ok(Self::PqCurrent(requests)),
+            (requests, _) => Err(requests),
+        }
+    }
+
+    /// Restore the native current-profile message from shared payload metadata.
+    pub fn into_current_envelope(
+        self,
+        message: crate::ExecutionPayloadEnvelopeGloas<E>,
+    ) -> Result<crate::ExecutionPayloadEnvelope<E>, Self> {
+        macro_rules! restore {
+            ($requests:expr, $variant:ident, $ty:ident) => {
+                Ok(crate::ExecutionPayloadEnvelope::$variant(crate::$ty {
+                    payload: message.payload,
+                    execution_requests: $requests,
+                    builder_index: message.builder_index,
+                    beacon_block_root: message.beacon_block_root,
+                    parent_beacon_block_root: message.parent_beacon_block_root,
+                }))
+            };
+        }
+        match self {
+            Self::HezeCurrent(requests) => {
+                restore!(requests, HezeCurrent, ExecutionPayloadEnvelopeHezeCurrent)
+            }
+            Self::Eip8483Current(requests) => restore!(
+                requests,
+                Eip8483Current,
+                ExecutionPayloadEnvelopeEip8483Current
+            ),
+            Self::PqCurrent(requests) => {
+                restore!(requests, PqCurrent, ExecutionPayloadEnvelopePqCurrent)
+            }
+            other => Err(other),
+        }
+    }
     /// Returns the encoding according to EIP-7685 to send to the execution layer over the engine
     /// api.
     pub fn get_execution_requests_list(&self) -> Vec<Bytes> {
@@ -259,6 +320,19 @@ impl<E: EthSpec> ExecutionRequests<E> {
 }
 
 impl<'a, E: EthSpec> ExecutionRequestsRef<'a, E> {
+    pub fn tree_hash_root(&self) -> Hash256 {
+        use tree_hash::TreeHash;
+        match self {
+            Self::Electra(r) => r.tree_hash_root(),
+            Self::Gloas(r) => r.tree_hash_root(),
+            Self::HezeCurrent(r) => r.tree_hash_root(),
+            Self::Eip8483(r) => r.tree_hash_root(),
+            Self::Eip8483Current(r) => r.tree_hash_root(),
+            Self::Pq(r) => r.tree_hash_root(),
+            Self::PqCurrent(r) => r.tree_hash_root(),
+        }
+    }
+
     /// Returns the encoding according to EIP-7685 to send to the execution layer over the engine
     /// api.
     pub fn get_execution_requests_list(&self) -> Vec<Bytes> {
@@ -338,6 +412,16 @@ impl<E: EthSpec> ExecutionRequestsGloas<E> {
 }
 
 impl<E: EthSpec> ExecutionRequestsHezeCurrent<E> {
+    pub fn common_requests(&self) -> ExecutionRequestsGloas<E> {
+        ExecutionRequestsGloas {
+            deposits: self.deposits.clone(),
+            withdrawals: self.withdrawals.clone(),
+            consolidations: self.consolidations.clone(),
+            builder_deposits: self.builder_deposits.clone(),
+            builder_exits: self.builder_exits.clone(),
+        }
+    }
+
     /// EIP-7685 requests list to send to the EL over the engine API.
     pub fn get_execution_requests_list(&self) -> Vec<Bytes> {
         build_execution_requests_list(vec![

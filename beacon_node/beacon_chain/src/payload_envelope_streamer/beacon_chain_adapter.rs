@@ -45,6 +45,13 @@ impl<T: BeaconChainTypes> EnvelopeStreamerBeaconAdapter<T> {
         self.chain.store.get_eip8483_payload_envelope_summary(root)
     }
 
+    pub(crate) fn get_current_payload_envelope_auth(
+        &self,
+        root: &Hash256,
+    ) -> Result<Option<types::CurrentEnvelopeAuth<T::EthSpec>>, store::Error> {
+        self.chain.store.get_current_payload_envelope_auth(root)
+    }
+
     pub(crate) fn get_pq_payload_envelope_auth(
         &self,
         root: &Hash256,

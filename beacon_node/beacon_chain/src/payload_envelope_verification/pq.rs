@@ -254,6 +254,7 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
                 envelope: Arc::new(projected),
                 pq_auth: Some(Arc::new(auth)),
                 eip8483_requests: None,
+                current_auth: None,
                 block_root,
                 payload_verification_outcome: PayloadVerificationOutcome {
                     payload_verification_status: status,

@@ -1005,7 +1005,9 @@ where
             .chain_config
             .pq_prover
             .as_ref()
-            .map(crate::pq::Provers::connect)
+            .map(|config| {
+                crate::pq::Provers::connect_for_profile(config, self.spec.consensus_profile)
+            })
             .transpose()?;
         let pq_measurement = crate::pq::measurement::Measurement::new(
             &self.chain_config,

@@ -44,6 +44,31 @@ pub fn verify_signature(
         .is_ok_and(|leaf| xmss::verify(public_key, leaf, &message.0, signature))
 }
 
+/// The current PQ specification verifies the leaf carried by the signature.
+/// Historical callers keep using `verify_signature` with their scheduled leaf.
+pub fn verify_current_signature(
+    public_key: &XmssPublicKey,
+    message: Hash256,
+    signature: &XmssSignature,
+) -> bool {
+    xmss::verify(public_key, signature.leaf_index(), &message.0, signature)
+}
+
+/// Select verification semantics from the actual persisted state, never a caller flag.
+pub fn verify_state_signature<E: EthSpec>(
+    state: &BeaconState<E>,
+    public_key: &XmssPublicKey,
+    scheduled_leaf: u64,
+    message: Hash256,
+    signature: &XmssSignature,
+) -> bool {
+    if state.fork_name_unchecked() == ForkName::PqCurrent {
+        verify_current_signature(public_key, message, signature)
+    } else {
+        verify_signature(public_key, scheduled_leaf, message, signature)
+    }
+}
+
 /// Verify the proposal using the public key in this chain state.
 pub fn verify_proposer_signature<E: EthSpec, Payload: AbstractExecPayload<E>>(
     state: &BeaconState<E>,
@@ -68,7 +93,30 @@ pub fn verify_proposer_signature<E: EthSpec, Payload: AbstractExecPayload<E>>(
     ))
 }
 
+/// Verify a native current-profile proposal at the signature-carried leaf.
+pub fn verify_current_proposer_signature<E: EthSpec, Payload: AbstractExecPayload<E>>(
+    state: &BeaconState<E>,
+    block: &SignedBeaconBlockPqCurrent<E, Payload>,
+    block_root: Hash256,
+    spec: &ChainSpec,
+) -> Result<bool, BeaconStateError> {
+    let slot = block.message.slot;
+    let domain = spec.get_domain(
+        slot.epoch(E::slots_per_epoch()),
+        Domain::BeaconProposer,
+        &state.fork(),
+        state.genesis_validators_root(),
+    );
+    let proposer = state.get_validator(block.message.proposer_index as usize)?;
+    Ok(verify_current_signature(
+        &proposer.pubkey,
+        block_root.signing_root(domain),
+        &block.signature,
+    ))
+}
+
 /// Derive a slot secret without exposing the secrets for adjacent slots in its Merkle branch.
+
 pub fn compute_vrf_secret(seed: &[u8; 32], index: u64) -> Hash256 {
     let mut input = [0; 50];
     let (domain, rest) = input.split_at_mut(10);
@@ -174,8 +222,7 @@ pub fn aggregation_committees_at_slot<E: EthSpec>(
         .as_u64()
         .safe_add(genesis_padding)?;
     state
-        .as_pq()?
-        .aggregation_committee_window
+        .aggregation_committee_window()?
         .get(position as usize)
         .ok_or(BeaconStateError::SlotOutOfBounds)
 }
@@ -233,7 +280,11 @@ pub fn attestation_statement<E: EthSpec>(
         .collect::<Result<Vec<_>, _>>()?;
     Ok(Statement {
         pubkeys,
-        leaf_index: attestation_leaf_index(data.target.epoch)?,
+        leaf_index: if state.fork_name_unchecked() == ForkName::PqCurrent {
+            0
+        } else {
+            attestation_leaf_index(data.target.epoch)?
+        },
         message: data.signing_root(domain).0,
     })
 }
@@ -274,6 +325,30 @@ pub(crate) fn process_stark<E: EthSpec, Payload: AbstractExecPayload<E>>(
     Ok(())
 }
 
+pub(crate) fn process_stark_current<E: EthSpec, Payload: AbstractExecPayload<E>>(
+    state: &BeaconState<E>,
+    body: &BeaconBlockBodyPqCurrent<E, Payload>,
+    spec: &ChainSpec,
+) -> Result<(), BlockProcessingError> {
+    let mut statements = Vec::new();
+    for attestation in body.attestations.iter() {
+        statements.extend(attestation_statements(state, attestation, spec)?);
+    }
+    if !verify_current_attestation_proof::<E>(&statements, &body.proof) {
+        return Err(BlockProcessingError::InvalidAttestationProof);
+    }
+    Ok(())
+}
+
+pub fn verify_current_attestation_proof<E: EthSpec>(
+    statements: &[Statement],
+    proof: &AttestationProof<E>,
+) -> bool {
+    pq_prover::CurrentReferenceBackend
+        .verify(statements, &Proof::from_bytes(proof.to_vec()))
+        .unwrap_or(false)
+}
+
 /// Populate the present and lookahead epochs at genesis or at a fork boundary.
 pub fn initialize_aggregation_committee_window<E: EthSpec>(
     state: &mut BeaconState<E>,
@@ -288,7 +363,7 @@ pub fn initialize_aggregation_committee_window<E: EthSpec>(
             window.push(state.compute_aggregation_committees(slot, &cache, spec)?);
         }
     }
-    state.as_pq_mut()?.aggregation_committee_window = milhouse::Vector::new(window)?;
+    *state.aggregation_committee_window_mut()? = milhouse::Vector::new(window)?;
     Ok(())
 }
 
@@ -305,14 +380,14 @@ pub fn process_aggregation_committee_window<E: EthSpec>(
         .map(|slot| state.compute_aggregation_committees(slot, cache, spec))
         .collect::<Result<Vec<_>, _>>()?;
 
-    let pq_state = state.as_pq_mut()?;
+    let window_field = state.aggregation_committee_window_mut()?;
     let mut window: milhouse::List<_, E::AggregationCommitteeWindowLength> =
-        pq_state.aggregation_committee_window.clone().into();
+        window_field.clone().into();
     window.pop_front(E::slots_per_epoch() as usize)?;
     for committees in last_epoch {
         window.push(committees)?;
     }
-    pq_state.aggregation_committee_window = milhouse::Vector::try_from(window)?;
+    *window_field = milhouse::Vector::try_from(window)?;
     Ok(())
 }
 
@@ -329,29 +404,26 @@ pub fn expire_preregistrations<E: EthSpec>(
         .latest_execution_payload_bid()?
         .slot()
         .epoch(E::slots_per_epoch());
-    let state = state.as_pq_mut()?;
-    if state
-        .validator_preregistrations
+    let validator_preregistrations = state.validator_preregistrations_mut()?;
+    if validator_preregistrations
         .iter()
         .any(|record| record.expiry_epoch <= latest_payload_epoch)
     {
-        state.validator_preregistrations = milhouse::ProgressiveList::new(
-            state
-                .validator_preregistrations
+        *validator_preregistrations = milhouse::ProgressiveList::new(
+            validator_preregistrations
                 .iter()
                 .filter(|record| latest_payload_epoch < record.expiry_epoch)
                 .cloned()
                 .collect(),
         )?;
     }
-    if state
-        .builder_preregistrations
+    let builder_preregistrations = state.builder_preregistrations_mut()?;
+    if builder_preregistrations
         .iter()
         .any(|record| record.expiry_epoch <= latest_payload_epoch)
     {
-        state.builder_preregistrations = milhouse::ProgressiveList::new(
-            state
-                .builder_preregistrations
+        *builder_preregistrations = milhouse::ProgressiveList::new(
+            builder_preregistrations
                 .iter()
                 .filter(|record| latest_payload_epoch < record.expiry_epoch)
                 .cloned()

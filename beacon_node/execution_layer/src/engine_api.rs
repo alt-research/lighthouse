@@ -1075,4 +1075,52 @@ mod eip8483_getpayload_tests {
             requests.as_ssz_bytes()
         );
     }
+    #[test]
+    fn current_typed_responses_keep_legacy_registration_lists_above_the_historical_cap() {
+        use ssz::Decode;
+        let requests = types::ExecutionRequestsEip8483Current::<Spec>::from_ssz_bytes(
+            &std::fs::read(std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(
+                "../../consensus/types/tests/fixtures/eip8483-caps-2f2bf7128c/builders-17.ssz",
+            ))
+            .unwrap(),
+        )
+        .unwrap();
+        let typed = GetPayloadResponseEip8483Current {
+            execution_payload: ExecutionPayloadGloas::default(),
+            block_value: Uint256::ZERO,
+            blobs_bundle: BlobsBundle::default(),
+            should_override_builder: false,
+            requests: requests.clone(),
+        };
+        let (_, _, _, normalized): (ExecutionPayload<Spec>, _, _, _) =
+            GetPayloadResponse::Eip8483Current(typed.clone()).into();
+        assert_eq!(
+            normalized,
+            Some(ExecutionRequests::Eip8483Current(requests.clone()))
+        );
+        let proposal = crate::BlockProposalContentsGloas::try_from(typed).unwrap();
+        assert_eq!(proposal.current_requests, normalized);
+        let pq = types::ExecutionRequestsPqCurrent::from(&requests);
+        assert_eq!(pq.builder_pq_registrations.len(), 17);
+        let typed = GetPayloadResponsePqCurrent {
+            execution_payload: ExecutionPayloadGloas::default(),
+            block_value: Uint256::ZERO,
+            blobs_bundle: BlobsBundle::default(),
+            should_override_builder: false,
+            requests: pq.clone(),
+        };
+        let (_, _, _, normalized): (ExecutionPayload<Spec>, _, _, _) =
+            GetPayloadResponse::PqCurrent(typed.clone()).into();
+        assert_eq!(normalized, Some(ExecutionRequests::PqCurrent(pq)));
+        let proposal = crate::BlockProposalContentsGloas::try_from(typed).unwrap();
+        assert_eq!(proposal.current_requests, normalized);
+        assert_eq!(
+            proposal
+                .current_requests
+                .unwrap()
+                .to_ref()
+                .get_execution_requests_list()[0][0],
+            6
+        );
+    }
 }

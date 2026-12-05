@@ -29,7 +29,6 @@ pub struct TransitionTest<E: EthSpec> {
 impl<E: EthSpec> LoadCase for TransitionTest<E> {
     fn load_from_dir(path: &Path, fork_name: ForkName) -> Result<Self, Error> {
         let metadata: Metadata = yaml_decode_file(&path.join("meta.yaml"))?;
-        assert_eq!(ForkName::from_str(&metadata.post_fork).unwrap(), fork_name);
 
         // Make spec with appropriate fork block.
         let mut spec = E::default_spec();
@@ -97,6 +96,21 @@ impl<E: EthSpec> LoadCase for TransitionTest<E> {
                 spec.gloas_fork_epoch = Some(Epoch::new(0));
                 spec.pq_fork_epoch = Some(metadata.fork_epoch);
             }
+            ForkName::HezeCurrent => {
+                spec = ForkName::Gloas.make_genesis_spec(spec);
+                spec.consensus_profile = types::ConsensusProfile::Heze2f2bf712;
+                spec.heze_fork_epoch = Some(metadata.fork_epoch);
+            }
+            ForkName::Eip8483Current => {
+                spec = ForkName::HezeCurrent.make_genesis_spec(spec);
+                spec.consensus_profile = types::ConsensusProfile::Heze2f2bf712;
+                spec.eip8483_fork_epoch = Some(metadata.fork_epoch);
+            }
+            ForkName::PqCurrent => {
+                spec = ForkName::Eip8483Current.make_genesis_spec(spec);
+                spec.consensus_profile = types::ConsensusProfile::Heze2f2bf712;
+                spec.pq_fork_epoch = Some(metadata.fork_epoch);
+            }
             ForkName::Heze => {
                 spec.altair_fork_epoch = Some(Epoch::new(0));
                 spec.bellatrix_fork_epoch = Some(Epoch::new(0));
@@ -110,6 +124,11 @@ impl<E: EthSpec> LoadCase for TransitionTest<E> {
                 spec.heze_fork_epoch = Some(metadata.fork_epoch);
             }
         }
+
+        assert_eq!(
+            spec.resolve_wire_fork(ForkName::from_str(&metadata.post_fork).unwrap()),
+            fork_name
+        );
 
         // Load blocks
         let blocks = (0..metadata.blocks_count)

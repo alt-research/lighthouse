@@ -26,7 +26,10 @@ pub fn is_valid_indexed_attestation<E: EthSpec>(
     // [New in Gloas:EIP7688] Gloas attesting indices have no type-level bound, so check the
     // spec's maximum here. Pre-Gloas attestation types already enforce an equal or tighter bound
     // in SSZ.
-    let max_indices = if matches!(indexed_attestation, IndexedAttestationRef::Pq(_)) {
+    let max_indices = if matches!(
+        indexed_attestation,
+        IndexedAttestationRef::Pq(_) | IndexedAttestationRef::PqCurrent(_)
+    ) {
         E::MaxValidatorsPerCommittee::to_usize().saturating_mul(E::max_committees_per_slot_pq())
     } else {
         E::MaxValidatorsPerSlot::to_usize()
@@ -60,6 +63,14 @@ pub fn is_valid_indexed_attestation<E: EthSpec>(
             let statement = crate::pq::attestation_statement(state, &indexed.data, &indices, spec)?;
             verify!(
                 crate::pq::verify_attestation_proof::<E>(&[statement], &indexed.proof),
+                Invalid::BadSignature
+            );
+        }
+    } else if let IndexedAttestationRef::PqCurrent(indexed) = indexed_attestation {
+        if verify_signatures.is_true() {
+            let statement = crate::pq::attestation_statement(state, &indexed.data, &indices, spec)?;
+            verify!(
+                crate::pq::verify_current_attestation_proof::<E>(&[statement], &indexed.proof),
                 Invalid::BadSignature
             );
         }

@@ -203,4 +203,213 @@ mod tests {
             assert_eq!(old.as_ssz_bytes(), vec![tag]);
         }
     }
+    #[test]
+    fn current_envelope_authentication_roundtrips_without_dropping_registration_lists() {
+        use types::*;
+        let caps = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("../../consensus/types/tests/fixtures/eip8483-caps-2f2bf7128c/builders-17.ssz");
+        let requests =
+            ExecutionRequestsEip8483Current::<E>::from_ssz_bytes(&std::fs::read(caps).unwrap())
+                .unwrap();
+        let key = types::test_utils::generate_deterministic_keypair(0);
+        let spec = ForkName::Eip8483Current.make_genesis_spec(E::default_spec());
+        let fork = spec.fork_for_name(ForkName::Eip8483Current).unwrap();
+        let genesis = Hash256::repeat_byte(42);
+        let mut message = ExecutionPayloadEnvelopeEip8483Current::empty();
+        message.execution_requests = requests.clone();
+        let domain = spec.get_domain(Epoch::new(0), Domain::BeaconBuilder, &fork, genesis);
+        let signature = key.sk.sign(message.signing_root(domain));
+        let native = SignedExecutionPayloadEnvelopeEip8483Current { message, signature };
+        assert!(native.verify_signature(&key.pk, &fork, genesis, &spec));
+        let native = SignedExecutionPayloadEnvelope::Eip8483Current(native);
+        let bytes = native.as_ssz_bytes();
+        let native_root = native.tree_hash_root();
+        let (projected, auth) = native.into_current_projection().unwrap();
+        assert!(!projected.verify_signature(&key.pk, &fork, genesis, &spec));
+        let auth = CurrentEnvelopeAuth::<E>::from_ssz_bytes(&auth.as_ssz_bytes()).unwrap();
+        let restored = auth.restore(projected);
+        assert_eq!(restored.as_ssz_bytes(), bytes);
+        assert_eq!(restored.tree_hash_root(), native_root);
+        assert_eq!(
+            restored
+                .execution_requests()
+                .get_execution_requests_list()
+                .len(),
+            1
+        );
+        let pq_requests = ExecutionRequests::Eip8483Current(requests)
+            .into_current_fork(ForkName::PqCurrent)
+            .unwrap();
+        let ExecutionRequests::PqCurrent(pq_requests) = pq_requests else {
+            panic!("native PQ requests")
+        };
+        assert_eq!(pq_requests.builder_pq_registrations.len(), 17);
+        assert_eq!(pq_requests.get_execution_requests_list()[0][0], 6);
+        let pq_message = ExecutionPayloadEnvelopePqCurrent {
+            payload: ExecutionPayloadGloas::<E>::default(),
+            execution_requests: pq_requests,
+            builder_index: 0,
+            beacon_block_root: Hash256::ZERO,
+            parent_beacon_block_root: Hash256::ZERO,
+        };
+        let native =
+            SignedExecutionPayloadEnvelope::PqCurrent(SignedExecutionPayloadEnvelopePqCurrent {
+                message: pq_message,
+                signature: XmssSignature::empty(),
+            });
+        let bytes = native.as_ssz_bytes();
+        let (projected, auth) = native.into_current_projection().unwrap();
+        assert_eq!(
+            auth.requests().to_ref().get_execution_requests_list()[0][0],
+            6
+        );
+        assert_eq!(
+            CurrentEnvelopeAuth::<E>::from_ssz_bytes(&auth.as_ssz_bytes())
+                .unwrap()
+                .restore(projected)
+                .as_ssz_bytes(),
+            bytes
+        );
+    }
+
+    #[test]
+    fn current_heze_envelope_keeps_its_native_selector_on_ssz_and_json_decode() {
+        use context_deserialize::ContextDeserialize;
+        use types::*;
+        let native = SignedExecutionPayloadEnvelope::HezeCurrent(
+            SignedExecutionPayloadEnvelopeHezeCurrent {
+                message: ExecutionPayloadEnvelopeHezeCurrent::<E>::empty(),
+                signature: bls::Signature::empty(),
+            },
+        );
+        let bytes = native.as_ssz_bytes();
+        let decoded = SignedExecutionPayloadEnvelope::<E>::from_ssz_bytes_by_fork(
+            &bytes,
+            ForkName::HezeCurrent,
+        )
+        .unwrap();
+        assert!(matches!(
+            decoded,
+            SignedExecutionPayloadEnvelope::HezeCurrent(_)
+        ));
+        let json = serde_json::to_string(&native).unwrap();
+        let decoded = SignedExecutionPayloadEnvelope::<E>::context_deserialize(
+            &mut serde_json::Deserializer::from_str(&json),
+            ForkName::HezeCurrent,
+        )
+        .unwrap();
+        assert!(matches!(
+            decoded,
+            SignedExecutionPayloadEnvelope::HezeCurrent(_)
+        ));
+        let (projected, auth) = native.into_current_projection().unwrap();
+        assert_eq!(auth.restore(projected).as_ssz_bytes(), bytes);
+        let legacy =
+            SignedExecutionPayloadEnvelope::Gloas(SignedExecutionPayloadEnvelopeGloas::<E> {
+                message: ExecutionPayloadEnvelopeGloas::empty(),
+                signature: bls::Signature::empty(),
+            });
+        assert!(legacy.into_current_projection().is_err());
+    }
+
+    #[test]
+    fn current_consensus_uses_carried_leaf_while_registration_and_historical_binding_stay_strict() {
+        let fixture: serde_json::Value = serde_json::from_str(include_str!(
+            "../../../crypto/xmss/test_vectors/registration-pop-edba685d.json"
+        ))
+        .unwrap();
+        let bytes = |name: &str| hex::decode(fixture[name].as_str().unwrap()).unwrap();
+        let key = xmss::XmssPublicKey::from_bytes(&bytes("xmss_pubkey")).unwrap();
+        let signature = xmss::XmssSignature::from_bytes(&bytes("nonzero_leaf_signature")).unwrap();
+        let message = types::Hash256::from_slice(&bytes("message"));
+        assert_eq!(
+            state_processing::pq::verify_current_signature(&key, message, &signature),
+            !xmss::FAKE_CRYPTO
+        );
+        assert!(!state_processing::pq::verify_signature(
+            &key, 0, message, &signature
+        ));
+        assert!(!xmss::registration::verify_pop(
+            &bytes("chain_id").try_into().unwrap(),
+            &bytes("bls_pubkey").try_into().unwrap(),
+            &key,
+            &signature
+        ));
+        assert!(!state_processing::pq::verify_current_signature(
+            &key,
+            types::Hash256::repeat_byte(3),
+            &signature
+        ));
+    }
+
+    #[test]
+    fn native_parent_request_validation_matches_all_frozen_current_pq_controls() {
+        use types::*;
+        let directory = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("../../consensus/state_processing/tests/fixtures/pq-parent-2f2bf7128c");
+        let manifest: serde_json::Value =
+            serde_json::from_slice(&std::fs::read(directory.join("manifest.json")).unwrap())
+                .unwrap();
+        let mut spec = ForkName::PqCurrent.make_genesis_spec(E::default_spec());
+        spec.pq_fork_epoch = Some(Epoch::new(manifest["pq_fork_epoch"].as_u64().unwrap()));
+        for (name, case) in manifest["cases"].as_object().unwrap() {
+            let requests = ExecutionRequestsPqCurrent::<E>::from_ssz_bytes(
+                &std::fs::read(directory.join(format!("{name}.requests.ssz"))).unwrap(),
+            )
+            .unwrap();
+            let bid = ExecutionPayloadBidGloas::<E>::from_ssz_bytes(
+                &std::fs::read(directory.join(format!("{name}.bid.ssz"))).unwrap(),
+            )
+            .unwrap();
+            let bid = ExecutionPayloadBid::Gloas(bid);
+            let child_hash = ExecutionBlockHash::from_root(Hash256::from_slice(
+                &hex::decode(
+                    case["child_parent_hash"]
+                        .as_str()
+                        .unwrap()
+                        .trim_start_matches("0x"),
+                )
+                .unwrap(),
+            ));
+            assert_eq!(
+                state_processing::per_block_processing::verify_current_parent_requests(
+                    &ExecutionRequests::PqCurrent(requests),
+                    bid.to_ref(),
+                    child_hash,
+                    &spec
+                )
+                .is_ok(),
+                case["accepted"].as_bool().unwrap(),
+                "{name}"
+            );
+        }
+    }
+
+    #[test]
+    fn current_profile_rejects_incomplete_reordered_or_ambiguous_schedules() {
+        use types::*;
+        let good = ForkName::PqCurrent.make_genesis_spec(E::default_spec());
+        assert!(good.validate_consensus_profile().is_ok());
+        assert!(
+            !good.is_heze_scheduled(),
+            "current Heze must not start historical FOCIL duties"
+        );
+        assert_eq!(
+            good.resolve_wire_fork(ForkName::Heze),
+            ForkName::HezeCurrent
+        );
+        let mut missing = good.clone();
+        missing.eip8483_fork_epoch = None;
+        assert!(missing.validate_consensus_profile().is_err());
+        let mut reordered = good.clone();
+        reordered.heze_fork_epoch = Some(Epoch::new(2));
+        reordered.eip8483_fork_epoch = Some(Epoch::new(1));
+        assert!(reordered.validate_consensus_profile().is_err());
+        let mut ambiguous = good;
+        ambiguous.pq_fork_version = ambiguous.eip8483_fork_version;
+        assert!(ambiguous.validate_consensus_profile().is_err());
+        let historical = ForkName::Heze.make_genesis_spec(E::default_spec());
+        assert!(historical.is_heze_scheduled());
+        assert_eq!(historical.resolve_wire_fork(ForkName::Heze), ForkName::Heze);
+    }
 }

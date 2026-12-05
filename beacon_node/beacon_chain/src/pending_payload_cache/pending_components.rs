@@ -255,6 +255,7 @@ impl<E: EthSpec> PendingComponents<E> {
             envelope,
             pq_auth,
             eip8483_requests,
+            current_auth,
             block_root,
             payload_verification_outcome,
         } = envelope;
@@ -300,6 +301,7 @@ impl<E: EthSpec> PendingComponents<E> {
             custody_context,
         )?;
         available_envelope.pq_auth.clone_from(pq_auth);
+        available_envelope.current_auth.clone_from(current_auth);
         available_envelope
             .eip8483_requests
             .clone_from(eip8483_requests);

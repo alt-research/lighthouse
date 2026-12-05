@@ -181,6 +181,18 @@ impl<E: EthSpec> LoadCase for KzgInclusionMerkleProofValidity<E> {
             ForkName::Gloas => {
                 ssz_decode_file::<BeaconBlockBodyGloas<E>>(&path.join("object.ssz_snappy"))?.into()
             }
+            ForkName::HezeCurrent => ssz_decode_file::<types::BeaconBlockBodyHezeCurrent<E>>(
+                &path.join("object.ssz_snappy"),
+            )?
+            .into(),
+            ForkName::Eip8483Current => ssz_decode_file::<types::BeaconBlockBodyEip8483Current<E>>(
+                &path.join("object.ssz_snappy"),
+            )?
+            .into(),
+            ForkName::PqCurrent => ssz_decode_file::<types::BeaconBlockBodyPqCurrent<E>>(
+                &path.join("object.ssz_snappy"),
+            )?
+            .into(),
             ForkName::Eip8483 => ssz_decode_file::<types::BeaconBlockBodyEip8483<E>>(
                 &path.join("object.ssz_snappy"),
             )?
@@ -312,6 +324,18 @@ impl<E: EthSpec> LoadCase for BeaconBlockBodyMerkleProofValidity<E> {
             ForkName::Gloas => {
                 ssz_decode_file::<BeaconBlockBodyGloas<E>>(&path.join("object.ssz_snappy"))?.into()
             }
+            ForkName::HezeCurrent => ssz_decode_file::<types::BeaconBlockBodyHezeCurrent<E>>(
+                &path.join("object.ssz_snappy"),
+            )?
+            .into(),
+            ForkName::Eip8483Current => ssz_decode_file::<types::BeaconBlockBodyEip8483Current<E>>(
+                &path.join("object.ssz_snappy"),
+            )?
+            .into(),
+            ForkName::PqCurrent => ssz_decode_file::<types::BeaconBlockBodyPqCurrent<E>>(
+                &path.join("object.ssz_snappy"),
+            )?
+            .into(),
             ForkName::Eip8483 => ssz_decode_file::<types::BeaconBlockBodyEip8483<E>>(
                 &path.join("object.ssz_snappy"),
             )?

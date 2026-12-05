@@ -778,3 +778,31 @@ complete slot/epoch controls, native paired clients and full CI remain required.
 The Heze epoch implementation now preserves existing-key topups and removes new
 0x00 creation, while current PQ consumes legacy-deposit churn separately from
 the historical exemption. Independent epoch/block controls are still pending.
+
+### Current native envelope and SDK integration checkpoint
+
+The complete workspace and every target pass cargo check. Native current
+requests now survive typed Engine responses, BLS block production, pending
+envelope caching, gossip/RPC/range-sync verification, data availability, atomic
+storage and payload-body pruning/reconstruction. A separate current-profile
+authentication sidecar retains all ten PQ lists and the original signature.
+Schema 35 rejects downgrade once incompatible native history exists; an immutable
+profile identity prevents reopening current data under the historical lineage.
+Old BLS registry bytes and schema 32/33/34 controls remain intact. The new cpa
+column is added to the stability inventory; no expected root is changed.
+
+Ten independent native controls pass, including all nine frozen parent-bid cases
+through the actual runtime checker. All thirteen real prover tests and all
+twenty-nine store tests pass with zero ignores. A real leanVM proof accepts a
+valid carried leaf under the explicit current profile, rejects changed messages,
+and leaves historical signing admission strict. PoP still requires leaf zero;
+permanent signing/recovery history is unchanged. Current-profile genesis and
+parent effects use native variants, and legacy deposits keep distinct current
+churn accounting. Whole chain regressions are running.
+
+This checkpoint does not qualify full activation. Current PQ producer/VC paths,
+canonical external API contexts, independent epoch/deposit controls, protected
+builder signing, paired current CL/EL nodes and final CI remain open. EL PR186
+has nine successful pre-PR CI jobs and successful upstream main/race/EF/PQ jobs;
+the real-PROOF executor/STF families are still executing, and repository review
+is required. Historical proof/network receipts keep their original identities.

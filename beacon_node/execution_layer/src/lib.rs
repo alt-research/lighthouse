@@ -224,6 +224,7 @@ pub struct BlockProposalContentsGloas<E: EthSpec> {
     pub blobs_and_proofs: (BlobsList<E>, KzgProofs<E>),
     pub execution_requests: ExecutionRequestsGloas<E>,
     pub eip8483_requests: Option<types::ExecutionRequestsEip8483<E>>,
+    pub current_requests: Option<types::ExecutionRequests<E>>,
     pub should_override_builder: bool,
 }
 
@@ -242,6 +243,7 @@ impl<E: EthSpec> TryFrom<GetPayloadResponseGloas<E>> for BlockProposalContentsGl
             blobs_and_proofs: (response.blobs_bundle.blobs, response.blobs_bundle.proofs),
             execution_requests: response.requests,
             eip8483_requests: None,
+            current_requests: None,
             should_override_builder: response.should_override_builder,
         })
     }
@@ -259,6 +261,65 @@ impl<E: EthSpec> TryFrom<GetPayloadResponseEip8483<E>> for BlockProposalContents
             requests: common,
         })?;
         contents.eip8483_requests = Some(response.requests);
+        Ok(contents)
+    }
+}
+
+impl<E: EthSpec> TryFrom<engine_api::GetPayloadResponseHezeCurrent<E>>
+    for BlockProposalContentsGloas<E>
+{
+    type Error = ssz_types::Error;
+    fn try_from(
+        response: engine_api::GetPayloadResponseHezeCurrent<E>,
+    ) -> Result<Self, Self::Error> {
+        let common = response.requests.common_requests();
+        let mut contents = Self::try_from(GetPayloadResponseGloas {
+            execution_payload: response.execution_payload,
+            block_value: response.block_value,
+            blobs_bundle: response.blobs_bundle,
+            should_override_builder: response.should_override_builder,
+            requests: common,
+        })?;
+        contents.current_requests = Some(types::ExecutionRequests::HezeCurrent(response.requests));
+        Ok(contents)
+    }
+}
+
+impl<E: EthSpec> TryFrom<engine_api::GetPayloadResponseEip8483Current<E>>
+    for BlockProposalContentsGloas<E>
+{
+    type Error = ssz_types::Error;
+    fn try_from(
+        response: engine_api::GetPayloadResponseEip8483Current<E>,
+    ) -> Result<Self, Self::Error> {
+        let common = response.requests.common_requests();
+        let mut contents = Self::try_from(GetPayloadResponseGloas {
+            execution_payload: response.execution_payload,
+            block_value: response.block_value,
+            blobs_bundle: response.blobs_bundle,
+            should_override_builder: response.should_override_builder,
+            requests: common,
+        })?;
+        contents.current_requests =
+            Some(types::ExecutionRequests::Eip8483Current(response.requests));
+        Ok(contents)
+    }
+}
+
+impl<E: EthSpec> TryFrom<engine_api::GetPayloadResponsePqCurrent<E>>
+    for BlockProposalContentsGloas<E>
+{
+    type Error = ssz_types::Error;
+    fn try_from(response: engine_api::GetPayloadResponsePqCurrent<E>) -> Result<Self, Self::Error> {
+        let common = response.requests.common_requests();
+        let mut contents = Self::try_from(GetPayloadResponseGloas {
+            execution_payload: response.execution_payload,
+            block_value: response.block_value,
+            blobs_bundle: response.blobs_bundle,
+            should_override_builder: response.should_override_builder,
+            requests: common,
+        })?;
+        contents.current_requests = Some(types::ExecutionRequests::PqCurrent(response.requests));
         Ok(contents)
     }
 }
@@ -987,6 +1048,9 @@ impl<E: EthSpec> ExecutionLayer<E> {
         let contents = match payload_response {
             GetPayloadResponse::Gloas(response) => response.try_into()?,
             GetPayloadResponse::Eip8483(response) => response.try_into()?,
+            GetPayloadResponse::HezeCurrent(response) => response.try_into()?,
+            GetPayloadResponse::Eip8483Current(response) => response.try_into()?,
+            GetPayloadResponse::PqCurrent(response) => response.try_into()?,
             _ => {
                 return Err(Error::Unexpected(
                     "post-Gloas payload response required".to_owned(),

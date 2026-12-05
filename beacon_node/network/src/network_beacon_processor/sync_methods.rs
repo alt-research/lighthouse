@@ -373,6 +373,21 @@ impl<T: BeaconChainTypes> NetworkBeaconProcessor<T> {
                     Err(error) => Err(error.into()),
                 }
             }
+            envelope @ (types::SignedExecutionPayloadEnvelope::HezeCurrent(_)
+            | types::SignedExecutionPayloadEnvelope::Eip8483Current(_)
+            | types::SignedExecutionPayloadEnvelope::PqCurrent(_)) => {
+                match self
+                    .chain
+                    .verify_current_envelope_for_rpc(Arc::new(envelope))
+                    .await
+                {
+                    Ok(verified) => self.chain.process_verified_current_envelope(verified).await,
+                    Err(EnvelopeError::EnvelopeAlreadySeen { .. }) => {
+                        Ok(AvailabilityProcessingStatus::Imported(slot, block_root))
+                    }
+                    Err(error) => Err(error.into()),
+                }
+            }
             types::SignedExecutionPayloadEnvelope::Pq(envelope) => {
                 match self
                     .chain

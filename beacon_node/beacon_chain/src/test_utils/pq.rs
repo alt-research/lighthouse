@@ -163,7 +163,7 @@ fn make_pq_block<E: EthSpec>(
     block.slot = slot;
     block.parent_root = parent_root;
     block.proposer_index = proposer_index as u64;
-    block.body.eth1_data = state.eth1_data().clone();
+    block.body.eth1_data = state.eth1_data().expect("legacy Eth1 state").clone();
     block.body.randao_reveal = keys[proposer_index].vrf.proof(slot).expect("VRF proof");
 
     let prev_randao = *state

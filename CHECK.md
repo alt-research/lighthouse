@@ -304,3 +304,21 @@ and source identities. Network passes do not waive the remaining gates.
 - [x] Retain all seven request lists through getPayloadV6 decoding and normalized payload conversion.
 - [x] Execute exact Engine record, fork-gating, ordering/truncation, actual exit cleanup and response-preservation controls (11 component tests total).
 - [ ] Carry extended requests through envelope admission, DA caches, durable storage and API/P2P streaming before node qualification.
+
+## Current Heze full-node integration checkpoint (2026-12-05)
+
+- [x] Preserve historical selectors, all frozen SSZ captures and expected roots.
+- [x] Build every workspace target with separate native current-profile schemas.
+- [x] Carry complete current requests through Engine normalization, BLS block production, pending envelopes, DA, atomic storage and API/P2P streaming.
+- [x] Add schema 35 and explicit persisted-profile fencing; preserve BLS-only downgrade compatibility.
+- [x] Match all nine frozen parent-bid controls using the actual native runtime checker.
+- [x] Verify current carried-leaf semantics in reference and real leanVM backends while retaining the historical SDK guard and strict leaf-0 PoP.
+- [x] Pass ten independent native controls, all thirteen real prover tests and all twenty-nine store tests.
+- [ ] Complete original chain/type/state-processing/HTTP/network regressions and lint.
+- [ ] Finish current PQ producer/validator-client dispatch and canonical external API contexts.
+- [ ] Qualify complete slot/epoch/deposit controls, protected builder signing and paired native CL/EL activation/reorg/restart.
+- [ ] Publish the fully qualified PR, pass hosted CI at its exact head, and merge normally into eth2030.
+
+EL registration PR186 is based on PR184 without dropping any implementation. Its
+pre-PR nine-job CI is green; upstream real-PROOF families and normal review are
+separate open gates.

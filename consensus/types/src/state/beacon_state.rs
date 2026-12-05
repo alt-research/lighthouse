@@ -1619,7 +1619,7 @@ impl<E: EthSpec> BeaconState<E> {
     /// Interpret a deposit key using the schema of this state. Pre-PQ fields always
     /// contain BLS keys, including zero-prefixed keys used by the official fake-crypto vectors.
     pub fn deposit_pubkey(&self, key: &bls::PublicKeyBytes) -> XmssPublicKey {
-        if self.fork_name_unchecked() == ForkName::Pq {
+        if self.fork_name_unchecked().pq_enabled() {
             crate::compute_deposit_pubkey(key)
         } else {
             crate::compute_legacy_xmss_pubkey(key)
@@ -3206,7 +3206,7 @@ impl<E: EthSpec> BeaconState<E> {
         amount: u64,
         spec: &ChainSpec,
     ) -> Result<usize, BeaconStateError> {
-        if self.fork_name_unchecked() == ForkName::Pq {
+        if self.fork_name_unchecked().pq_enabled() {
             self.add_validator_to_registry(
                 crate::compute_deposit_pubkey(&deposit.pubkey),
                 crate::compute_deposit_vrf_root(&deposit.pubkey, &deposit.signature),
@@ -3297,7 +3297,7 @@ impl<E: EthSpec> BeaconState<E> {
             slot.epoch(E::slots_per_epoch()),
             spec,
         )?;
-        let entry = if self.fork_name_unchecked() == ForkName::Pq {
+        let entry = if self.fork_name_unchecked().pq_enabled() {
             RegistryEntry::Pq(value)
         } else {
             RegistryEntry::Legacy(LegacyBuilder::new(pubkey, value))
@@ -4139,12 +4139,12 @@ impl<E: EthSpec> BeaconState<E> {
             let excess_balance = balance.safe_sub(spec.min_activation_balance)?;
             *balance = spec.min_activation_balance;
             let validator = self.get_validator(validator_index)?.clone();
-            let signature = if self.fork_name_unchecked() == ForkName::Pq {
+            let signature = if self.fork_name_unchecked().pq_enabled() {
                 Signature::empty().into()
             } else {
                 Signature::infinity()?.into()
             };
-            let pubkey = if self.fork_name_unchecked() == ForkName::Pq {
+            let pubkey = if self.fork_name_unchecked().pq_enabled() {
                 encode_deposit_pubkey(validator.pubkey)?
             } else {
                 *self.get_bls_validator_pubkey_bytes(validator_index)?

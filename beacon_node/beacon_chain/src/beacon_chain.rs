@@ -1415,6 +1415,24 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
         let Some(projected) = self.store.get_signed_payload_envelope(block_root)? else {
             return Ok(None);
         };
+        let fork = self.spec.fork_name_at_slot::<T::EthSpec>(projected.slot());
+        if fork.is_current_profile() {
+            let auth = self
+                .store
+                .get_current_payload_envelope_auth(block_root)?
+                .filter(|auth| {
+                    auth.fork_name() == fork
+                        && auth.matches_summary(
+                            &types::SignedExecutionPayloadEnvelopeSummary::from(&projected),
+                        )
+                })
+                .ok_or(
+                    crate::payload_envelope_streamer::Error::MissingCurrentAuthentication(
+                        *block_root,
+                    ),
+                )?;
+            return Ok(Some(auth.restore(projected)));
+        }
         if self.spec.fork_name_at_slot::<T::EthSpec>(projected.slot()) == ForkName::Eip8483 {
             let native = self
                 .store
@@ -6257,7 +6275,7 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
             self.op_pool.get_slashings_and_exits(&state, &self.spec);
         drop(slashings_and_exits_span);
 
-        let eth1_data = state.eth1_data().clone();
+        let eth1_data = state.eth1_data()?.clone();
 
         let deposits = vec![];
 
@@ -6473,7 +6491,7 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
                         IndexedAttestation::Gloas(slashing.attestation_1),
                         IndexedAttestation::Gloas(slashing.attestation_2),
                     ),
-                    AttesterSlashing::Pq(_) => {
+                    AttesterSlashing::Pq(_) | AttesterSlashing::PqCurrent(_) => {
                         warn!(
                             block_slot = %slot,
                             "Dropping Pq attester slashing in pre-Gloas block production"
@@ -6499,7 +6517,8 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
                     // Post-Electra slashings cannot be included in pre-Electra blocks.
                     AttesterSlashing::Electra(_)
                     | AttesterSlashing::Gloas(_)
-                    | AttesterSlashing::Pq(_) => warn!(
+                    | AttesterSlashing::Pq(_)
+                    | AttesterSlashing::PqCurrent(_) => warn!(
                         block_slot = %slot,
                         "Dropping post-Electra attester slashing in pre-Electra block production"
                     ),
@@ -6841,12 +6860,15 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
                     execution_payload_value,
                 )
             }
-            BeaconState::Gloas(_) | BeaconState::Eip8483(_) => {
+            BeaconState::Gloas(_)
+            | BeaconState::Eip8483(_)
+            | BeaconState::HezeCurrent(_)
+            | BeaconState::Eip8483Current(_) => {
                 return Err(BlockProductionError::GloasNotImplemented(
                     "Attempting to produce gloas beacon block via non gloas code path".to_owned(),
                 ));
             }
-            BeaconState::Pq(_) => {
+            BeaconState::Pq(_) | BeaconState::PqCurrent(_) => {
                 return Err(BlockProductionError::PqNotImplemented(
                     "Attempting to produce pq beacon block via non gloas code path".to_owned(),
                 ));

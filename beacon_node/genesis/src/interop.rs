@@ -113,7 +113,7 @@ impl<E: EthSpec> InteropGenesisBuilder<E> {
             .map(initial_balance_fn)
             .collect::<Vec<_>>();
 
-        if spec.fork_name_at_slot::<E>(spec.genesis_slot) == types::ForkName::Pq {
+        if spec.fork_name_at_slot::<E>(spec.genesis_slot).pq_enabled() {
             let pq_keys = keypairs
                 .par_iter()
                 .map(|key| crate::pq::PqGenesisKeys::legacy_from_bls(&key.sk))
@@ -297,7 +297,7 @@ mod test {
         .expect("should build state");
 
         assert_eq!(
-            state.eth1_data().block_hash,
+            state.eth1_data().expect("pre-Heze Eth1 state").block_hash,
             Hash256::from_slice(&[0x42; 32]),
             "eth1 block hash should be co-ordinated junk"
         );
@@ -460,7 +460,7 @@ mod test {
         .expect("should build state");
 
         assert_eq!(
-            state.eth1_data().block_hash,
+            state.eth1_data().expect("pre-Heze Eth1 state").block_hash,
             Hash256::from_slice(&[0x42; 32]),
             "eth1 block hash should be co-ordinated junk"
         );

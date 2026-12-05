@@ -1929,6 +1929,11 @@ impl<T: BeaconChainTypes> NetworkService<T> {
                     self.network_beacon_processor
                         .send_gossip_execution_payload_eip8483(message_id, peer_id, envelope),
                 ),
+            PubsubMessage::ExecutionPayloadCurrent(envelope) => self
+                .handle_beacon_processor_send_result(
+                    self.network_beacon_processor
+                        .send_gossip_execution_payload_current(message_id, peer_id, envelope),
+                ),
             PubsubMessage::ExecutionPayloadPq(envelope) => self
                 .handle_beacon_processor_send_result(
                     self.network_beacon_processor

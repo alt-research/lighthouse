@@ -351,6 +351,7 @@ impl<E: EthSpec> FullPayload<E> {
             ForkName::Gloas | ForkName::Pq | ForkName::Heze => {
                 Err(BeaconStateError::IncorrectStateVariant)
             }
+            ForkName::Eip8483 => Err(BeaconStateError::IncorrectStateVariant),
         }
     }
 }

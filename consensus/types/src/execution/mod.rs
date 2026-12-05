@@ -22,17 +22,19 @@ pub use eth1_data::Eth1Data;
 pub use execution_block_header::{EncodableExecutionBlockHeader, ExecutionBlockHeader};
 pub use execution_payload::{
     BlockAccessList, ExecutionPayload, ExecutionPayloadBellatrix, ExecutionPayloadCapella,
-    ExecutionPayloadDeneb, ExecutionPayloadElectra, ExecutionPayloadFulu, ExecutionPayloadGloas,
-    ExecutionPayloadHeze, ExecutionPayloadRef, ProgressiveTransactions, ProgressiveWithdrawals,
-    Transaction, Transactions, TransactionsIter, TransactionsRef, WithdrawalsRef,
+    ExecutionPayloadDeneb, ExecutionPayloadEip8483, ExecutionPayloadElectra, ExecutionPayloadFulu,
+    ExecutionPayloadGloas, ExecutionPayloadHeze, ExecutionPayloadRef, ProgressiveTransactions,
+    ProgressiveWithdrawals, Transaction, Transactions, TransactionsIter, TransactionsRef,
+    WithdrawalsRef,
 };
 pub use execution_payload_bid::{
     EXECUTION_PAYLOAD_BID_GLOAS_ACTIVE_FIELDS, EXECUTION_PAYLOAD_BID_HEZE_ACTIVE_FIELDS,
-    ExecutionPayloadBid, ExecutionPayloadBidGloas, ExecutionPayloadBidHeze, ExecutionPayloadBidRef,
-    ExecutionPayloadBidRefMut,
+    ExecutionPayloadBid, ExecutionPayloadBidEip8483, ExecutionPayloadBidGloas,
+    ExecutionPayloadBidHeze, ExecutionPayloadBidRef, ExecutionPayloadBidRefMut,
 };
 pub use execution_payload_envelope::{
-    ExecutionPayloadEnvelope, ExecutionPayloadEnvelopeGloas, ExecutionPayloadEnvelopePq,
+    ExecutionPayloadEnvelope, ExecutionPayloadEnvelopeEip8483, ExecutionPayloadEnvelopeGloas,
+    ExecutionPayloadEnvelopePq,
 };
 pub use execution_payload_header::{
     ExecutionPayloadHeader, ExecutionPayloadHeaderBellatrix, ExecutionPayloadHeaderCapella,
@@ -45,8 +47,8 @@ pub use execution_proof::{
 };
 pub use execution_requests::{
     BuilderDepositRequests, BuilderExitRequests, ConsolidationRequests, DepositRequests,
-    ExecutionRequests, ExecutionRequestsElectra, ExecutionRequestsGloas, ExecutionRequestsPq,
-    ExecutionRequestsRef, RequestType, WithdrawalRequests,
+    ExecutionRequests, ExecutionRequestsEip8483, ExecutionRequestsElectra, ExecutionRequestsGloas,
+    ExecutionRequestsPq, ExecutionRequestsRef, RequestType, WithdrawalRequests,
 };
 pub use inclusion_list::{InclusionList, InclusionListCommittee};
 pub use payload::{
@@ -58,12 +60,12 @@ pub use payload::{
 };
 pub use signed_bls_to_execution_change::SignedBlsToExecutionChange;
 pub use signed_execution_payload_bid::{
-    SignedExecutionPayloadBid, SignedExecutionPayloadBidGloas, SignedExecutionPayloadBidHeze,
-    SignedExecutionPayloadBidPq, SignedExecutionPayloadBidRef,
+    SignedExecutionPayloadBid, SignedExecutionPayloadBidEip8483, SignedExecutionPayloadBidGloas,
+    SignedExecutionPayloadBidHeze, SignedExecutionPayloadBidPq, SignedExecutionPayloadBidRef,
 };
 pub use signed_execution_payload_envelope::{
     ExecutionPayloadBody, ExecutionPayloadHeaderGloas, SignedExecutionPayloadEnvelope,
-    SignedExecutionPayloadEnvelopeGloas, SignedExecutionPayloadEnvelopePq,
-    SignedExecutionPayloadEnvelopeSummary,
+    SignedExecutionPayloadEnvelopeEip8483, SignedExecutionPayloadEnvelopeGloas,
+    SignedExecutionPayloadEnvelopePq, SignedExecutionPayloadEnvelopeSummary,
 };
 pub use signed_inclusion_list::SignedInclusionList;

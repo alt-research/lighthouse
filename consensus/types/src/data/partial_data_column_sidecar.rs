@@ -129,7 +129,7 @@ impl<E: EthSpec> TreeHash for CellBitmap<E> {
 }
 
 #[superstruct(
-    variants(Fulu, Gloas),
+    variants(Fulu, Gloas, Eip8483),
     variant_attributes(
         derive(Debug, Clone, Encode, Educe),
         educe(PartialEq, Eq, Hash(bound = "E: EthSpec")),
@@ -158,12 +158,12 @@ pub struct PartialDataColumnSidecar<E: EthSpec> {
     #[superstruct(only(Fulu), partial_getter(rename = "column_fulu"))]
     pub column: VariableList<Cell<E>, E::MaxBlobCommitmentsPerBlock>,
     // [Modified in Gloas:EIP7688]
-    #[superstruct(only(Gloas), partial_getter(rename = "column_gloas"))]
+    #[superstruct(only(Gloas, Eip8483), partial_getter(rename = "column_gloas"))]
     pub column: ProgressiveVariableList<Cell<E>, E::MaxBlobCommitmentsPerBlock>,
     #[superstruct(only(Fulu), partial_getter(rename = "kzg_proofs_fulu"))]
     pub kzg_proofs: VariableList<KzgProof, E::MaxBlobCommitmentsPerBlock>,
     // [Modified in Gloas:EIP7688]
-    #[superstruct(only(Gloas), partial_getter(rename = "kzg_proofs_gloas"))]
+    #[superstruct(only(Gloas, Eip8483), partial_getter(rename = "kzg_proofs_gloas"))]
     pub kzg_proofs: ProgressiveVariableList<KzgProof, E::MaxBlobCommitmentsPerBlock>,
     #[superstruct(only(Fulu))]
     pub header: ListEncodedOption<PartialDataColumnHeader<E>>,
@@ -205,6 +205,20 @@ impl<E: EthSpec> ssz::Decode for PartialDataColumnSidecarGloas<E> {
     }
     fn from_ssz_bytes(bytes: &[u8]) -> Result<Self, ssz::DecodeError> {
         let wire = GloasSidecarWire::<E>::from_ssz_bytes(bytes)?;
+        Ok(Self {
+            cells_present_bitmap: wire.cells_present_bitmap,
+            column: wire.column,
+            kzg_proofs: wire.kzg_proofs,
+        })
+    }
+}
+
+impl<E: EthSpec> ssz::Decode for PartialDataColumnSidecarEip8483<E> {
+    fn is_ssz_fixed_len() -> bool {
+        false
+    }
+    fn from_ssz_bytes(bytes: &[u8]) -> Result<Self, ssz::DecodeError> {
+        let wire = Eip8483SidecarWire::<E>::from_ssz_bytes(bytes)?;
         Ok(Self {
             cells_present_bitmap: wire.cells_present_bitmap,
             column: wire.column,
@@ -287,10 +301,23 @@ impl<E: EthSpec> PartialDataColumnSidecarGloas<E> {
     }
 }
 
+impl<E: EthSpec> PartialDataColumnSidecarEip8483<E> {
+    pub fn max_size(max_blobs_per_block: usize) -> usize {
+        use ssz::Encode;
+
+        let cell_with_proof_size = <Cell<E> as Encode>::ssz_fixed_len()
+            .saturating_add(<KzgProof as Encode>::ssz_fixed_len());
+        let bitmap_size = (max_blobs_per_block / 8).saturating_add(1); // Include the length bit.
+        (3 * ssz::BYTES_PER_LENGTH_OFFSET)
+            .saturating_add(bitmap_size)
+            .saturating_add(max_blobs_per_block.saturating_mul(cell_with_proof_size))
+    }
+}
+
 /// Equivalent to `PartialDataColumnSidecar`, but containing references to the cells. This is done
 /// so that we can get a part of a sidecar without expensively cloning all the contents.
 #[superstruct(
-    variants(Fulu, Gloas),
+    variants(Fulu, Gloas, Eip8483),
     variant_attributes(derive(Debug, Clone, Encode),),
     ref_attributes(derive(Debug),)
 )]
@@ -352,6 +379,7 @@ impl<'a, E: EthSpec> PartialDataColumnSidecarRef<'a, E> {
         match self {
             Self::Fulu(sidecar) => ListRef::Basic(&sidecar.column),
             Self::Gloas(sidecar) => ListRef::Progressive(&sidecar.column),
+            Self::Eip8483(sidecar) => ListRef::Progressive(&sidecar.column),
         }
     }
 
@@ -360,6 +388,7 @@ impl<'a, E: EthSpec> PartialDataColumnSidecarRef<'a, E> {
         match self {
             Self::Fulu(sidecar) => ListRef::Basic(&sidecar.kzg_proofs),
             Self::Gloas(sidecar) => ListRef::Progressive(&sidecar.kzg_proofs),
+            Self::Eip8483(sidecar) => ListRef::Progressive(&sidecar.kzg_proofs),
         }
     }
 
@@ -566,19 +595,19 @@ pub struct PartialDataColumnGroupId {
 }
 
 #[superstruct(
-    variants(Fulu, Gloas),
+    variants(Fulu, Gloas, Eip8483),
     variant_attributes(derive(Debug, Clone, PartialEq)),
     ref_attributes(derive(Debug))
 )]
 #[derive(Debug, Clone, PartialEq)]
 pub struct PartialDataColumn<E: EthSpec> {
     pub block_root: Hash256,
-    #[superstruct(only(Gloas))]
+    #[superstruct(only(Gloas, Eip8483))]
     pub slot: Slot,
     pub index: ColumnIndex,
     #[superstruct(only(Fulu), partial_getter(rename = "sidecar_fulu"))]
     pub sidecar: PartialDataColumnSidecarFulu<E>,
-    #[superstruct(only(Gloas), partial_getter(rename = "sidecar_gloas"))]
+    #[superstruct(only(Gloas, Eip8483), partial_getter(rename = "sidecar_gloas"))]
     pub sidecar: PartialDataColumnSidecarGloas<E>,
 }
 
@@ -635,6 +664,7 @@ impl<'a, E: EthSpec> PartialDataColumnRef<'a, E> {
         match self {
             PartialDataColumnRef::Fulu(f) => PartialDataColumnSidecarRef::Fulu(&f.sidecar),
             PartialDataColumnRef::Gloas(g) => PartialDataColumnSidecarRef::Gloas(&g.sidecar),
+            PartialDataColumnRef::Eip8483(g) => PartialDataColumnSidecarRef::Eip8483(&g.sidecar),
         }
     }
 }

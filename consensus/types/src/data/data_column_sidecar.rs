@@ -47,7 +47,7 @@ pub struct DataColumnsByRootIdentifier<E: EthSpec> {
 pub type DataColumnSidecarList<E> = Vec<Arc<DataColumnSidecar<E>>>;
 
 #[superstruct(
-    variants(Fulu, Gloas),
+    variants(Fulu, Gloas, Eip8483),
     variant_attributes(
         derive(
             Debug,
@@ -90,7 +90,7 @@ pub struct DataColumnSidecar<E: EthSpec> {
     pub column: DataColumn<E>,
     // [Modified in Gloas:EIP7688]
     #[serde(with = "ssz_types::serde_utils::prog_list_of_hex_fixed_vec")]
-    #[superstruct(only(Gloas), partial_getter(rename = "column_gloas"))]
+    #[superstruct(only(Gloas, Eip8483), partial_getter(rename = "column_gloas"))]
     pub column: ProgressiveVariableList<Cell<E>, E::MaxBlobCommitmentsPerBlock>,
     /// All the KZG commitments associated with the block, used for verifying sample cells.
     /// In Gloas, commitments come from `block.body.signed_execution_payload_bid.message.blob_kzg_commitments`.
@@ -99,16 +99,16 @@ pub struct DataColumnSidecar<E: EthSpec> {
     #[superstruct(only(Fulu), partial_getter(rename = "kzg_proofs_fulu"))]
     pub kzg_proofs: VariableList<KzgProof, E::MaxBlobCommitmentsPerBlock>,
     // [Modified in Gloas:EIP7688]
-    #[superstruct(only(Gloas), partial_getter(rename = "kzg_proofs_gloas"))]
+    #[superstruct(only(Gloas, Eip8483), partial_getter(rename = "kzg_proofs_gloas"))]
     pub kzg_proofs: ProgressiveVariableList<KzgProof, E::MaxBlobCommitmentsPerBlock>,
     #[superstruct(only(Fulu))]
     pub signed_block_header: SignedBeaconBlockHeaderBase,
     /// An inclusion proof, proving the inclusion of `blob_kzg_commitments` in `BeaconBlockBody`.
     #[superstruct(only(Fulu))]
     pub kzg_commitments_inclusion_proof: FixedVector<Hash256, E::KzgCommitmentsInclusionProofDepth>,
-    #[superstruct(only(Gloas), partial_getter(rename = "slot_gloas"))]
+    #[superstruct(only(Gloas, Eip8483), partial_getter(rename = "slot_gloas"))]
     pub slot: Slot,
-    #[superstruct(only(Gloas))]
+    #[superstruct(only(Gloas, Eip8483))]
     pub beacon_block_root: Hash256,
 }
 
@@ -118,6 +118,7 @@ impl<E: EthSpec> DataColumnSidecar<E> {
         match self {
             DataColumnSidecar::Fulu(sidecar) => ListRef::Basic(&sidecar.column),
             DataColumnSidecar::Gloas(sidecar) => ListRef::Progressive(&sidecar.column),
+            DataColumnSidecar::Eip8483(sidecar) => ListRef::Progressive(&sidecar.column),
         }
     }
 
@@ -126,6 +127,7 @@ impl<E: EthSpec> DataColumnSidecar<E> {
         match self {
             DataColumnSidecar::Fulu(sidecar) => ListRef::Basic(&sidecar.kzg_proofs),
             DataColumnSidecar::Gloas(sidecar) => ListRef::Progressive(&sidecar.kzg_proofs),
+            DataColumnSidecar::Eip8483(sidecar) => ListRef::Progressive(&sidecar.kzg_proofs),
         }
     }
 
@@ -133,6 +135,7 @@ impl<E: EthSpec> DataColumnSidecar<E> {
         match self {
             DataColumnSidecar::Fulu(column) => column.slot(),
             DataColumnSidecar::Gloas(column) => column.slot,
+            DataColumnSidecar::Eip8483(column) => column.slot,
         }
     }
 
@@ -144,6 +147,7 @@ impl<E: EthSpec> DataColumnSidecar<E> {
         match self {
             DataColumnSidecar::Fulu(column) => column.block_root(),
             DataColumnSidecar::Gloas(column) => column.beacon_block_root,
+            DataColumnSidecar::Eip8483(column) => column.beacon_block_root,
         }
     }
 
@@ -164,6 +168,9 @@ impl<E: EthSpec> DataColumnSidecar<E> {
             )),
             ForkName::Gloas | ForkName::Pq | ForkName::Heze => Ok(DataColumnSidecar::Gloas(
                 DataColumnSidecarGloas::from_ssz_bytes(bytes)?,
+            )),
+            ForkName::Eip8483 => Ok(DataColumnSidecar::Eip8483(
+                DataColumnSidecarEip8483::from_ssz_bytes(bytes)?,
             )),
         }
     }
@@ -220,6 +227,13 @@ impl<E: EthSpec> DataColumnSidecar<E> {
                     kzg_proofs: new_proofs,
                 })
             }
+            DataColumnSidecar::Eip8483(_) => {
+                PartialDataColumnView::Eip8483(PartialDataColumnViewEip8483 {
+                    cells_present_bitmap: new_bitmap,
+                    column: new_column,
+                    kzg_proofs: new_proofs,
+                })
+            }
         }))
     }
 
@@ -260,6 +274,18 @@ impl<E: EthSpec> DataColumnSidecar<E> {
                     kzg_proofs: gloas.kzg_proofs.clone(),
                 },
             }),
+            DataColumnSidecar::Eip8483(gloas) => {
+                PartialDataColumn::Eip8483(PartialDataColumnEip8483 {
+                    block_root,
+                    slot: eip8483.slot,
+                    index: eip8483.index,
+                    sidecar: PartialDataColumnSidecarEip8483 {
+                        cells_present_bitmap: bitmap,
+                        column: eip8483.column.clone(),
+                        kzg_proofs: eip8483.kzg_proofs.clone(),
+                    },
+                })
+            }
         })
     }
 }
@@ -333,6 +359,33 @@ impl<E: EthSpec> DataColumnSidecarFulu<E> {
 }
 
 impl<E: EthSpec> DataColumnSidecarGloas<E> {
+    pub fn min_size() -> usize {
+        // The minimum is one cell and its proof, both with fixed SSZ lengths.
+        let fixed_size = Self {
+            index: 0,
+            column: ProgressiveVariableList::empty(),
+            kzg_proofs: ProgressiveVariableList::empty(),
+            slot: Slot::new(0),
+            beacon_block_root: Hash256::ZERO,
+        }
+        .ssz_bytes_len();
+        fixed_size
+            .saturating_add(<Cell<E> as Encode>::ssz_fixed_len())
+            .saturating_add(<KzgProof as Encode>::ssz_fixed_len())
+    }
+
+    pub fn max_size(max_blobs_per_block: usize) -> usize {
+        let cell_with_proof_size = <Cell<E> as Encode>::ssz_fixed_len()
+            .saturating_add(<KzgProof as Encode>::ssz_fixed_len());
+        <u64 as Encode>::ssz_fixed_len()
+            .saturating_mul(2)
+            .saturating_add(<Hash256 as Encode>::ssz_fixed_len())
+            .saturating_add(2 * ssz::BYTES_PER_LENGTH_OFFSET)
+            .saturating_add(max_blobs_per_block.saturating_mul(cell_with_proof_size))
+    }
+}
+
+impl<E: EthSpec> DataColumnSidecarEip8483<E> {
     pub fn min_size() -> usize {
         // The minimum is one cell and its proof, both with fixed SSZ lengths.
         let fixed_size = Self {

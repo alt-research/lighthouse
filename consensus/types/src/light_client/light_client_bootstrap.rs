@@ -26,7 +26,7 @@ use crate::{
 /// A LightClientBootstrap is the initializer we send over to light_client nodes
 /// that are trying to generate their basic storage when booting up.
 #[superstruct(
-    variants(Altair, Capella, Deneb, Electra, Fulu, Gloas),
+    variants(Altair, Capella, Deneb, Electra, Fulu, Gloas, Eip8483),
     variant_attributes(
         derive(Debug, Clone, Serialize, Deserialize, Educe, Decode, Encode, TreeHash,),
         educe(PartialEq),
@@ -61,7 +61,7 @@ pub struct LightClientBootstrap<E: EthSpec> {
     pub header: LightClientHeaderElectra<E>,
     #[superstruct(only(Fulu), partial_getter(rename = "header_fulu"))]
     pub header: LightClientHeaderFulu<E>,
-    #[superstruct(only(Gloas), partial_getter(rename = "header_gloas"))]
+    #[superstruct(only(Gloas, Eip8483), partial_getter(rename = "header_gloas"))]
     pub header: LightClientHeaderGloas<E>,
     /// The `SyncCommittee` used in the requested period.
     pub current_sync_committee: Arc<SyncCommittee<E>>,
@@ -77,7 +77,7 @@ pub struct LightClientBootstrap<E: EthSpec> {
     )]
     pub current_sync_committee_branch: FixedVector<Hash256, CurrentSyncCommitteeProofLenElectra>,
     #[superstruct(
-        only(Gloas),
+        only(Gloas, Eip8483),
         partial_getter(rename = "current_sync_committee_branch_gloas")
     )]
     pub current_sync_committee_branch: FixedVector<Hash256, CurrentSyncCommitteeProofLenGloas>,
@@ -95,6 +95,7 @@ impl<E: EthSpec> LightClientBootstrap<E> {
             Self::Electra(_) => func(ForkName::Electra),
             Self::Fulu(_) => func(ForkName::Fulu),
             Self::Gloas(_) => func(ForkName::Gloas),
+            Self::Eip8483(_) => func(ForkName::Eip8483),
         }
     }
 
@@ -115,6 +116,7 @@ impl<E: EthSpec> LightClientBootstrap<E> {
             ForkName::Electra => Self::Electra(LightClientBootstrapElectra::from_ssz_bytes(bytes)?),
             ForkName::Fulu => Self::Fulu(LightClientBootstrapFulu::from_ssz_bytes(bytes)?),
             ForkName::Gloas => Self::Gloas(LightClientBootstrapGloas::from_ssz_bytes(bytes)?),
+            ForkName::Eip8483 => Self::Eip8483(LightClientBootstrapEip8483::from_ssz_bytes(bytes)?),
             ForkName::Base | ForkName::Pq | ForkName::Heze => {
                 return Err(ssz::DecodeError::BytesInvalid(format!(
                     "LightClientBootstrap decoding for {fork_name} not implemented"
@@ -137,6 +139,7 @@ impl<E: EthSpec> LightClientBootstrap<E> {
             ForkName::Electra => <LightClientBootstrapElectra<E> as Encode>::ssz_fixed_len(),
             ForkName::Fulu => <LightClientBootstrapFulu<E> as Encode>::ssz_fixed_len(),
             ForkName::Gloas => <LightClientBootstrapGloas<E> as Encode>::ssz_fixed_len(),
+            ForkName::Eip8483 => <LightClientBootstrapEip8483<E> as Encode>::ssz_fixed_len(),
             ForkName::Pq | ForkName::Heze => {
                 <LightClientBootstrapAltair<E> as Encode>::ssz_fixed_len()
             }
@@ -192,6 +195,13 @@ impl<E: EthSpec> LightClientBootstrap<E> {
             }),
             ForkName::Gloas => Self::Gloas(LightClientBootstrapGloas {
                 header: LightClientHeaderGloas::block_to_light_client_header(block)?,
+                current_sync_committee,
+                current_sync_committee_branch: current_sync_committee_branch
+                    .try_into()
+                    .map_err(LightClientError::SszTypesError)?,
+            }),
+            ForkName::Eip8483 => Self::Eip8483(LightClientBootstrapEip8483 {
+                header: LightClientHeaderEip8483::block_to_light_client_header(block)?,
                 current_sync_committee,
                 current_sync_committee_branch: current_sync_committee_branch
                     .try_into()
@@ -259,6 +269,13 @@ impl<E: EthSpec> LightClientBootstrap<E> {
                     .try_into()
                     .map_err(LightClientError::SszTypesError)?,
             }),
+            ForkName::Eip8483 => Self::Eip8483(LightClientBootstrapEip8483 {
+                header: LightClientHeaderEip8483::block_to_light_client_header(block)?,
+                current_sync_committee,
+                current_sync_committee_branch: current_sync_committee_branch
+                    .try_into()
+                    .map_err(LightClientError::SszTypesError)?,
+            }),
             ForkName::Pq => return Err(LightClientError::PqNotImplemented),
             ForkName::Heze => return Err(LightClientError::HezeNotImplemented),
         };
@@ -302,6 +319,9 @@ impl<'de, E: EthSpec> ContextDeserialize<'de, ForkName> for LightClientBootstrap
             }
             ForkName::Gloas => {
                 Self::Gloas(Deserialize::deserialize(deserializer).map_err(convert_err)?)
+            }
+            ForkName::Eip8483 => {
+                Self::Eip8483(Deserialize::deserialize(deserializer).map_err(convert_err)?)
             }
             ForkName::Pq | ForkName::Heze => {
                 return Err(serde::de::Error::custom(format!(

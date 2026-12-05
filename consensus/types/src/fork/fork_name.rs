@@ -23,6 +23,7 @@ pub enum ForkName {
     Electra,
     Fulu,
     Gloas,
+    Eip8483,
     Pq,
     Heze,
 }
@@ -38,6 +39,7 @@ impl ForkName {
             ForkName::Electra,
             ForkName::Fulu,
             ForkName::Gloas,
+            ForkName::Eip8483,
             ForkName::Pq,
             ForkName::Heze,
         ]
@@ -75,6 +77,7 @@ impl ForkName {
                 spec.electra_fork_epoch = None;
                 spec.fulu_fork_epoch = None;
                 spec.gloas_fork_epoch = None;
+                spec.eip8483_fork_epoch = None;
                 spec.pq_fork_epoch = None;
                 spec.heze_fork_epoch = None;
                 spec
@@ -87,6 +90,7 @@ impl ForkName {
                 spec.electra_fork_epoch = None;
                 spec.fulu_fork_epoch = None;
                 spec.gloas_fork_epoch = None;
+                spec.eip8483_fork_epoch = None;
                 spec.pq_fork_epoch = None;
                 spec.heze_fork_epoch = None;
                 spec
@@ -99,6 +103,7 @@ impl ForkName {
                 spec.electra_fork_epoch = None;
                 spec.fulu_fork_epoch = None;
                 spec.gloas_fork_epoch = None;
+                spec.eip8483_fork_epoch = None;
                 spec.pq_fork_epoch = None;
                 spec.heze_fork_epoch = None;
                 spec
@@ -111,6 +116,7 @@ impl ForkName {
                 spec.electra_fork_epoch = None;
                 spec.fulu_fork_epoch = None;
                 spec.gloas_fork_epoch = None;
+                spec.eip8483_fork_epoch = None;
                 spec.pq_fork_epoch = None;
                 spec.heze_fork_epoch = None;
                 spec
@@ -123,6 +129,7 @@ impl ForkName {
                 spec.electra_fork_epoch = None;
                 spec.fulu_fork_epoch = None;
                 spec.gloas_fork_epoch = None;
+                spec.eip8483_fork_epoch = None;
                 spec.pq_fork_epoch = None;
                 spec.heze_fork_epoch = None;
                 spec
@@ -135,6 +142,7 @@ impl ForkName {
                 spec.electra_fork_epoch = Some(Epoch::new(0));
                 spec.fulu_fork_epoch = None;
                 spec.gloas_fork_epoch = None;
+                spec.eip8483_fork_epoch = None;
                 spec.pq_fork_epoch = None;
                 spec.heze_fork_epoch = None;
                 spec
@@ -147,6 +155,7 @@ impl ForkName {
                 spec.electra_fork_epoch = Some(Epoch::new(0));
                 spec.fulu_fork_epoch = Some(Epoch::new(0));
                 spec.gloas_fork_epoch = None;
+                spec.eip8483_fork_epoch = None;
                 spec.pq_fork_epoch = None;
                 spec.heze_fork_epoch = None;
                 spec
@@ -159,6 +168,20 @@ impl ForkName {
                 spec.electra_fork_epoch = Some(Epoch::new(0));
                 spec.fulu_fork_epoch = Some(Epoch::new(0));
                 spec.gloas_fork_epoch = Some(Epoch::new(0));
+                spec.eip8483_fork_epoch = None;
+                spec.pq_fork_epoch = None;
+                spec.heze_fork_epoch = None;
+                spec
+            }
+            ForkName::Eip8483 => {
+                spec.altair_fork_epoch = Some(Epoch::new(0));
+                spec.bellatrix_fork_epoch = Some(Epoch::new(0));
+                spec.capella_fork_epoch = Some(Epoch::new(0));
+                spec.deneb_fork_epoch = Some(Epoch::new(0));
+                spec.electra_fork_epoch = Some(Epoch::new(0));
+                spec.fulu_fork_epoch = Some(Epoch::new(0));
+                spec.gloas_fork_epoch = Some(Epoch::new(0));
+                spec.eip8483_fork_epoch = Some(Epoch::new(0));
                 spec.pq_fork_epoch = None;
                 spec.heze_fork_epoch = None;
                 spec
@@ -171,6 +194,7 @@ impl ForkName {
                 spec.electra_fork_epoch = Some(Epoch::new(0));
                 spec.fulu_fork_epoch = Some(Epoch::new(0));
                 spec.gloas_fork_epoch = Some(Epoch::new(0));
+                spec.eip8483_fork_epoch = None;
                 spec.pq_fork_epoch = Some(Epoch::new(0));
                 spec.heze_fork_epoch = None;
                 spec
@@ -183,6 +207,7 @@ impl ForkName {
                 spec.electra_fork_epoch = Some(Epoch::new(0));
                 spec.fulu_fork_epoch = Some(Epoch::new(0));
                 spec.gloas_fork_epoch = Some(Epoch::new(0));
+                spec.eip8483_fork_epoch = None;
                 spec.pq_fork_epoch = Some(Epoch::new(0));
                 spec.heze_fork_epoch = Some(Epoch::new(0));
                 spec
@@ -203,7 +228,8 @@ impl ForkName {
             ForkName::Electra => Some(ForkName::Deneb),
             ForkName::Fulu => Some(ForkName::Electra),
             ForkName::Gloas => Some(ForkName::Fulu),
-            ForkName::Pq => Some(ForkName::Gloas),
+            ForkName::Eip8483 => Some(ForkName::Gloas),
+            ForkName::Pq => Some(ForkName::Eip8483),
             ForkName::Heze => Some(ForkName::Pq),
         }
     }
@@ -220,7 +246,8 @@ impl ForkName {
             ForkName::Deneb => Some(ForkName::Electra),
             ForkName::Electra => Some(ForkName::Fulu),
             ForkName::Fulu => Some(ForkName::Gloas),
-            ForkName::Gloas => Some(ForkName::Pq),
+            ForkName::Gloas => Some(ForkName::Eip8483),
+            ForkName::Eip8483 => Some(ForkName::Pq),
             ForkName::Pq => Some(ForkName::Heze),
             ForkName::Heze => None,
         }
@@ -317,6 +344,7 @@ impl FromStr for ForkName {
             "electra" => ForkName::Electra,
             "fulu" => ForkName::Fulu,
             "gloas" => ForkName::Gloas,
+            "eip8483" => ForkName::Eip8483,
             "pq" => ForkName::Pq,
             "heze" => ForkName::Heze,
             _ => return Err(format!("unknown fork name: {}", fork_name)),
@@ -335,6 +363,7 @@ impl Display for ForkName {
             ForkName::Electra => "electra".fmt(f),
             ForkName::Fulu => "fulu".fmt(f),
             ForkName::Gloas => "gloas".fmt(f),
+            ForkName::Eip8483 => "eip8483".fmt(f),
             ForkName::Pq => "pq".fmt(f),
             ForkName::Heze => "heze".fmt(f),
         }

@@ -1,3 +1,4 @@
+use crate::AggregateAndProofEip8483;
 use bls::{SecretKey, Signature};
 use context_deserialize::{ContextDeserialize, context_deserialize};
 use serde::{Deserialize, Deserializer, Serialize};
@@ -21,7 +22,7 @@ use crate::{
 ///
 /// Spec v0.12.1
 #[superstruct(
-    variants(Base, Electra, Gloas, Pq),
+    variants(Base, Electra, Gloas, Eip8483, Pq),
     variant_attributes(
         derive(
             Debug,
@@ -67,7 +68,7 @@ pub struct SignedAggregateAndProof<E: EthSpec> {
     #[superstruct(flatten)]
     pub message: AggregateAndProof<E>,
     /// The aggregator's signature over `message`.
-    #[superstruct(only(Base, Electra, Gloas))]
+    #[superstruct(only(Base, Electra, Gloas, Eip8483))]
     pub signature: Signature,
     // [Modified in Pq]
     #[superstruct(only(Pq), partial_getter(rename = "signature_pq"))]
@@ -131,6 +132,9 @@ impl<E: EthSpec> SignedAggregateAndProof<E> {
             )),
             AggregateAndProof::Gloas(message) => Ok(SignedAggregateAndProof::Gloas(
                 SignedAggregateAndProofGloas { message, signature },
+            )),
+            AggregateAndProof::Eip8483(message) => Ok(SignedAggregateAndProof::Eip8483(
+                SignedAggregateAndProofEip8483 { message, signature },
             )),
             AggregateAndProof::Pq(_) => Err(AttestationError::PqUnsupported(
                 "a Pq SignedAggregateAndProof carries an XMSS signature",

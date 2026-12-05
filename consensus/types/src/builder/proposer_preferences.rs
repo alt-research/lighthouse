@@ -28,7 +28,7 @@ impl SignedRoot for ProposerPreferences {}
 
 // https://github.com/ethereum/consensus-specs/blob/master/specs/gloas/p2p-interface.md#new-signedproposerpreferences
 #[superstruct(
-    variants(Gloas, Pq),
+    variants(Gloas, Eip8483, Pq),
     variant_attributes(
         derive(TreeHash, Debug, Clone, Encode, Decode, Serialize, Deserialize, Educe),
         context_deserialize(ForkName),
@@ -44,7 +44,7 @@ impl SignedRoot for ProposerPreferences {}
 #[tree_hash(enum_behaviour = "transparent")]
 pub struct SignedProposerPreferences {
     pub message: ProposerPreferences,
-    #[superstruct(only(Gloas))]
+    #[superstruct(only(Gloas, Eip8483))]
     pub signature: Signature,
     #[superstruct(only(Pq), partial_getter(rename = "signature_pq"))]
     pub signature: XmssSignature,
@@ -56,6 +56,9 @@ impl ForkVersionDecode for SignedProposerPreferences {
             ForkName::Pq => SignedProposerPreferencesPq::from_ssz_bytes(bytes).map(Self::Pq),
             ForkName::Gloas | ForkName::Heze => {
                 SignedProposerPreferencesGloas::from_ssz_bytes(bytes).map(Self::Gloas)
+            }
+            ForkName::Eip8483 => {
+                SignedProposerPreferencesEip8483::from_ssz_bytes(bytes).map(Self::Eip8483)
             }
             _ => Err(ssz::DecodeError::BytesInvalid(format!(
                 "unsupported fork for SignedProposerPreferences: {fork}"
@@ -74,6 +77,9 @@ impl<'de> ContextDeserialize<'de, ForkName> for SignedProposerPreferences {
             ForkName::Gloas | ForkName::Heze => {
                 SignedProposerPreferencesGloas::deserialize(deserializer).map(Self::Gloas)
             }
+            ForkName::Eip8483 => {
+                SignedProposerPreferencesEip8483::deserialize(deserializer).map(Self::Eip8483)
+            }
             _ => Err(serde::de::Error::custom(format!(
                 "unsupported fork for SignedProposerPreferences: {fork}"
             ))),
@@ -82,6 +88,34 @@ impl<'de> ContextDeserialize<'de, ForkName> for SignedProposerPreferences {
 }
 
 impl SignedProposerPreferencesGloas {
+    pub fn empty() -> Self {
+        Self {
+            message: ProposerPreferences::default(),
+            signature: Signature::empty(),
+        }
+    }
+
+    /// Verify `self.signature` against the given `pubkey`.
+    pub fn verify_signature<E: EthSpec>(
+        &self,
+        pubkey: &PublicKey,
+        fork: &Fork,
+        genesis_validators_root: Hash256,
+        spec: &ChainSpec,
+    ) -> bool {
+        let proposal_epoch = self.message.proposal_slot.epoch(E::slots_per_epoch());
+        let domain = spec.get_domain(
+            proposal_epoch,
+            Domain::ProposerPreferences,
+            fork,
+            genesis_validators_root,
+        );
+        let message = self.message.signing_root(domain);
+        self.signature.verify(pubkey, message)
+    }
+}
+
+impl SignedProposerPreferencesEip8483 {
     pub fn empty() -> Self {
         Self {
             message: ProposerPreferences::default(),

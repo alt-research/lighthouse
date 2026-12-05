@@ -137,6 +137,9 @@ impl<E: EthSpec> ExecutionPayloadHeader<E> {
             ForkName::Gloas | ForkName::Pq | ForkName::Heze => Err(ssz::DecodeError::BytesInvalid(
                 format!("unsupported fork for ExecutionPayloadHeader: {fork_name}",),
             )),
+            ForkName::Eip8483 => Err(ssz::DecodeError::BytesInvalid(format!(
+                "unsupported fork for ExecutionPayloadHeader: {fork_name}",
+            ))),
         }
     }
 
@@ -557,6 +560,12 @@ impl<'de, E: EthSpec> ContextDeserialize<'de, ForkName> for ExecutionPayloadHead
             }
 
             ForkName::Base | ForkName::Altair | ForkName::Gloas | ForkName::Pq | ForkName::Heze => {
+                return Err(serde::de::Error::custom(format!(
+                    "ExecutionPayloadHeader failed to deserialize: unsupported fork '{}'",
+                    context
+                )));
+            }
+            ForkName::Eip8483 => {
                 return Err(serde::de::Error::custom(format!(
                     "ExecutionPayloadHeader failed to deserialize: unsupported fork '{}'",
                     context

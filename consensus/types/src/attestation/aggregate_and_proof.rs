@@ -1,3 +1,4 @@
+use crate::AttestationEip8483;
 use bls::{PublicKey, SecretKey, Signature};
 use context_deserialize::context_deserialize;
 use serde::{Deserialize, Serialize};
@@ -16,7 +17,7 @@ use crate::{
 };
 
 #[superstruct(
-    variants(Base, Electra, Gloas, Pq),
+    variants(Base, Electra, Gloas, Eip8483, Pq),
     variant_attributes(
         derive(
             Debug,
@@ -72,7 +73,7 @@ pub struct AggregateAndProof<E: EthSpec> {
     /// A proof provided by the validator that permits them to publish on the
     /// `beacon_aggregate_and_proof` gossipsub topic.
     // [Modified in Pq] Removed `selection_proof`: aggregators no longer select themselves.
-    #[superstruct(only(Base, Electra, Gloas))]
+    #[superstruct(only(Base, Electra, Gloas, Eip8483))]
     pub selection_proof: Signature,
     /// [New in Pq] A STARK proof of the XMSS signatures of the aggregate.
     #[superstruct(only(Pq))]
@@ -155,6 +156,11 @@ impl<E: EthSpec> AggregateAndProof<E> {
                 selection_proof: selection_proof.into(),
             })),
             Attestation::Gloas(aggregate) => Ok(Self::Gloas(AggregateAndProofGloas {
+                aggregator_index,
+                aggregate,
+                selection_proof: selection_proof.into(),
+            })),
+            Attestation::Eip8483(aggregate) => Ok(Self::Eip8483(AggregateAndProofEip8483 {
                 aggregator_index,
                 aggregate,
                 selection_proof: selection_proof.into(),

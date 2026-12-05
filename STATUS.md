@@ -1,3 +1,12 @@
+## EIP-8483 predecessor integration workspace (in progress)
+
+This branch is stacked on the BLS compatibility candidate d51f4763e. It adds
+explicit EIP-8483 fork types and configuration while preserving the legacy
+Gloas schemas. The type integration is not yet compiling: remaining work covers
+shared payload aliases, registry projections, codec dispatch and node/Engine
+integration. It is not a qualified or mergeable candidate. The independent
+current-PQ migration SSZ/root controls remain in the parent branch.
+
 ## 2026-12-05: Legacy BLS compatibility restoration (in progress)
 
 Work is isolated on `codex/bls-state-fork-compatibility`, based on the complete

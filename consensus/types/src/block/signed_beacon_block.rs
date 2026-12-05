@@ -70,7 +70,7 @@ impl From<SignedBeaconBlockHash> for Hash256 {
 
 /// A `BeaconBlock` and a signature from its proposer.
 #[superstruct(
-    variants(Base, Altair, Bellatrix, Capella, Deneb, Electra, Fulu, Gloas, Pq, Heze),
+    variants(Base, Altair, Bellatrix, Capella, Deneb, Electra, Fulu, Gloas, Eip8483, Pq, Heze),
     variant_attributes(
         derive(
             Debug,
@@ -126,11 +126,15 @@ pub struct SignedBeaconBlock<E: EthSpec, Payload: AbstractExecPayload<E> = FullP
     pub message: BeaconBlockFulu<E, Payload>,
     #[superstruct(only(Gloas), partial_getter(rename = "message_gloas"))]
     pub message: BeaconBlockGloas<E, Payload>,
+    #[superstruct(only(Eip8483), partial_getter(rename = "message_eip8483"))]
+    pub message: crate::BeaconBlockEip8483<E, Payload>,
     #[superstruct(only(Pq), partial_getter(rename = "message_pq"))]
     pub message: BeaconBlockPq<E, Payload>,
     #[superstruct(only(Heze), partial_getter(rename = "message_heze"))]
     pub message: BeaconBlockHeze<E, Payload>,
-    #[superstruct(only(Base, Altair, Bellatrix, Capella, Deneb, Electra, Fulu, Gloas, Heze))]
+    #[superstruct(only(
+        Base, Altair, Bellatrix, Capella, Deneb, Electra, Fulu, Gloas, Eip8483, Heze
+    ))]
     pub signature: Signature,
     #[superstruct(only(Pq), partial_getter(rename = "signature_pq"))]
     pub signature: XmssSignature,
@@ -257,6 +261,9 @@ impl<E: EthSpec, Payload: AbstractExecPayload<E>> SignedBeaconBlock<E, Payload> 
             (BeaconBlock::Gloas(message), Bls(signature)) => {
                 Self::Gloas(SignedBeaconBlockGloas { message, signature })
             }
+            (BeaconBlock::Eip8483(message), Bls(signature)) => {
+                Self::Eip8483(SignedBeaconBlockEip8483 { message, signature })
+            }
             (BeaconBlock::Heze(message), Bls(signature)) => {
                 Self::Heze(SignedBeaconBlockHeze { message, signature })
             }
@@ -310,6 +317,10 @@ impl<E: EthSpec, Payload: AbstractExecPayload<E>> SignedBeaconBlock<E, Payload> 
                 signature: Signature::empty(),
             }),
             BeaconBlock::Gloas(message) => Self::Gloas(SignedBeaconBlockGloas {
+                message,
+                signature: Signature::empty(),
+            }),
+            BeaconBlock::Eip8483(message) => Self::Eip8483(SignedBeaconBlockEip8483 {
                 message,
                 signature: Signature::empty(),
             }),
@@ -426,6 +437,10 @@ impl<E: EthSpec, Payload: AbstractExecPayload<E>> SignedBeaconBlock<E, Payload> 
                 signature: block.signature.clone(),
             }),
             Self::Gloas(block) => SignedBeaconBlockHeader::Base(SignedBeaconBlockHeaderBase {
+                message,
+                signature: block.signature.clone(),
+            }),
+            Self::Eip8483(block) => SignedBeaconBlockHeader::Base(SignedBeaconBlockHeaderBase {
                 message,
                 signature: block.signature.clone(),
             }),
@@ -700,6 +715,18 @@ impl<E: EthSpec> From<SignedBeaconBlockGloas<E, BlindedPayload<E>>>
     }
 }
 
+impl<E: EthSpec> From<SignedBeaconBlockEip8483<E, BlindedPayload<E>>>
+    for SignedBeaconBlockEip8483<E, FullPayload<E>>
+{
+    fn from(signed_block: SignedBeaconBlockEip8483<E, BlindedPayload<E>>) -> Self {
+        let SignedBeaconBlockEip8483 { message, signature } = signed_block;
+        SignedBeaconBlockEip8483 {
+            message: message.into(),
+            signature,
+        }
+    }
+}
+
 impl<E: EthSpec> From<SignedBeaconBlockPq<E, BlindedPayload<E>>>
     for SignedBeaconBlockPq<E, FullPayload<E>>
 {
@@ -749,6 +776,7 @@ impl<E: EthSpec> SignedBeaconBlock<E, BlindedPayload<E>> {
                 SignedBeaconBlock::Fulu(block.into_full_block(payload))
             }
             (SignedBeaconBlock::Gloas(block), _) => SignedBeaconBlock::Gloas(block.into()),
+            (SignedBeaconBlock::Eip8483(block), _) => SignedBeaconBlock::Eip8483(block.into()),
             (SignedBeaconBlock::Pq(block), _) => SignedBeaconBlock::Pq(block.into()),
             (SignedBeaconBlock::Heze(block), _) => SignedBeaconBlock::Heze(block.into()),
             // avoid wildcard matching forks so that compiler will
@@ -852,6 +880,16 @@ impl<E: EthSpec> From<SignedBeaconBlock<E>>
                     payload,
                 )
             }
+            SignedBeaconBlock::Eip8483(block) => {
+                let (message, payload) = block.message.into();
+                (
+                    SignedBeaconBlock::Eip8483(SignedBeaconBlockEip8483 {
+                        message,
+                        signature: block.signature,
+                    }),
+                    payload,
+                )
+            }
             SignedBeaconBlock::Pq(block) => {
                 let (message, payload) = block.message.into();
                 (
@@ -928,6 +966,12 @@ impl<E: EthSpec> SignedBeaconBlock<E> {
                 message: block.message.clone_as_blinded(),
                 signature: block.signature.clone(),
             }),
+            SignedBeaconBlock::Eip8483(block) => {
+                SignedBeaconBlock::Eip8483(SignedBeaconBlockEip8483 {
+                    message: block.message.clone_as_blinded(),
+                    signature: block.signature.clone(),
+                })
+            }
             SignedBeaconBlock::Pq(block) => SignedBeaconBlock::Pq(SignedBeaconBlockPq {
                 message: block.message.clone_as_blinded(),
                 signature: block.signature.clone(),

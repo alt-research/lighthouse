@@ -22,7 +22,7 @@ use crate::{
 };
 
 #[superstruct(
-    variants(Altair, Capella, Deneb, Electra, Fulu, Gloas),
+    variants(Altair, Capella, Deneb, Electra, Fulu, Gloas, Eip8483),
     variant_attributes(
         derive(Debug, Clone, Serialize, Deserialize, Educe, Decode, Encode, TreeHash,),
         educe(PartialEq),
@@ -57,7 +57,7 @@ pub struct LightClientFinalityUpdate<E: EthSpec> {
     pub attested_header: LightClientHeaderElectra<E>,
     #[superstruct(only(Fulu), partial_getter(rename = "attested_header_fulu"))]
     pub attested_header: LightClientHeaderFulu<E>,
-    #[superstruct(only(Gloas), partial_getter(rename = "attested_header_gloas"))]
+    #[superstruct(only(Gloas, Eip8483), partial_getter(rename = "attested_header_gloas"))]
     pub attested_header: LightClientHeaderGloas<E>,
     /// The last `BeaconBlockHeader` from the last attested finalized block (end of epoch).
     #[superstruct(only(Altair), partial_getter(rename = "finalized_header_altair"))]
@@ -70,7 +70,10 @@ pub struct LightClientFinalityUpdate<E: EthSpec> {
     pub finalized_header: LightClientHeaderElectra<E>,
     #[superstruct(only(Fulu), partial_getter(rename = "finalized_header_fulu"))]
     pub finalized_header: LightClientHeaderFulu<E>,
-    #[superstruct(only(Gloas), partial_getter(rename = "finalized_header_gloas"))]
+    #[superstruct(
+        only(Gloas, Eip8483),
+        partial_getter(rename = "finalized_header_gloas")
+    )]
     pub finalized_header: LightClientHeaderGloas<E>,
     /// Merkle proof attesting finalized header.
     #[superstruct(
@@ -83,7 +86,7 @@ pub struct LightClientFinalityUpdate<E: EthSpec> {
         partial_getter(rename = "finality_branch_electra")
     )]
     pub finality_branch: FixedVector<Hash256, FinalizedRootProofLenElectra>,
-    #[superstruct(only(Gloas), partial_getter(rename = "finality_branch_gloas"))]
+    #[superstruct(only(Gloas, Eip8483), partial_getter(rename = "finality_branch_gloas"))]
     pub finality_branch: FixedVector<Hash256, FinalizedRootProofLenGloas>,
     /// current sync aggregate
     pub sync_aggregate: SyncAggregate<E>,
@@ -142,6 +145,15 @@ impl<E: EthSpec> From<crate::LightClientUpdate<E>> for LightClientFinalityUpdate
             }),
             crate::LightClientUpdate::Gloas(update) => {
                 Self::Gloas(LightClientFinalityUpdateGloas {
+                    attested_header: update.attested_header,
+                    finalized_header: update.finalized_header,
+                    finality_branch: update.finality_branch,
+                    sync_aggregate: update.sync_aggregate,
+                    signature_slot: update.signature_slot,
+                })
+            }
+            crate::LightClientUpdate::Eip8483(update) => {
+                Self::Eip8483(LightClientFinalityUpdateEip8483 {
                     attested_header: update.attested_header,
                     finalized_header: update.finalized_header,
                     finality_branch: update.finality_branch,
@@ -246,6 +258,19 @@ impl<E: EthSpec> LightClientFinalityUpdate<E> {
                 sync_aggregate,
                 signature_slot,
             }),
+            ForkName::Eip8483 => Self::Eip8483(LightClientFinalityUpdateEip8483 {
+                attested_header: LightClientHeaderEip8483::block_to_light_client_header(
+                    attested_block,
+                )?,
+                finalized_header: LightClientHeaderEip8483::block_to_light_client_header(
+                    finalized_block,
+                )?,
+                finality_branch: finality_branch
+                    .try_into()
+                    .map_err(LightClientError::SszTypesError)?,
+                sync_aggregate,
+                signature_slot,
+            }),
             ForkName::Pq => return Err(LightClientError::PqNotImplemented),
             ForkName::Heze => return Err(LightClientError::HezeNotImplemented),
             ForkName::Base => return Err(LightClientError::AltairForkNotActive),
@@ -265,6 +290,7 @@ impl<E: EthSpec> LightClientFinalityUpdate<E> {
             Self::Electra(_) => func(ForkName::Electra),
             Self::Fulu(_) => func(ForkName::Fulu),
             Self::Gloas(_) => func(ForkName::Gloas),
+            Self::Eip8483(_) => func(ForkName::Eip8483),
         }
     }
 
@@ -303,6 +329,9 @@ impl<E: EthSpec> LightClientFinalityUpdate<E> {
             }
             ForkName::Fulu => Self::Fulu(LightClientFinalityUpdateFulu::from_ssz_bytes(bytes)?),
             ForkName::Gloas => Self::Gloas(LightClientFinalityUpdateGloas::from_ssz_bytes(bytes)?),
+            ForkName::Eip8483 => {
+                Self::Eip8483(LightClientFinalityUpdateEip8483::from_ssz_bytes(bytes)?)
+            }
             ForkName::Base | ForkName::Pq | ForkName::Heze => {
                 return Err(ssz::DecodeError::BytesInvalid(format!(
                     "LightClientFinalityUpdate decoding for {fork_name} not implemented"
@@ -325,6 +354,7 @@ impl<E: EthSpec> LightClientFinalityUpdate<E> {
             ForkName::Electra => <LightClientFinalityUpdateElectra<E> as Encode>::ssz_fixed_len(),
             ForkName::Fulu => <LightClientFinalityUpdateFulu<E> as Encode>::ssz_fixed_len(),
             ForkName::Gloas => <LightClientFinalityUpdateGloas<E> as Encode>::ssz_fixed_len(),
+            ForkName::Eip8483 => <LightClientFinalityUpdateEip8483<E> as Encode>::ssz_fixed_len(),
             ForkName::Pq | ForkName::Heze => 0,
         };
         // `2 *` because there are two headers in the update
@@ -380,6 +410,9 @@ impl<'de, E: EthSpec> ContextDeserialize<'de, ForkName> for LightClientFinalityU
             }
             ForkName::Gloas => {
                 Self::Gloas(Deserialize::deserialize(deserializer).map_err(convert_err)?)
+            }
+            ForkName::Eip8483 => {
+                Self::Eip8483(Deserialize::deserialize(deserializer).map_err(convert_err)?)
             }
             ForkName::Pq | ForkName::Heze => {
                 return Err(serde::de::Error::custom(format!(

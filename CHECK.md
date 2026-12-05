@@ -1,9 +1,17 @@
+## 2026-12-05: Full-block RPC transport progress under load
+
+- [x] Retain the complete c9e57809b Debug failure: six original full-block chunks time out at the unchanged 300-second deadline.
+- [x] Compare normative BlocksByRoot streaming/timeout requirements and the production peer event loop with the coupled legacy harness.
+- [x] Drive both peers independently and poll responder transport between submissions, retaining all six block equality/count assertions and runtime deadlines.
+- [x] Fail immediately on stream errors/disconnection; all three focused full-block/Fulu-column/Gloas-column Debug controls pass (14.125 seconds total).
+- [ ] Pass the complete final-source default-stack Debug and hosted matrix; live acceptance is tracked in PR #29.
+
 ## 2026-12-05: Cold native parent effects and profile-specific registration caps
 
 - [x] Execute all 44 minimal native cases without skips; retain three independent cold-state exit/consolidation/registration-order failures.
 - [x] Populate full-key lookup caches before native parent effects and preserve the normative header slot for payment effects.
 - [x] Retain selected 66f143ec builder request cap 16 and current 2f2bf7128c cap 1,024 as distinct wire types.
-- [ ] Verify exact selected-profile Engine registration boundaries and envelope maximum size.
+- [x] Verify exact selected-profile Engine registration boundaries; align the envelope maximum size with its normative cap of 16.
 - [x] Pass the complete 88-case native corpus, independent roots and profile boundary controls without replacing any oracle.
 
 ## 2026-12-05: Complete source-pinned EIP-8483 reference corpus

@@ -140,6 +140,22 @@ The full native corpus and five current-profile boundary/migration controls pass
 locally. Complete real/fake EF, default-stack Debug, both optimized lints,
 source-identified release and final-head hosted CI are still required for #29.
 
+### Full-block peer progress gate
+
+The complete c9e57809b local Debug replay executes 1,515 cases: 1,514 pass,
+one old BlocksByRoot streaming test times out at its unchanged 300-second
+deadline, and nine ignores remain inherited. Retain this failure independently
+of the earlier complete b52c494f9 Debug pass. Its legacy harness bulk-enqueues
+six full block responses while polling both peers inside one select. Drive
+both peers independently and poll responder transport between submissions,
+matching production, as already required by the 4,096-column test. Keep all
+six ordered full-block equality/count checks and every runtime deadline; fail
+immediately on RPC errors/disconnection. The focused default-stack replay
+passes all three block/Fulu-column/Gloas-column controls in 14.125 seconds.
+Final-source complete Debug, release, optimized lints and hosted replay remain
+merge gates; live source-bound acceptance is tracked in
+[PR #29](https://github.com/jiayaoqijia/lighthouse/pull/29).
+
 ## P0: Build qualification
 
 The explicit fake-BLS/KZG transport comparison profile remains distinct from

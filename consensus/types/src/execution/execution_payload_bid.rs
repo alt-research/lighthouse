@@ -25,7 +25,7 @@ pub const EXECUTION_PAYLOAD_BID_GLOAS_ACTIVE_FIELDS: [bool; 12] = [true; 12];
 pub const EXECUTION_PAYLOAD_BID_HEZE_ACTIVE_FIELDS: [bool; 13] = [true; 13];
 
 #[superstruct(
-    variants(Gloas, Eip8483, Heze),
+    variants(Gloas, Heze),
     variant_attributes(
         derive(
             Default,
@@ -55,13 +55,6 @@ pub const EXECUTION_PAYLOAD_BID_HEZE_ACTIVE_FIELDS: [bool; 13] = [true; 13];
                 active_fields(1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1)
             ),
             metastruct(mappings(map_execution_payload_bid_gloas_fields()))
-        ),
-        Eip8483(
-            tree_hash(
-                struct_behaviour = "progressive_container",
-                active_fields(1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1)
-            ),
-            metastruct(mappings(map_execution_payload_bid_eip8483_fields()))
         ),
         Heze(
             tree_hash(
@@ -145,9 +138,7 @@ impl<E: EthSpec> ForkVersionDecode for ExecutionPayloadBid<E> {
             ForkName::Gloas | ForkName::Pq => {
                 ExecutionPayloadBidGloas::from_ssz_bytes(bytes).map(Self::Gloas)
             }
-            ForkName::Eip8483 => {
-                ExecutionPayloadBidEip8483::from_ssz_bytes(bytes).map(Self::Eip8483)
-            }
+            ForkName::Eip8483 => ExecutionPayloadBidGloas::from_ssz_bytes(bytes).map(Self::Gloas),
             ForkName::Heze => ExecutionPayloadBidHeze::from_ssz_bytes(bytes).map(Self::Heze),
         }
     }
@@ -181,7 +172,7 @@ impl<'de, E: EthSpec> ContextDeserialize<'de, ForkName> for ExecutionPayloadBid<
                 Self::Gloas(Deserialize::deserialize(deserializer).map_err(convert_err)?)
             }
             ForkName::Eip8483 => {
-                Self::Eip8483(Deserialize::deserialize(deserializer).map_err(convert_err)?)
+                Self::Gloas(Deserialize::deserialize(deserializer).map_err(convert_err)?)
             }
             ForkName::Heze => {
                 Self::Heze(Deserialize::deserialize(deserializer).map_err(convert_err)?)
@@ -220,7 +211,6 @@ impl<'a, E: EthSpec> ExecutionPayloadBidRef<'a, E> {
     pub fn fork_name_unchecked(&self) -> ForkName {
         match self {
             ExecutionPayloadBidRef::Gloas(_) => ForkName::Gloas,
-            ExecutionPayloadBidRef::Eip8483(_) => ForkName::Eip8483,
             ExecutionPayloadBidRef::Heze(_) => ForkName::Heze,
         }
     }
@@ -232,10 +222,6 @@ impl<'a, E: EthSpec> ExecutionPayloadBidRef<'a, E> {
         match self {
             ExecutionPayloadBidRef::Gloas(bid) => {
                 map_execution_payload_bid_gloas_fields!(bid, |_, field| roots
-                    .push(field.tree_hash_root()))
-            }
-            ExecutionPayloadBidRef::Eip8483(bid) => {
-                map_execution_payload_bid_eip8483_fields!(bid, |_, field| roots
                     .push(field.tree_hash_root()))
             }
             ExecutionPayloadBidRef::Heze(bid) => {
@@ -250,7 +236,6 @@ impl<'a, E: EthSpec> ExecutionPayloadBidRef<'a, E> {
     pub fn active_fields(&self) -> &'static [bool] {
         match self {
             ExecutionPayloadBidRef::Gloas(_) => &EXECUTION_PAYLOAD_BID_GLOAS_ACTIVE_FIELDS,
-            ExecutionPayloadBidRef::Eip8483(_) => &EXECUTION_PAYLOAD_BID_GLOAS_ACTIVE_FIELDS,
             ExecutionPayloadBidRef::Heze(_) => &EXECUTION_PAYLOAD_BID_HEZE_ACTIVE_FIELDS,
         }
     }

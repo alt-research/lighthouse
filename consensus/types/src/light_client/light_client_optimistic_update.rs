@@ -22,7 +22,7 @@ use crate::{
 /// A LightClientOptimisticUpdate is the update we send on each slot,
 /// it is based off the current unfinalized epoch is verified only against BLS signature.
 #[superstruct(
-    variants(Altair, Capella, Deneb, Electra, Fulu, Gloas, Eip8483),
+    variants(Altair, Capella, Deneb, Electra, Fulu, Gloas),
     variant_attributes(
         derive(Debug, Clone, Serialize, Deserialize, Educe, Decode, Encode, TreeHash,),
         educe(PartialEq),
@@ -57,7 +57,7 @@ pub struct LightClientOptimisticUpdate<E: EthSpec> {
     pub attested_header: LightClientHeaderElectra<E>,
     #[superstruct(only(Fulu), partial_getter(rename = "attested_header_fulu"))]
     pub attested_header: LightClientHeaderFulu<E>,
-    #[superstruct(only(Gloas, Eip8483), partial_getter(rename = "attested_header_gloas"))]
+    #[superstruct(only(Gloas), partial_getter(rename = "attested_header_gloas"))]
     pub attested_header: LightClientHeaderGloas<E>,
     /// current sync aggregate
     pub sync_aggregate: SyncAggregate<E>,
@@ -104,13 +104,6 @@ impl<E: EthSpec> From<crate::LightClientUpdate<E>> for LightClientOptimisticUpda
             }),
             crate::LightClientUpdate::Gloas(update) => {
                 Self::Gloas(LightClientOptimisticUpdateGloas {
-                    attested_header: update.attested_header,
-                    sync_aggregate: update.sync_aggregate,
-                    signature_slot: update.signature_slot,
-                })
-            }
-            crate::LightClientUpdate::Eip8483(update) => {
-                Self::Eip8483(LightClientOptimisticUpdateEip8483 {
                     attested_header: update.attested_header,
                     sync_aggregate: update.sync_aggregate,
                     signature_slot: update.signature_slot,
@@ -175,8 +168,8 @@ impl<E: EthSpec> LightClientOptimisticUpdate<E> {
                 sync_aggregate,
                 signature_slot,
             }),
-            ForkName::Eip8483 => Self::Eip8483(LightClientOptimisticUpdateEip8483 {
-                attested_header: LightClientHeaderEip8483::block_to_light_client_header(
+            ForkName::Eip8483 => Self::Gloas(LightClientOptimisticUpdateGloas {
+                attested_header: LightClientHeaderGloas::block_to_light_client_header(
                     attested_block,
                 )?,
                 sync_aggregate,
@@ -201,7 +194,6 @@ impl<E: EthSpec> LightClientOptimisticUpdate<E> {
             Self::Electra(_) => func(ForkName::Electra),
             Self::Fulu(_) => func(ForkName::Fulu),
             Self::Gloas(_) => func(ForkName::Gloas),
-            Self::Eip8483(_) => func(ForkName::Eip8483),
         }
     }
 
@@ -245,7 +237,7 @@ impl<E: EthSpec> LightClientOptimisticUpdate<E> {
                 Self::Gloas(LightClientOptimisticUpdateGloas::from_ssz_bytes(bytes)?)
             }
             ForkName::Eip8483 => {
-                Self::Eip8483(LightClientOptimisticUpdateEip8483::from_ssz_bytes(bytes)?)
+                Self::Gloas(LightClientOptimisticUpdateGloas::from_ssz_bytes(bytes)?)
             }
             ForkName::Base | ForkName::Pq | ForkName::Heze => {
                 return Err(ssz::DecodeError::BytesInvalid(format!(
@@ -269,7 +261,7 @@ impl<E: EthSpec> LightClientOptimisticUpdate<E> {
             ForkName::Electra => <LightClientOptimisticUpdateElectra<E> as Encode>::ssz_fixed_len(),
             ForkName::Fulu => <LightClientOptimisticUpdateFulu<E> as Encode>::ssz_fixed_len(),
             ForkName::Gloas => <LightClientOptimisticUpdateGloas<E> as Encode>::ssz_fixed_len(),
-            ForkName::Eip8483 => <LightClientOptimisticUpdateEip8483<E> as Encode>::ssz_fixed_len(),
+            ForkName::Eip8483 => <LightClientOptimisticUpdateGloas<E> as Encode>::ssz_fixed_len(),
             ForkName::Pq | ForkName::Heze => 0,
         };
         fixed_len + LightClientHeader::<E>::ssz_max_var_len_for_fork(fork_name)
@@ -326,7 +318,7 @@ impl<'de, E: EthSpec> ContextDeserialize<'de, ForkName> for LightClientOptimisti
                 Self::Gloas(Deserialize::deserialize(deserializer).map_err(convert_err)?)
             }
             ForkName::Eip8483 => {
-                Self::Eip8483(Deserialize::deserialize(deserializer).map_err(convert_err)?)
+                Self::Gloas(Deserialize::deserialize(deserializer).map_err(convert_err)?)
             }
             ForkName::Pq | ForkName::Heze => {
                 return Err(serde::de::Error::custom(format!(

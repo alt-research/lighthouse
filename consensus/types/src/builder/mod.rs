@@ -18,6 +18,6 @@ pub use builder_exit_request::BuilderExitRequest;
 pub use builder_pending_payment::BuilderPendingPayment;
 pub use builder_pending_withdrawal::BuilderPendingWithdrawal;
 pub use proposer_preferences::{
-    ProposerPreferences, SignedProposerPreferences, SignedProposerPreferencesEip8483,
-    SignedProposerPreferencesGloas, SignedProposerPreferencesPq,
+    ProposerPreferences, SignedProposerPreferences, SignedProposerPreferencesGloas,
+    SignedProposerPreferencesPq,
 };

@@ -1,3 +1,15 @@
+## 2026-12-05: EIP-8483 type integration checkpoint
+
+The isolated predecessor branch now passes `cargo check --locked -p types`.
+Only genuinely extended wire schemas have new concrete variants; identical
+messages retain their existing Gloas representation. The historical payload
+summary remains unchanged and the extended requests use a separate summary.
+No original function declaration has been removed. This is not a workspace
+build or a complete node implementation. A new upstream commit 2f2bf7128c
+moves EIP-8483/PQ onto Heze and removes Eth1 fields. That distinct profile
+requires further schema/transition work and must not replace historical PQ
+captures or expected roots.
+
 ## EIP-8483 predecessor integration workspace (in progress)
 
 This branch is stacked on the BLS compatibility candidate d51f4763e. It adds

@@ -715,10 +715,10 @@ impl<E: EthSpec> From<SignedBeaconBlockGloas<E, BlindedPayload<E>>>
     }
 }
 
-impl<E: EthSpec> From<SignedBeaconBlockEip8483<E, BlindedPayload<E>>>
-    for SignedBeaconBlockEip8483<E, FullPayload<E>>
+impl<E: EthSpec> From<crate::SignedBeaconBlockEip8483<E, BlindedPayload<E>>>
+    for crate::SignedBeaconBlockEip8483<E, FullPayload<E>>
 {
-    fn from(signed_block: SignedBeaconBlockEip8483<E, BlindedPayload<E>>) -> Self {
+    fn from(signed_block: crate::SignedBeaconBlockEip8483<E, BlindedPayload<E>>) -> Self {
         let SignedBeaconBlockEip8483 { message, signature } = signed_block;
         SignedBeaconBlockEip8483 {
             message: message.into(),

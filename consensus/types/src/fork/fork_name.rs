@@ -8,9 +8,7 @@ use ssz_derive::{Decode, Encode};
 
 use crate::core::{ChainSpec, Epoch};
 
-#[derive(
-    Debug, Clone, Copy, Decode, Encode, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize,
-)]
+#[derive(Debug, Clone, Copy, Decode, Encode, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(try_from = "String")]
 #[serde(into = "String")]
 #[ssz(enum_behaviour = "tag")]
@@ -23,9 +21,34 @@ pub enum ForkName {
     Electra,
     Fulu,
     Gloas,
-    Eip8483,
     Pq,
     Heze,
+    // Append new persisted selectors; logical fork ordering is separate.
+    Eip8483,
+}
+
+impl PartialOrd for ForkName {
+    fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
+        Some(self.cmp(other))
+    }
+}
+impl Ord for ForkName {
+    fn cmp(&self, other: &Self) -> std::cmp::Ordering {
+        let rank = |fork: &Self| match fork {
+            Self::Base => 0,
+            Self::Altair => 1,
+            Self::Bellatrix => 2,
+            Self::Capella => 3,
+            Self::Deneb => 4,
+            Self::Electra => 5,
+            Self::Fulu => 6,
+            Self::Gloas => 7,
+            Self::Eip8483 => 8,
+            Self::Pq => 9,
+            Self::Heze => 10,
+        };
+        rank(self).cmp(&rank(other))
+    }
 }
 
 impl ForkName {
@@ -394,6 +417,20 @@ pub struct InconsistentFork {
 mod test {
     use super::*;
     use itertools::Itertools;
+
+    #[test]
+    fn persisted_fork_selectors_remain_stable() {
+        use ssz::{Decode, Encode};
+        for (fork, selector) in [
+            (ForkName::Gloas, 7),
+            (ForkName::Pq, 8),
+            (ForkName::Heze, 9),
+            (ForkName::Eip8483, 10),
+        ] {
+            assert_eq!(fork.as_ssz_bytes(), vec![selector]);
+            assert_eq!(ForkName::from_ssz_bytes(&[selector]), Ok(fork));
+        }
+    }
 
     #[test]
     fn heze_retains_bls_registry_and_gloas_features() {

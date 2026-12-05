@@ -18,12 +18,12 @@ mod signed_aggregate_and_proof;
 mod subnet_id;
 
 pub use aggregate_and_proof::{
-    AggregateAndProof, AggregateAndProofBase, AggregateAndProofEip8483, AggregateAndProofElectra,
-    AggregateAndProofGloas, AggregateAndProofPq, AggregateAndProofRef,
+    AggregateAndProof, AggregateAndProofBase, AggregateAndProofElectra, AggregateAndProofGloas,
+    AggregateAndProofPq, AggregateAndProofRef,
 };
 pub use attestation::{
-    Attestation, AttestationBase, AttestationEip8483, AttestationElectra, AttestationGloas,
-    AttestationOnDisk, AttestationPq, AttestationRef, AttestationRefMut, AttestationRefOnDisk,
+    Attestation, AttestationBase, AttestationElectra, AttestationGloas, AttestationOnDisk,
+    AttestationPq, AttestationRef, AttestationRefMut, AttestationRefOnDisk,
     Error as AttestationError, SingleAttestation, SingleAttestationElectra, SingleAttestationPq,
     SingleAttestationRef,
 };
@@ -32,26 +32,24 @@ pub use attestation_duty::AttestationDuty;
 pub use beacon_committee::{BeaconCommittee, OwnedBeaconCommittee};
 pub use checkpoint::Checkpoint;
 pub use indexed_attestation::{
-    IndexedAttestation, IndexedAttestationBase, IndexedAttestationEip8483,
-    IndexedAttestationElectra, IndexedAttestationGloas, IndexedAttestationPq,
-    IndexedAttestationRef,
+    IndexedAttestation, IndexedAttestationBase, IndexedAttestationElectra, IndexedAttestationGloas,
+    IndexedAttestationPq, IndexedAttestationRef,
 };
 pub use indexed_payload_attestation::IndexedPayloadAttestation;
 pub use participation_flags::ParticipationFlags;
 pub use payload_attestation::PayloadAttestation;
 pub use payload_attestation_data::PayloadAttestationData;
 pub use payload_attestation_message::{
-    PayloadAttestationMessage, PayloadAttestationMessageEip8483, PayloadAttestationMessageGloas,
-    PayloadAttestationMessagePq,
+    PayloadAttestationMessage, PayloadAttestationMessageGloas, PayloadAttestationMessagePq,
 };
 pub use pending_attestation::PendingAttestation;
 pub use ptc::PTC;
 pub use selection_proof::SelectionProof;
 pub use shuffling_id::AttestationShufflingId;
 pub use signed_aggregate_and_proof::{
-    SignedAggregateAndProof, SignedAggregateAndProofBase, SignedAggregateAndProofEip8483,
-    SignedAggregateAndProofElectra, SignedAggregateAndProofGloas, SignedAggregateAndProofPq,
-    SignedAggregateAndProofRef, SignedAggregateAndProofRefMut,
+    SignedAggregateAndProof, SignedAggregateAndProofBase, SignedAggregateAndProofElectra,
+    SignedAggregateAndProofGloas, SignedAggregateAndProofPq, SignedAggregateAndProofRef,
+    SignedAggregateAndProofRefMut,
 };
 pub use subnet_id::SubnetId;
 

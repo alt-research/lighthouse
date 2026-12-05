@@ -5,8 +5,8 @@ mod withdrawal_credentials;
 mod withdrawal_request;
 
 pub use expected_withdrawals::{
-    ExpectedWithdrawals, ExpectedWithdrawalsCapella, ExpectedWithdrawalsEip8483,
-    ExpectedWithdrawalsElectra, ExpectedWithdrawalsGloas, ExpectedWithdrawalsHeze,
+    ExpectedWithdrawals, ExpectedWithdrawalsCapella, ExpectedWithdrawalsElectra,
+    ExpectedWithdrawalsGloas, ExpectedWithdrawalsHeze,
 };
 pub use pending_partial_withdrawal::PendingPartialWithdrawal;
 pub use withdrawal::{Withdrawal, Withdrawals};

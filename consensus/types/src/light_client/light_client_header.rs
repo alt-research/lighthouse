@@ -32,7 +32,7 @@ use crate::{
 };
 
 #[superstruct(
-    variants(Altair, Capella, Deneb, Electra, Fulu, Gloas, Eip8483),
+    variants(Altair, Capella, Deneb, Electra, Fulu, Gloas),
     variant_attributes(
         derive(Debug, Clone, Serialize, Deserialize, Educe, Decode, Encode, TreeHash,),
         educe(PartialEq),
@@ -73,15 +73,12 @@ pub struct LightClientHeader<E: EthSpec> {
     #[superstruct(only(Fulu), partial_getter(rename = "execution_payload_header_fulu"))]
     pub execution: ExecutionPayloadHeaderFulu<E>,
 
-    #[superstruct(only(Gloas, Eip8483))]
+    #[superstruct(only(Gloas))]
     pub execution_block_hash: ExecutionBlockHash,
 
     #[superstruct(only(Capella, Deneb, Electra, Fulu))]
     pub execution_branch: FixedVector<Hash256, ExecutionPayloadProofLen>,
-    #[superstruct(
-        only(Gloas, Eip8483),
-        partial_getter(rename = "execution_branch_gloas")
-    )]
+    #[superstruct(only(Gloas), partial_getter(rename = "execution_branch_gloas"))]
     pub execution_branch: FixedVector<Hash256, ExecutionBlockHashProofLenGloas>,
 
     #[ssz(skip_serializing, skip_deserializing)]
@@ -119,8 +116,8 @@ impl<E: EthSpec> LightClientHeader<E> {
             ForkName::Gloas => LightClientHeader::Gloas(
                 LightClientHeaderGloas::block_to_light_client_header(block)?,
             ),
-            ForkName::Eip8483 => LightClientHeader::Eip8483(
-                LightClientHeaderEip8483::block_to_light_client_header(block)?,
+            ForkName::Eip8483 => LightClientHeader::Gloas(
+                LightClientHeaderGloas::block_to_light_client_header(block)?,
             ),
             ForkName::Pq => return Err(LightClientError::PqNotImplemented),
             ForkName::Heze => return Err(LightClientError::HezeNotImplemented),
@@ -149,7 +146,7 @@ impl<E: EthSpec> LightClientHeader<E> {
                 LightClientHeader::Gloas(LightClientHeaderGloas::from_ssz_bytes(bytes)?)
             }
             ForkName::Eip8483 => {
-                LightClientHeader::Eip8483(LightClientHeaderEip8483::from_ssz_bytes(bytes)?)
+                LightClientHeader::Gloas(LightClientHeaderGloas::from_ssz_bytes(bytes)?)
             }
             ForkName::Base | ForkName::Pq | ForkName::Heze => {
                 return Err(ssz::DecodeError::BytesInvalid(format!(
@@ -513,56 +510,7 @@ impl<E: EthSpec> LightClientHeaderGloas<E> {
     }
 }
 
-impl<E: EthSpec> LightClientHeaderEip8483<E> {
-    /// Converts a block to a `LightClientHeaderEip8483`. If the block is from Fulu, a
-    /// `LightClientHeaderFulu` is constructed and upgraded to Eip8483.
-    pub fn block_to_light_client_header(
-        block: &SignedBlindedBeaconBlock<E>,
-    ) -> Result<Self, LightClientError> {
-        if block.fork_name_unchecked() == ForkName::Fulu {
-            return LightClientHeaderFulu::block_to_light_client_header(block)?
-                .upgrade_to_eip8483();
-        }
-
-        let body_eip8483 = block
-            .message()
-            .body_eip8483()
-            .map_err(|_| LightClientError::BeaconBlockBodyError)?;
-
-        let execution_block_hash = body_eip8483
-            .signed_execution_payload_bid
-            .message
-            .parent_block_hash;
-
-        let execution_branch = Self::execution_block_hash_merkle_proof(block.message().body())?;
-
-        Ok(LightClientHeaderEip8483 {
-            beacon: block.message().block_header(),
-            execution_block_hash,
-            execution_branch: FixedVector::new(execution_branch)?,
-            _phantom_data: PhantomData,
-        })
-    }
-
-    fn execution_block_hash_merkle_proof<Payload: AbstractExecPayload<E>>(
-        beacon_block_body: BeaconBlockBodyRef<'_, E, Payload>,
-    ) -> Result<Vec<Hash256>, LightClientError> {
-        Ok(beacon_block_body.block_body_merkle_proof(EXECUTION_BLOCK_HASH_INDEX_GLOAS)?)
-    }
-}
-
 impl<E: EthSpec> Default for LightClientHeaderGloas<E> {
-    fn default() -> Self {
-        Self {
-            beacon: BeaconBlockHeader::empty(),
-            execution_block_hash: ExecutionBlockHash::zero(),
-            execution_branch: FixedVector::default(),
-            _phantom_data: PhantomData,
-        }
-    }
-}
-
-impl<E: EthSpec> Default for LightClientHeaderEip8483<E> {
     fn default() -> Self {
         Self {
             beacon: BeaconBlockHeader::empty(),
@@ -610,7 +558,7 @@ impl<'de, E: EthSpec> ContextDeserialize<'de, ForkName> for LightClientHeader<E>
                 Self::Gloas(Deserialize::deserialize(deserializer).map_err(convert_err)?)
             }
             ForkName::Eip8483 => {
-                Self::Eip8483(Deserialize::deserialize(deserializer).map_err(convert_err)?)
+                Self::Gloas(Deserialize::deserialize(deserializer).map_err(convert_err)?)
             }
         })
     }

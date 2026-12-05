@@ -22,15 +22,14 @@ pub use eth1_data::Eth1Data;
 pub use execution_block_header::{EncodableExecutionBlockHeader, ExecutionBlockHeader};
 pub use execution_payload::{
     BlockAccessList, ExecutionPayload, ExecutionPayloadBellatrix, ExecutionPayloadCapella,
-    ExecutionPayloadDeneb, ExecutionPayloadEip8483, ExecutionPayloadElectra, ExecutionPayloadFulu,
-    ExecutionPayloadGloas, ExecutionPayloadHeze, ExecutionPayloadRef, ProgressiveTransactions,
-    ProgressiveWithdrawals, Transaction, Transactions, TransactionsIter, TransactionsRef,
-    WithdrawalsRef,
+    ExecutionPayloadDeneb, ExecutionPayloadElectra, ExecutionPayloadFulu, ExecutionPayloadGloas,
+    ExecutionPayloadHeze, ExecutionPayloadRef, ProgressiveTransactions, ProgressiveWithdrawals,
+    Transaction, Transactions, TransactionsIter, TransactionsRef, WithdrawalsRef,
 };
 pub use execution_payload_bid::{
     EXECUTION_PAYLOAD_BID_GLOAS_ACTIVE_FIELDS, EXECUTION_PAYLOAD_BID_HEZE_ACTIVE_FIELDS,
-    ExecutionPayloadBid, ExecutionPayloadBidEip8483, ExecutionPayloadBidGloas,
-    ExecutionPayloadBidHeze, ExecutionPayloadBidRef, ExecutionPayloadBidRefMut,
+    ExecutionPayloadBid, ExecutionPayloadBidGloas, ExecutionPayloadBidHeze, ExecutionPayloadBidRef,
+    ExecutionPayloadBidRefMut,
 };
 pub use execution_payload_envelope::{
     ExecutionPayloadEnvelope, ExecutionPayloadEnvelopeEip8483, ExecutionPayloadEnvelopeGloas,
@@ -60,12 +59,13 @@ pub use payload::{
 };
 pub use signed_bls_to_execution_change::SignedBlsToExecutionChange;
 pub use signed_execution_payload_bid::{
-    SignedExecutionPayloadBid, SignedExecutionPayloadBidEip8483, SignedExecutionPayloadBidGloas,
-    SignedExecutionPayloadBidHeze, SignedExecutionPayloadBidPq, SignedExecutionPayloadBidRef,
+    SignedExecutionPayloadBid, SignedExecutionPayloadBidGloas, SignedExecutionPayloadBidHeze,
+    SignedExecutionPayloadBidPq, SignedExecutionPayloadBidRef,
 };
 pub use signed_execution_payload_envelope::{
     ExecutionPayloadBody, ExecutionPayloadHeaderGloas, SignedExecutionPayloadEnvelope,
     SignedExecutionPayloadEnvelopeEip8483, SignedExecutionPayloadEnvelopeGloas,
     SignedExecutionPayloadEnvelopePq, SignedExecutionPayloadEnvelopeSummary,
+    SignedExecutionPayloadEnvelopeSummaryEip8483,
 };
 pub use signed_inclusion_list::SignedInclusionList;

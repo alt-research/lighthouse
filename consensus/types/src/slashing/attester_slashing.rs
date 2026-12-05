@@ -1,4 +1,3 @@
-use crate::IndexedAttestationEip8483;
 use context_deserialize::{ContextDeserialize, context_deserialize};
 use educe::Educe;
 use serde::{Deserialize, Deserializer, Serialize};
@@ -16,7 +15,7 @@ use crate::{
 };
 
 #[superstruct(
-    variants(Base, Electra, Gloas, Eip8483, Pq),
+    variants(Base, Electra, Gloas, Pq),
     variant_attributes(
         derive(
             Educe,
@@ -84,7 +83,6 @@ impl<E: EthSpec> From<AttesterSlashing<E>> for AttesterSlashingOnDisk<E> {
             AttesterSlashing::Base(attester_slashing) => Self::Base(attester_slashing),
             AttesterSlashing::Electra(attester_slashing) => Self::Electra(attester_slashing),
             AttesterSlashing::Gloas(attester_slashing) => Self::Gloas(attester_slashing),
-            AttesterSlashing::Eip8483(attester_slashing) => Self::Eip8483(attester_slashing),
             AttesterSlashing::Pq(attester_slashing) => Self::Pq(attester_slashing),
         }
     }
@@ -96,7 +94,6 @@ impl<E: EthSpec> From<AttesterSlashingOnDisk<E>> for AttesterSlashing<E> {
             AttesterSlashingOnDisk::Base(attester_slashing) => Self::Base(attester_slashing),
             AttesterSlashingOnDisk::Electra(attester_slashing) => Self::Electra(attester_slashing),
             AttesterSlashingOnDisk::Gloas(attester_slashing) => Self::Gloas(attester_slashing),
-            AttesterSlashingOnDisk::Eip8483(attester_slashing) => Self::Eip8483(attester_slashing),
             AttesterSlashingOnDisk::Pq(attester_slashing) => Self::Pq(attester_slashing),
         }
     }
@@ -110,9 +107,6 @@ impl<'a, E: EthSpec> From<AttesterSlashingRefOnDisk<'a, E>> for AttesterSlashing
                 Self::Electra(attester_slashing)
             }
             AttesterSlashingRefOnDisk::Gloas(attester_slashing) => Self::Gloas(attester_slashing),
-            AttesterSlashingRefOnDisk::Eip8483(attester_slashing) => {
-                Self::Eip8483(attester_slashing)
-            }
             AttesterSlashingRefOnDisk::Pq(attester_slashing) => Self::Pq(attester_slashing),
         }
     }
@@ -124,7 +118,6 @@ impl<'a, E: EthSpec> From<AttesterSlashingRef<'a, E>> for AttesterSlashingRefOnD
             AttesterSlashingRef::Base(attester_slashing) => Self::Base(attester_slashing),
             AttesterSlashingRef::Electra(attester_slashing) => Self::Electra(attester_slashing),
             AttesterSlashingRef::Gloas(attester_slashing) => Self::Gloas(attester_slashing),
-            AttesterSlashingRef::Eip8483(attester_slashing) => Self::Eip8483(attester_slashing),
             AttesterSlashingRef::Pq(attester_slashing) => Self::Pq(attester_slashing),
         }
     }

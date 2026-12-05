@@ -1141,7 +1141,7 @@ impl<E: EthSpec> BeaconState<E> {
         BalancesRef<'_, E>,
         BalancesMut<'_, E>,
         basic(Base, Altair, Bellatrix, Capella, Deneb, Electra, Fulu),
-        progressive(Gloas, Pq, Heze)
+        progressive(Gloas, Eip8483, Pq, Heze)
     );
 
     impl_any_list_accessors!(
@@ -1150,7 +1150,7 @@ impl<E: EthSpec> BeaconState<E> {
         AnyListRef<'_, ParticipationFlags, E::ValidatorRegistryLimit>,
         AnyListMut<'_, ParticipationFlags, E::ValidatorRegistryLimit>,
         basic(Altair, Bellatrix, Capella, Deneb, Electra, Fulu),
-        progressive(Gloas, Pq, Heze),
+        progressive(Gloas, Eip8483, Pq, Heze),
         absent(Base)
     );
 
@@ -1160,7 +1160,7 @@ impl<E: EthSpec> BeaconState<E> {
         AnyListRef<'_, ParticipationFlags, E::ValidatorRegistryLimit>,
         AnyListMut<'_, ParticipationFlags, E::ValidatorRegistryLimit>,
         basic(Altair, Bellatrix, Capella, Deneb, Electra, Fulu),
-        progressive(Gloas, Pq, Heze),
+        progressive(Gloas, Eip8483, Pq, Heze),
         absent(Base)
     );
 
@@ -1170,7 +1170,7 @@ impl<E: EthSpec> BeaconState<E> {
         AnyListRef<'_, u64, E::ValidatorRegistryLimit>,
         AnyListMut<'_, u64, E::ValidatorRegistryLimit>,
         basic(Altair, Bellatrix, Capella, Deneb, Electra, Fulu),
-        progressive(Gloas, Pq, Heze),
+        progressive(Gloas, Eip8483, Pq, Heze),
         absent(Base)
     );
 
@@ -1180,7 +1180,7 @@ impl<E: EthSpec> BeaconState<E> {
         AnyListRef<'_, PendingDeposit, E::PendingDepositsLimit>,
         AnyListMut<'_, PendingDeposit, E::PendingDepositsLimit>,
         basic(Electra, Fulu),
-        progressive(Gloas, Pq, Heze),
+        progressive(Gloas, Eip8483, Pq, Heze),
         absent(Base, Altair, Bellatrix, Capella, Deneb)
     );
 
@@ -1190,7 +1190,7 @@ impl<E: EthSpec> BeaconState<E> {
         AnyListRef<'_, PendingPartialWithdrawal, E::PendingPartialWithdrawalsLimit>,
         AnyListMut<'_, PendingPartialWithdrawal, E::PendingPartialWithdrawalsLimit>,
         basic(Electra, Fulu),
-        progressive(Gloas, Pq, Heze),
+        progressive(Gloas, Eip8483, Pq, Heze),
         absent(Base, Altair, Bellatrix, Capella, Deneb)
     );
 
@@ -1200,7 +1200,7 @@ impl<E: EthSpec> BeaconState<E> {
         AnyListRef<'_, PendingConsolidation, E::PendingConsolidationsLimit>,
         AnyListMut<'_, PendingConsolidation, E::PendingConsolidationsLimit>,
         basic(Electra, Fulu),
-        progressive(Gloas, Pq, Heze),
+        progressive(Gloas, Eip8483, Pq, Heze),
         absent(Base, Altair, Bellatrix, Capella, Deneb)
     );
 
@@ -1841,7 +1841,7 @@ impl<E: EthSpec> BeaconState<E> {
             BeaconState::Gloas(state) => Ok(ExecutionPayloadBidRef::Gloas(
                 &state.latest_execution_payload_bid,
             )),
-            BeaconState::Eip8483(state) => Ok(ExecutionPayloadBidRef::Eip8483(
+            BeaconState::Eip8483(state) => Ok(ExecutionPayloadBidRef::Gloas(
                 &state.latest_execution_payload_bid,
             )),
             BeaconState::Pq(state) => Ok(ExecutionPayloadBidRef::Gloas(
@@ -1867,7 +1867,7 @@ impl<E: EthSpec> BeaconState<E> {
             BeaconState::Gloas(state) => Ok(ExecutionPayloadBidRefMut::Gloas(
                 &mut state.latest_execution_payload_bid,
             )),
-            BeaconState::Eip8483(state) => Ok(ExecutionPayloadBidRefMut::Eip8483(
+            BeaconState::Eip8483(state) => Ok(ExecutionPayloadBidRefMut::Gloas(
                 &mut state.latest_execution_payload_bid,
             )),
             BeaconState::Pq(state) => Ok(ExecutionPayloadBidRefMut::Gloas(

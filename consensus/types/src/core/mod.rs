@@ -26,9 +26,8 @@ pub use chain_spec::{
     GasLimitSchedule, GasLimitScheduleEntry,
 };
 pub use config_and_preset::{
-    ConfigAndPreset, ConfigAndPresetDeneb, ConfigAndPresetEip8483, ConfigAndPresetElectra,
-    ConfigAndPresetFulu, ConfigAndPresetGloas, ConfigAndPresetHeze, ConfigAndPresetPq,
-    get_extra_fields,
+    ConfigAndPreset, ConfigAndPresetDeneb, ConfigAndPresetElectra, ConfigAndPresetFulu,
+    ConfigAndPresetGloas, ConfigAndPresetHeze, ConfigAndPresetPq, get_extra_fields,
 };
 pub use enr_fork_id::EnrForkId;
 pub use eth_spec::{EthSpec, EthSpecId, GNOSIS, GnosisEthSpec, MainnetEthSpec, MinimalEthSpec};

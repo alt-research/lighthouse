@@ -1,3 +1,4 @@
+use crate::ExecutionRequestsEip8483;
 use std::marker::PhantomData;
 
 use bls::Signature;
@@ -296,7 +297,7 @@ pub struct BeaconBlockBody<E: EthSpec, Payload: AbstractExecPayload<E> = FullPay
         only(Eip8483),
         partial_getter(rename = "parent_execution_requests_eip8483")
     )]
-    pub parent_execution_requests: crate::ExecutionRequestsEip8483<E>,
+    pub parent_execution_requests: ExecutionRequestsEip8483<E>,
     #[superstruct(only(Pq), partial_getter(rename = "parent_execution_requests_pq"))]
     pub parent_execution_requests: ExecutionRequestsPq<E>,
     /// [New in Pq] A STARK proof of the XMSS signatures of all `attestations`.
@@ -385,7 +386,7 @@ impl<'a, E: EthSpec, Payload: AbstractExecPayload<E>> BeaconBlockBodyRef<'a, E, 
             Self::Gloas(body) => Ok(SignedExecutionPayloadBidRef::Gloas(
                 &body.signed_execution_payload_bid,
             )),
-            Self::Eip8483(body) => Ok(SignedExecutionPayloadBidRef::Eip8483(
+            Self::Eip8483(body) => Ok(SignedExecutionPayloadBidRef::Gloas(
                 &body.signed_execution_payload_bid,
             )),
             Self::Pq(body) => Ok(SignedExecutionPayloadBidRef::Pq(
@@ -516,7 +517,6 @@ impl<'a, E: EthSpec, Payload: AbstractExecPayload<E>> BeaconBlockBodyRef<'a, E, 
         let bid = signed_bid.message();
         let signature_root = match signed_bid {
             SignedExecutionPayloadBidRef::Gloas(bid) => bid.signature.tree_hash_root(),
-            SignedExecutionPayloadBidRef::Eip8483(bid) => bid.signature.tree_hash_root(),
             SignedExecutionPayloadBidRef::Pq(bid) => bid.signature.tree_hash_root(),
             SignedExecutionPayloadBidRef::Heze(bid) => bid.signature.tree_hash_root(),
         };
@@ -720,7 +720,7 @@ impl<'a, E: EthSpec, Payload: AbstractExecPayload<E>> BeaconBlockBodyRefMut<'a, 
                 Box::new(body.attestations.iter_mut().map(AttestationRefMut::Gloas))
             }
             Self::Eip8483(body) => {
-                Box::new(body.attestations.iter_mut().map(AttestationRefMut::Eip8483))
+                Box::new(body.attestations.iter_mut().map(AttestationRefMut::Gloas))
             }
             Self::Pq(body) => Box::new(body.attestations.iter_mut().map(AttestationRefMut::Pq)),
             Self::Heze(body) => {
@@ -1075,10 +1075,10 @@ impl<E: EthSpec> From<BeaconBlockBodyGloas<E, BlindedPayload<E>>>
     }
 }
 
-impl<E: EthSpec> From<BeaconBlockBodyEip8483<E, BlindedPayload<E>>>
-    for BeaconBlockBodyEip8483<E, FullPayload<E>>
+impl<E: EthSpec> From<crate::BeaconBlockBodyEip8483<E, BlindedPayload<E>>>
+    for crate::BeaconBlockBodyEip8483<E, FullPayload<E>>
 {
-    fn from(body: BeaconBlockBodyEip8483<E, BlindedPayload<E>>) -> Self {
+    fn from(body: crate::BeaconBlockBodyEip8483<E, BlindedPayload<E>>) -> Self {
         let BeaconBlockBodyEip8483 {
             randao_reveal,
             eth1_data,
@@ -1530,13 +1530,13 @@ impl<E: EthSpec> From<BeaconBlockBodyGloas<E, FullPayload<E>>>
     }
 }
 
-impl<E: EthSpec> From<BeaconBlockBodyEip8483<E, FullPayload<E>>>
+impl<E: EthSpec> From<crate::BeaconBlockBodyEip8483<E, FullPayload<E>>>
     for (
-        BeaconBlockBodyEip8483<E, BlindedPayload<E>>,
-        Option<ExecutionPayloadEip8483<E>>,
+        crate::BeaconBlockBodyEip8483<E, BlindedPayload<E>>,
+        Option<ExecutionPayloadGloas<E>>,
     )
 {
-    fn from(body: BeaconBlockBodyEip8483<E, FullPayload<E>>) -> Self {
+    fn from(body: crate::BeaconBlockBodyEip8483<E, FullPayload<E>>) -> Self {
         let BeaconBlockBodyEip8483 {
             randao_reveal,
             eth1_data,
@@ -1616,96 +1616,10 @@ impl<E: EthSpec> From<BeaconBlockBodyPq<E, FullPayload<E>>>
     }
 }
 
-impl<E: EthSpec> From<BeaconBlockBodyPq<E, FullPayload<E>>>
-    for (
-        BeaconBlockBodyPq<E, BlindedPayload<E>>,
-        Option<ExecutionPayloadEip8483<E>>,
-    )
-{
-    fn from(body: BeaconBlockBodyPq<E, FullPayload<E>>) -> Self {
-        let BeaconBlockBodyPq {
-            randao_reveal,
-            eth1_data,
-            graffiti,
-            proposer_slashings,
-            attester_slashings,
-            attestations,
-            deposits,
-            parent_execution_requests,
-            signed_execution_payload_bid,
-            proof,
-            _phantom,
-        } = body;
-
-        (
-            BeaconBlockBodyPq {
-                randao_reveal,
-                eth1_data,
-                graffiti,
-                proposer_slashings,
-                attester_slashings,
-                attestations,
-                deposits,
-                parent_execution_requests,
-                signed_execution_payload_bid,
-                proof,
-                _phantom: PhantomData,
-            },
-            None,
-        )
-    }
-}
-
 impl<E: EthSpec> From<BeaconBlockBodyHeze<E, FullPayload<E>>>
     for (
         BeaconBlockBodyHeze<E, BlindedPayload<E>>,
         Option<ExecutionPayloadGloas<E>>,
-    )
-{
-    fn from(body: BeaconBlockBodyHeze<E, FullPayload<E>>) -> Self {
-        let BeaconBlockBodyHeze {
-            randao_reveal,
-            eth1_data,
-            graffiti,
-            proposer_slashings,
-            attester_slashings,
-            attestations,
-            deposits,
-            voluntary_exits,
-            sync_aggregate,
-            bls_to_execution_changes,
-            parent_execution_requests,
-            signed_execution_payload_bid,
-            payload_attestations,
-            _phantom,
-        } = body;
-
-        (
-            BeaconBlockBodyHeze {
-                randao_reveal,
-                eth1_data,
-                graffiti,
-                proposer_slashings,
-                attester_slashings,
-                attestations,
-                deposits,
-                voluntary_exits,
-                sync_aggregate,
-                bls_to_execution_changes,
-                parent_execution_requests,
-                signed_execution_payload_bid,
-                payload_attestations,
-                _phantom: PhantomData,
-            },
-            None,
-        )
-    }
-}
-
-impl<E: EthSpec> From<BeaconBlockBodyHeze<E, FullPayload<E>>>
-    for (
-        BeaconBlockBodyHeze<E, BlindedPayload<E>>,
-        Option<ExecutionPayloadEip8483<E>>,
     )
 {
     fn from(body: BeaconBlockBodyHeze<E, FullPayload<E>>) -> Self {
@@ -1948,8 +1862,8 @@ impl<E: EthSpec> BeaconBlockBodyGloas<E, FullPayload<E>> {
     }
 }
 
-impl<E: EthSpec> BeaconBlockBodyEip8483<E, FullPayload<E>> {
-    pub fn clone_as_blinded(&self) -> BeaconBlockBodyEip8483<E, BlindedPayload<E>> {
+impl<E: EthSpec> crate::BeaconBlockBodyEip8483<E, FullPayload<E>> {
+    pub fn clone_as_blinded(&self) -> crate::BeaconBlockBodyEip8483<E, BlindedPayload<E>> {
         let (block_body, _payload) = self.clone().into();
         block_body
     }

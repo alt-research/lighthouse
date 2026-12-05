@@ -314,13 +314,13 @@ impl<E: EthSpec> ExecutionRequestsEip8483<E> {
                 self.consolidations.is_empty(),
                 self.consolidations.as_ssz_bytes(),
             ),
-            // [New in Eip8483:EIP8282]
+            // [New in Gloas:EIP8282]
             (
                 RequestType::BuilderDeposit,
                 self.builder_deposits.is_empty(),
                 self.builder_deposits.as_ssz_bytes(),
             ),
-            // [New in Eip8483:EIP8282]
+            // [New in Gloas:EIP8282]
             (
                 RequestType::BuilderExit,
                 self.builder_exits.is_empty(),
@@ -437,8 +437,8 @@ impl<E: EthSpec> TryFrom<&ExecutionRequestsElectra<E>> for ExecutionRequestsGloa
 impl<E: EthSpec> TryFrom<&ExecutionRequestsElectra<E>> for ExecutionRequestsEip8483<E> {
     type Error = ssz_types::Error;
 
-    /// Re-type the bounded (Electra) requests as the progressive Eip8483 variant.
-    /// The Eip8483-only builder request lists start empty.
+    /// Re-type the bounded (Electra) requests as the progressive Gloas variant.
+    /// The Gloas-only builder request lists start empty.
     fn try_from(requests: &ExecutionRequestsElectra<E>) -> Result<Self, Self::Error> {
         Ok(Self {
             deposits: ProgressiveVariableList::new(requests.deposits.to_vec())?,
@@ -446,6 +446,8 @@ impl<E: EthSpec> TryFrom<&ExecutionRequestsElectra<E>> for ExecutionRequestsEip8
             consolidations: ProgressiveVariableList::new(requests.consolidations.to_vec())?,
             builder_deposits: ProgressiveVariableList::default(),
             builder_exits: ProgressiveVariableList::default(),
+            validator_pq_registrations: ProgressiveVariableList::default(),
+            builder_pq_registrations: ProgressiveVariableList::default(),
         })
     }
 }

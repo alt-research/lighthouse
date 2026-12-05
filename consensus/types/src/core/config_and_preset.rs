@@ -13,7 +13,7 @@ use crate::core::{
 ///
 /// Mostly useful for the API.
 #[superstruct(
-    variants(Deneb, Electra, Fulu, Gloas, Eip8483, Pq, Heze),
+    variants(Deneb, Electra, Fulu, Gloas, Pq, Heze),
     variant_attributes(derive(Serialize, Deserialize, Debug, PartialEq, Clone))
 )]
 #[derive(Serialize, Deserialize, Debug, PartialEq, Clone)]
@@ -32,13 +32,13 @@ pub struct ConfigAndPreset {
     pub capella_preset: CapellaPreset,
     #[serde(flatten)]
     pub deneb_preset: DenebPreset,
-    #[superstruct(only(Electra, Fulu, Gloas, Eip8483, Pq, Heze))]
+    #[superstruct(only(Electra, Fulu, Gloas, Pq, Heze))]
     #[serde(flatten)]
     pub electra_preset: ElectraPreset,
-    #[superstruct(only(Fulu, Gloas, Eip8483, Pq, Heze))]
+    #[superstruct(only(Fulu, Gloas, Pq, Heze))]
     #[serde(flatten)]
     pub fulu_preset: FuluPreset,
-    #[superstruct(only(Gloas, Eip8483, Pq, Heze))]
+    #[superstruct(only(Gloas, Pq, Heze))]
     #[serde(flatten)]
     pub gloas_preset: GloasPreset,
     #[superstruct(only(Pq))]

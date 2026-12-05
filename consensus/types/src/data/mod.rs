@@ -13,18 +13,17 @@ pub use data_column_custody_group::{
     compute_subnets_from_custody_group, get_custody_groups,
 };
 pub use data_column_sidecar::{
-    Cell, ColumnIndex, DataColumn, DataColumnSidecar, DataColumnSidecarEip8483,
-    DataColumnSidecarError, DataColumnSidecarFulu, DataColumnSidecarGloas, DataColumnSidecarList,
+    Cell, ColumnIndex, DataColumn, DataColumnSidecar, DataColumnSidecarError,
+    DataColumnSidecarFulu, DataColumnSidecarGloas, DataColumnSidecarList,
     DataColumnsByRootIdentifier,
 };
 pub use data_column_subnet_id::{DataColumnSubnetId, all_data_column_sidecar_subnets_from_spec};
 pub use partial_data_column_sidecar::{
     CellBitmap, PartialDataColumn, PartialDataColumnFulu, PartialDataColumnGloas,
     PartialDataColumnGroupId, PartialDataColumnHeader, PartialDataColumnPartsMetadata,
-    PartialDataColumnRef, PartialDataColumnSidecar, PartialDataColumnSidecarEip8483,
-    PartialDataColumnSidecarError, PartialDataColumnSidecarFulu, PartialDataColumnSidecarGloas,
-    PartialDataColumnSidecarRef, PartialDataColumnView, PartialDataColumnViewFulu,
-    PartialDataColumnViewGloas,
+    PartialDataColumnRef, PartialDataColumnSidecar, PartialDataColumnSidecarError,
+    PartialDataColumnSidecarFulu, PartialDataColumnSidecarGloas, PartialDataColumnSidecarRef,
+    PartialDataColumnView, PartialDataColumnViewFulu, PartialDataColumnViewGloas,
 };
 
 use crate::core::EthSpec;

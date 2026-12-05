@@ -10,7 +10,7 @@ use superstruct::superstruct;
 use tree_hash_derive::TreeHash;
 
 #[superstruct(
-    variants(Gloas, Eip8483, Pq),
+    variants(Gloas, Pq),
     variant_attributes(
         derive(
             TreeHash,
@@ -35,7 +35,7 @@ pub struct PayloadAttestationMessage {
     #[serde(with = "serde_utils::quoted_u64")]
     pub validator_index: u64,
     pub data: PayloadAttestationData,
-    #[superstruct(only(Gloas, Eip8483))]
+    #[superstruct(only(Gloas))]
     pub signature: Signature,
     #[superstruct(only(Pq), partial_getter(rename = "signature_pq"))]
     pub signature: XmssSignature,
@@ -49,7 +49,7 @@ impl ForkVersionDecode for PayloadAttestationMessage {
                 PayloadAttestationMessageGloas::from_ssz_bytes(bytes).map(Self::Gloas)
             }
             ForkName::Eip8483 => {
-                PayloadAttestationMessageEip8483::from_ssz_bytes(bytes).map(Self::Eip8483)
+                PayloadAttestationMessageGloas::from_ssz_bytes(bytes).map(Self::Gloas)
             }
             _ => Err(ssz::DecodeError::BytesInvalid(format!(
                 "unsupported fork for PayloadAttestationMessage: {fork}"
@@ -69,7 +69,7 @@ impl<'de> ContextDeserialize<'de, ForkName> for PayloadAttestationMessage {
                 PayloadAttestationMessageGloas::deserialize(deserializer).map(Self::Gloas)
             }
             ForkName::Eip8483 => {
-                PayloadAttestationMessageEip8483::deserialize(deserializer).map(Self::Eip8483)
+                PayloadAttestationMessageGloas::deserialize(deserializer).map(Self::Gloas)
             }
             _ => Err(serde::de::Error::custom(format!(
                 "unsupported fork for PayloadAttestationMessage: {fork}"

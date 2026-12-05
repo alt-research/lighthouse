@@ -1,3 +1,4 @@
+use crate::ExecutionPayloadEnvelopeEip8483;
 use crate::ForkVersionDecode;
 use crate::{
     Address, BeaconState, BeaconStateError, BlockAccessList, ChainSpec, Domain, Epoch, EthSpec,
@@ -238,7 +239,7 @@ impl<E: EthSpec> SignedExecutionPayloadEnvelopeGloas<E> {
     }
 }
 
-impl<E: EthSpec> SignedExecutionPayloadEnvelopeEip8483<E> {
+impl<E: EthSpec> crate::SignedExecutionPayloadEnvelopeEip8483<E> {
     /// Returns the minimum SSZ-encoded size (all variable-length fields empty).
     pub fn min_size() -> usize {
         Self {
@@ -282,7 +283,7 @@ impl<E: EthSpec> SignedExecutionPayloadEnvelopeEip8483<E> {
         spec: &ChainSpec,
     ) -> bool {
         // Signed envelopes using the new BeaconBuilder domain per the spec:
-        // https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.1/specs/eip8483/beacon-chain.md#new-verify_execution_payload_envelope_signature
+        // https://github.com/ethereum/consensus-specs/blob/v1.7.0-alpha.1/specs/gloas/beacon-chain.md#new-verify_execution_payload_envelope_signature
         let domain = spec.get_domain(
             self.epoch(),
             Domain::BeaconBuilder,
@@ -310,7 +311,7 @@ impl<E: EthSpec> SignedExecutionPayloadEnvelopeEip8483<E> {
         }
 
         let pubkey_bytes =
-            if self.message.builder_index == crate::consts::eip8483::BUILDER_INDEX_SELF_BUILD {
+            if self.message.builder_index == crate::consts::gloas::BUILDER_INDEX_SELF_BUILD {
                 state.get_bls_validator_pubkey_bytes(
                     state.latest_block_header().proposer_index as usize,
                 )?
@@ -382,41 +383,8 @@ impl<E: EthSpec> From<&ExecutionPayloadGloas<E>> for ExecutionPayloadBody<E> {
     }
 }
 
-impl<E: EthSpec> From<&ExecutionPayloadEip8483<E>> for ExecutionPayloadBody<E> {
-    fn from(payload: &ExecutionPayloadEip8483<E>) -> Self {
-        Self {
-            transactions: payload.transactions.clone(),
-            withdrawals: payload.withdrawals.clone(),
-            block_access_list: payload.block_access_list.clone(),
-        }
-    }
-}
-
 impl<E: EthSpec> From<&ExecutionPayloadGloas<E>> for ExecutionPayloadHeaderGloas<E> {
     fn from(payload: &ExecutionPayloadGloas<E>) -> Self {
-        Self {
-            parent_hash: payload.parent_hash,
-            fee_recipient: payload.fee_recipient,
-            state_root: payload.state_root,
-            receipts_root: payload.receipts_root,
-            logs_bloom: payload.logs_bloom.clone(),
-            prev_randao: payload.prev_randao,
-            block_number: payload.block_number,
-            gas_limit: payload.gas_limit,
-            gas_used: payload.gas_used,
-            timestamp: payload.timestamp,
-            extra_data: payload.extra_data.clone(),
-            base_fee_per_gas: payload.base_fee_per_gas,
-            block_hash: payload.block_hash,
-            blob_gas_used: payload.blob_gas_used,
-            excess_blob_gas: payload.excess_blob_gas,
-            slot_number: payload.slot_number,
-        }
-    }
-}
-
-impl<E: EthSpec> From<&ExecutionPayloadEip8483<E>> for ExecutionPayloadHeaderEip8483<E> {
-    fn from(payload: &ExecutionPayloadEip8483<E>) -> Self {
         Self {
             parent_hash: payload.parent_hash,
             fee_recipient: payload.fee_recipient,
@@ -469,37 +437,6 @@ impl<E: EthSpec> ExecutionPayloadHeaderGloas<E> {
     }
 }
 
-impl<E: EthSpec> ExecutionPayloadHeaderEip8483<E> {
-    pub fn into_payload(
-        self,
-        transactions: ProgressiveTransactions,
-        withdrawals: ProgressiveWithdrawals<E>,
-        block_access_list: BlockAccessList,
-    ) -> ExecutionPayloadEip8483<E> {
-        ExecutionPayloadEip8483 {
-            parent_hash: self.parent_hash,
-            fee_recipient: self.fee_recipient,
-            state_root: self.state_root,
-            receipts_root: self.receipts_root,
-            logs_bloom: self.logs_bloom,
-            prev_randao: self.prev_randao,
-            block_number: self.block_number,
-            gas_limit: self.gas_limit,
-            gas_used: self.gas_used,
-            timestamp: self.timestamp,
-            extra_data: self.extra_data,
-            base_fee_per_gas: self.base_fee_per_gas,
-            block_hash: self.block_hash,
-            transactions,
-            withdrawals,
-            blob_gas_used: self.blob_gas_used,
-            excess_blob_gas: self.excess_blob_gas,
-            block_access_list,
-            slot_number: self.slot_number,
-        }
-    }
-}
-
 /// The persistent fields of a signed execution payload envelope.
 ///
 /// The execution payload body is stored separately and can be pruned after finalization. The
@@ -518,21 +455,6 @@ impl<E: EthSpec> From<&SignedExecutionPayloadEnvelopeGloas<E>>
     for SignedExecutionPayloadEnvelopeSummary<E>
 {
     fn from(envelope: &SignedExecutionPayloadEnvelopeGloas<E>) -> Self {
-        Self {
-            payload_header: (&envelope.message.payload).into(),
-            execution_requests: envelope.message.execution_requests.clone(),
-            builder_index: envelope.message.builder_index,
-            beacon_block_root: envelope.message.beacon_block_root,
-            parent_beacon_block_root: envelope.message.parent_beacon_block_root,
-            signature: envelope.signature.clone(),
-        }
-    }
-}
-
-impl<E: EthSpec> From<&SignedExecutionPayloadEnvelopeEip8483<E>>
-    for SignedExecutionPayloadEnvelopeSummary<E>
-{
-    fn from(envelope: &SignedExecutionPayloadEnvelopeEip8483<E>) -> Self {
         Self {
             payload_header: (&envelope.message.payload).into(),
             execution_requests: envelope.message.execution_requests.clone(),
@@ -580,6 +502,74 @@ impl<E: EthSpec> SignedExecutionPayloadEnvelopeSummary<E> {
         withdrawals: ProgressiveWithdrawals<E>,
         block_access_list: BlockAccessList,
     ) -> SignedExecutionPayloadEnvelopeGloas<E> {
+        self.into_envelope(ExecutionPayloadBody {
+            transactions,
+            withdrawals,
+            block_access_list,
+        })
+    }
+}
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Encode, Decode)]
+pub struct SignedExecutionPayloadEnvelopeSummaryEip8483<E: EthSpec> {
+    pub payload_header: ExecutionPayloadHeaderGloas<E>,
+    pub execution_requests: crate::ExecutionRequestsEip8483<E>,
+    pub builder_index: u64,
+    pub beacon_block_root: Hash256,
+    pub parent_beacon_block_root: Hash256,
+    pub signature: Signature,
+}
+
+impl<E: EthSpec> From<&crate::SignedExecutionPayloadEnvelopeEip8483<E>>
+    for SignedExecutionPayloadEnvelopeSummaryEip8483<E>
+{
+    fn from(envelope: &crate::SignedExecutionPayloadEnvelopeEip8483<E>) -> Self {
+        Self {
+            payload_header: (&envelope.message.payload).into(),
+            execution_requests: envelope.message.execution_requests.clone(),
+            builder_index: envelope.message.builder_index,
+            beacon_block_root: envelope.message.beacon_block_root,
+            parent_beacon_block_root: envelope.message.parent_beacon_block_root,
+            signature: envelope.signature.clone(),
+        }
+    }
+}
+
+impl<E: EthSpec> SignedExecutionPayloadEnvelopeSummaryEip8483<E> {
+    pub fn block_hash(&self) -> ExecutionBlockHash {
+        self.payload_header.block_hash
+    }
+
+    pub fn slot(&self) -> Slot {
+        self.payload_header.slot_number
+    }
+
+    pub fn into_envelope(
+        self,
+        payload_body: ExecutionPayloadBody<E>,
+    ) -> crate::SignedExecutionPayloadEnvelopeEip8483<E> {
+        let payload = self.payload_header.into_payload(
+            payload_body.transactions,
+            payload_body.withdrawals,
+            payload_body.block_access_list,
+        );
+        crate::SignedExecutionPayloadEnvelopeEip8483 {
+            message: ExecutionPayloadEnvelopeEip8483 {
+                payload,
+                execution_requests: self.execution_requests,
+                builder_index: self.builder_index,
+                beacon_block_root: self.beacon_block_root,
+                parent_beacon_block_root: self.parent_beacon_block_root,
+            },
+            signature: self.signature,
+        }
+    }
+
+    pub fn into_envelope_from_payload_body(
+        self,
+        transactions: ProgressiveTransactions,
+        withdrawals: ProgressiveWithdrawals<E>,
+        block_access_list: BlockAccessList,
+    ) -> crate::SignedExecutionPayloadEnvelopeEip8483<E> {
         self.into_envelope(ExecutionPayloadBody {
             transactions,
             withdrawals,

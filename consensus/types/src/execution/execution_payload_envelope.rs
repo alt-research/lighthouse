@@ -1,3 +1,4 @@
+use crate::ExecutionRequestsEip8483;
 use crate::ForkVersionDecode;
 use crate::execution::{ExecutionPayloadGloas, ExecutionRequestsGloas, ExecutionRequestsPq};
 use crate::{EthSpec, ForkName, Hash256, SignedRoot, Slot};
@@ -44,7 +45,7 @@ pub struct ExecutionPayloadEnvelope<E: EthSpec> {
     #[superstruct(only(Gloas))]
     pub execution_requests: ExecutionRequestsGloas<E>,
     #[superstruct(only(Eip8483), partial_getter(rename = "execution_requests_eip8483"))]
-    pub execution_requests: crate::ExecutionRequestsEip8483<E>,
+    pub execution_requests: ExecutionRequestsEip8483<E>,
     #[superstruct(only(Pq), partial_getter(rename = "execution_requests_pq"))]
     pub execution_requests: ExecutionRequestsPq<E>,
     #[serde(with = "serde_utils::quoted_u64")]
@@ -94,11 +95,11 @@ impl<E: EthSpec> ExecutionPayloadEnvelopeGloas<E> {
     }
 }
 
-impl<E: EthSpec> ExecutionPayloadEnvelopeEip8483<E> {
+impl<E: EthSpec> crate::ExecutionPayloadEnvelopeEip8483<E> {
     /// Returns an empty envelope with all fields zeroed. Used for SSZ size calculations.
     pub fn empty() -> Self {
         Self {
-            payload: ExecutionPayloadEip8483::default(),
+            payload: ExecutionPayloadGloas::default(),
             execution_requests: ExecutionRequestsEip8483::default(),
             builder_index: 0,
             beacon_block_root: Hash256::zero(),
@@ -115,7 +116,7 @@ impl<E: EthSpec> ExecutionPayloadEnvelopeEip8483<E> {
     #[allow(clippy::arithmetic_side_effects)]
     pub fn max_size() -> usize {
         Self::min_size()
-            // ExecutionPayloadEip8483 variable-length fields:
+            // ExecutionPayloadGloas variable-length fields:
             + (E::max_extra_data_bytes() * <u8 as SszEncode>::ssz_fixed_len())
             + (E::max_transactions_per_payload()
                 * (BYTES_PER_LENGTH_OFFSET + E::max_bytes_per_transaction()))
@@ -138,7 +139,7 @@ impl<E: EthSpec> ExecutionPayloadEnvelopeEip8483<E> {
 impl<E: EthSpec> SignedRoot for ExecutionPayloadEnvelope<E> {}
 impl<E: EthSpec> SignedRoot for ExecutionPayloadEnvelopeGloas<E> {}
 
-impl<E: EthSpec> SignedRoot for ExecutionPayloadEnvelopeEip8483<E> {}
+impl<E: EthSpec> SignedRoot for crate::ExecutionPayloadEnvelopeEip8483<E> {}
 impl<E: EthSpec> SignedRoot for ExecutionPayloadEnvelopePq<E> {}
 
 #[cfg(test)]

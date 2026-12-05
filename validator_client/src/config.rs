@@ -459,13 +459,22 @@ mod tests {
 
     #[test]
     fn parses_optional_xmss_cache_url() {
-        use crate::cli::{Parser, ValidatorClient};
+        use crate::cli::ValidatorClient;
+        use clap::{CommandFactory, FromArgMatches};
 
-        let defaults = ValidatorClient::try_parse_from(["validator_client"]).unwrap();
+        // The real parent command provides this global argument, referenced by
+        // validators_dir.conflicts_with. Keep clap's debug validation enabled.
+        let parse = |args: &[&str]| -> Result<ValidatorClient, clap::Error> {
+            let matches = ValidatorClient::command()
+                .arg(clap::Arg::new("datadir").long("datadir"))
+                .try_get_matches_from(args.iter().copied())?;
+            ValidatorClient::from_arg_matches(&matches)
+        };
+        let defaults = parse(&["validator_client"]).unwrap();
         assert!(defaults.xmss_cache_url.is_none());
         for value in ["https://example.com/devnet0.xmss", "/mnt/devnet0.xmss"] {
             let option = format!("--xmss-cache-url={value}");
-            let cli = ValidatorClient::try_parse_from(["validator_client", &option]).unwrap();
+            let cli = parse(&["validator_client", &option]).unwrap();
             assert_eq!(cli.xmss_cache_url.as_deref(), Some(value));
         }
     }

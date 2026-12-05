@@ -1,3 +1,9 @@
+## 2026-12-05: Complete cold-runner WOOF qualification
+
+- [x] Inspect the complete timeout log: real admission, portable transport, history and all four native PQ nodes passed before final validator-store compilation.
+- [ ] Budget the entire cold two-core workflow without changing test commands, assertions or runtime deadlines.
+- [ ] Re-execute every gate through artifact publication before accepting the workflow.
+
 ## 2026-12-05: Debug column RPC duplex isolation
 
 - [x] Drive each TCP endpoint on an independent task so bulk response encoding cannot prevent the requester from being polled.

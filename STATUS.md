@@ -1,3 +1,16 @@
+## 2026-12-05: Cold WOOF workflow budget
+
+Run 47483903948 passes the raw PROOF bridge, CLI/profile controls, all 146 network
+units, both 67-case transport profiles, real aggregate admission, the SDK leaf
+policy/cache controls, 11 real prover cases, 47 durable history cases, scheduler
+control and all four native PQ nodes. Its fixed 60-minute job budget expires
+while compiling the final validator-store target. No test failed, but the
+workflow is cancelled and does not qualify the head. The cold-runner job budget
+is now 90 minutes. Every test command, assertion, feature composition and runtime
+deadline remains byte-identical; the full workflow must be rerun through its
+artifact step. Hosted release separately passes all 2,048 cases (six inherited
+ignored), and HTTP has completed successfully; full chain remains in progress.
+
 ## 2026-12-05: Registration draft/profile reconciliation
 
 Rechecked EIP-8483 edba685d7f9a and consensus-specs pq 2f2bf7128c. The draft's

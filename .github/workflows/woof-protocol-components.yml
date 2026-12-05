@@ -33,7 +33,9 @@ permissions:
 jobs:
   transport-and-admission:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    # Cold two-core runners build mainnet/minimal and portable/real-crypto profiles.
+    # Allow the final validator-store compilation to finish; retain all test deadlines.
+    timeout-minutes: 90
     env:
       CARGO_BUILD_JOBS: 2
       CARGO_INCREMENTAL: 0

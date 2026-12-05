@@ -3904,6 +3904,41 @@ impl BeaconNodeHttpClient {
             .map(|opt| opt.map(BeaconResponse::ForkVersioned))
     }
 
+    /// Read a native EIP-8483 envelope without projecting its registration requests.
+    pub async fn get_beacon_execution_payload_envelopes_eip8483<E: EthSpec>(
+        &self,
+        block_id: BlockId,
+    ) -> Result<
+        Option<
+            ExecutionOptimisticFinalizedBeaconResponse<
+                types::SignedExecutionPayloadEnvelopeEip8483<E>,
+            >,
+        >,
+        Error,
+    > {
+        let path = self.get_beacon_execution_payload_envelopes_path(block_id)?;
+        self.get_opt(path)
+            .await
+            .map(|opt| opt.map(BeaconResponse::ForkVersioned))
+    }
+
+    /// Read the exact native EIP-8483 signed-envelope SSZ bytes.
+    pub async fn get_beacon_execution_payload_envelopes_eip8483_ssz<E: EthSpec>(
+        &self,
+        block_id: BlockId,
+    ) -> Result<Option<types::SignedExecutionPayloadEnvelopeEip8483<E>>, Error> {
+        let path = self.get_beacon_execution_payload_envelopes_path(block_id)?;
+        let response = self
+            .get_bytes_opt_accept_header(path, Accept::Ssz, self.timeouts.get_beacon_blocks_ssz)
+            .await?;
+        response
+            .map(|bytes| {
+                types::SignedExecutionPayloadEnvelopeEip8483::from_ssz_bytes(&bytes)
+                    .map_err(Error::InvalidSsz)
+            })
+            .transpose()
+    }
+
     /// `GET v1/beacon/execution_payload_envelopes/{block_id}` in SSZ format
     ///
     /// Returns `Ok(None)` on a 404 error.

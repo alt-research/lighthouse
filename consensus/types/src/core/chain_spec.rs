@@ -645,9 +645,9 @@ impl ChainSpec {
 
     fn previous_fork_for_version(&self, fork_name: ForkName) -> ForkName {
         // Heze is only supported as an upgrade from Gloas.
-        if fork_name == ForkName::Heze {
-            ForkName::Gloas
-        } else if fork_name == ForkName::Pq && self.eip8483_fork_epoch.is_none() {
+        if fork_name == ForkName::Heze
+            || (fork_name == ForkName::Pq && self.eip8483_fork_epoch.is_none())
+        {
             ForkName::Gloas
         } else {
             fork_name.previous_fork().unwrap_or(ForkName::Base)

@@ -261,7 +261,7 @@ fn make_light_client_update<E: EthSpec>(
             update.signature_slot = marker_slot;
             LightClientUpdate::Fulu(update)
         }
-        ForkName::Gloas | ForkName::Pq | ForkName::Heze => {
+        ForkName::Gloas | ForkName::Eip8483 | ForkName::Pq | ForkName::Heze => {
             let mut update = test_arbitrary_instance::<LightClientUpdateGloas<E>>();
             update.signature_slot = marker_slot;
             LightClientUpdate::Gloas(update)
@@ -479,6 +479,7 @@ fn set_fork_epoch(spec: &mut ChainSpec, fork_name: ForkName, epoch: Epoch) {
         ForkName::Electra => spec.electra_fork_epoch = Some(epoch),
         ForkName::Fulu => spec.fulu_fork_epoch = Some(epoch),
         ForkName::Gloas => spec.gloas_fork_epoch = Some(epoch),
+        ForkName::Eip8483 => spec.eip8483_fork_epoch = Some(epoch),
         ForkName::Pq => spec.pq_fork_epoch = Some(epoch),
         ForkName::Heze => spec.heze_fork_epoch = Some(epoch),
     }

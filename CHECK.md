@@ -1,3 +1,9 @@
+## 2026-12-05: Native predecessor HTTP lifecycle
+
+- [x] Keep the legacy v4 response helper explicitly scoped to its native Gloas schema.
+- [x] Exercise EIP-8483 JSON/SSZ production, full-request signing, publication and persistent retrieval through real HTTP.
+- [ ] Complete optimized workspace lint/build and unchanged PQ controls after integration.
+
 ## 2026-12-05: Explicit Heze-based reference compatibility
 
 - [x] Keep the historical FOCIL Heze and selected PQ types unchanged; introduce separate wire schemas for upstream 2f2bf7128c.

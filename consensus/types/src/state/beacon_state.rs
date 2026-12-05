@@ -23,8 +23,9 @@ use tree_hash_derive::TreeHash;
 use typenum::Unsigned;
 
 use crate::{
-    ExecutionBlockHash, ExecutionPayloadBidGloas, ExecutionPayloadBidHeze, ExecutionPayloadBidRef,
-    ExecutionPayloadBidRefMut, Withdrawal, XmssPublicKey,
+    BuilderPqRegistration, ExecutionBlockHash, ExecutionPayloadBidGloas, ExecutionPayloadBidHeze,
+    ExecutionPayloadBidRef, ExecutionPayloadBidRefMut, ValidatorPqRegistration, Withdrawal,
+    XmssPublicKey,
     attestation::{
         AttestationData, AttestationDuty, BeaconCommittee, Checkpoint, CommitteeIndex, PTC,
         ParticipationFlags, PendingAttestation,
@@ -931,11 +932,11 @@ where
     #[superstruct(only(Eip8483))]
     #[compare_fields(as_iter)]
     #[cfg_attr(feature = "arbitrary", arbitrary(default))]
-    pub validator_pq_registrations: ProgressiveList<crate::ValidatorPqRegistration>,
+    pub validator_pq_registrations: ProgressiveList<ValidatorPqRegistration>,
     #[superstruct(only(Eip8483))]
     #[compare_fields(as_iter)]
     #[cfg_attr(feature = "arbitrary", arbitrary(default))]
-    pub builder_pq_registrations: ProgressiveList<crate::BuilderPqRegistration>,
+    pub builder_pq_registrations: ProgressiveList<BuilderPqRegistration>,
 
     // Pq
     // [New in Pq:EIP8205]

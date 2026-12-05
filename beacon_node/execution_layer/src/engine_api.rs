@@ -970,14 +970,17 @@ mod eip8483_getpayload_tests {
 
     #[test]
     fn typed_response_keeps_registration_records_through_payload_normalization() {
-        let mut requests = ExecutionRequestsEip8483::<Spec>::default();
-        requests.builder_pq_registrations =
-            ssz_types::ProgressiveVariableList::new(vec![BuilderPqRegistrationRequest {
-                source_address: Address::repeat_byte(1),
-                builder_pubkey: bls::PublicKeyBytes::deserialize(&[2; 48]).unwrap(),
-                pq_data: alloy_primitives::FixedBytes::from([3; 32]),
-            }])
-            .unwrap();
+        let requests = ExecutionRequestsEip8483::<Spec> {
+            builder_pq_registrations: ssz_types::ProgressiveVariableList::new(vec![
+                BuilderPqRegistrationRequest {
+                    source_address: Address::repeat_byte(1),
+                    builder_pubkey: bls::PublicKeyBytes::deserialize(&[2; 48]).unwrap(),
+                    pq_data: alloy_primitives::FixedBytes::from([3; 32]),
+                },
+            ])
+            .unwrap(),
+            ..Default::default()
+        };
         let typed = GetPayloadResponseEip8483 {
             execution_payload: ExecutionPayloadGloas::default(),
             block_value: Uint256::ZERO,

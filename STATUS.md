@@ -1,3 +1,21 @@
+## 2026-12-05: Native predecessor HTTP lifecycle and minimal lint
+
+The complete optimized minimal/portable workspace lint now passes, including
+all test and bench targets. Missing native fork dispatch in slashing/store test
+fixtures is implemented, copy-only upgrade fields are copied directly, and
+native type imports/default initialization obey the existing lint policy.
+No lint exclusion, historical expected root or captured byte is changed.
+
+A real HTTP lifecycle test passes with nonempty builder registration requests
+for both JSON and SSZ: v4 production, exact native cache reads, BLS signing,
+block and envelope publication, subsequent FULL parent and persistent signed
+history. The test retains the seven-list commitment and rejects equivalence
+with its five-list projection. Dedicated native EIP-8483 history client methods
+preserve the existing Gloas methods. The legacy response helper is explicitly
+scoped to its legacy wire type; this new control exercises the native response.
+Mainnet lint, full release and actual cross-fork/light-client lifecycle remain
+open, along with latest-profile full-node activation and hosted acceptance.
+
 ## 2026-12-05: Explicit latest Heze-based migration checkpoint
 
 The 2f2bf7128c profile now has separate Heze/EIP-8483/PQ wire states and bodies,

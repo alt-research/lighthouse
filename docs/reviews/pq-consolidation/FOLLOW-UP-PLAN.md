@@ -18,6 +18,14 @@ Fresh PQ genesis is not a registered BLS-to-PQ fork transition.
 
 ## P0: Executable pre-PQ compatibility
 
+Latest local progress: all 120 Fulu/minimal store, key-cache and schema controls
+pass with portable/LMDB CI features. Hosted 47477598725 passes all 565 normal
+Fulu chain cases, and exposes the now-corrected cache invariant, BLS top-up
+fixture and overly broad schema-33 barrier. Both independent current-reference
+static registry routes are corrected; their unchanged roots remain required.
+The full hosted matrix, the single debug RPC timeout and explicit predecessor
+profiles remain open. Earlier campaign results below retain their source scope.
+
 PR #28 targets `eth2030` from the complete e2aba439b ancestry. It restores
 concrete 121-byte BLS validators and 93-byte BLS builders separately from
 unchanged PQ records, historical 128-byte BLS diff entries separately from

@@ -3099,6 +3099,42 @@ impl<E: EthSpec, Hot: ItemStore, Cold: ItemStore> HotColdDB<E, Hot, Cold> {
             .collect()
     }
 
+    /// Whether registry persistence has crossed the schema-33 PQ boundary. Legacy BLS
+    /// snapshots/diffs and 48-byte cache records remain compatible with schema 32.
+    /// Inspect retained hot and cold history before any schema metadata is changed.
+    pub fn has_pq_registry_history(&self) -> Result<bool, Error> {
+        for entry in self.hot_db.iter_column::<Hash256>(DBColumn::PubkeyCache) {
+            let (_, bytes) = entry?;
+            if bytes.len() != bls::PUBLIC_KEY_BYTES_LEN {
+                return Ok(true);
+            }
+        }
+        if let Some(entry) = self
+            .hot_db
+            .iter_column::<Hash256>(DBColumn::PqPayloadAuth)
+            .next()
+        {
+            entry?;
+            return Ok(true);
+        }
+        for (_, summary) in self.load_hot_state_summaries()? {
+            if self.spec.fork_name_at_slot::<E>(summary.slot) == types::ForkName::Pq {
+                return Ok(true);
+            }
+        }
+        for entry in self
+            .cold_db
+            .iter_column::<Hash256>(DBColumn::BeaconColdStateSummary)
+        {
+            let (_, bytes) = entry?;
+            let summary = ColdStateSummary::from_ssz_bytes(&bytes)?;
+            if self.spec.fork_name_at_slot::<E>(summary.slot) == types::ForkName::Pq {
+                return Ok(true);
+            }
+        }
+        Ok(false)
+    }
+
     /// Run a compaction pass to free up space used by deleted states.
     pub fn compact(&self) -> Result<(), Error> {
         self.hot_db.compact()?;
@@ -4207,6 +4243,44 @@ impl BytesKey {
 mod tests {
     use super::*;
     use bls::Signature;
+
+    #[test]
+    fn pq_registry_history_checks_hot_and_cold_slots_and_retained_authentication() {
+        use crate::KeyValueStore;
+        type E = MinimalEthSpec;
+        let mut spec = ForkName::Gloas.make_genesis_spec(E::default_spec());
+        spec.pq_fork_epoch = Some(Epoch::new(2));
+        let db = HotColdDB::<E, MemoryStore, MemoryStore>::open_ephemeral(
+            StoreConfig::default(),
+            Arc::new(spec),
+        )
+        .unwrap();
+        assert!(!db.has_pq_registry_history().unwrap());
+        let root = Hash256::repeat_byte(1);
+        let slot = Epoch::new(2).start_slot(E::slots_per_epoch());
+        let summary = HotStateSummary {
+            slot,
+            latest_block_root: root,
+            latest_block_slot: slot,
+            diff_base_state: OptionalDiffBaseState::Snapshot(0),
+            previous_state_root: Hash256::ZERO,
+        };
+        db.put_item(&root, &summary).unwrap();
+        assert!(db.has_pq_registry_history().unwrap());
+        db.hot_db
+            .key_delete(DBColumn::BeaconStateHotSummary, root.as_slice())
+            .unwrap();
+        db.cold_db.put(&root, &ColdStateSummary { slot }).unwrap();
+        assert!(db.has_pq_registry_history().unwrap());
+        db.cold_db
+            .key_delete(DBColumn::BeaconColdStateSummary, root.as_slice())
+            .unwrap();
+        assert!(!db.has_pq_registry_history().unwrap());
+        db.hot_db
+            .put_bytes(DBColumn::PqPayloadAuth, root.as_slice(), &[0])
+            .unwrap();
+        assert!(db.has_pq_registry_history().unwrap());
+    }
 
     #[test]
     fn pq_genesis_snapshot_matches_ethpandaops() {

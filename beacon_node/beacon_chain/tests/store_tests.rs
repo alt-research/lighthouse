@@ -1780,7 +1780,9 @@ async fn proposer_shuffling_changing_with_lookahead() {
         .unwrap()
         .clone();
 
-    let validator_pubkey = types::encode_deposit_pubkey(validator_to_topup.pubkey).unwrap();
+    let validator_pubkey = *pre_deposit_state
+        .get_bls_validator_pubkey_bytes(validator_to_topup_index)
+        .unwrap();
 
     // Craft a block with a deposit request and consolidation.
     // XXX: This is a really nasty way to do this, but we need better test facilities in

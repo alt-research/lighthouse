@@ -25,18 +25,27 @@ pub fn migrate_schema<T: BeaconChainTypes>(
     match (from, to) {
         // Migrating from the current schema version to itself is always OK, a no-op.
         (_, _) if from == to && to == CURRENT_SCHEMA_VERSION => Ok(()),
-        // Schema 33 changes the registry layouts in snapshots, state diffs, and the
-        // pubkey cache. Reject migrations across this boundary before mutating the database.
-        (_, _) if (from.as_u64() < 33) != (to.as_u64() < 33) => {
+        // Pre-PQ BLS registries retain their schema-32 bytes. PQ registries, XOR
+        // diffs and retained dual identities must never be exposed to an older reader.
+        (_, _) if (from.as_u64() < 33) != (to.as_u64() < 33) && db.has_pq_registry_history()? => {
             Err(HotColdDBError::UnsupportedSchemaVersion {
                 target_version: to,
                 current_version: from,
             }
             .into())
         }
-        // Schema 34 adds a separate EIP-8483 summary column. Existing BLS/PQ
-        // values are unchanged and must not be rewritten. Downgrade is rejected
-        // by the default arm because a v33 reader cannot serve EIP-8483 data.
+        (SchemaVersion(32), SchemaVersion(33)) | (SchemaVersion(33), SchemaVersion(32)) => {
+            db.store_schema_version_atomically(to, vec![])
+        }
+        // Schema 34 retains native EIP-8483 requests separately from old payload summaries.
+        // Older readers cannot serve this profile. Never cross this boundary on downgrade.
+        (_, _) if from.as_u64() >= 34 && to.as_u64() < 34 => {
+            Err(HotColdDBError::UnsupportedSchemaVersion {
+                target_version: to,
+                current_version: from,
+            }
+            .into())
+        }
         (SchemaVersion(33), SchemaVersion(34)) => db.store_schema_version_atomically(to, vec![]),
         // Upgrade across multiple versions by recursively migrating one step at a time.
         (_, _) if from.as_u64() + 1 < to.as_u64() => {
@@ -96,6 +105,85 @@ pub fn migrate_schema<T: BeaconChainTypes>(
             current_version: from,
         }
         .into()),
+    }
+}
+
+#[cfg(test)]
+mod legacy_registry_tests {
+    use super::*;
+    use crate::test_utils::EphemeralHarnessType;
+    use store::{DBColumn, KeyValueStore, MemoryStore, StoreConfig};
+    use types::{EthSpec, Hash256, MinimalEthSpec};
+    type E = MinimalEthSpec;
+    type T = EphemeralHarnessType<E>;
+
+    #[test]
+    fn legacy_registry_schema_round_trip_preserves_full_bls_records() {
+        let db = Arc::new(
+            HotColdDB::<E, MemoryStore, MemoryStore>::open_ephemeral(
+                StoreConfig::default(),
+                Arc::new(E::default_spec()),
+            )
+            .unwrap(),
+        );
+        let key = Hash256::repeat_byte(1);
+        let bytes = types::test_utils::generate_deterministic_keypair(0)
+            .pk
+            .compress()
+            .serialize();
+        db.hot_db
+            .put_bytes(DBColumn::PubkeyCache, key.as_slice(), &bytes)
+            .unwrap();
+        db.store_schema_version(SchemaVersion(33)).unwrap();
+        for (from, to) in [(33, 32), (32, 33)] {
+            migrate_schema::<T>(db.clone(), SchemaVersion(from), SchemaVersion(to)).unwrap();
+            assert_eq!(
+                db.get_item::<SchemaVersion>(&store::metadata::SCHEMA_VERSION_KEY)
+                    .unwrap(),
+                Some(SchemaVersion(to))
+            );
+            assert_eq!(
+                db.hot_db
+                    .get_bytes(DBColumn::PubkeyCache, key.as_slice())
+                    .unwrap()
+                    .unwrap(),
+                bytes
+            );
+        }
+    }
+
+    #[test]
+    fn pq_and_dual_identity_schema_downgrade_rejects_before_any_mutation() {
+        for bytes in [
+            vec![4; 32],
+            [b"LHP1".as_slice(), &[5; 48], &[6; 32]].concat(),
+        ] {
+            let db = Arc::new(
+                HotColdDB::<E, MemoryStore, MemoryStore>::open_ephemeral(
+                    StoreConfig::default(),
+                    Arc::new(E::default_spec()),
+                )
+                .unwrap(),
+            );
+            let key = Hash256::repeat_byte(1);
+            db.hot_db
+                .put_bytes(DBColumn::PubkeyCache, key.as_slice(), &bytes)
+                .unwrap();
+            db.store_schema_version(SchemaVersion(33)).unwrap();
+            assert!(migrate_schema::<T>(db.clone(), SchemaVersion(33), SchemaVersion(28)).is_err());
+            assert_eq!(
+                db.get_item::<SchemaVersion>(&store::metadata::SCHEMA_VERSION_KEY)
+                    .unwrap(),
+                Some(SchemaVersion(33))
+            );
+            assert_eq!(
+                db.hot_db
+                    .get_bytes(DBColumn::PubkeyCache, key.as_slice())
+                    .unwrap()
+                    .unwrap(),
+                bytes
+            );
+        }
     }
 }
 

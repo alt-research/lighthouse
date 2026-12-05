@@ -7,6 +7,12 @@
 - [ ] Merge the isolated BLS candidate's current cache/schema corrections without losing either implementation.
 - [ ] Complete all node/API/migration lifecycle controls, latest Heze profile and unchanged PQ replay.
 - [ ] Pass full source-matched builds/lints/hosted checks before eth2030 integration.
+## 2026-12-05: Remaining hosted store compatibility failures
+
+- [x] Compare invariant cache records using their exact BLS/PQ/dual persistence encodings.
+- [x] Restore lossless pre-PQ schema 32/33 migration with fail-closed PQ history checks.
+- [x] Correct the Fulu top-up fixture to use the full historical BLS key.
+- [ ] Replay all exposed minimal store failures and full hosted checks without skips or root changes.
 
 ## Runtime stall and truthful qualification gates (2026-11-22)
 

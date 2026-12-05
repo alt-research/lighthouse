@@ -1716,6 +1716,32 @@ mod tests {
     }
 
     #[test]
+    fn selected_eip8483_engine_registration_caps_are_enforced() {
+        for (prefix, record_size, cap) in [(5, 132, 1024), (6, 100, 16)] {
+            for count in [cap, cap + 1] {
+                let json = JsonExecutionRequests(vec![format!(
+                    "0x{prefix:02x}{}",
+                    "11".repeat(record_size * count)
+                )]);
+                let result = types::ExecutionRequestsEip8483::<Spec>::try_from(json);
+                if count == cap {
+                    let requests = result.unwrap();
+                    assert_eq!(
+                        requests.validator_pq_registrations.len(),
+                        if prefix == 5 { cap } else { 0 }
+                    );
+                    assert_eq!(
+                        requests.builder_pq_registrations.len(),
+                        if prefix == 6 { cap } else { 0 }
+                    );
+                } else {
+                    assert!(matches!(result, Err(RequestsError::DecodeError(_))));
+                }
+            }
+        }
+    }
+
+    #[test]
     fn deposit_request_limits_by_fork() {
         let deposit = DepositRequest {
             pubkey: PublicKeyBytes::empty(),

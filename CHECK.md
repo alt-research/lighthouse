@@ -3,6 +3,7 @@
 - [x] Execute all 44 minimal native cases without skips; retain three independent cold-state exit/consolidation/registration-order failures.
 - [x] Populate full-key lookup caches before native parent effects and preserve the normative header slot for payment effects.
 - [x] Retain selected 66f143ec builder request cap 16 and current 2f2bf7128c cap 1,024 as distinct wire types.
+- [ ] Verify exact selected-profile Engine registration boundaries and envelope maximum size.
 - [x] Pass the complete 88-case native corpus, independent roots and profile boundary controls without replacing any oracle.
 
 ## 2026-12-05: Complete source-pinned EIP-8483 reference corpus

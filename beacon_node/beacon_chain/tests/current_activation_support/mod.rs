@@ -89,11 +89,11 @@ impl NativeExecution {
             transactions: vec![],
             records: vec![],
         };
-        for call in calldata {
+        for (index, call) in calldata.into_iter().enumerate() {
             node.records.push(format!(
                 "0x{}{}",
                 hex::encode(node.owner.as_slice()),
-                &call[..224]
+                &call[..if index == 8 { 160 } else { 224 }]
             ));
         }
         std::fs::write(node.directory.path().join("jwt.hex"), "42".repeat(32)).unwrap();
@@ -204,8 +204,13 @@ impl NativeExecution {
     }
 
     pub async fn check_registration_receipts(&self) {
-        assert_eq!(self.transactions.len(), 8);
-        for (hash, record) in self.transactions.iter().zip(&self.records) {
+        assert_eq!(self.transactions.len(), 9);
+        for (index, (hash, record)) in self.transactions.iter().zip(&self.records).enumerate() {
+            let target = if index == 8 {
+                "8483000000000000000000000000000000000002"
+            } else {
+                "8483000000000000000000000000000000000001"
+            };
             let receipt = self.rpc("eth_getTransactionReceipt", json!([hash])).await;
             assert_eq!(
                 receipt["status"], "0x1",
@@ -223,20 +228,14 @@ impl NativeExecution {
                 json!([
                     "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef",
                     format!("0x{}{}", "0".repeat(24), hex::encode(self.owner.as_slice())),
-                    format!(
-                        "0x{}8483000000000000000000000000000000000001",
-                        "0".repeat(24)
-                    ),
+                    format!("0x{}{}", "0".repeat(24), target),
                 ])
             );
             assert_eq!(
                 logs[0]["data"],
                 format!("0x{:064x}", 500_000_000_000_000_u64)
             );
-            assert_eq!(
-                logs[1]["address"],
-                "0x8483000000000000000000000000000000000001"
-            );
+            assert_eq!(logs[1]["address"], format!("0x{target}"));
             assert_eq!(logs[1]["topics"], json!([]));
             assert_eq!(logs[1]["data"], *record);
         }

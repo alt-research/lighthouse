@@ -74,10 +74,15 @@ func run() error {
 		if err != nil {
 			return err
 		}
-		if len(data) != 2516 {
-			return fmt.Errorf("invalid validator calldata length %d", len(data))
-		}
 		target := gethcommon.Address(validator)
+		expected := 2516
+		if index == 8 {
+			target = gethcommon.Address(builder)
+			expected = 2484
+		}
+		if index > 8 || len(data) != expected {
+			return fmt.Errorf("invalid registration calldata at %d: length %d", index, len(data))
+		}
 		tx, err := gethtypes.SignTx(gethtypes.NewTx(&gethtypes.DynamicFeeTx{ChainID: big.NewInt(1337), Nonce: uint64(index), Gas: 2_000_000, GasFeeCap: big.NewInt(2_000_000_000), GasTipCap: big.NewInt(1), To: &target, Value: big.NewInt(500000000000000), Data: data}), gethtypes.LatestSignerForChainID(big.NewInt(1337)), key)
 		if err != nil {
 			return err

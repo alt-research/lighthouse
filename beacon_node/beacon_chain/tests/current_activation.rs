@@ -64,7 +64,7 @@ async fn current_heze_registration_and_pq_activation_with_real_sdk_and_restart()
     }
     let spec = Arc::new(spec);
     let keys = tokio::task::spawn_blocking(|| {
-        (0..8)
+        (0..9)
             .map(|index| {
                 genesis::pq::PqGenesisKeys::from_seeds(&[index + 111; 32], &[index + 121; 32])
             })
@@ -76,7 +76,7 @@ async fn current_heze_registration_and_pq_activation_with_real_sdk_and_restart()
     let keypairs = beacon_chain::test_utils::generate_deterministic_keypairs(8);
     let mut calldata = vec![];
     let mut registrations = ExecutionRequestsEip8483Current::<E>::default();
-    for (index, key) in keys.iter().enumerate() {
+    for (index, key) in keys.iter().take(8).enumerate() {
         let bls = keypairs[index].pk.compress();
         let mut chain = [0; 32];
         chain[24..].copy_from_slice(&spec.deposit_chain_id.to_be_bytes());
@@ -103,6 +103,22 @@ async fn current_heze_registration_and_pq_activation_with_real_sdk_and_restart()
             })
             .unwrap();
     }
+    if native_mode {
+        let bls = keypairs[0].pk.compress();
+        let mut chain = [0; 32];
+        chain[24..].copy_from_slice(&spec.deposit_chain_id.to_be_bytes());
+        let key = &keys[8].xmss;
+        let pop = key
+            .sign(
+                &xmss::registration::message(&chain, &bls.serialize(), &key.public_key()),
+                0,
+            )
+            .unwrap();
+        let mut call = bls.serialize().to_vec();
+        call.extend_from_slice(key.public_key().as_bytes());
+        call.extend_from_slice(pop.as_bytes());
+        calldata.push(hex::encode(call));
+    }
     let mut native = match native_binary {
         Some(binary) => {
             Some(current_activation_support::NativeExecution::start(binary, &spec, calldata).await)
@@ -116,6 +132,39 @@ async fn current_heze_registration_and_pq_activation_with_real_sdk_and_restart()
     let header = match &native {
         Some(node) => Some(node.genesis_header().await),
         None => None,
+    };
+    let initial_genesis = if native_mode {
+        let mut state = genesis::InteropGenesisBuilder::new()
+            .set_execution_payload_header(header.clone().unwrap())
+            .set_withdrawal_credentials_fn(Box::new(move |_, _, spec| {
+                let mut credentials = [0; 32];
+                credentials[0] = spec.compounding_withdrawal_prefix_byte;
+                credentials[12..].copy_from_slice(owner.as_slice());
+                Hash256::from(credentials)
+            }))
+            .build_genesis_state(
+                &keypairs,
+                beacon_chain::test_utils::HARNESS_GENESIS_TIME,
+                Hash256::repeat_byte(0x42),
+                &spec,
+            )
+            .unwrap();
+        let mut credentials = [0; 32];
+        credentials[0] = spec.builder_withdrawal_prefix_byte;
+        credentials[12..].copy_from_slice(owner.as_slice());
+        state
+            .add_builder_from_deposit(
+                keypairs[0].pk.compress(),
+                types::consts::gloas::PAYLOAD_BUILDER_VERSION,
+                Hash256::from(credentials),
+                2_000_000_000,
+                Slot::new(0),
+                &spec,
+            )
+            .unwrap();
+        Some(state)
+    } else {
+        None
     };
     let directory = tempfile::tempdir().unwrap();
     let store = open_store(directory.path(), spec.clone());
@@ -134,6 +183,12 @@ async fn current_heze_registration_and_pq_activation_with_real_sdk_and_restart()
         })
         .fresh_disk_store(store.clone())
         .chain_config(config(native_mode));
+    let builder = match initial_genesis {
+        Some(state) => builder.override_store_mutator(Box::new(move |builder| {
+            builder.genesis_state(state).expect("owned builder genesis")
+        })),
+        None => builder,
+    };
     let harness = match &native {
         Some(node) => builder.execution_layer(Some(node.layer())).build(),
         None => builder
@@ -348,6 +403,8 @@ async fn current_heze_registration_and_pq_activation_with_real_sdk_and_restart()
                     panic!("native EIP-8483 requests");
                 };
                 assert_eq!(requests.validator_pq_registrations.len(), 8);
+                assert_eq!(requests.builder_pq_registrations.len(), 1);
+                assert_eq!(requests.builder_pq_registrations[0].source_address, owner);
                 for request in &requests.validator_pq_registrations {
                     assert_eq!(request.source_address, owner);
                 }
@@ -367,12 +424,21 @@ async fn current_heze_registration_and_pq_activation_with_real_sdk_and_restart()
         let state = harness.get_current_state();
         if number == 17 {
             assert_eq!(state.validator_pq_registrations().unwrap().len(), 8);
+            if native_mode {
+                assert_eq!(state.builder_pq_registrations().unwrap().len(), 1);
+            }
         }
         if fork == ForkName::PqCurrent {
-            for (index, key) in keys.iter().enumerate() {
+            for (index, key) in keys.iter().take(8).enumerate() {
                 assert_eq!(
                     state.get_validator(index).unwrap().pubkey,
                     key.xmss.public_key()
+                );
+            }
+            if native_mode {
+                assert_eq!(
+                    state.builders().unwrap().get(0).unwrap().pubkey,
+                    keys[8].xmss.public_key()
                 );
             }
             // Exercise gossip -> native indexed context -> op pool -> real SDK block aggregation.
@@ -467,6 +533,8 @@ async fn current_heze_registration_and_pq_activation_with_real_sdk_and_restart()
         let state = harness.get_current_state();
         let manifest = serde_json::json!({
             "source": String::from_utf8(source.stdout).unwrap().trim(),
+            "source_tracked_dirty": !std::process::Command::new("git").args(["diff", "--quiet", "HEAD"]).status().unwrap().success(),
+            "registered_validators": 8, "registered_builders": if native_mode { 1 } else { 0 },
             "consensus_source": "2f2bf7128c2431f947d4c605fbeda819b9301212",
             "leanvm_source": pq_prover::LEANVM_REV,
             "profile": "heze-2f2bf7128c", "execution_layer": if native_mode { "native eth2030" } else { "mock" },

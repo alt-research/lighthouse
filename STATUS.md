@@ -920,3 +920,16 @@ Owned-builder composition, whole-pair canonical reorg, final full regressions,
 source-bound hosted CI and normal merge remain open. A newly found current
 profile bid head-reorg gate is being repaired against current Gloas p2p rules;
 legacy test-only fallible Eth1 reads retain their original assertions.
+
+The owned-builder native campaign now also passes (111.84 seconds, zero ignores):
+one builder uses its actual execution owner, real 2484-byte PoP calldata and a
+separate XMSS key. Both request families are checked at EIP-8483 and both native
+registries migrate at PQ. No expected root or fixture was modified.
+
+The first complete Release run finishes with 2,075 passing and 48 failing cases
+(6 inherited skips). Its root cause is an unconditional `types/spec-minimal`
+dependency in the new current-profile oracle crate, which unintentionally changes
+the shared workspace Spec alias. Those oracles already explicitly select
+MinimalEthSpec; removing the unnecessary feature restores mainnet assumptions
+without changing assertions, expected roots, or excluding tests. Original failed
+families and all current oracles are being rerun before a full repeat.

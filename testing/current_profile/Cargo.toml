@@ -13,5 +13,6 @@ pq_prover = { workspace = true }
 serde_json = { workspace = true }
 state_processing = { workspace = true }
 tree_hash = { workspace = true }
-types = { workspace = true, features = ["spec-minimal"] }
+# Fixtures select MinimalEthSpec explicitly; never change the workspace-wide Spec alias.
+types = { workspace = true }
 xmss = { workspace = true }

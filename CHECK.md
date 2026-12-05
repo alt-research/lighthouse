@@ -365,3 +365,7 @@ separate open gates.
 - [x] Restart both native clients and restore the exact CL head/state/envelope history and EL canonical hash.
 - [x] Add a mandatory separately captured native-pair run to WOOF without removing the mock or historical tests.
 - [ ] Extend composition to an owned builder and qualify canonical reorg; complete the remaining release and hosted gates.
+
+- [x] Qualify one owned builder through actual native EL PoP, CL registration and PQ migration alongside eight validators.
+- [x] Identify and remove unintended workspace-wide minimal-preset activation from current oracle dependencies.
+- [ ] Rerun every originally failed Release family and all independent current oracle controls, then the complete Release campaign.

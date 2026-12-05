@@ -1,3 +1,14 @@
+## 2026-12-05: Activate the current Heze/EIP-8483/PQ node profile
+
+- [x] Start from merged eth2030 0d7d77817; retain all 40 current remote heads and frozen historical profiles.
+- [x] Recheck consensus-specs pq 2f2bf7128c and EIP-8483 edba685d7f; preserve their explicit request-tag distinction.
+- [ ] Add separately typed current-profile runtime forks, canonical external names and profile-bound configuration/storage identity.
+- [ ] Connect Heze Eth1 removal/EIP-8365, native EIP-8483 registration limits, current PQ queues and first-FULL parent execution to slot/epoch processing.
+- [ ] Connect production, signature/domain dispatch, Engine, gossip/RPC, HTTP, light clients and persistence without changing legacy variants.
+- [ ] Reserve registration PoP leaf 0 durably with exact chain/BLS/XMSS binding and complete-history rules.
+- [ ] Execute independent immutable full-state/block vectors, real-PoP paired EL/CL fork/restart/reorg controls and all original PQ regressions.
+- [ ] Pass local compilation, both optimized lints, real release and every applicable hosted check before publishing/merging.
+
 ## 2026-12-05: Full-block RPC transport progress under load
 
 - [x] Retain the complete c9e57809b Debug failure: six original full-block chunks time out at the unchanged 300-second deadline.

@@ -712,3 +712,19 @@ with independent boundary and existing migration controls passing. Complete EF,
 current-head builds/lints and hosted acceptance remain pending before merge.
 Current Heze-based full-node activation and the SDK/history upstream contracts
 remain explicitly gated in docs/reviews/pq-consolidation/FOLLOW-UP-PLAN.md.
+
+## 2026-12-05: Current Heze node and registration producer integration
+
+PR #29 merged into eth2030 as 0d7d77817 with the exact qualified tree:
+39 applicable hosted checks, 1,516 Linux Debug, 2,076 release, 2,526 chain
+and all 520 HTTP cases pass. The one inactive conditional job and existing
+ignored cases remain inherited. All 40 current remote branch heads are retained.
+
+The next implementation starts from that merged source. Current consensus
+2f2bf7128c requires a separate runtime profile: Gloas -> Heze -> EIP-8483 -> PQ,
+Eth1-free progressive layouts, current registration/queue semantics and explicit
+canonical wire-name/configuration/storage binding. Preserve selected 66f143ec,
+historical FOCIL Heze, all frozen oracles and SDK/history guards. Pair it with
+actual EIP-8483 edba685d bytecode and leaf-0 PoP through the native EL. Addresses
+remain explicit devnet parameters because the draft has not assigned them.
+No current-profile activation or producer acceptance is claimed yet.

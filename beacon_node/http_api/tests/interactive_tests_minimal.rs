@@ -1,8 +1,8 @@
-use beacon_chain::ChainConfig;
 use beacon_chain::custody_context::NodeCustodyType;
 use beacon_chain::test_utils::{
     AttestationStrategy, BlockStrategy, LightClientStrategy, SyncCommitteeStrategy, test_spec,
 };
+use beacon_chain::{ChainConfig, chain_config::PqProverConfig};
 use eth2::types::StateId;
 use http_api::test_utils::InteractiveTester;
 use types::{Epoch, EthSpec, ForkName, Slot, Spec};
@@ -13,8 +13,27 @@ type E = Spec;
 // present in the hot database, and have had their block pruned from fork choice.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn state_by_root_pruned_from_fork_choice() {
+    check_state_by_root_pruned_from_fork_choice(ForkName::latest()).await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn state_by_root_pruned_from_fork_choice_historical_heze() {
+    check_state_by_root_pruned_from_fork_choice(ForkName::Heze).await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn state_by_root_pruned_from_fork_choice_current_heze() {
+    check_state_by_root_pruned_from_fork_choice(ForkName::HezeCurrent).await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn state_by_root_pruned_from_fork_choice_current_eip8483() {
+    check_state_by_root_pruned_from_fork_choice(ForkName::Eip8483Current).await;
+}
+
+async fn check_state_by_root_pruned_from_fork_choice(fork: ForkName) {
     let validator_count = 24;
-    let spec = ForkName::latest().make_genesis_spec(E::default_spec());
+    let spec = fork.make_genesis_spec(E::default_spec());
 
     let tester = InteractiveTester::<E>::new_with_initializer_and_mutator(
         Some(spec.clone()),
@@ -26,6 +45,7 @@ async fn state_by_root_pruned_from_fork_choice() {
                 .fresh_ephemeral_store()
                 .chain_config(ChainConfig {
                     epochs_per_migration: 1024,
+                    pq_prover: Some(PqProverConfig::Reference),
                     ..ChainConfig::default()
                 })
         })),

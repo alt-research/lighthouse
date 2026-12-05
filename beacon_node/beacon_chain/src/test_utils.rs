@@ -1346,7 +1346,10 @@ where
         assert_ne!(slot, 0, "can't produce a block at slot 0");
         assert!(slot >= state.slot());
 
-        if self.spec.fork_name_at_slot::<E>(slot) == ForkName::Eip8483 {
+        if matches!(
+            self.spec.fork_name_at_slot::<E>(slot),
+            ForkName::Eip8483 | ForkName::HezeCurrent | ForkName::Eip8483Current
+        ) {
             let status = self
                 .chain
                 .canonical_head
@@ -1673,7 +1676,7 @@ where
         assert_ne!(slot, 0, "can't produce a block at slot 0");
         assert!(slot >= state.slot());
 
-        if self.spec.fork_name_at_slot::<E>(slot) == ForkName::Pq {
+        if self.spec.fork_name_at_slot::<E>(slot).pq_enabled() {
             let (contents, state) = self.make_pq_block(state, slot, &[]).await;
             return (contents, None, state);
         }
@@ -4065,25 +4068,27 @@ where
         BlockError,
     > {
         self.set_current_slot(slot);
-        let (block_contents, opt_envelope, new_state) =
-            if self.spec.fork_name_at_slot::<E>(slot) == ForkName::Eip8483 {
-                let status = self
-                    .chain
-                    .canonical_head
-                    .cached_head()
-                    .head_payload_status();
-                Box::pin(self.try_make_bls_block_with_native_envelope_on(state, slot, status))
-                    .await
-                    .expect("native BLS block production should succeed")
-            } else {
-                let (contents, envelope, state) =
-                    Box::pin(self.make_block_with_envelope(state, slot)).await;
-                (
-                    contents,
-                    envelope.map(types::SignedExecutionPayloadEnvelope::Gloas),
-                    state,
-                )
-            };
+        let (block_contents, opt_envelope, new_state) = if matches!(
+            self.spec.fork_name_at_slot::<E>(slot),
+            ForkName::Eip8483 | ForkName::HezeCurrent | ForkName::Eip8483Current
+        ) {
+            let status = self
+                .chain
+                .canonical_head
+                .cached_head()
+                .head_payload_status();
+            Box::pin(self.try_make_bls_block_with_native_envelope_on(state, slot, status))
+                .await
+                .expect("native BLS block production should succeed")
+        } else {
+            let (contents, envelope, state) =
+                Box::pin(self.make_block_with_envelope(state, slot)).await;
+            (
+                contents,
+                envelope.map(types::SignedExecutionPayloadEnvelope::Gloas),
+                state,
+            )
+        };
 
         let block_hash = self
             .process_block(
@@ -4153,7 +4158,7 @@ where
         validators: &[usize],
         sync_committee_strategy: SyncCommitteeStrategy,
     ) -> Result<(SignedBeaconBlockHash, BeaconState<E>), BlockError> {
-        if self.spec.fork_name_at_slot::<E>(slot) == ForkName::Pq {
+        if self.spec.fork_name_at_slot::<E>(slot).pq_enabled() {
             self.set_current_slot(slot);
             let (block, post_state) = self.make_pq_block(state, slot, validators).await;
             let block_hash = self

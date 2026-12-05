@@ -5,9 +5,9 @@
 - [x] Match all eight frozen current-profile states through native runtime decoding, direct/cached roots, and native migration entry points.
 - [x] Match sparse current bodies, indexed-attestation proof position and ten-list requests; preserve both 16/1,024 builder-cap profiles and persisted legacy selectors.
 - [x] Match the registered predecessor root through actual current-state owner checks and registration calls, then migrate the retained material to PQ.
-- [ ] Add separately typed current-profile runtime forks, canonical external names and profile-bound configuration/storage identity.
-- [ ] Connect Heze Eth1 removal/EIP-8365, native EIP-8483 registration limits, current PQ queues and first-FULL parent execution to slot/epoch processing.
-- [ ] Connect production, signature/domain dispatch, Engine, gossip/RPC, HTTP, light clients and persistence without changing legacy variants.
+- [x] Add separately typed current-profile runtime forks, canonical external names and profile-bound configuration/storage identity.
+- [x] Connect Heze Eth1 removal/EIP-8365, native EIP-8483 registration limits, current PQ queues and first-FULL parent execution to slot/epoch processing.
+- [x] Connect production, signature/domain dispatch, Engine, gossip/RPC, HTTP, light clients and persistence without changing legacy variants.
 - [x] Reserve validator registration PoP leaf 0 durably with exact chain/BLS/XMSS binding and complete-history rules; builder signer integration remains separate.
 - [ ] Execute independent immutable full-state/block vectors, real-PoP paired EL/CL fork/restart/reorg controls and all original PQ regressions.
 - [ ] Pass local compilation, both optimized lints, real release and every applicable hosted check before publishing/merging.
@@ -393,3 +393,15 @@ separate open gates.
 - [ ] Requalify native and mock activation plus all historical native PQ tests from this clean source.
 - [ ] Finish unchanged Debug, chain, HTTP, fork-choice, minimal, network and EF inventories.
 - [ ] Complete exact-head hosted CI and normal merges; EL PR186 required review is pending user notification.
+
+### Latest-fork HTTP pruning compatibility
+
+- [x] Preserve the complete HTTP failure: Fulu mainnet 222 passes; minimal 39 passes and one latest-fork fixture failure.
+- [ ] Extend generic PQ harness production to the native current schema and retain the historical schema.
+- [ ] Supply the pruning fixture's explicit reference prover without changing latest-fork selection or any state/root assertions.
+- [ ] Recheck both presets and repeat all original HTTP groups plus affected historical/current node controls.
+
+- [x] Pass all nine original network groups: 726 executed cases across phase0/Fulu/Gloas, preserving their preset partitions and real-crypto controls.
+- [x] Pass all four native/historical pruning controls (82.561 seconds); preserve every original root/finality assertion and the latest-fork selection.
+- [x] Pass the repaired targets' actual minimal cargo check and complete strict minimal all-target Clippy.
+- [ ] Repeat the full HTTP matrix and historical/native controls from the committed repair; finish minimal EF, mainnet lint, source receipts and hosted qualification.

@@ -991,3 +991,23 @@ unchanged. Go fixture generation and real SDK proving run on blocking workers.
 A new clean-source native capture is required before publication. EL PR186
 remains green on all 17 checks and awaits its required upstream review; the user
 will notify when that review is complete.
+
+### Latest-fork state pruning fixtures
+
+All nine original network groups pass: 726 executed cases across phase0, Fulu
+and Gloas, including their unchanged real-crypto groups. The EF mainnet real
+and synthetic-signature lanes pass 88 and 147 groups respectively, followed by
+the unchanged file-access coverage check; minimal lanes remain in progress.
+
+The complete HTTP campaign found a latest-fork fixture mismatch after 222
+mainnet passes: `ForkName::latest()` now selects native PqCurrent, while the
+generic harness only dispatched historical Pq and the test's explicit config
+had no PQ prover. The harness now builds the correct sparse current PQ body
+and ten-list request commitment, retains the historical construction and uses
+the profile-specific reference proof. Test HTTP clients select their actual
+network profile. The original latest-fork pruning test remains; three added
+controls retain historical Heze and cover native current Heze/EIP-8483. All
+four pass with unchanged finality and state-root assertions (82.561 seconds).
+The repaired minimal targets pass cargo check and strict full all-target Clippy.
+Complete HTTP repetition, remaining EF/lint, final clean-source receipts and
+hosted checks are still required before normal merge.

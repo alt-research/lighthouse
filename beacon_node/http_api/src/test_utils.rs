@@ -161,7 +161,8 @@ impl<E: EthSpec> InteractiveTester<E> {
             default: Duration::from_secs(5),
             ..Timeouts::set_all(Duration::from_secs(5))
         };
-        let client = BeaconNodeHttpClient::new(beacon_url.clone(), timeouts);
+        let client = BeaconNodeHttpClient::new(beacon_url.clone(), timeouts)
+            .with_consensus_profile(harness.spec.consensus_profile);
 
         Self {
             ctx,

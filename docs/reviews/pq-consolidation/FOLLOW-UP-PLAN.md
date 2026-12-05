@@ -40,78 +40,88 @@ that an imported key has never signed a registration proof.
 
 ## P0: Executable pre-PQ compatibility
 
-Latest local progress: all 120 Fulu/minimal store, key-cache and schema controls
-pass with portable/LMDB CI features. Full local portable/default-stack debug at
-6fdcd2ff9 passes 1,487 platform tests with nine inherited ignored cases and no
-new exclusions. Its column RPC harness drives each endpoint independently and
-fails directly on RPC errors, retaining the full response count and deadlines.
-All four real-crypto PQ node controls pass at 8d4ae4413 with the original 40-block
-root. Full BLS identity JSON/SSZ and the unchanged PQ client also pass real HTTP.
+PR #28 restores concrete 121-byte BLS validators and 93-byte BLS builders
+separately from unchanged PQ records, historical 128-byte BLS diff entries
+separately from 145-byte PQ XOR entries, full BLS signature/sync/HTTP identities,
+and persistent BLS/PQ/dual key-cache records. BLS-only schema 32/33 migrations
+remain lossless, while PQ history rejects unsupported downgrades before metadata
+writes. Full-key deposit/consolidation fixtures retain native BLS keys before PQ.
 
-Hosted merge candidate 3fcb6f1ed923b8f7815bdd130a88eebfaf5bd8ec (head 8d4ae4413,
-base e2aba439b) passes all 12,195 independent current-reference cases, network,
-minimal EF, both simulators and local-testnet checks. Its debug job times out on
-one Gloas column RPC before the harness correction. The complete updated hosted
-matrix remains required; unfinished/cancelled jobs are not evidence of success.
-All 38 observed heads remain ancestors and no original fixture is changed/deleted.
+Head 35903562d passes the complete local portable/default-stack debug suite:
+1,487 platform tests, nine inherited ignored cases, no added exclusions. Both
+column RPC endpoints run independently, and the responder polls its transport
+between application submissions; all 4,096 chunk assertions and both deadlines
+remain unchanged. The added real consolidation regression separately passes
+release and default-stack debug across both presets and native BLS/PQ registries.
+The full updated hosted matrix remains open; cancelled jobs do not qualify it.
 
-PR #28 targets `eth2030` from the complete e2aba439b ancestry. It restores
-concrete 121-byte BLS validators and 93-byte BLS builders separately from
-unchanged PQ records, historical 128-byte BLS diff entries separately from
-145-byte PQ XOR entries, typed BLS signature/sync paths and persistent dual
-BLS/PQ key-cache records. Local genesis, store, state-processing, cache and
-migration controls pass. The ordinary state-transition vector CI job passes;
-release-only HTTP fixtures and static SSZ routes now retain concrete BLS
-records. Both optimized lint presets pass at c4764f8ac. Full minimal normal
-suite (1,140 tests) and real-BLS minimal EF suite (111 tests) pass. Hosted
-campaign 47472429184 still exposes debug future stack depth, builder bid
-fixtures, the interop credential-hash input, and the previously added `pqa`
-column missing from the schema column inventory. These findings are corrected;
-the remaining current-head hosted acceptance gate stays open. Earlier runs retain
-their original source scope and failure records.
+Earlier head 8d4ae4413's hosted merge candidate
+3fcb6f1ed923b8f7815bdd130a88eebfaf5bd8ec passes 12,195 independent current-reference
+cases, 2,048 release cases, all 518 HTTP cases, both EF presets, network, analyzer,
+both simulators and local testnet. Its complete chain matrix exposes five
+Gloas/minimal preparation fixtures, corrected by full-key EIP-7251 requests;
+all 13 affected preparation controls then pass locally. Its Debug column failure
+and WOOF cold-build budget are corrected, with complete current-head hosted
+qualification still required. All 38 recorded branch heads remain ancestors;
+no original fixture or expected root is modified/deleted.
 
-The migration helper now covers registered/unregistered/slashed/reserved
-identities, pending top-up renaming, payment quorum boundaries and preservation
-of proposer/PTC/bid commitments. This does not yet close predecessor-node
-integration. The selected Gloas-based EIP-8483 predecessor has a distinct 48-field
-progressive state and seven-list requests. Latest 2f2bf7128c instead has a 48-position
-state with Heze gaps; legacy Gloas has 46 fields and five lists. Do not append registration fields to
-legacy Gloas or rewrite its roots. Add an explicitly activated predecessor
-schema, authenticated request processing and exit cleanup, then carry its
-registration lists into the actual node fork path. Test the first full parent
-on both the selected and current PQ profiles with independent roots.
+## P0: Native predecessor and current-profile migration
 
-1. Retain exact 48-byte BLS validator/builder records before PQ. Preserve the
-   phase0/Altair/Gloas SSZ shapes, roots, cache identity, sync duties, signature
-   sets and payload-envelope verification. Do not hash away the only BLS key.
-2. Restore historical state/database/diff decoding and verify unchanged captured
-   bytes and roots. Compare complete state processing and restart against an
-   independently retained pre-PQ implementation. Existing failures remain tests.
-3. Implement the selected BLS-to-PQ registration migration, pending deposit and
-   payment handling, committee initialization and first-parent request root.
-   Qualify registered, unregistered, slashed and reserved-key negative cases.
-4. Pass the actual legacy beacon-chain, HTTP, op-pool, fork-choice and network
-   suites. A codec unit pass alone does not close the runtime upgrade gate.
+The separate EIP-8483 integration branch retains the selected Gloas-based
+48-field legacy-BLS state, seven-list native requests/envelopes/blocks, ordered
+Engine decoding, authenticated registration and cleanup, actual production and
+BLS envelope admission, HTTP/SSZ publication/history, fork-domain dispatch,
+light-client proofs, and schema-34 persistent native envelope reads. A BLS-only
+schema-34 downgrade is permitted; native EIP-8483 or PQ/dual history fails closed
+before metadata changes. Head 77a52ee4d passes all 690 Gloas/minimal chain cases,
+both optimized workspace lint presets and a real blst/mainnet release build.
+Earlier native HTTP lifecycle, valid-registration/FULL-parent and original four
+PQ node controls also pass under their recorded source revisions. These source
+receipts do not substitute for complete final-head hosted acceptance.
+
+The actual BLS-to-PQ migration consumes concrete legacy records and matches
+complete independently generated mixed/unregistered states and roots. Preserve
+registered/unregistered/slashed/reserved identities, pending top-up renaming,
+payment quorum boundaries, proposer/PTC/bid commitments and aggregate committees.
+The selected 66f143ec request schema cannot carry registration lists 5/6 into its
+first PQ FULL child. Keep this upstream profile limitation explicit; changing its
+frozen root or silently substituting a newer schema is not a compatibility fix.
+
+Current consensus-specs 2f2bf7128c uses Heze with Eth1 fields removed, a different
+fork order and distinct gapped state/body/indexed-attestation layouts. Its explicit
+wire/adaptor components now pass eight complete state vectors, six wire vectors,
+five real-BLS deposit-admission captures and nine independent parent-commitment
+acceptance cases. EIP-8365 admission rejects new 0x00 validators even for pre-fork
+submissions and retains existing BLS top-ups. First-FULL commitment validation
+retains registrations 5/6, selects the old/new schema from the parent bid slot,
+rejects premature PQ-only requests and enforces EMPTY-parent requests. These
+helpers do not activate that profile in the node: queue churn/dequeue, full parent
+execution effects, node/API/Engine dispatch, fork configuration and actual
+restart/reorg/fork campaigns remain required. Historical FOCIL Heze and the
+selected PQ profile must remain independently encoded.
+
+The next integration order is: complete current-head legacy CI and merge PR #28;
+qualify/publish the native predecessor and merge its preserved implementation;
+then finish explicit current-profile node activation with independent fork roots
+and the actual paired EL producer. Fresh PQ genesis alone cannot close a
+registered BLS-to-PQ network transition.
 
 ## P0: Build qualification
 
-The portable network profile uses fake BLS/KZG and real XMSS/leanVM. Keep that
-composition and its tests. The optimized CPU-tier wrapper now confines each
-tier library to one codegen unit; ARM64 link/67 transport/11 prover cases pass.
-The actual x86 portable job now links and executes 125 tests (102 pass, 23 fail
-on legacy BLS compatibility); X86-PORTABLE-LINK.json closes the link failure,
-not the full legacy suite.
+The explicit fake-BLS/KZG transport comparison profile remains distinct from
+ordinary portable legacy builds using real blst. Both retain real XMSS/leanVM
+controls. The CPU-tier wrapper confines tier libraries to one codegen unit;
+ARM64 and x86 portable linking are established. Earlier x86 legacy failures
+remain historical failure receipts; the current full legacy matrix must pass.
 
-Lockbud's pinned February compiler is below the client/dependency MSRV.
-The pinned analyzer is now ported to the dated December 4 compiler; 32
-upstream unit tests, actual clean/double-lock controls and the merged-source
-whole-client analysis pass. All seven critical crates report nonzero analysis;
+Lockbud uses its supported dated December 4 compiler. Upstream analyzer tests,
+actual clean/double-lock controls and whole-client analysis pass under their
+recorded source revisions. All seven critical crates have nonzero completion;
 the same 12 reviewed lock pairs remain, with three compiler-dependent records
-rebound and the old policy archived. See analyzer/QUALIFICATION-3ba59e319.json.
-Hosted Linux analysis also passes at the same runtime source; its raw artifact
-and all seven nonzero completion records are retained in
-analyzer/HOSTED-LINUX-3ba59e319.json. Do not ignore compiler errors, lower MSRV without evidence, widen
-analyzer exclusions or treat a source-only checker as completed analysis.
+rebound and the old policy archived. Current-head hosted analysis is still a
+required gate. Do not ignore compiler errors, lower MSRV without evidence or
+widen analyzer exclusions. A fresh source-identified release, both optimized
+workspace lint presets and final-head node controls are required after changes.
 
 ## P0: Profile-specific SDK leaf contract
 

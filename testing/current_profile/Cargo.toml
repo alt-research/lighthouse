@@ -1,0 +1,12 @@
+[package]
+name = "current_profile"
+version = "0.1.0"
+edition = { workspace = true }
+publish = false
+
+[dev-dependencies]
+ethereum_ssz = { workspace = true }
+hex = { workspace = true }
+state_processing = { workspace = true }
+tree_hash = { workspace = true }
+types = { workspace = true, features = ["spec-minimal"] }

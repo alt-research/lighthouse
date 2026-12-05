@@ -751,3 +751,30 @@ and a complete offline database restore retain the original proof/reservation.
 Real store/restart/recovery tests, all 12 XMSS tests, authenticated endpoint
 controls and affected cargo checks pass. Current-Heze node activation, builder
 signer integration, paired-client qualification and full CI remain unfinished.
+
+
+### 2026-12-05: Typed current-profile runtime checkpoint
+
+Current Heze, EIP-8483 and PQ now have separate native state/block/body/request/
+envelope variants and explicit `CONSENSUS_PROFILE: heze-2f2bf7128c` selection.
+Historical selectors 8/9/10, profiles, SSZ captures and expected roots remain
+unchanged. Current state caches use the normative Eth1 gaps; current indexed
+PQ attestations retain the removed-signature position. Current PQ requests keep
+all ten lists, including legacy registrations 5/6. Current Engine response types
+retain the complete lists through normalization instead of narrowing to Gloas.
+
+The new `current_profile` acceptance crate passes five tests, zero ignores:
+eight full native-state SSZ/direct/cached-root controls; current sparse body/
+indexed/request vectors; 16/17/1,024 admission and 1,025 rejection captures;
+profile/old-selector isolation; and native Gloas -> Heze -> EIP-8483 -> PQ
+migration, including actual owner-authorized registrations matching the frozen
+registered predecessor. All expected bytes/roots come from the existing official
+2f2bf7128c captures. The affected types/state-processing/profile cargo check passes.
+
+This is a runtime/schema checkpoint, not full-node qualification. Whole-node
+production/envelope dispatch and Eth1 caller compatibility still have compilation
+gaps; canonical API names, persistence fencing, current signature/SDK semantics,
+complete slot/epoch controls, native paired clients and full CI remain required.
+The Heze epoch implementation now preserves existing-key topups and removes new
+0x00 creation, while current PQ consumes legacy-deposit churn separately from
+the historical exemption. Independent epoch/block controls are still pending.

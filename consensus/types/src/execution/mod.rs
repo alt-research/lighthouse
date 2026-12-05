@@ -32,8 +32,10 @@ pub use execution_payload_bid::{
     ExecutionPayloadBidRefMut,
 };
 pub use execution_payload_envelope::{
-    ExecutionPayloadEnvelope, ExecutionPayloadEnvelopeEip8483, ExecutionPayloadEnvelopeGloas,
-    ExecutionPayloadEnvelopePq,
+    ExecutionPayloadEnvelope, ExecutionPayloadEnvelopeEip8483,
+    ExecutionPayloadEnvelopeEip8483Current, ExecutionPayloadEnvelopeGloas,
+    ExecutionPayloadEnvelopeHezeCurrent, ExecutionPayloadEnvelopePq,
+    ExecutionPayloadEnvelopePqCurrent,
 };
 pub use execution_payload_header::{
     ExecutionPayloadHeader, ExecutionPayloadHeaderBellatrix, ExecutionPayloadHeaderCapella,
@@ -46,8 +48,10 @@ pub use execution_proof::{
 };
 pub use execution_requests::{
     BuilderDepositRequests, BuilderExitRequests, ConsolidationRequests, DepositRequests,
-    ExecutionRequests, ExecutionRequestsEip8483, ExecutionRequestsElectra, ExecutionRequestsGloas,
-    ExecutionRequestsPq, ExecutionRequestsRef, RequestType, WithdrawalRequests,
+    ExecutionRequests, ExecutionRequestsEip8483, ExecutionRequestsEip8483Current,
+    ExecutionRequestsElectra, ExecutionRequestsGloas, ExecutionRequestsHezeCurrent,
+    ExecutionRequestsPq, ExecutionRequestsPqCurrent, ExecutionRequestsRef, RequestType,
+    WithdrawalRequests,
 };
 pub use inclusion_list::{InclusionList, InclusionListCommittee};
 pub use payload::{
@@ -64,8 +68,11 @@ pub use signed_execution_payload_bid::{
 };
 pub use signed_execution_payload_envelope::{
     ExecutionPayloadBody, ExecutionPayloadHeaderGloas, SignedExecutionPayloadEnvelope,
-    SignedExecutionPayloadEnvelopeEip8483, SignedExecutionPayloadEnvelopeGloas,
-    SignedExecutionPayloadEnvelopePq, SignedExecutionPayloadEnvelopeSummary,
-    SignedExecutionPayloadEnvelopeSummaryEip8483,
+    SignedExecutionPayloadEnvelopeEip8483, SignedExecutionPayloadEnvelopeEip8483Current,
+    SignedExecutionPayloadEnvelopeGloas, SignedExecutionPayloadEnvelopeHezeCurrent,
+    SignedExecutionPayloadEnvelopePq, SignedExecutionPayloadEnvelopePqCurrent,
+    SignedExecutionPayloadEnvelopeSummary, SignedExecutionPayloadEnvelopeSummaryEip8483,
+    SignedExecutionPayloadEnvelopeSummaryEip8483Current,
+    SignedExecutionPayloadEnvelopeSummaryHezeCurrent,
 };
 pub use signed_inclusion_list::SignedInclusionList;

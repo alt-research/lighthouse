@@ -91,12 +91,23 @@ impl<E: EthSpec> ForkVersionDecode for BuilderBid<E> {
     /// SSZ decode with explicit fork variant.
     fn from_ssz_bytes_by_fork(bytes: &[u8], fork_name: ForkName) -> Result<Self, ssz::DecodeError> {
         let builder_bid = match fork_name {
-            ForkName::Altair | ForkName::Base | ForkName::Gloas | ForkName::Pq | ForkName::Heze => {
+            ForkName::Altair
+            | ForkName::Base
+            | ForkName::Gloas
+            | ForkName::Pq
+            | ForkName::Heze
+            | ForkName::HezeCurrent
+            | ForkName::PqCurrent => {
                 return Err(ssz::DecodeError::BytesInvalid(format!(
                     "unsupported fork for ExecutionPayloadHeader: {fork_name}",
                 )));
             }
             ForkName::Eip8483 => {
+                return Err(ssz::DecodeError::BytesInvalid(format!(
+                    "unsupported fork for ExecutionPayloadHeader: {fork_name}",
+                )));
+            }
+            ForkName::Eip8483Current => {
                 return Err(ssz::DecodeError::BytesInvalid(format!(
                     "unsupported fork for ExecutionPayloadHeader: {fork_name}",
                 )));
@@ -163,13 +174,25 @@ impl<'de, E: EthSpec> ContextDeserialize<'de, ForkName> for BuilderBid<E> {
             ForkName::Fulu => {
                 Self::Fulu(Deserialize::deserialize(deserializer).map_err(convert_err)?)
             }
-            ForkName::Base | ForkName::Altair | ForkName::Gloas | ForkName::Pq | ForkName::Heze => {
+            ForkName::Base
+            | ForkName::Altair
+            | ForkName::Gloas
+            | ForkName::Pq
+            | ForkName::Heze
+            | ForkName::HezeCurrent
+            | ForkName::PqCurrent => {
                 return Err(serde::de::Error::custom(format!(
                     "BuilderBid failed to deserialize: unsupported fork '{}'",
                     context
                 )));
             }
             ForkName::Eip8483 => {
+                return Err(serde::de::Error::custom(format!(
+                    "BuilderBid failed to deserialize: unsupported fork '{}'",
+                    context
+                )));
+            }
+            ForkName::Eip8483Current => {
                 return Err(serde::de::Error::custom(format!(
                     "BuilderBid failed to deserialize: unsupported fork '{}'",
                     context

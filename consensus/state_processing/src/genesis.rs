@@ -43,7 +43,7 @@ pub fn initialize_beacon_state_from_eth1<E: EthSpec>(
         deposit_tree
             .push_leaf(deposit.data.tree_hash_root())
             .map_err(BlockProcessingError::MerkleTreeError)?;
-        state.eth1_data_mut().deposit_root = deposit_tree.root();
+        state.eth1_data_mut()?.deposit_root = deposit_tree.root();
         let Deposit { proof, data } = deposit;
         apply_deposit(&mut state, data, Some(proof), true, spec)?;
     }
@@ -282,7 +282,7 @@ fn complete_genesis_upgrades<E: EthSpec>(
         }
 
         // PQ genesis uses the Gloas version as its previous version.
-        let el_genesis_hash = ExecutionBlockHash::from_root(state.eth1_data().block_hash);
+        let el_genesis_hash = ExecutionBlockHash::from_root(state.eth1_data()?.block_hash);
         *state.latest_block_hash_mut()? = el_genesis_hash;
         let bid = state.latest_execution_payload_bid_gloas_mut()?;
         bid.parent_block_hash = el_genesis_hash;
@@ -340,6 +340,18 @@ pub fn genesis_block<E: EthSpec>(
         | BeaconBlock::Deneb(_)
         | BeaconBlock::Electra(_)
         | BeaconBlock::Fulu(_) => {}
+        BeaconBlock::HezeCurrent(block) => {
+            block.body.signed_execution_payload_bid.message =
+                state.latest_execution_payload_bid_gloas()?.clone();
+        }
+        BeaconBlock::Eip8483Current(block) => {
+            block.body.signed_execution_payload_bid.message =
+                state.latest_execution_payload_bid_gloas()?.clone();
+        }
+        BeaconBlock::PqCurrent(block) => {
+            block.body.signed_execution_payload_bid.message =
+                state.latest_execution_payload_bid_gloas()?.clone();
+        }
         BeaconBlock::Gloas(gloas_block) => {
             gloas_block.body.signed_execution_payload_bid.message =
                 state.latest_execution_payload_bid_gloas()?.clone();

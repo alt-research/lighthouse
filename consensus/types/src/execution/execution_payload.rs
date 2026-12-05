@@ -281,10 +281,13 @@ impl<E: EthSpec> ForkVersionDecode for ExecutionPayload<E> {
             ForkName::Electra => ExecutionPayloadElectra::from_ssz_bytes(bytes).map(Self::Electra),
             ForkName::Fulu => ExecutionPayloadFulu::from_ssz_bytes(bytes).map(Self::Fulu),
             // The PQ spec does not modify `ExecutionPayload`, so Pq reuses the Gloas variant.
-            ForkName::Gloas | ForkName::Pq => {
+            ForkName::Gloas | ForkName::Pq | ForkName::HezeCurrent | ForkName::PqCurrent => {
                 ExecutionPayloadGloas::from_ssz_bytes(bytes).map(Self::Gloas)
             }
             ForkName::Eip8483 => ExecutionPayloadGloas::from_ssz_bytes(bytes).map(Self::Gloas),
+            ForkName::Eip8483Current => {
+                ExecutionPayloadGloas::from_ssz_bytes(bytes).map(Self::Gloas)
+            }
             ForkName::Heze => ExecutionPayloadHeze::from_ssz_bytes(bytes).map(Self::Heze),
         }
     }
@@ -334,10 +337,13 @@ impl<'de, E: EthSpec> ContextDeserialize<'de, ForkName> for ExecutionPayload<E> 
             ForkName::Fulu => {
                 Self::Fulu(Deserialize::deserialize(deserializer).map_err(convert_err)?)
             }
-            ForkName::Gloas | ForkName::Pq => {
+            ForkName::Gloas | ForkName::Pq | ForkName::HezeCurrent | ForkName::PqCurrent => {
                 Self::Gloas(Deserialize::deserialize(deserializer).map_err(convert_err)?)
             }
             ForkName::Eip8483 => {
+                Self::Gloas(Deserialize::deserialize(deserializer).map_err(convert_err)?)
+            }
+            ForkName::Eip8483Current => {
                 Self::Gloas(Deserialize::deserialize(deserializer).map_err(convert_err)?)
             }
             ForkName::Heze => {

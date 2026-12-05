@@ -49,8 +49,26 @@ pub enum Domain {
 ///
 /// Contains a mixture of "preset" and "config" values w.r.t to the EF definitions.
 #[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
+/// Selects a complete, immutable fork lineage. Historical roots are unchanged.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum ConsensusProfile {
+    #[default]
+    Historical,
+    #[serde(rename = "heze-2f2bf7128c")]
+    Heze2f2bf712,
+}
+
+impl ConsensusProfile {
+    pub fn is_historical(&self) -> bool {
+        *self == Self::Historical
+    }
+}
+
+#[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
 #[derive(PartialEq, Debug, Clone)]
 pub struct ChainSpec {
+    pub consensus_profile: ConsensusProfile,
     /*
      * Config name
      */
@@ -490,6 +508,18 @@ impl ChainSpec {
 
     /// Returns the name of the fork which is active at `epoch`.
     pub fn fork_name_at_epoch(&self, epoch: Epoch) -> ForkName {
+        if self.consensus_profile == ConsensusProfile::Heze2f2bf712 {
+            for fork in [
+                ForkName::PqCurrent,
+                ForkName::Eip8483Current,
+                ForkName::HezeCurrent,
+            ] {
+                if self.fork_epoch(fork).is_some_and(|at| epoch >= at) {
+                    return fork;
+                }
+            }
+        }
+
         let forks = [
             (self.heze_fork_epoch, ForkName::Heze),
             (self.pq_fork_epoch, ForkName::Pq),
@@ -508,6 +538,11 @@ impl ChainSpec {
             if let Some(fork_epoch) = fork_epoch_opt
                 && epoch >= *fork_epoch
             {
+                if self.consensus_profile == ConsensusProfile::Heze2f2bf712
+                    && matches!(fork_name, ForkName::Heze | ForkName::Eip8483 | ForkName::Pq)
+                {
+                    continue;
+                }
                 return *fork_name;
             }
         }
@@ -526,9 +561,9 @@ impl ChainSpec {
             ForkName::Electra => self.electra_fork_version,
             ForkName::Fulu => self.fulu_fork_version,
             ForkName::Gloas => self.gloas_fork_version,
-            ForkName::Eip8483 => self.eip8483_fork_version,
-            ForkName::Pq => self.pq_fork_version,
-            ForkName::Heze => self.heze_fork_version,
+            ForkName::Eip8483 | ForkName::Eip8483Current => self.eip8483_fork_version,
+            ForkName::Pq | ForkName::PqCurrent => self.pq_fork_version,
+            ForkName::Heze | ForkName::HezeCurrent => self.heze_fork_version,
         }
     }
 
@@ -539,6 +574,17 @@ impl ChainSpec {
 
     /// For a given fork name, return the epoch at which it activates.
     pub fn fork_epoch(&self, fork_name: ForkName) -> Option<Epoch> {
+        let current = self.consensus_profile == ConsensusProfile::Heze2f2bf712;
+        match fork_name {
+            ForkName::HezeCurrent => return current.then_some(self.heze_fork_epoch).flatten(),
+            ForkName::Eip8483Current => {
+                return current.then_some(self.eip8483_fork_epoch).flatten();
+            }
+            ForkName::PqCurrent => return current.then_some(self.pq_fork_epoch).flatten(),
+            ForkName::Heze | ForkName::Eip8483 | ForkName::Pq if current => return None,
+            _ => (),
+        }
+
         match fork_name {
             ForkName::Base => Some(Epoch::new(0)),
             ForkName::Altair => self.altair_fork_epoch,
@@ -551,6 +597,7 @@ impl ChainSpec {
             ForkName::Eip8483 => self.eip8483_fork_epoch,
             ForkName::Pq => self.pq_fork_epoch,
             ForkName::Heze => self.heze_fork_epoch,
+            ForkName::HezeCurrent | ForkName::Eip8483Current | ForkName::PqCurrent => None,
         }
     }
 
@@ -645,7 +692,7 @@ impl ChainSpec {
 
     fn previous_fork_for_version(&self, fork_name: ForkName) -> ForkName {
         // Heze is only supported as an upgrade from Gloas.
-        if fork_name == ForkName::Heze
+        if matches!(fork_name, ForkName::Heze | ForkName::HezeCurrent)
             || (fork_name == ForkName::Pq && self.eip8483_fork_epoch.is_none())
         {
             ForkName::Gloas
@@ -1338,6 +1385,7 @@ impl ChainSpec {
             /*
              * Config name
              */
+            consensus_profile: ConsensusProfile::Historical,
             config_name: Some("mainnet".to_string()),
             /*
              * Constants
@@ -1709,6 +1757,7 @@ impl ChainSpec {
         let boot_nodes = vec![];
 
         Self {
+            consensus_profile: ConsensusProfile::Historical,
             config_name: None,
             max_committees_per_slot: 4,
             x_max_committee_count_per_slot: 4,
@@ -1825,6 +1874,7 @@ impl ChainSpec {
     /// Returns a `ChainSpec` compatible with the Gnosis Beacon Chain specification.
     pub fn gnosis() -> Self {
         Self {
+            consensus_profile: ConsensusProfile::Historical,
             config_name: Some("gnosis".to_string()),
             /*
              * Constants
@@ -2346,6 +2396,8 @@ impl<T> IntoIterator for EpochSchedule<T> {
 #[derive(Serialize, Deserialize, Debug, PartialEq, Clone)]
 #[serde(rename_all = "UPPERCASE")]
 pub struct Config {
+    #[serde(default, skip_serializing_if = "ConsensusProfile::is_historical")]
+    pub consensus_profile: ConsensusProfile,
     #[serde(default)]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub config_name: Option<String>,
@@ -3144,6 +3196,7 @@ impl Config {
 
     pub fn from_chain_spec<E: EthSpec>(spec: &ChainSpec) -> Self {
         Self {
+            consensus_profile: spec.consensus_profile,
             config_name: spec.config_name.clone(),
             preset_base: E::spec_name().to_string(),
 
@@ -3337,6 +3390,7 @@ impl Config {
     pub fn apply_to_chain_spec<E: EthSpec>(&self, chain_spec: &ChainSpec) -> Option<ChainSpec> {
         // Pattern match here to avoid missing any fields.
         let &Config {
+            consensus_profile,
             ref config_name,
             ref preset_base,
             terminal_total_difficulty,
@@ -3503,6 +3557,7 @@ impl Config {
         }
 
         let spec = ChainSpec {
+            consensus_profile,
             config_name: config_name.clone(),
             min_genesis_active_validator_count,
             min_genesis_time,

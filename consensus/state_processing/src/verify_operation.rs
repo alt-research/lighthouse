@@ -388,9 +388,10 @@ impl<E: EthSpec> TryFrom<SigVerifiedOp<AttesterSlashing<E>, E>>
                 verified_against: slashing.verified_against,
                 _phantom: PhantomData,
             }),
-            AttesterSlashing::Electra(_) | AttesterSlashing::Gloas(_) | AttesterSlashing::Pq(_) => {
-                Err("non-base attester slashing".to_string())
-            }
+            AttesterSlashing::Electra(_)
+            | AttesterSlashing::Gloas(_)
+            | AttesterSlashing::Pq(_)
+            | AttesterSlashing::PqCurrent(_) => Err("non-base attester slashing".to_string()),
         }
     }
 }

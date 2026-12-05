@@ -328,7 +328,10 @@ impl<E: EthSpec, Payload: AbstractExecPayload<E>> TryFrom<GetPayloadResponse<E>>
                     Some(
                         ExecutionRequests::Gloas(_)
                         | ExecutionRequests::Eip8483(_)
-                        | ExecutionRequests::Pq(_),
+                        | ExecutionRequests::Pq(_)
+                        | ExecutionRequests::HezeCurrent(_)
+                        | ExecutionRequests::Eip8483Current(_)
+                        | ExecutionRequests::PqCurrent(_),
                     ) => {
                         return Err(Error::InvalidPayloadConversion);
                     }

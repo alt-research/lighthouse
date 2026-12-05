@@ -1,4 +1,8 @@
 use crate::{BeaconBlockBodyEip8483, ExecutionRequestsEip8483};
+use crate::{BeaconBlockBodyEip8483Current, BeaconBlockBodyHezeCurrent, BeaconBlockBodyPqCurrent};
+use crate::{
+    ExecutionRequestsEip8483Current, ExecutionRequestsHezeCurrent, ExecutionRequestsPqCurrent,
+};
 use std::{fmt, marker::PhantomData};
 
 use bls::{AggregateSignature, PublicKeyBytes, SecretKey, Signature, SignatureBytes};
@@ -40,7 +44,7 @@ use crate::{
 
 /// A block of the `BeaconChain`.
 #[superstruct(
-    variants(Base, Altair, Bellatrix, Capella, Deneb, Electra, Fulu, Gloas, Eip8483, Pq, Heze),
+    variants(Base, Altair, Bellatrix, Capella, Deneb, Electra, Fulu, Gloas, Eip8483, Pq, Heze, HezeCurrent, Eip8483Current, PqCurrent),
     variant_attributes(
         derive(
             Debug,
@@ -107,10 +111,16 @@ pub struct BeaconBlock<E: EthSpec, Payload: AbstractExecPayload<E> = FullPayload
     pub body: BeaconBlockBodyFulu<E, Payload>,
     #[superstruct(only(Gloas), partial_getter(rename = "body_gloas"))]
     pub body: BeaconBlockBodyGloas<E, Payload>,
+    #[superstruct(only(HezeCurrent), partial_getter(rename = "body_heze_current"))]
+    pub body: BeaconBlockBodyHezeCurrent<E, Payload>,
     #[superstruct(only(Eip8483), partial_getter(rename = "body_eip8483"))]
     pub body: crate::BeaconBlockBodyEip8483<E, Payload>,
+    #[superstruct(only(Eip8483Current), partial_getter(rename = "body_eip8483_current"))]
+    pub body: crate::BeaconBlockBodyEip8483Current<E, Payload>,
     #[superstruct(only(Pq), partial_getter(rename = "body_pq"))]
     pub body: BeaconBlockBodyPq<E, Payload>,
+    #[superstruct(only(PqCurrent), partial_getter(rename = "body_pq_current"))]
+    pub body: BeaconBlockBodyPqCurrent<E, Payload>,
     #[superstruct(only(Heze), partial_getter(rename = "body_heze"))]
     pub body: BeaconBlockBodyHeze<E, Payload>,
 }
@@ -274,6 +284,10 @@ impl<'a, E: EthSpec, Payload: AbstractExecPayload<E>> BeaconBlockRef<'a, E, Payl
             BeaconBlockRef::Electra { .. } => ForkName::Electra,
             BeaconBlockRef::Fulu { .. } => ForkName::Fulu,
             BeaconBlockRef::Gloas { .. } => ForkName::Gloas,
+            BeaconBlockRef::HezeCurrent { .. } => ForkName::HezeCurrent,
+            BeaconBlockRef::Eip8483Current { .. } => ForkName::Eip8483Current,
+            BeaconBlockRef::PqCurrent { .. } => ForkName::PqCurrent,
+
             BeaconBlockRef::Eip8483 { .. } => ForkName::Eip8483,
             BeaconBlockRef::Pq { .. } => ForkName::Pq,
             BeaconBlockRef::Heze { .. } => ForkName::Heze,
@@ -342,6 +356,14 @@ impl<'a, E: EthSpec, Payload: AbstractExecPayload<E>> BeaconBlockRef<'a, E, Payl
                     .blob_kzg_commitments
                     .as_ref(),
             ),
+            BeaconBlockRef::HezeCurrent(block) => Some(
+                block
+                    .body
+                    .signed_execution_payload_bid
+                    .message
+                    .blob_kzg_commitments
+                    .as_ref(),
+            ),
             BeaconBlockRef::Eip8483(block) => Some(
                 block
                     .body
@@ -350,7 +372,23 @@ impl<'a, E: EthSpec, Payload: AbstractExecPayload<E>> BeaconBlockRef<'a, E, Payl
                     .blob_kzg_commitments
                     .as_ref(),
             ),
+            BeaconBlockRef::Eip8483Current(block) => Some(
+                block
+                    .body
+                    .signed_execution_payload_bid
+                    .message
+                    .blob_kzg_commitments
+                    .as_ref(),
+            ),
             BeaconBlockRef::Pq(block) => Some(
+                block
+                    .body
+                    .signed_execution_payload_bid
+                    .message
+                    .blob_kzg_commitments
+                    .as_ref(),
+            ),
+            BeaconBlockRef::PqCurrent(block) => Some(
                 block
                     .body
                     .signed_execution_payload_bid
@@ -769,6 +807,35 @@ impl<E: EthSpec, Payload: AbstractExecPayload<E>> EmptyBlock for BeaconBlockGloa
 }
 
 impl<E: EthSpec, Payload: AbstractExecPayload<E>> EmptyBlock
+    for BeaconBlockHezeCurrent<E, Payload>
+{
+    /// Returns an empty Gloas block to be used during genesis.
+    fn empty(spec: &ChainSpec) -> Self {
+        BeaconBlockHezeCurrent {
+            slot: spec.genesis_slot,
+            proposer_index: 0,
+            parent_root: Hash256::zero(),
+            state_root: Hash256::zero(),
+            body: BeaconBlockBodyHezeCurrent {
+                randao_reveal: Signature::empty(),
+
+                graffiti: Graffiti::default(),
+                proposer_slashings: ProgressiveVariableList::empty(),
+                attester_slashings: ProgressiveVariableList::empty(),
+                attestations: ProgressiveVariableList::empty(),
+                voluntary_exits: ProgressiveVariableList::empty(),
+                sync_aggregate: SyncAggregate::empty(),
+                bls_to_execution_changes: ProgressiveVariableList::empty(),
+                parent_execution_requests: ExecutionRequestsHezeCurrent::default(),
+                signed_execution_payload_bid: SignedExecutionPayloadBidGloas::empty(),
+                payload_attestations: ProgressiveVariableList::empty(),
+                _phantom: PhantomData,
+            },
+        }
+    }
+}
+
+impl<E: EthSpec, Payload: AbstractExecPayload<E>> EmptyBlock
     for crate::BeaconBlockEip8483<E, Payload>
 {
     /// Returns an empty Gloas block to be used during genesis.
@@ -802,6 +869,35 @@ impl<E: EthSpec, Payload: AbstractExecPayload<E>> EmptyBlock
     }
 }
 
+impl<E: EthSpec, Payload: AbstractExecPayload<E>> EmptyBlock
+    for crate::BeaconBlockEip8483Current<E, Payload>
+{
+    /// Returns an empty Gloas block to be used during genesis.
+    fn empty(spec: &ChainSpec) -> Self {
+        BeaconBlockEip8483Current {
+            slot: spec.genesis_slot,
+            proposer_index: 0,
+            parent_root: Hash256::zero(),
+            state_root: Hash256::zero(),
+            body: BeaconBlockBodyEip8483Current {
+                randao_reveal: Signature::empty(),
+
+                graffiti: Graffiti::default(),
+                proposer_slashings: ProgressiveVariableList::empty(),
+                attester_slashings: ProgressiveVariableList::empty(),
+                attestations: ProgressiveVariableList::empty(),
+                voluntary_exits: ProgressiveVariableList::empty(),
+                sync_aggregate: SyncAggregate::empty(),
+                bls_to_execution_changes: ProgressiveVariableList::empty(),
+                parent_execution_requests: ExecutionRequestsEip8483Current::default(),
+                signed_execution_payload_bid: SignedExecutionPayloadBidGloas::empty(),
+                payload_attestations: ProgressiveVariableList::empty(),
+                _phantom: PhantomData,
+            },
+        }
+    }
+}
+
 impl<E: EthSpec, Payload: AbstractExecPayload<E>> EmptyBlock for BeaconBlockPq<E, Payload> {
     /// Returns an empty Pq block to be used during genesis.
     fn empty(spec: &ChainSpec) -> Self {
@@ -823,6 +919,30 @@ impl<E: EthSpec, Payload: AbstractExecPayload<E>> EmptyBlock for BeaconBlockPq<E
                 attestations: ProgressiveVariableList::empty(),
                 deposits: ProgressiveVariableList::empty(),
                 parent_execution_requests: ExecutionRequestsPq::default(),
+                signed_execution_payload_bid: SignedExecutionPayloadBidPq::empty(),
+                proof: AttestationProof::<E>::default(),
+                _phantom: PhantomData,
+            },
+        }
+    }
+}
+
+impl<E: EthSpec, Payload: AbstractExecPayload<E>> EmptyBlock for BeaconBlockPqCurrent<E, Payload> {
+    /// Returns an empty Pq block to be used during genesis.
+    fn empty(spec: &ChainSpec) -> Self {
+        BeaconBlockPqCurrent {
+            slot: spec.genesis_slot,
+            proposer_index: 0,
+            parent_root: Hash256::zero(),
+            state_root: Hash256::zero(),
+            body: BeaconBlockBodyPqCurrent {
+                randao_reveal: VrfProof::default(),
+
+                graffiti: Graffiti::default(),
+                proposer_slashings: ProgressiveVariableList::empty(),
+                attester_slashings: ProgressiveVariableList::empty(),
+                attestations: ProgressiveVariableList::empty(),
+                parent_execution_requests: ExecutionRequestsPqCurrent::default(),
                 signed_execution_payload_bid: SignedExecutionPayloadBidPq::empty(),
                 proof: AttestationProof::<E>::default(),
                 _phantom: PhantomData,
@@ -889,6 +1009,28 @@ impl<E: EthSpec> From<BeaconBlockGloas<E, BlindedPayload<E>>>
     }
 }
 
+impl<E: EthSpec> From<BeaconBlockHezeCurrent<E, BlindedPayload<E>>>
+    for BeaconBlockHezeCurrent<E, FullPayload<E>>
+{
+    fn from(block: BeaconBlockHezeCurrent<E, BlindedPayload<E>>) -> Self {
+        let BeaconBlockHezeCurrent {
+            slot,
+            proposer_index,
+            parent_root,
+            state_root,
+            body,
+        } = block;
+
+        BeaconBlockHezeCurrent {
+            slot,
+            proposer_index,
+            parent_root,
+            state_root,
+            body: body.into(),
+        }
+    }
+}
+
 impl<E: EthSpec> From<crate::BeaconBlockEip8483<E, BlindedPayload<E>>>
     for crate::BeaconBlockEip8483<E, FullPayload<E>>
 {
@@ -911,6 +1053,28 @@ impl<E: EthSpec> From<crate::BeaconBlockEip8483<E, BlindedPayload<E>>>
     }
 }
 
+impl<E: EthSpec> From<crate::BeaconBlockEip8483Current<E, BlindedPayload<E>>>
+    for crate::BeaconBlockEip8483Current<E, FullPayload<E>>
+{
+    fn from(block: crate::BeaconBlockEip8483Current<E, BlindedPayload<E>>) -> Self {
+        let BeaconBlockEip8483Current {
+            slot,
+            proposer_index,
+            parent_root,
+            state_root,
+            body,
+        } = block;
+
+        BeaconBlockEip8483Current {
+            slot,
+            proposer_index,
+            parent_root,
+            state_root,
+            body: body.into(),
+        }
+    }
+}
+
 impl<E: EthSpec> From<BeaconBlockPq<E, BlindedPayload<E>>> for BeaconBlockPq<E, FullPayload<E>> {
     fn from(block: BeaconBlockPq<E, BlindedPayload<E>>) -> Self {
         let BeaconBlockPq {
@@ -922,6 +1086,28 @@ impl<E: EthSpec> From<BeaconBlockPq<E, BlindedPayload<E>>> for BeaconBlockPq<E, 
         } = block;
 
         BeaconBlockPq {
+            slot,
+            proposer_index,
+            parent_root,
+            state_root,
+            body: body.into(),
+        }
+    }
+}
+
+impl<E: EthSpec> From<BeaconBlockPqCurrent<E, BlindedPayload<E>>>
+    for BeaconBlockPqCurrent<E, FullPayload<E>>
+{
+    fn from(block: BeaconBlockPqCurrent<E, BlindedPayload<E>>) -> Self {
+        let BeaconBlockPqCurrent {
+            slot,
+            proposer_index,
+            parent_root,
+            state_root,
+            body,
+        } = block;
+
+        BeaconBlockPqCurrent {
             slot,
             proposer_index,
             parent_root,
@@ -1037,8 +1223,11 @@ impl_from!(BeaconBlockDeneb, <E, FullPayload<E>>, <E, BlindedPayload<E>>, |body:
 impl_from!(BeaconBlockElectra, <E, FullPayload<E>>, <E, BlindedPayload<E>>, |body: BeaconBlockBodyElectra<_, _>| body.into());
 impl_from!(BeaconBlockFulu, <E, FullPayload<E>>, <E, BlindedPayload<E>>, |body: BeaconBlockBodyFulu<_, _>| body.into());
 impl_from!(BeaconBlockGloas, <E, FullPayload<E>>, <E, BlindedPayload<E>>, |body: BeaconBlockBodyGloas<_, _>| body.into());
+impl_from!(BeaconBlockHezeCurrent, <E, FullPayload<E>>, <E, BlindedPayload<E>>, |body: BeaconBlockBodyHezeCurrent<_, _>| body.into());
 impl_from!(BeaconBlockEip8483, <E, FullPayload<E>>, <E, BlindedPayload<E>>, |body: BeaconBlockBodyEip8483<_, _>| body.into());
+impl_from!(BeaconBlockEip8483Current, <E, FullPayload<E>>, <E, BlindedPayload<E>>, |body: BeaconBlockBodyEip8483Current<_, _>| body.into());
 impl_from!(BeaconBlockPq, <E, FullPayload<E>>, <E, BlindedPayload<E>>, |body: BeaconBlockBodyPq<_, _>| body.into());
+impl_from!(BeaconBlockPqCurrent, <E, FullPayload<E>>, <E, BlindedPayload<E>>, |body: BeaconBlockBodyPqCurrent<_, _>| body.into());
 impl_from!(BeaconBlockHeze, <E, FullPayload<E>>, <E, BlindedPayload<E>>, |body: BeaconBlockBodyHeze<_, _>| body.into());
 
 // We can clone blocks with payloads to blocks without payloads, without cloning the payload.
@@ -1075,8 +1264,11 @@ impl_clone_as_blinded!(BeaconBlockDeneb, <E, FullPayload<E>>, <E, BlindedPayload
 impl_clone_as_blinded!(BeaconBlockElectra, <E, FullPayload<E>>, <E, BlindedPayload<E>>);
 impl_clone_as_blinded!(BeaconBlockFulu, <E, FullPayload<E>>, <E, BlindedPayload<E>>);
 impl_clone_as_blinded!(BeaconBlockGloas, <E, FullPayload<E>>, <E, BlindedPayload<E>>);
+impl_clone_as_blinded!(BeaconBlockHezeCurrent, <E, FullPayload<E>>, <E, BlindedPayload<E>>);
 impl_clone_as_blinded!(BeaconBlockEip8483, <E, FullPayload<E>>, <E, BlindedPayload<E>>);
+impl_clone_as_blinded!(BeaconBlockEip8483Current, <E, FullPayload<E>>, <E, BlindedPayload<E>>);
 impl_clone_as_blinded!(BeaconBlockPq, <E, FullPayload<E>>, <E, BlindedPayload<E>>);
+impl_clone_as_blinded!(BeaconBlockPqCurrent, <E, FullPayload<E>>, <E, BlindedPayload<E>>);
 impl_clone_as_blinded!(BeaconBlockHeze, <E, FullPayload<E>>, <E, BlindedPayload<E>>);
 
 // A reference to a full beacon block can be cloned into a blinded beacon block, without cloning the

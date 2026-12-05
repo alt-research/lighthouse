@@ -204,10 +204,17 @@ impl<E: EthSpec> ForkVersionDecode for SignedExecutionPayloadBid<E> {
             ForkName::Gloas => {
                 SignedExecutionPayloadBidGloas::from_ssz_bytes(bytes).map(Self::Gloas)
             }
+            ForkName::HezeCurrent => {
+                SignedExecutionPayloadBidGloas::from_ssz_bytes(bytes).map(Self::Gloas)
+            }
             ForkName::Eip8483 => {
                 SignedExecutionPayloadBidGloas::from_ssz_bytes(bytes).map(Self::Gloas)
             }
+            ForkName::Eip8483Current => {
+                SignedExecutionPayloadBidGloas::from_ssz_bytes(bytes).map(Self::Gloas)
+            }
             ForkName::Pq => SignedExecutionPayloadBidPq::from_ssz_bytes(bytes).map(Self::Pq),
+            ForkName::PqCurrent => SignedExecutionPayloadBidPq::from_ssz_bytes(bytes).map(Self::Pq),
             ForkName::Heze => SignedExecutionPayloadBidHeze::from_ssz_bytes(bytes).map(Self::Heze),
         }
     }
@@ -240,10 +247,19 @@ impl<'de, E: EthSpec> ContextDeserialize<'de, ForkName> for SignedExecutionPaylo
             ForkName::Gloas => {
                 Self::Gloas(Deserialize::deserialize(deserializer).map_err(convert_err)?)
             }
+            ForkName::HezeCurrent => {
+                Self::Gloas(Deserialize::deserialize(deserializer).map_err(convert_err)?)
+            }
             ForkName::Eip8483 => {
                 Self::Gloas(Deserialize::deserialize(deserializer).map_err(convert_err)?)
             }
+            ForkName::Eip8483Current => {
+                Self::Gloas(Deserialize::deserialize(deserializer).map_err(convert_err)?)
+            }
             ForkName::Pq => Self::Pq(Deserialize::deserialize(deserializer).map_err(convert_err)?),
+            ForkName::PqCurrent => {
+                Self::Pq(Deserialize::deserialize(deserializer).map_err(convert_err)?)
+            }
             ForkName::Heze => {
                 Self::Heze(Deserialize::deserialize(deserializer).map_err(convert_err)?)
             }

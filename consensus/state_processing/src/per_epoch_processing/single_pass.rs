@@ -409,13 +409,20 @@ pub fn process_epoch_single_pass<E: EthSpec>(
                 state
                     .get_balance_mut(validator_index)?
                     .safe_add_assign(deposit_data.amount)?;
-            } else if fork_name == ForkName::Pq
+            } else if fork_name.is_current_profile()
+                && deposit_data.withdrawal_credentials.as_slice().first()
+                    == Some(&spec.bls_withdrawal_prefix_byte)
+            {
+                // EIP-8365: the queue/churn accounting already happened. An
+                // existing key was handled above, including invalid-signature topups.
+                continue;
+            } else if fork_name.pq_enabled()
                 || is_valid_deposit_signature(&deposit_data, spec).is_ok()
             {
                 // Apply the new deposit to the state
                 let validator_index =
                     state.add_validator_from_deposit(&deposit_data, deposit_data.amount, spec)?;
-                if fork_name == ForkName::Pq && is_legacy_deposit_pubkey(&deposit_data.pubkey) {
+                if fork_name.pq_enabled() && is_legacy_deposit_pubkey(&deposit_data.pubkey) {
                     let validator = state.get_validator_mut(validator_index)?;
                     validator.exit_epoch = current_epoch;
                     validator.withdrawable_epoch =
@@ -1194,7 +1201,8 @@ impl PendingDepositsContext {
             .start_slot(E::slots_per_epoch());
 
         let pending_deposits = state.pending_deposits()?;
-        let is_pq = state.fork_name_unchecked() == ForkName::Pq;
+        let fork_name = state.fork_name_unchecked();
+        let is_pq = fork_name.pq_enabled();
         let mut new_keys = HashMap::new();
 
         for deposit in pending_deposits.iter() {
@@ -1202,7 +1210,7 @@ impl PendingDepositsContext {
             // Support for the former Eth1 bridge deposit mechanism was removed in Fulu.
             if !state.fork_name_unchecked().fulu_enabled()
                 && deposit.slot > spec.genesis_slot
-                && state.eth1_deposit_index() < state.deposit_requests_start_index()?
+                && state.eth1_deposit_index()? < state.deposit_requests_start_index()?
             {
                 break;
             }
@@ -1249,7 +1257,10 @@ impl PendingDepositsContext {
                 is_validator_withdrawn = validator.withdrawable_epoch < next_epoch;
             }
 
-            let bypass_churn = is_validator_withdrawn || legacy_deposit;
+            // The selected historical profile exempts legacy deposits. Current
+            // EIP-8530 consumes normal churn even for a newly exited legacy key.
+            let bypass_churn =
+                is_validator_withdrawn || (legacy_deposit && fork_name == ForkName::Pq);
             if !bypass_churn && is_validator_exited {
                 deposits_to_postpone.push(deposit.clone());
             } else {
@@ -1268,7 +1279,11 @@ impl PendingDepositsContext {
                         .or_insert(0)
                         .safe_add_assign(deposit.amount)?;
                 } else {
-                    if is_pq {
+                    if is_pq
+                        && !(fork_name.is_current_profile()
+                            && deposit.withdrawal_credentials.as_slice().first()
+                                == Some(&spec.bls_withdrawal_prefix_byte))
+                    {
                         new_keys.entry(pubkey).or_insert(legacy_deposit);
                     }
                     new_validator_deposits.push(deposit.clone());

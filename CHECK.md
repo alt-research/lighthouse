@@ -2,6 +2,9 @@
 
 - [x] Start from merged eth2030 0d7d77817; retain all 40 current remote heads and frozen historical profiles.
 - [x] Recheck consensus-specs pq 2f2bf7128c and EIP-8483 edba685d7f; preserve their explicit request-tag distinction.
+- [x] Match all eight frozen current-profile states through native runtime decoding, direct/cached roots, and native migration entry points.
+- [x] Match sparse current bodies, indexed-attestation proof position and ten-list requests; preserve both 16/1,024 builder-cap profiles and persisted legacy selectors.
+- [x] Match the registered predecessor root through actual current-state owner checks and registration calls, then migrate the retained material to PQ.
 - [ ] Add separately typed current-profile runtime forks, canonical external names and profile-bound configuration/storage identity.
 - [ ] Connect Heze Eth1 removal/EIP-8365, native EIP-8483 registration limits, current PQ queues and first-FULL parent execution to slot/epoch processing.
 - [ ] Connect production, signature/domain dispatch, Engine, gossip/RPC, HTTP, light clients and persistence without changing legacy variants.

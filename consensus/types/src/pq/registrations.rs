@@ -38,127 +38,135 @@ pub struct BuilderPqRegistrationRequest {
     pub pq_data: FixedBytes<32>,
 }
 
-impl<E: crate::EthSpec> crate::BeaconStateEip8483<E> {
-    /// EIP-8483 registration admission. Invalid execution requests are ignored.
-    /// The BLS key is compared in full, independently of lookup-cache identities.
-    pub fn process_validator_pq_registration_request(
-        &mut self,
-        request: &ValidatorPqRegistrationRequest,
-        spec: &crate::ChainSpec,
-    ) -> Result<(), crate::BeaconStateError> {
-        let Some(index) = self
-            .validators
-            .iter()
-            .position(|v| v.bls_pubkey() == &request.validator_pubkey)
-        else {
-            return Ok(());
-        };
-        let validator = self
-            .validators
-            .get(index)
-            .ok_or(crate::BeaconStateError::UnknownValidator(index))?;
-        if validator.exit_epoch != spec.far_future_epoch
-            || !validator.has_compounding_withdrawal_credential(spec)
-            || validator.withdrawal_credentials.as_slice().get(12..)
-                != Some(request.source_address.as_slice())
-        {
-            return Ok(());
-        }
-        // This check precedes overwrite, including the requester's existing record.
-        // A repeated XMSS key cannot change only its VRF root.
-        if self.validator_pq_registrations.iter().any(|r| {
-            r.pq_data.as_slice().first_chunk::<32>()
-                == request.pq_data.as_slice().first_chunk::<32>()
-        }) {
-            return Ok(());
-        }
-        let existing = self
-            .validator_pq_registrations
-            .iter()
-            .position(|r| r.validator_index == index as u64);
-        if let Some(existing) = existing {
-            self.validator_pq_registrations
-                .get_mut(existing)
-                .ok_or(crate::BeaconStateError::InvalidPqRegistration)?
-                .pq_data = request.pq_data;
-        } else {
-            self.validator_pq_registrations
-                .push(ValidatorPqRegistration {
-                    validator_index: index as u64,
-                    pq_data: request.pq_data,
-                })?;
-        }
-        Ok(())
-    }
+// Both pinned EIP-8483 revisions use these exact admission/cleanup rules.
+// Their state layouts and request-list bounds remain separately typed.
+macro_rules! registration_state {
+    ($state:ident) => {
+        impl<E: crate::EthSpec> crate::$state<E> {
+            /// EIP-8483 registration admission. Invalid execution requests are ignored.
+            /// The BLS key is compared in full, independently of lookup-cache identities.
+            pub fn process_validator_pq_registration_request(
+                &mut self,
+                request: &ValidatorPqRegistrationRequest,
+                spec: &crate::ChainSpec,
+            ) -> Result<(), crate::BeaconStateError> {
+                let Some(index) = self
+                    .validators
+                    .iter()
+                    .position(|v| v.bls_pubkey() == &request.validator_pubkey)
+                else {
+                    return Ok(());
+                };
+                let validator = self
+                    .validators
+                    .get(index)
+                    .ok_or(crate::BeaconStateError::UnknownValidator(index))?;
+                if validator.exit_epoch != spec.far_future_epoch
+                    || !validator.has_compounding_withdrawal_credential(spec)
+                    || validator.withdrawal_credentials.as_slice().get(12..)
+                        != Some(request.source_address.as_slice())
+                {
+                    return Ok(());
+                }
+                // This check precedes overwrite, including the requester's existing record.
+                // A repeated XMSS key cannot change only its VRF root.
+                if self.validator_pq_registrations.iter().any(|r| {
+                    r.pq_data.as_slice().first_chunk::<32>()
+                        == request.pq_data.as_slice().first_chunk::<32>()
+                }) {
+                    return Ok(());
+                }
+                let existing = self
+                    .validator_pq_registrations
+                    .iter()
+                    .position(|r| r.validator_index == index as u64);
+                if let Some(existing) = existing {
+                    self.validator_pq_registrations
+                        .get_mut(existing)
+                        .ok_or(crate::BeaconStateError::InvalidPqRegistration)?
+                        .pq_data = request.pq_data;
+                } else {
+                    self.validator_pq_registrations
+                        .push(ValidatorPqRegistration {
+                            validator_index: index as u64,
+                            pq_data: request.pq_data,
+                        })?;
+                }
+                Ok(())
+            }
 
-    pub fn process_builder_pq_registration_request(
-        &mut self,
-        request: &BuilderPqRegistrationRequest,
-        spec: &crate::ChainSpec,
-    ) -> Result<(), crate::BeaconStateError> {
-        let Some(builder) = self
-            .builders
-            .iter()
-            .find(|b| b.bls_pubkey() == &request.builder_pubkey)
-        else {
-            return Ok(());
-        };
-        if builder.withdrawable_epoch != spec.far_future_epoch
-            || builder.execution_address != request.source_address
-        {
-            return Ok(());
-        }
-        if self
-            .builder_pq_registrations
-            .iter()
-            .any(|r| r.pq_data == request.pq_data)
-        {
-            return Ok(());
-        }
-        let existing = self
-            .builder_pq_registrations
-            .iter()
-            .position(|r| r.builder_pubkey == request.builder_pubkey);
-        if let Some(existing) = existing {
-            self.builder_pq_registrations
-                .get_mut(existing)
-                .ok_or(crate::BeaconStateError::InvalidPqRegistration)?
-                .pq_data = request.pq_data;
-        } else {
-            self.builder_pq_registrations.push(BuilderPqRegistration {
-                builder_pubkey: request.builder_pubkey,
-                pq_data: request.pq_data,
-            })?;
-        }
-        Ok(())
-    }
+            pub fn process_builder_pq_registration_request(
+                &mut self,
+                request: &BuilderPqRegistrationRequest,
+                spec: &crate::ChainSpec,
+            ) -> Result<(), crate::BeaconStateError> {
+                let Some(builder) = self
+                    .builders
+                    .iter()
+                    .find(|b| b.bls_pubkey() == &request.builder_pubkey)
+                else {
+                    return Ok(());
+                };
+                if builder.withdrawable_epoch != spec.far_future_epoch
+                    || builder.execution_address != request.source_address
+                {
+                    return Ok(());
+                }
+                if self
+                    .builder_pq_registrations
+                    .iter()
+                    .any(|r| r.pq_data == request.pq_data)
+                {
+                    return Ok(());
+                }
+                let existing = self
+                    .builder_pq_registrations
+                    .iter()
+                    .position(|r| r.builder_pubkey == request.builder_pubkey);
+                if let Some(existing) = existing {
+                    self.builder_pq_registrations
+                        .get_mut(existing)
+                        .ok_or(crate::BeaconStateError::InvalidPqRegistration)?
+                        .pq_data = request.pq_data;
+                } else {
+                    self.builder_pq_registrations.push(BuilderPqRegistration {
+                        builder_pubkey: request.builder_pubkey,
+                        pq_data: request.pq_data,
+                    })?;
+                }
+                Ok(())
+            }
 
-    pub fn remove_validator_pq_registration(
-        &mut self,
-        index: u64,
-    ) -> Result<(), crate::BeaconStateError> {
-        self.validator_pq_registrations = milhouse::ProgressiveList::try_from_iter(
-            self.validator_pq_registrations
-                .iter()
-                .filter(|r| r.validator_index != index)
-                .cloned(),
-        )?;
-        Ok(())
-    }
+            pub fn remove_validator_pq_registration(
+                &mut self,
+                index: u64,
+            ) -> Result<(), crate::BeaconStateError> {
+                self.validator_pq_registrations = milhouse::ProgressiveList::try_from_iter(
+                    self.validator_pq_registrations
+                        .iter()
+                        .filter(|r| r.validator_index != index)
+                        .cloned(),
+                )?;
+                Ok(())
+            }
 
-    pub fn remove_builder_pq_registration(
-        &mut self,
-        key: &PublicKeyBytes,
-    ) -> Result<(), crate::BeaconStateError> {
-        self.builder_pq_registrations = milhouse::ProgressiveList::try_from_iter(
-            self.builder_pq_registrations
-                .iter()
-                .filter(|r| &r.builder_pubkey != key)
-                .cloned(),
-        )?;
-        Ok(())
-    }
+            pub fn remove_builder_pq_registration(
+                &mut self,
+                key: &PublicKeyBytes,
+            ) -> Result<(), crate::BeaconStateError> {
+                self.builder_pq_registrations = milhouse::ProgressiveList::try_from_iter(
+                    self.builder_pq_registrations
+                        .iter()
+                        .filter(|r| &r.builder_pubkey != key)
+                        .cloned(),
+                )?;
+                Ok(())
+            }
+        }
+    };
 }
+registration_state!(BeaconStateEip8483);
+registration_state!(BeaconStateEip8483Current);
 
 #[cfg(test)]
 mod tests {

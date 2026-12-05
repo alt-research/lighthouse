@@ -1130,7 +1130,12 @@ pub fn generate_genesis_header<E: EthSpec>(spec: &ChainSpec) -> Option<Execution
             *header.transactions_root_mut() = empty_transactions_root;
             Some(header)
         }
-        ForkName::Gloas | ForkName::Eip8483 | ForkName::Heze => {
+        ForkName::Gloas
+        | ForkName::Eip8483
+        | ForkName::Heze
+        | ForkName::HezeCurrent
+        | ForkName::Eip8483Current
+        | ForkName::PqCurrent => {
             // TODO(gloas): we are using a Fulu header for now, but this gets fixed up by the
             // genesis builder anyway which translates it to bid/latest_block_hash.
             let mut header = ExecutionPayloadHeader::Fulu(<_>::default());

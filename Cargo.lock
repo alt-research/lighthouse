@@ -2736,6 +2736,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "current_profile"
+version = "0.1.0"
+dependencies = [
+ "ethereum_ssz",
+ "hex",
+ "state_processing",
+ "tree_hash",
+ "types",
+]
+
+[[package]]
 name = "curve25519-dalek"
 version = "5.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"

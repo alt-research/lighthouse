@@ -469,7 +469,10 @@ impl<E: EthSpec> MockBuilder<E> {
             }
             SignedBlindedBeaconBlock::Gloas(_)
             | SignedBlindedBeaconBlock::Eip8483(_)
-            | SignedBlindedBeaconBlock::Pq(_) => {
+            | SignedBlindedBeaconBlock::Pq(_)
+            | SignedBlindedBeaconBlock::HezeCurrent(_)
+            | SignedBlindedBeaconBlock::Eip8483Current(_)
+            | SignedBlindedBeaconBlock::PqCurrent(_) => {
                 // TODO(EIP7732) Check if this is how we want to do error handling for gloas
                 return Err("invalid fork".to_string());
             }
@@ -590,7 +593,10 @@ impl<E: EthSpec> MockBuilder<E> {
                         // TODO(EIP7732) Check if this is how we want to do error handling for gloas
                         return Err("invalid fork".to_string());
                     }
-                    ForkName::Heze => {
+                    ForkName::Heze
+                    | ForkName::HezeCurrent
+                    | ForkName::Eip8483Current
+                    | ForkName::PqCurrent => {
                         // TODO(heze) Check if this is how we want to do error handling for heze
                         return Err("invalid fork".to_string());
                     }
@@ -923,7 +929,12 @@ impl<E: EthSpec> MockBuilder<E> {
                 None,
                 None,
             ),
-            ForkName::Gloas | ForkName::Eip8483 | ForkName::Pq => PayloadAttributes::new(
+            ForkName::Gloas
+            | ForkName::Eip8483
+            | ForkName::Pq
+            | ForkName::HezeCurrent
+            | ForkName::Eip8483Current
+            | ForkName::PqCurrent => PayloadAttributes::new(
                 timestamp,
                 *prev_randao,
                 fee_recipient,

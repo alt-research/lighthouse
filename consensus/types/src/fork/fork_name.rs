@@ -25,6 +25,9 @@ pub enum ForkName {
     Heze,
     // Append new persisted selectors; logical fork ordering is separate.
     Eip8483,
+    HezeCurrent,
+    Eip8483Current,
+    PqCurrent,
 }
 
 impl PartialOrd for ForkName {
@@ -46,6 +49,9 @@ impl Ord for ForkName {
             Self::Eip8483 => 8,
             Self::Pq => 9,
             Self::Heze => 10,
+            Self::HezeCurrent => 11,
+            Self::Eip8483Current => 12,
+            Self::PqCurrent => 13,
         };
         rank(self).cmp(&rank(other))
     }
@@ -65,6 +71,9 @@ impl ForkName {
             ForkName::Eip8483,
             ForkName::Pq,
             ForkName::Heze,
+            ForkName::HezeCurrent,
+            ForkName::Eip8483Current,
+            ForkName::PqCurrent,
         ]
     }
 
@@ -90,8 +99,21 @@ impl ForkName {
     /// Set the activation slots in the given `ChainSpec` so that the fork named by `self`
     /// is the only fork in effect from genesis.
     pub fn make_genesis_spec(&self, mut spec: ChainSpec) -> ChainSpec {
+        if matches!(
+            self,
+            Self::HezeCurrent | Self::Eip8483Current | Self::PqCurrent
+        ) {
+            spec = Self::Gloas.make_genesis_spec(spec);
+            spec.consensus_profile = crate::ConsensusProfile::Heze2f2bf712;
+            spec.heze_fork_epoch = Some(Epoch::new(0));
+            spec.eip8483_fork_epoch = (*self != Self::HezeCurrent).then_some(Epoch::new(0));
+            spec.pq_fork_epoch = (*self == Self::PqCurrent).then_some(Epoch::new(0));
+            return spec;
+        }
+        spec.consensus_profile = crate::ConsensusProfile::Historical;
         // Assumes GENESIS_EPOCH = 0, which is safe because it's a constant.
         match self {
+            Self::HezeCurrent | Self::Eip8483Current | Self::PqCurrent => spec,
             ForkName::Base => {
                 spec.altair_fork_epoch = None;
                 spec.bellatrix_fork_epoch = None;
@@ -254,6 +276,9 @@ impl ForkName {
             ForkName::Eip8483 => Some(ForkName::Gloas),
             ForkName::Pq => Some(ForkName::Eip8483),
             ForkName::Heze => Some(ForkName::Pq),
+            Self::HezeCurrent => Some(Self::Heze),
+            Self::Eip8483Current => Some(Self::HezeCurrent),
+            Self::PqCurrent => Some(Self::Eip8483Current),
         }
     }
 
@@ -272,7 +297,10 @@ impl ForkName {
             ForkName::Gloas => Some(ForkName::Eip8483),
             ForkName::Eip8483 => Some(ForkName::Pq),
             ForkName::Pq => Some(ForkName::Heze),
-            ForkName::Heze => None,
+            ForkName::Heze => Some(Self::HezeCurrent),
+            Self::HezeCurrent => Some(Self::Eip8483Current),
+            Self::Eip8483Current => Some(Self::PqCurrent),
+            Self::PqCurrent => None,
         }
     }
 
@@ -304,13 +332,24 @@ impl ForkName {
         self >= ForkName::Gloas
     }
 
+    pub fn is_current_profile(self) -> bool {
+        matches!(
+            self,
+            Self::HezeCurrent | Self::Eip8483Current | Self::PqCurrent
+        )
+    }
+
+    pub fn has_eth1_data(self) -> bool {
+        !self.is_current_profile()
+    }
+
     pub fn pq_enabled(self) -> bool {
         // Heze is an independent BLS upgrade from Gloas, not a PQ successor.
-        self == ForkName::Pq
+        matches!(self, ForkName::Pq | ForkName::PqCurrent)
     }
 
     pub fn heze_enabled(self) -> bool {
-        self >= ForkName::Heze
+        self == ForkName::Heze
     }
 
     pub fn fork_ascii(self) {
@@ -367,6 +406,9 @@ impl FromStr for ForkName {
             "electra" => ForkName::Electra,
             "fulu" => ForkName::Fulu,
             "gloas" => ForkName::Gloas,
+            "heze-current" => Self::HezeCurrent,
+            "eip8483-current" => Self::Eip8483Current,
+            "pq-current" => Self::PqCurrent,
             "eip8483" => ForkName::Eip8483,
             "pq" => ForkName::Pq,
             "heze" => ForkName::Heze,
@@ -386,6 +428,9 @@ impl Display for ForkName {
             ForkName::Electra => "electra".fmt(f),
             ForkName::Fulu => "fulu".fmt(f),
             ForkName::Gloas => "gloas".fmt(f),
+            Self::HezeCurrent => "heze-current".fmt(f),
+            Self::Eip8483Current => "eip8483-current".fmt(f),
+            Self::PqCurrent => "pq-current".fmt(f),
             ForkName::Eip8483 => "eip8483".fmt(f),
             ForkName::Pq => "pq".fmt(f),
             ForkName::Heze => "heze".fmt(f),

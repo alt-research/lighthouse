@@ -348,10 +348,13 @@ impl<E: EthSpec> FullPayload<E> {
             ForkName::Deneb => Ok(FullPayloadDeneb::default().into()),
             ForkName::Electra => Ok(FullPayloadElectra::default().into()),
             ForkName::Fulu => Ok(FullPayloadFulu::default().into()),
-            ForkName::Gloas | ForkName::Pq | ForkName::Heze => {
-                Err(BeaconStateError::IncorrectStateVariant)
-            }
+            ForkName::Gloas
+            | ForkName::Pq
+            | ForkName::Heze
+            | ForkName::HezeCurrent
+            | ForkName::PqCurrent => Err(BeaconStateError::IncorrectStateVariant),
             ForkName::Eip8483 => Err(BeaconStateError::IncorrectStateVariant),
+            ForkName::Eip8483Current => Err(BeaconStateError::IncorrectStateVariant),
         }
     }
 }

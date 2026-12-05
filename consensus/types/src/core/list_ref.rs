@@ -8,6 +8,8 @@ use ssz_types::{ProgressiveVariableList, VariableList};
 /// onwards (EIP-7688). Both variants back onto a flat slice.
 #[derive(Debug)]
 pub enum ListRef<'a, T, N: Unsigned> {
+    /// Field removed from the active wire schema.
+    Empty,
     Basic(&'a VariableList<T, N>),
     Progressive(&'a ProgressiveVariableList<T, N>),
 }
@@ -37,6 +39,7 @@ impl<'a, T, N: Unsigned> ListRef<'a, T, N> {
     /// The underlying contents as a slice.
     pub fn as_slice(self) -> &'a [T] {
         match self {
+            Self::Empty => &[],
             Self::Basic(list) => list,
             Self::Progressive(list) => list,
         }

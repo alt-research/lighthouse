@@ -608,7 +608,13 @@ fn parse_execution_requests<E: EthSpec>(
         })
     }
 
-    let mut requests = if fork_name == ForkName::Pq {
+    let mut requests = if fork_name == ForkName::HezeCurrent {
+        ExecutionRequests::HezeCurrent(Default::default())
+    } else if fork_name == ForkName::Eip8483Current {
+        ExecutionRequests::Eip8483Current(Default::default())
+    } else if fork_name == ForkName::PqCurrent {
+        ExecutionRequests::PqCurrent(Default::default())
+    } else if fork_name == ForkName::Pq {
         ExecutionRequests::Pq(Default::default())
     } else if fork_name == ForkName::Eip8483 {
         ExecutionRequests::Eip8483(Default::default())
@@ -687,7 +693,59 @@ fn parse_execution_requests<E: EthSpec>(
                     return Err(RequestsError::InvalidPrefix(*prefix_byte));
                 }
             },
+            ExecutionRequests::HezeCurrent(requests) => match current_prefix {
+                RequestType::Deposit => {
+                    requests.deposits = decode(request_bytes, current_prefix)?;
+                }
+                RequestType::Withdrawal => {
+                    requests.withdrawals = decode(request_bytes, current_prefix)?;
+                }
+                RequestType::Consolidation => {
+                    requests.consolidations = decode(request_bytes, current_prefix)?;
+                }
+                RequestType::BuilderDeposit => {
+                    requests.builder_deposits = decode(request_bytes, current_prefix)?;
+                }
+                RequestType::BuilderExit => {
+                    requests.builder_exits = decode(request_bytes, current_prefix)?;
+                }
+                RequestType::ValidatorPqRegistration
+                | RequestType::BuilderPqRegistration
+                | RequestType::ValidatorPreregistration
+                | RequestType::BuilderPreregistration
+                | RequestType::VoluntaryExit => {
+                    return Err(RequestsError::InvalidPrefix(*prefix_byte));
+                }
+            },
             ExecutionRequests::Eip8483(requests) => match current_prefix {
+                RequestType::Deposit => {
+                    requests.deposits = decode(request_bytes, current_prefix)?;
+                }
+                RequestType::Withdrawal => {
+                    requests.withdrawals = decode(request_bytes, current_prefix)?;
+                }
+                RequestType::Consolidation => {
+                    requests.consolidations = decode(request_bytes, current_prefix)?;
+                }
+                RequestType::BuilderDeposit => {
+                    requests.builder_deposits = decode(request_bytes, current_prefix)?;
+                }
+                RequestType::BuilderExit => {
+                    requests.builder_exits = decode(request_bytes, current_prefix)?;
+                }
+                RequestType::ValidatorPqRegistration => {
+                    requests.validator_pq_registrations = decode(request_bytes, current_prefix)?;
+                }
+                RequestType::BuilderPqRegistration => {
+                    requests.builder_pq_registrations = decode(request_bytes, current_prefix)?;
+                }
+                RequestType::ValidatorPreregistration
+                | RequestType::BuilderPreregistration
+                | RequestType::VoluntaryExit => {
+                    return Err(RequestsError::InvalidPrefix(*prefix_byte));
+                }
+            },
+            ExecutionRequests::Eip8483Current(requests) => match current_prefix {
                 RequestType::Deposit => {
                     requests.deposits = decode(request_bytes, current_prefix)?;
                 }
@@ -718,6 +776,38 @@ fn parse_execution_requests<E: EthSpec>(
             ExecutionRequests::Pq(requests) => match current_prefix {
                 RequestType::ValidatorPqRegistration | RequestType::BuilderPqRegistration => {
                     return Err(RequestsError::InvalidPrefix(*prefix_byte));
+                }
+                RequestType::Deposit => {
+                    requests.deposits = decode(request_bytes, current_prefix)?;
+                }
+                RequestType::Withdrawal => {
+                    requests.withdrawals = decode(request_bytes, current_prefix)?;
+                }
+                RequestType::Consolidation => {
+                    requests.consolidations = decode(request_bytes, current_prefix)?;
+                }
+                RequestType::BuilderDeposit => {
+                    requests.builder_deposits = decode(request_bytes, current_prefix)?;
+                }
+                RequestType::BuilderExit => {
+                    requests.builder_exits = decode(request_bytes, current_prefix)?;
+                }
+                RequestType::ValidatorPreregistration => {
+                    requests.validator_preregistrations = decode(request_bytes, current_prefix)?;
+                }
+                RequestType::BuilderPreregistration => {
+                    requests.builder_preregistrations = decode(request_bytes, current_prefix)?;
+                }
+                RequestType::VoluntaryExit => {
+                    requests.voluntary_exits = decode(request_bytes, current_prefix)?;
+                }
+            },
+            ExecutionRequests::PqCurrent(requests) => match current_prefix {
+                RequestType::ValidatorPqRegistration => {
+                    requests.validator_pq_registrations = decode(request_bytes, current_prefix)?;
+                }
+                RequestType::BuilderPqRegistration => {
+                    requests.builder_pq_registrations = decode(request_bytes, current_prefix)?;
                 }
                 RequestType::Deposit => {
                     requests.deposits = decode(request_bytes, current_prefix)?;
@@ -2279,5 +2369,86 @@ mod payload_status_tests {
             PayloadStatusV1::from(status).inclusion_list_satisfied,
             Some(true)
         );
+    }
+}
+
+impl<E: EthSpec> TryFrom<JsonExecutionRequests> for types::ExecutionRequestsHezeCurrent<E> {
+    type Error = RequestsError;
+    fn try_from(value: JsonExecutionRequests) -> Result<Self, Self::Error> {
+        match parse_execution_requests::<E>(value, ForkName::HezeCurrent)? {
+            ExecutionRequests::HezeCurrent(requests) => Ok(requests),
+            _ => Err(RequestsError::VariantMismatch),
+        }
+    }
+}
+impl<E: EthSpec> JsonGetPayloadResponseGloas<E> {
+    pub fn into_heze_current(self) -> Result<GetPayloadResponseHezeCurrent<E>, String> {
+        Ok(GetPayloadResponseHezeCurrent {
+            execution_payload: self
+                .execution_payload
+                .try_into()
+                .map_err(|e| format!("Failed to convert current-profile payload: {e:?}"))?,
+            block_value: self.block_value,
+            blobs_bundle: self.blobs_bundle.into(),
+            should_override_builder: self.should_override_builder,
+            requests: self
+                .execution_requests
+                .try_into()
+                .map_err(|e| format!("Failed to decode current-profile requests: {e:?}"))?,
+        })
+    }
+}
+
+impl<E: EthSpec> TryFrom<JsonExecutionRequests> for types::ExecutionRequestsEip8483Current<E> {
+    type Error = RequestsError;
+    fn try_from(value: JsonExecutionRequests) -> Result<Self, Self::Error> {
+        match parse_execution_requests::<E>(value, ForkName::Eip8483Current)? {
+            ExecutionRequests::Eip8483Current(requests) => Ok(requests),
+            _ => Err(RequestsError::VariantMismatch),
+        }
+    }
+}
+impl<E: EthSpec> JsonGetPayloadResponseGloas<E> {
+    pub fn into_eip8483_current(self) -> Result<GetPayloadResponseEip8483Current<E>, String> {
+        Ok(GetPayloadResponseEip8483Current {
+            execution_payload: self
+                .execution_payload
+                .try_into()
+                .map_err(|e| format!("Failed to convert current-profile payload: {e:?}"))?,
+            block_value: self.block_value,
+            blobs_bundle: self.blobs_bundle.into(),
+            should_override_builder: self.should_override_builder,
+            requests: self
+                .execution_requests
+                .try_into()
+                .map_err(|e| format!("Failed to decode current-profile requests: {e:?}"))?,
+        })
+    }
+}
+
+impl<E: EthSpec> TryFrom<JsonExecutionRequests> for types::ExecutionRequestsPqCurrent<E> {
+    type Error = RequestsError;
+    fn try_from(value: JsonExecutionRequests) -> Result<Self, Self::Error> {
+        match parse_execution_requests::<E>(value, ForkName::PqCurrent)? {
+            ExecutionRequests::PqCurrent(requests) => Ok(requests),
+            _ => Err(RequestsError::VariantMismatch),
+        }
+    }
+}
+impl<E: EthSpec> JsonGetPayloadResponseGloas<E> {
+    pub fn into_pq_current(self) -> Result<GetPayloadResponsePqCurrent<E>, String> {
+        Ok(GetPayloadResponsePqCurrent {
+            execution_payload: self
+                .execution_payload
+                .try_into()
+                .map_err(|e| format!("Failed to convert current-profile payload: {e:?}"))?,
+            block_value: self.block_value,
+            blobs_bundle: self.blobs_bundle.into(),
+            should_override_builder: self.should_override_builder,
+            requests: self
+                .execution_requests
+                .try_into()
+                .map_err(|e| format!("Failed to decode current-profile requests: {e:?}"))?,
+        })
     }
 }

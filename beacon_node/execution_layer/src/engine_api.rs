@@ -351,7 +351,19 @@ pub struct ProposeBlindedBlockResponse {
 }
 
 #[superstruct(
-    variants(Bellatrix, Capella, Deneb, Electra, Fulu, Gloas, Eip8483, Heze),
+    variants(
+        Bellatrix,
+        Capella,
+        Deneb,
+        Electra,
+        Fulu,
+        Gloas,
+        Eip8483,
+        Heze,
+        HezeCurrent,
+        Eip8483Current,
+        PqCurrent
+    ),
     variant_attributes(derive(Clone, Debug, PartialEq),),
     cast_error(ty = "Error", expr = "Error::IncorrectStateVariant"),
     partial_getter_error(ty = "Error", expr = "Error::IncorrectStateVariant")
@@ -372,16 +384,39 @@ pub struct GetPayloadResponse<E: EthSpec> {
     #[superstruct(only(Fulu), partial_getter(rename = "execution_payload_fulu"))]
     pub execution_payload: ExecutionPayloadFulu<E>,
     #[superstruct(
-        only(Gloas, Eip8483),
+        only(Gloas, Eip8483, HezeCurrent, Eip8483Current, PqCurrent),
         partial_getter(rename = "execution_payload_gloas")
     )]
     pub execution_payload: ExecutionPayloadGloas<E>,
     #[superstruct(only(Heze), partial_getter(rename = "execution_payload_heze"))]
     pub execution_payload: ExecutionPayloadHeze<E>,
     pub block_value: Uint256,
-    #[superstruct(only(Deneb, Electra, Fulu, Gloas, Eip8483, Heze))]
+    #[superstruct(only(
+        Deneb,
+        Electra,
+        Fulu,
+        Gloas,
+        Eip8483,
+        Heze,
+        HezeCurrent,
+        Eip8483Current,
+        PqCurrent
+    ))]
     pub blobs_bundle: BlobsBundle<E>,
-    #[superstruct(only(Deneb, Electra, Fulu, Gloas, Eip8483, Heze), partial_getter(copy))]
+    #[superstruct(
+        only(
+            Deneb,
+            Electra,
+            Fulu,
+            Gloas,
+            Eip8483,
+            Heze,
+            HezeCurrent,
+            Eip8483Current,
+            PqCurrent
+        ),
+        partial_getter(copy)
+    )]
     pub should_override_builder: bool,
     #[superstruct(
         only(Electra, Fulu),
@@ -392,6 +427,21 @@ pub struct GetPayloadResponse<E: EthSpec> {
     pub requests: types::ExecutionRequestsGloas<E>,
     #[superstruct(only(Eip8483), partial_getter(rename = "execution_requests_eip8483"))]
     pub requests: types::ExecutionRequestsEip8483<E>,
+    #[superstruct(
+        only(HezeCurrent),
+        partial_getter(rename = "execution_requests_heze_current")
+    )]
+    pub requests: types::ExecutionRequestsHezeCurrent<E>,
+    #[superstruct(
+        only(Eip8483Current),
+        partial_getter(rename = "execution_requests_eip8483_current")
+    )]
+    pub requests: types::ExecutionRequestsEip8483Current<E>,
+    #[superstruct(
+        only(PqCurrent),
+        partial_getter(rename = "execution_requests_pq_current")
+    )]
+    pub requests: types::ExecutionRequestsPqCurrent<E>,
 }
 
 impl<E: EthSpec> GetPayloadResponse<E> {
@@ -417,6 +467,9 @@ impl<'a, E: EthSpec> From<GetPayloadResponseRef<'a, E>> for ExecutionPayloadRef<
             GetPayloadResponseRef::Electra(inner) => Self::Electra(&inner.execution_payload),
             GetPayloadResponseRef::Fulu(inner) => Self::Fulu(&inner.execution_payload),
             GetPayloadResponseRef::Gloas(inner) => Self::Gloas(&inner.execution_payload),
+            GetPayloadResponseRef::Eip8483Current(inner) => Self::Gloas(&inner.execution_payload),
+            GetPayloadResponseRef::HezeCurrent(inner) => Self::Gloas(&inner.execution_payload),
+            GetPayloadResponseRef::PqCurrent(inner) => Self::Gloas(&inner.execution_payload),
             GetPayloadResponseRef::Eip8483(inner) => Self::Gloas(&inner.execution_payload),
             GetPayloadResponseRef::Heze(inner) => Self::Heze(&inner.execution_payload),
         }
@@ -432,6 +485,9 @@ impl<E: EthSpec> From<GetPayloadResponse<E>> for ExecutionPayload<E> {
             GetPayloadResponse::Electra(inner) => Self::Electra(inner.execution_payload),
             GetPayloadResponse::Fulu(inner) => Self::Fulu(inner.execution_payload),
             GetPayloadResponse::Gloas(inner) => Self::Gloas(inner.execution_payload),
+            GetPayloadResponse::Eip8483Current(inner) => Self::Gloas(inner.execution_payload),
+            GetPayloadResponse::HezeCurrent(inner) => Self::Gloas(inner.execution_payload),
+            GetPayloadResponse::PqCurrent(inner) => Self::Gloas(inner.execution_payload),
             GetPayloadResponse::Eip8483(inner) => Self::Gloas(inner.execution_payload),
             GetPayloadResponse::Heze(inner) => Self::Heze(inner.execution_payload),
         }
@@ -483,6 +539,24 @@ impl<E: EthSpec> From<GetPayloadResponse<E>>
                 inner.block_value,
                 Some(inner.blobs_bundle),
                 Some(ExecutionRequests::Gloas(inner.requests)),
+            ),
+            GetPayloadResponse::Eip8483Current(inner) => (
+                ExecutionPayload::Gloas(inner.execution_payload),
+                inner.block_value,
+                Some(inner.blobs_bundle),
+                Some(ExecutionRequests::Eip8483Current(inner.requests)),
+            ),
+            GetPayloadResponse::HezeCurrent(inner) => (
+                ExecutionPayload::Gloas(inner.execution_payload),
+                inner.block_value,
+                Some(inner.blobs_bundle),
+                Some(ExecutionRequests::HezeCurrent(inner.requests)),
+            ),
+            GetPayloadResponse::PqCurrent(inner) => (
+                ExecutionPayload::Gloas(inner.execution_payload),
+                inner.block_value,
+                Some(inner.blobs_bundle),
+                Some(ExecutionRequests::PqCurrent(inner.requests)),
             ),
             GetPayloadResponse::Eip8483(inner) => (
                 ExecutionPayload::Gloas(inner.execution_payload),

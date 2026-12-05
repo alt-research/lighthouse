@@ -162,10 +162,17 @@ impl<E: EthSpec> DataColumnSidecar<E> {
             ForkName::Fulu => Ok(DataColumnSidecar::Fulu(
                 DataColumnSidecarFulu::from_ssz_bytes(bytes)?,
             )),
-            ForkName::Gloas | ForkName::Pq | ForkName::Heze => Ok(DataColumnSidecar::Gloas(
+            ForkName::Gloas
+            | ForkName::Pq
+            | ForkName::Heze
+            | ForkName::HezeCurrent
+            | ForkName::PqCurrent => Ok(DataColumnSidecar::Gloas(
                 DataColumnSidecarGloas::from_ssz_bytes(bytes)?,
             )),
             ForkName::Eip8483 => Ok(DataColumnSidecar::Gloas(
+                DataColumnSidecarGloas::from_ssz_bytes(bytes)?,
+            )),
+            ForkName::Eip8483Current => Ok(DataColumnSidecar::Gloas(
                 DataColumnSidecarGloas::from_ssz_bytes(bytes)?,
             )),
         }

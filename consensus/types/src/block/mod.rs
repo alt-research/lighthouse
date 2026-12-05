@@ -6,15 +6,17 @@ mod signed_beacon_block_header;
 
 pub use beacon_block::{
     BeaconBlock, BeaconBlockAltair, BeaconBlockBase, BeaconBlockBellatrix, BeaconBlockCapella,
-    BeaconBlockDeneb, BeaconBlockEip8483, BeaconBlockElectra, BeaconBlockFulu, BeaconBlockGloas,
-    BeaconBlockHeze, BeaconBlockPq, BeaconBlockRef, BeaconBlockRefMut, BlindedBeaconBlock,
-    BlockImportSource, EmptyBlock,
+    BeaconBlockDeneb, BeaconBlockEip8483, BeaconBlockEip8483Current, BeaconBlockElectra,
+    BeaconBlockFulu, BeaconBlockGloas, BeaconBlockHeze, BeaconBlockHezeCurrent, BeaconBlockPq,
+    BeaconBlockPqCurrent, BeaconBlockRef, BeaconBlockRefMut, BlindedBeaconBlock, BlockImportSource,
+    EmptyBlock,
 };
 pub use beacon_block_body::{
     BLOB_KZG_COMMITMENTS_INDEX, BeaconBlockBody, BeaconBlockBodyAltair, BeaconBlockBodyBase,
     BeaconBlockBodyBellatrix, BeaconBlockBodyCapella, BeaconBlockBodyDeneb, BeaconBlockBodyEip8483,
-    BeaconBlockBodyElectra, BeaconBlockBodyFulu, BeaconBlockBodyGloas, BeaconBlockBodyHeze,
-    BeaconBlockBodyPq, BeaconBlockBodyRef, BeaconBlockBodyRefMut,
+    BeaconBlockBodyEip8483Current, BeaconBlockBodyElectra, BeaconBlockBodyFulu,
+    BeaconBlockBodyGloas, BeaconBlockBodyHeze, BeaconBlockBodyHezeCurrent, BeaconBlockBodyPq,
+    BeaconBlockBodyPqCurrent, BeaconBlockBodyRef, BeaconBlockBodyRefMut,
     NUM_BEACON_BLOCK_BODY_HASH_TREE_ROOT_LEAVES,
 };
 pub use beacon_block_header::BeaconBlockHeader;
@@ -22,8 +24,9 @@ pub use beacon_block_header::BeaconBlockHeader;
 pub use signed_beacon_block::{
     BlockSignature, SignedBeaconBlock, SignedBeaconBlockAltair, SignedBeaconBlockBase,
     SignedBeaconBlockBellatrix, SignedBeaconBlockCapella, SignedBeaconBlockDeneb,
-    SignedBeaconBlockEip8483, SignedBeaconBlockElectra, SignedBeaconBlockFulu,
-    SignedBeaconBlockGloas, SignedBeaconBlockHash, SignedBeaconBlockHeze, SignedBeaconBlockPq,
+    SignedBeaconBlockEip8483, SignedBeaconBlockEip8483Current, SignedBeaconBlockElectra,
+    SignedBeaconBlockFulu, SignedBeaconBlockGloas, SignedBeaconBlockHash, SignedBeaconBlockHeze,
+    SignedBeaconBlockHezeCurrent, SignedBeaconBlockPq, SignedBeaconBlockPqCurrent,
     SignedBlindedBeaconBlock, ssz_tagged_signed_beacon_block, ssz_tagged_signed_beacon_block_arc,
 };
 pub use signed_beacon_block_header::{

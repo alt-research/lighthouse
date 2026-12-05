@@ -1550,7 +1550,10 @@ impl<'de> ContextDeserialize<'de, ForkName> for SsePayloadAttributes {
             | ForkName::Gloas
             | ForkName::Eip8483
             | ForkName::Pq
-            | ForkName::Heze => {
+            | ForkName::Heze
+            | ForkName::HezeCurrent
+            | ForkName::Eip8483Current
+            | ForkName::PqCurrent => {
                 Self::V3(Deserialize::deserialize(deserializer).map_err(convert_err)?)
             }
         })

@@ -112,3 +112,13 @@ and source identities. Network passes do not waive the remaining gates.
 - [x] Execute all three protected CL transport profiles and the current native EL pair.
 - [x] Reject keystore-only replacement, then restore complete offline history without initialization flags; retain all 698 prior leaves and add 317.
 - [x] Reconcile hosted analyzer/component results and publish source-bound process receipts; normal legacy failures remain open.
+
+## 2026-12-05: Legacy BLS state and normative PQ fork migration
+
+- [ ] Freeze eth2030 ancestry and both selected/current normative specifications; preserve all PQ implementations.
+- [ ] Restore concrete pre-PQ BLS Validator/Builder wire types and fork-aware registry views, unchanged SSZ bytes and roots.
+- [ ] Restore BLS genesis, signatures, sync committees, APIs, caches and persisted state/diff compatibility.
+- [ ] Implement source-selected preregistration migration, unregistered/slashed exits, pending deposits/payments, committees and first-parent request handling.
+- [ ] Add migration/round-trip/restart regressions and execute unchanged failing legacy suites plus existing real PQ controls.
+- [ ] Pass builds, lint and the 13 previously failing hosted CI tasks without skips or expected-root changes.
+- [ ] Publish source-bound evidence and fast-forward eth2030 with preserved branch ancestry.

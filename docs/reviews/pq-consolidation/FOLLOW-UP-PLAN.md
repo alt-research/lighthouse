@@ -4,8 +4,10 @@
 
 The official December 8 comparison selects consensus-specs 66f143ec, leanVM
 17cb5cc6 (bindings 0.19.2), ERC-8517 c431c065 and ERC-8519 c3874cb5.
-Rechecked current consensus pq head ce96e033f01d138c72cf74f4faa1dfb80e84a08c,
-including its fork document, without silently relabelling the selected network.
+Rechecked current consensus pq head 3cb570681ce901ae66c01a718926ae12f23ee7f8
+on December 5. Its PQ and EIP-8483 files are unchanged from normative source
+0e087acfaeba568e4c5dae16ac6044ce86316b14. Preserve the selected network profile
+rather than silently relabelling it as this newer specification.
 The current fork spec still migrates a BLS registry using pre-fork PQ
 registrations and exits unregistered validators. Fresh PQ genesis is not that
 migration. Current head also changes IndexedAttestation active fields and
@@ -13,6 +15,25 @@ retains pre-fork execution request lists for the first PQ block. These changes
 need their own pinned profile and cross-fork root controls before activation.
 
 ## P0: Executable pre-PQ compatibility
+
+PR #28 targets `eth2030` from the complete e2aba439b ancestry. It restores
+concrete 121-byte BLS validators and 93-byte BLS builders separately from
+unchanged PQ records, historical 128-byte BLS diff entries separately from
+145-byte PQ XOR entries, typed BLS signature/sync paths and persistent dual
+BLS/PQ key-cache records. Local genesis, store, state-processing, cache and
+migration controls pass. The ordinary state-transition vector CI job passes;
+the first hosted campaign exposes release-only HTTP fixtures which need typed
+registry updates. The full 13-job acceptance gate remains open.
+
+The migration helper now covers registered/unregistered/slashed/reserved
+identities, pending top-up renaming, payment quorum boundaries and preservation
+of proposer/PTC/bid commitments. This does not yet close predecessor-node
+integration. EIP-8483 requires a distinct 48-field state and seven-list requests;
+legacy Gloas has 46 fields and five lists. Do not append registration fields to
+legacy Gloas or rewrite its roots. Add an explicitly activated predecessor
+schema, authenticated request processing and exit cleanup, then carry its
+registration lists into the actual node fork path. Test the first full parent
+on both the selected and current PQ profiles with independent roots.
 
 1. Retain exact 48-byte BLS validator/builder records before PQ. Preserve the
    phase0/Altair/Gloas SSZ shapes, roots, cache identity, sync duties, signature
@@ -46,16 +67,22 @@ and all seven nonzero completion records are retained in
 analyzer/HOSTED-LINUX-3ba59e319.json. Do not ignore compiler errors, lower MSRV without evidence, widen
 analyzer exclusions or treat a source-only checker as completed analysis.
 
-## P0: SDK scheduled-leaf binding
+## P0: Profile-specific SDK leaf contract
 
-leanVM issue 787 and consensus-specs issues 5829/5840 remain open. Current
-claims contain key and message only; upstream discussion is not an adopted
-circuit/claim-format change. Preserve both the real-proof leaf-substitution
-reproduction and reference rejection. Default node initialization must refuse
-the unsupported aggregate contract. The selected experimental devnet may use
-an explicit exception, recorded in configuration and startup logs; that is not
-leaf-binding qualification. Close this gate only after a selected upstream
-spec/circuit/claim-format update passes independent wrong-leaf controls.
+The selected 66f143ec profile requires scheduled-leaf binding. Preserve its
+real-proof leaf-substitution reproduction, reference rejection and default
+refusal of unsupported aggregate claims. Its explicit experimental exception
+must stay visible in configuration and startup logs.
+
+The newer 0e087acf specification deliberately removes consensus leaf-schedule
+checks and the leaf index from `XMSSAggregateStatement`. Verification accepts
+the carried valid leaf; honest validators still follow a signing schedule to
+prevent key reuse. The pinned SDK's `(public key, message)` claim agrees with
+that newer consensus statement. This is a normative contract change, not a
+circuit fix to the older profile. Implement an explicit source-pinned profile
+before activating that behavior; keep independent message/key/signature
+negative controls and durable per-leaf signing history. Do not delete the old
+profile's guard or change its frozen expected roots to make the new one pass.
 
 ## P0: ERC-8519 recovery history
 

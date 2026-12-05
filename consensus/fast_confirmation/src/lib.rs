@@ -1829,7 +1829,15 @@ mod tests {
         let mut state: BeaconState<E> = BeaconState::new(0, Default::default(), spec);
         for validator in validators {
             let balance = validator.effective_balance;
-            state.validators_mut().push(validator).unwrap();
+            state
+                .validators_mut()
+                .push(types::LegacyValidator::new(
+                    types::test_utils::generate_deterministic_keypair(0)
+                        .pk
+                        .compress(),
+                    validator,
+                ))
+                .unwrap();
             state.balances_mut().push(balance).unwrap();
         }
         state
@@ -2026,7 +2034,12 @@ mod tests {
             };
             state
                 .validators_mut()
-                .push(validator)
+                .push(types::LegacyValidator::new(
+                    types::test_utils::generate_deterministic_keypair(0)
+                        .pk
+                        .compress(),
+                    validator,
+                ))
                 .expect("push validator");
             state
                 .balances_mut()

@@ -31,7 +31,10 @@ pub fn all_benches(c: &mut Criterion) {
         for _ in 0..validator_mutations {
             let index = rng.random_range(1..n);
             // TODO: Only change a few things, and not the pubkey
-            *target_state.validators_mut().into_get_mut(index).unwrap() = rand_validator(&mut rng);
+            target_state
+                .validators_mut()
+                .set(index, rand_validator(&mut rng))
+                .unwrap();
         }
         for _ in 0..validator_additions {
             append_validator(&mut target_state, &mut rng);
@@ -75,22 +78,26 @@ fn bench_against_states(
     });
 }
 
-fn rand_validator(mut rng: impl Rng) -> Validator {
+fn rand_validator(mut rng: impl Rng) -> types::LegacyValidator {
     let pubkey: [u8; 32] = rng.random();
     let vrf_root: [u8; 32] = rng.random();
     let withdrawal_credentials: [u8; 32] = rng.random();
 
-    Validator {
-        pubkey: pubkey.into(),
-        vrf_root: vrf_root.into(),
-        withdrawal_credentials: withdrawal_credentials.into(),
-        slashed: false,
-        effective_balance: 32_000_000_000,
-        activation_eligibility_epoch: Epoch::max_value(),
-        activation_epoch: Epoch::max_value(),
-        exit_epoch: Epoch::max_value(),
-        withdrawable_epoch: Epoch::max_value(),
-    }
+    let key: [u8; 48] = rng.random();
+    types::LegacyValidator::new(
+        bls::PublicKeyBytes::deserialize(&key).unwrap(),
+        Validator {
+            pubkey: pubkey.into(),
+            vrf_root: vrf_root.into(),
+            withdrawal_credentials: withdrawal_credentials.into(),
+            slashed: false,
+            effective_balance: 32_000_000_000,
+            activation_eligibility_epoch: Epoch::max_value(),
+            activation_epoch: Epoch::max_value(),
+            exit_epoch: Epoch::max_value(),
+            withdrawable_epoch: Epoch::max_value(),
+        },
+    )
 }
 
 fn append_validator(state: &mut BeaconState<E>, mut rng: impl Rng) {

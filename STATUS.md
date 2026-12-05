@@ -1,3 +1,28 @@
+## 2026-12-05: Preserve legacy YAML defaults and exhaustive RPC schedules
+
+The complete ARM64 Debug run at 4ba828391 executes all 1,512 cases: 1,507 pass
+and five configuration/RPC controls fail, with nine inherited ignored. The full
+log is retained; the run is not qualified. Missing optional EIP-8483 versions in
+legacy YAML now inherit the network preset only while unscheduled. Activation
+without an explicit version fails closed. A new mainnet/minimal/Gnosis control
+compares the complete restored ChainSpec, proves no activation, rejects missing
+activation versions, and round-trips an explicitly configured version. Existing
+built-in network equality assertions and original YAML files are unchanged.
+The upstream Config comparison resolves this omitted optional metadata under the
+same disabled-only rule and retains its complete equality assertion.
+
+Both RPC test constructors now schedule EIP-8483 between Gloas and PQ and assert
+that every known fork has an epoch. Every request/fork round-trip remains in the
+test. All six focused controls pass on the default Debug stack, including the
+five failures and the new per-preset compatibility control. No expected root or
+original fixture is modified. Complete new-head Debug, both optimized lints,
+release and hosted acceptance remain required. The four-group ordinary matrix
+was interrupted for the fixes and must be restarted in full.
+
+PR28's current hosted release suite now passes as well as its complete 1,488-case
+Linux Debug, independent reference and independent peer workflows. Its remaining
+ordinary chain/HTTP/WOOF/testnet gates are still being followed before merging.
+
 ## 2026-12-05: Complete native fork context coverage and bound harness futures
 
 PR29 hosted Debug exposes omitted EIP-8483 execution-payload context coverage and

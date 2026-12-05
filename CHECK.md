@@ -1,3 +1,11 @@
+## 2026-12-05: Legacy YAML and exhaustive RPC schedule compatibility
+
+- [x] Complete all 1,512 local Debug cases without fail-fast; retain the five configuration/RPC failures and all other 1,507 passes.
+- [x] Preserve per-network preset versions when legacy YAML omits the unscheduled EIP-8483 version; reject activation without an explicit version.
+- [x] Retain unchanged YAML fixtures and add full-spec/default/explicit-version controls for mainnet, minimal and Gnosis.
+- [x] Schedule every known fork in the RPC test constructors and retain every request/fork round-trip.
+- [ ] Pass focused controls, complete Debug, both optimized lints, release and hosted CI before merging.
+
 ## 2026-12-05: Native predecessor default-debug controls
 
 - [x] Preserve hosted Debug failures for exhaustive payload context coverage and bootstrap-import stack overflow.

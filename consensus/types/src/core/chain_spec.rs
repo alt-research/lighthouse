@@ -2723,7 +2723,7 @@ fn default_gloas_fork_version() -> [u8; 4] {
 }
 
 fn default_eip8483_fork_version() -> [u8; 4] {
-    // Unscheduled legacy configs must not select an implicit network version.
+    // Missing optional YAML field: preset fallback is allowed only while unscheduled.
     [0xff; 4]
 }
 
@@ -3454,6 +3454,18 @@ impl Config {
             return None;
         }
 
+        // Legacy YAML omits this optional, unscheduled experiment. Preserve the
+        // network preset's version without activating the fork. A scheduled
+        // fork must provide its own version instead of using the unset sentinel.
+        let eip8483_fork_version = if eip8483_fork_version == default_eip8483_fork_version() {
+            if eip8483_fork_epoch.is_some() {
+                return None;
+            }
+            chain_spec.eip8483_fork_version
+        } else {
+            eip8483_fork_version
+        };
+
         // Fail if seconds_per_slot and slot_duration_ms are both set but are inconsistent.
         if let (Some(seconds_per_slot), Some(slot_duration_ms)) =
             (seconds_per_slot, slot_duration_ms)
@@ -3911,6 +3923,7 @@ mod tests {
 #[cfg(test)]
 mod yaml_tests {
     use super::*;
+    use crate::GnosisEthSpec;
     use crate::core::MinimalEthSpec;
     use paste::paste;
     use std::collections::BTreeSet;
@@ -5127,10 +5140,53 @@ mod yaml_tests {
             upstream_config.x_max_committee_count_per_slot =
                 our_config.x_max_committee_count_per_slot;
         }
+        // Omitted optional EIP-8483 metadata inherits the preset only while
+        // unscheduled, exactly as apply_to_chain_spec does for legacy YAML.
+        if !upstream_keys.contains("EIP8483_FORK_VERSION") {
+            assert!(upstream_config.eip8483_fork_epoch.is_none());
+            assert_eq!(
+                upstream_config.eip8483_fork_version,
+                default_eip8483_fork_version()
+            );
+            upstream_config.eip8483_fork_version = our_config.eip8483_fork_version;
+        }
         assert_eq!(
             upstream_config, our_config,
             "Config mismatch for {config_name}"
         );
+    }
+
+    #[test]
+    fn legacy_yaml_preserves_disabled_preset_and_requires_explicit_activation_version() {
+        fn check<E: EthSpec>(preset: ChainSpec, expected_version: [u8; 4]) {
+            let yaml = yaml_serde::to_string(&Config::from_chain_spec::<E>(&preset)).unwrap();
+            let legacy_yaml = yaml
+                .lines()
+                .filter(|line| {
+                    !line.starts_with("EIP8483_FORK_VERSION:")
+                        && !line.starts_with("EIP8483_FORK_EPOCH:")
+                })
+                .collect::<Vec<_>>()
+                .join("\n");
+            let mut config: Config = yaml_serde::from_str(&legacy_yaml).unwrap();
+            let restored = config.apply_to_chain_spec::<E>(&preset).unwrap();
+            assert_eq!(restored, preset);
+            assert_eq!(restored.eip8483_fork_version, expected_version);
+            assert!(restored.eip8483_fork_epoch.is_none());
+
+            config.eip8483_fork_epoch = Some(MaybeQuoted {
+                value: Epoch::new(1),
+            });
+            assert!(config.apply_to_chain_spec::<E>(&preset).is_none());
+            config.eip8483_fork_version = [19, 23, 29, 31];
+            let explicit = config.apply_to_chain_spec::<E>(&preset).unwrap();
+            assert_eq!(explicit.eip8483_fork_version, [19, 23, 29, 31]);
+            assert_eq!(explicit.eip8483_fork_epoch, Some(Epoch::new(1)));
+            assert_eq!(Config::from_chain_spec::<E>(&explicit), config);
+        }
+        check::<MainnetEthSpec>(ChainSpec::mainnet(), [0xe8, 0x48, 0x30, 0]);
+        check::<MinimalEthSpec>(ChainSpec::minimal(), [0xe8, 0x48, 0x30, 1]);
+        check::<GnosisEthSpec>(ChainSpec::gnosis(), [0xe8, 0x48, 0x30, 0x64]);
     }
 
     #[test]

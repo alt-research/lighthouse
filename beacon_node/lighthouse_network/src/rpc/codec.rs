@@ -961,11 +961,16 @@ mod tests {
         chain_spec.electra_fork_epoch = Some(Epoch::new(5));
         chain_spec.fulu_fork_epoch = Some(Epoch::new(6));
         chain_spec.gloas_fork_epoch = Some(Epoch::new(7));
-        chain_spec.pq_fork_epoch = Some(Epoch::new(8));
-        chain_spec.heze_fork_epoch = Some(Epoch::new(9));
+        chain_spec.eip8483_fork_epoch = Some(Epoch::new(8));
+        chain_spec.pq_fork_epoch = Some(Epoch::new(9));
+        chain_spec.heze_fork_epoch = Some(Epoch::new(10));
 
         // check that we have all forks covered
-        assert!(chain_spec.fork_epoch(ForkName::latest()).is_some());
+        assert!(
+            ForkName::list_all()
+                .iter()
+                .all(|fork| chain_spec.fork_epoch(*fork).is_some())
+        );
         chain_spec
     }
 

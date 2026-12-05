@@ -258,8 +258,20 @@ fn complete_genesis_upgrades<E: EthSpec>(
             spec.validate_pq_committee_genesis::<E>(active)
                 .map_err(BeaconStateError::InvalidPqCommitteeConfig)?;
             crate::common::update_progressive_balances_cache::initialize_progressive_balances_cache(&mut state,spec)?;
-            let lookahead = crate::upgrade::fulu::initialize_proposer_lookahead(&state, spec)?;
-            *state.proposer_lookahead_mut()? = lookahead;
+            // Fresh PQ genesis retains the Fulu-initialization proposer schedule used
+            // by the selected profile: compute it from the completed registry with
+            // Electra's rejection sampler. Reading the post-Fulu accessor here would
+            // return the empty bootstrap lookahead instead of computing assignments.
+            let mut lookahead = Vec::with_capacity(E::proposer_lookahead_slots());
+            for offset in 0..=spec.min_seed_lookahead.as_u64() {
+                let epoch = E::genesis_epoch().safe_add(offset)?;
+                let indices = state.get_active_validator_indices(epoch, spec)?;
+                for slot in epoch.slot_iter(E::slots_per_epoch()) {
+                    let seed = state.get_beacon_proposer_seed(slot, spec)?;
+                    lookahead.push(state.compute_proposer_index(&indices, &seed, spec)? as u64);
+                }
+            }
+            *state.proposer_lookahead_mut()? = milhouse::Vector::new(lookahead)?;
             crate::pq::initialize_aggregation_committee_window(&mut state, spec)?;
             crate::upgrade::gloas::initialize_ptc_window(&mut state, spec)?;
         }

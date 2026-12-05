@@ -115,8 +115,8 @@ and source identities. Network passes do not waive the remaining gates.
 
 ## 2026-12-05: Legacy BLS state and normative PQ fork migration
 
-- [ ] Freeze eth2030 ancestry and both selected/current normative specifications; preserve all PQ implementations.
-- [ ] Restore concrete pre-PQ BLS Validator/Builder wire types and fork-aware registry views, unchanged SSZ bytes and roots.
+- [x] Freeze eth2030 ancestry and both selected/current normative specifications; preserve all PQ implementations.
+- [x] Restore concrete pre-PQ BLS Validator/Builder wire types and fork-aware registry views, unchanged SSZ bytes and roots.
 - [ ] Restore BLS genesis, signatures, sync committees, APIs, caches and persisted state/diff compatibility.
 - [ ] Implement source-selected preregistration migration, unregistered/slashed exits, pending deposits/payments, committees and first-parent request handling.
 - [ ] Add migration/round-trip/restart regressions and execute unchanged failing legacy suites plus existing real PQ controls.

@@ -1,0 +1,50 @@
+{
+  "revision": "0e087acfaeba568e4c5dae16ac6044ce86316b14",
+  "generator": "official pq.upgrade_to_pq",
+  "cases": {
+    "mixed": {
+      "legacy.ssz": {
+        "sha256": "be23b56ddff5509eee709b48fe301192e5fd9852fb54c17cf63f3acaa26c1241",
+        "root": "f88be62aa5af8bbd8b82ba968893943458006197dd77e3b2c02d88a07dfee8a2"
+      },
+      "predecessor.ssz": {
+        "sha256": "cc1dcb6c74832ef77f4bf4ae4f33efe8b66cde3eb85a61b4342128194c10eee2",
+        "root": "6697610247197da162cb8aed3fed982790f0b76425a224a01c9c9f1037ffad06"
+      },
+      "validator-registrations.ssz": {
+        "sha256": "e59f8ed72e35867010b00dfc3d9462bd0ce6304cae2b35a966b0da459f29a33f",
+        "root": "d2475b5a97862bead8e4b265d6fcb1713904ec9394c999f299b8de17c7183d7a"
+      },
+      "builder-registrations.ssz": {
+        "sha256": "06013dee383c6b9603b6dbeb01a5a73c96eab6f33a57f59c946876324dc19fb2",
+        "root": "fd6af52eed93e77f215186683b7ffa0e55faccb8029120eb2c17e79d9ec83381"
+      },
+      "post.ssz": {
+        "sha256": "47905299b919c65bc47d6523b8b7b5019c7d4a12eec1a777b1546977a8c8eaff",
+        "root": "8502acc4453d6b309dd62032a16fa3e424c0e0cfc0fdad68883efbdf11d29060"
+      }
+    },
+    "unregistered": {
+      "legacy.ssz": {
+        "sha256": "be23b56ddff5509eee709b48fe301192e5fd9852fb54c17cf63f3acaa26c1241",
+        "root": "f88be62aa5af8bbd8b82ba968893943458006197dd77e3b2c02d88a07dfee8a2"
+      },
+      "predecessor.ssz": {
+        "sha256": "6304bce2f3ae8a65a1200eac7304119fc6756bcd62fe588f65727a7b2df1b76f",
+        "root": "ed131805c0c28f6ac6d07e5a1185e61462dac1f84737932e2da8a4f527d80566"
+      },
+      "validator-registrations.ssz": {
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "root": "f5a5fd42d16a20302798ef6ed309979b43003d2320d9f0e8ea9831a92759fb4b"
+      },
+      "builder-registrations.ssz": {
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "root": "f5a5fd42d16a20302798ef6ed309979b43003d2320d9f0e8ea9831a92759fb4b"
+      },
+      "post.ssz": {
+        "sha256": "1e0ef5e18f1067ae8bb721acb5e94da74943c4c02cb78c0921a667857a2baeb9",
+        "root": "7e29b77c200dc2fb312a5edf69871537f628cb9923e37f2540c8503fed478663"
+      }
+    }
+  }
+}

@@ -1697,16 +1697,6 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
         if validator_pubkeys.peek().is_none() {
             return Ok(vec![]);
         }
-        if self
-            .canonical_head
-            .cached_head()
-            .snapshot
-            .beacon_state
-            .fork_name_unchecked()
-            .pq_enabled()
-        {
-            return Err(BeaconStateError::BlsRegistryKeysUnavailable.into());
-        }
         let public_keys = self.validator_pubkey_cache.read();
         validator_pubkeys
             .map(|key| {
@@ -1751,16 +1741,6 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
         if pubkeys.get(validator_index).is_none() {
             return Ok(None);
         }
-        if self
-            .canonical_head
-            .cached_head()
-            .snapshot
-            .beacon_state
-            .fork_name_unchecked()
-            .pq_enabled()
-        {
-            return Err(BeaconStateError::BlsRegistryKeysUnavailable.into());
-        }
         Ok(Some(
             pubkeys
                 .get_bls(validator_index)
@@ -1769,23 +1749,15 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
         ))
     }
 
-    /// Resolve the legacy BLS keys required by legacy duty responses.
+    /// Resolve retained BLS keys for legacy duty responses, including requests for
+    /// pre-PQ epochs after the head has crossed the PQ fork. Fresh PQ keys have no
+    /// retained BLS identity and continue to return the typed cache error.
     pub fn validator_bls_pubkey_bytes_many(
         &self,
         validator_indices: &[usize],
     ) -> Result<HashMap<usize, PublicKeyBytes>, Error> {
         if validator_indices.is_empty() {
             return Ok(HashMap::new());
-        }
-        if self
-            .canonical_head
-            .cached_head()
-            .snapshot
-            .beacon_state
-            .fork_name_unchecked()
-            .pq_enabled()
-        {
-            return Err(BeaconStateError::BlsRegistryKeysUnavailable.into());
         }
         let pubkeys = self.validator_pubkey_cache.read();
         let mut result = HashMap::with_capacity(validator_indices.len());

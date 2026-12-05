@@ -277,12 +277,62 @@ mod tests {
     use super::*;
     use alloy_primitives::FixedBytes;
     use beacon_chain::test_utils::BeaconChainHarness;
-    use ssz::Encode;
+    use ssz::{Decode, Encode};
     use std::sync::Arc;
     use tree_hash::TreeHash;
     use types::{Epoch, ForkName, Hash256, MinimalEthSpec, Slot};
 
     type E = MinimalEthSpec;
+
+    #[test]
+    fn independent_current_pyspec_migration_matches_complete_ssz_and_roots() {
+        for (pre_bytes, validator_bytes, builder_bytes, post_bytes, post_root) in [
+            (
+                include_bytes!("../../tests/fixtures/pq-fork-0e087acf/mixed.legacy.ssz").as_slice(),
+                include_bytes!(
+                    "../../tests/fixtures/pq-fork-0e087acf/mixed.validator-registrations.ssz"
+                )
+                .as_slice(),
+                include_bytes!(
+                    "../../tests/fixtures/pq-fork-0e087acf/mixed.builder-registrations.ssz"
+                )
+                .as_slice(),
+                include_bytes!("../../tests/fixtures/pq-fork-0e087acf/mixed.post.ssz").as_slice(),
+                include_str!("../../tests/fixtures/pq-fork-0e087acf/mixed.post.root"),
+            ),
+            (
+                include_bytes!("../../tests/fixtures/pq-fork-0e087acf/unregistered.legacy.ssz")
+                    .as_slice(),
+                include_bytes!(
+                    "../../tests/fixtures/pq-fork-0e087acf/unregistered.validator-registrations.ssz"
+                )
+                .as_slice(),
+                include_bytes!(
+                    "../../tests/fixtures/pq-fork-0e087acf/unregistered.builder-registrations.ssz"
+                )
+                .as_slice(),
+                include_bytes!("../../tests/fixtures/pq-fork-0e087acf/unregistered.post.ssz")
+                    .as_slice(),
+                include_str!("../../tests/fixtures/pq-fork-0e087acf/unregistered.post.root"),
+            ),
+        ] {
+            let mut spec = ForkName::Gloas.make_genesis_spec(E::default_spec());
+            let mut pre = BeaconState::<E>::from_ssz_bytes(pre_bytes, &spec).unwrap();
+            assert_eq!(pre.as_ssz_bytes(), pre_bytes);
+            let validators =
+                Vec::<ValidatorPqRegistration>::from_ssz_bytes(validator_bytes).unwrap();
+            let builders = Vec::<BuilderPqRegistration>::from_ssz_bytes(builder_bytes).unwrap();
+            spec.pq_fork_epoch = Some(pre.current_epoch());
+            let mut post =
+                upgrade_state_to_pq_with_registrations(&mut pre, &validators, &builders, &spec)
+                    .unwrap();
+            assert_eq!(
+                post.canonical_root().unwrap(),
+                post_root.trim().parse::<Hash256>().unwrap()
+            );
+            assert_eq!(post.as_ssz_bytes(), post_bytes);
+        }
+    }
 
     #[tokio::test]
     async fn typed_bls_migration_preserves_assignments_and_registered_identity() {

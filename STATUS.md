@@ -1,3 +1,15 @@
+## 2026-12-05: Additional default-stack and network qualification
+
+All five builder debug cases now pass with the default test-thread stack.
+The focused chain/state/store/genesis run passes 179 of 180 cases; its remaining
+Fulu test used the penultimate slot for epoch processing. Advancing the fixture
+to the actual dependent root slot fixes that case, which now passes separately.
+All 114 Gloas sync/service/persisted-DHT cases pass with fake BLS/KZG and real
+XMSS/leanVM, including the 29 prior network failures. All four native PQ node
+tests pass again with the existing independent 40-block root unchanged and
+zero skipped tests. No existing captured bytes or expected roots were replaced.
+Hosted full-matrix qualification and predecessor-node integration remain open.
+
 ## 2026-12-05: Legacy BLS compatibility restoration (in progress)
 
 Work is isolated on `codex/bls-state-fork-compatibility`, based on the complete

@@ -130,6 +130,6 @@ and source identities. Network passes do not waive the remaining gates.
 - [x] Identify the inherited pqa column absent from the stability inventory; preserve column identifiers and encoded data.
 - [x] Trace Gloas network envelope failures to zero-gas mock genesis parents with nonempty execution payloads.
 - [x] Verify heap-bounded harness future composition on the default debug stack, including all five builder cases.
-- [ ] Replay all failed chain/network cases, then the unchanged full CI matrix.
+- [ ] Replay the unchanged full hosted CI matrix after passing all focused chain cases and all 114 Gloas network cases.
 - [ ] Recheck existing independent PQ root fixtures and exact-source builds before integration.
 - [ ] Keep current Heze/EIP-8483/PQ profile work isolated until independently qualified; preserve historical profiles and all existing implementations.

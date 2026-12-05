@@ -352,3 +352,7 @@ separate open gates.
 - [x] Add the complete activation campaign to mandatory WOOF CI with labelled captures.
 - [ ] Complete native CL/EL PoP composition and reorg/restart, full original release suites and lint.
 - [ ] Publish the source-bound CL PR, wait for every hosted gate and merge normally to eth2030.
+
+### Release compatibility regression
+
+- [ ] Rerun the unchanged full release campaign after adapting fallible legacy Eth1 accessors and exhaustive current slashing mutation helpers; preserve every assertion.

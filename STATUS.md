@@ -894,3 +894,5 @@ pairing. WOOF CI now runs it explicitly and retains source-labelled captures.
 Full release/chain/HTTP/EF/lint campaigns, actual native EL composition,
 reorg acceptance and exact-head hosted CI remain open before publishing/merging
 the CL PR. Existing fixture roots and all 40 remote branch ancestries are retained.
+
+The unchanged release campaign exposed eight test compilation errors behind its release-only cfg. Legacy Electra deposit controls now unwrap their existing Eth1 fields explicitly; slashing mutation helpers handle the appended current variant. All assertions and fixture roots remain unchanged. A complete rerun is required.

@@ -124,7 +124,7 @@ async fn current_heze_registration_and_pq_activation_with_real_sdk_and_restart()
     })
     .await
     .unwrap();
-    let backend = InProcessBackend::new_current(0, 2).unwrap();
+    let backend = Arc::new(InProcessBackend::new_current(0, 2).unwrap());
     let keypairs = beacon_chain::test_utils::generate_deterministic_keypairs(8);
     let mut calldata = vec![];
     let mut registrations = ExecutionRequestsEip8483Current::<E>::default();
@@ -615,7 +615,13 @@ async fn current_heze_registration_and_pq_activation_with_real_sdk_and_restart()
                         .unwrap()
                 })
                 .collect();
-            let proof = backend.prove(&[statement], &[signatures]).unwrap();
+            let proving_backend = Arc::clone(&backend);
+            let proof = tokio::task::spawn_blocking(move || {
+                proving_backend.prove(&[statement], &[signatures])
+            })
+            .await
+            .unwrap()
+            .unwrap();
             let aggregator = state_processing::pq::aggregation_committees_at_slot(&state, slot)
                 .unwrap()[0][0] as usize;
             let message = AggregateAndProofPq {

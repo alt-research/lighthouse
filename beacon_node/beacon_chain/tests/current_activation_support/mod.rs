@@ -30,47 +30,53 @@ impl NativeExecution {
         let repository = std::env::var_os("CURRENT_NATIVE_EL_REPOSITORY")
             .map(PathBuf::from)
             .expect("native pairing requires the pinned EL repository");
-        let source = Command::new("git")
-            .args(["rev-parse", "HEAD"])
-            .current_dir(&repository)
-            .output()
-            .unwrap();
-        assert!(source.status.success());
-        let source = String::from_utf8(source.stdout).unwrap().trim().to_owned();
-        assert_eq!(source, "b4c6806913440f7b13a2dc771052513815e3c556");
-        let mut generator = Command::new("go")
-            .arg("run")
-            .arg(
-                Path::new(env!("CARGO_MANIFEST_DIR"))
-                    .join("tests/current_activation_support/genesis.go"),
-            )
-            .arg(directory.path())
-            .current_dir(repository.join("pkg"))
-            .env_remove("GOROOT")
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .spawn()
-            .unwrap();
         let input = json!({
             "GenesisTime": beacon_chain::test_utils::HARNESS_GENESIS_TIME,
             "ActivationTime": beacon_chain::test_utils::HARNESS_GENESIS_TIME
                 + spec.eip8483_fork_epoch.unwrap().start_slot(8).as_u64() * spec.get_slot_duration().as_secs(),
             "Calldata": calldata,
         });
-        generator
-            .stdin
-            .take()
-            .unwrap()
-            .write_all(&serde_json::to_vec(&input).unwrap())
-            .unwrap();
-        let generated = generator.wait_with_output().unwrap();
-        assert!(
-            generated.status.success(),
-            "{}",
-            String::from_utf8_lossy(&generated.stderr)
-        );
-        let generated: Value = serde_json::from_slice(&generated.stdout).unwrap();
+        let fixture_directory = directory.path().to_path_buf();
+        let (source, generated) = tokio::task::spawn_blocking(move || {
+            let source = Command::new("git")
+                .args(["rev-parse", "HEAD"])
+                .current_dir(&repository)
+                .output()
+                .unwrap();
+            assert!(source.status.success());
+            let source = String::from_utf8(source.stdout).unwrap().trim().to_owned();
+            assert_eq!(source, "b4c6806913440f7b13a2dc771052513815e3c556");
+            let mut generator = Command::new("go")
+                .arg("run")
+                .arg(
+                    Path::new(env!("CARGO_MANIFEST_DIR"))
+                        .join("tests/current_activation_support/genesis.go"),
+                )
+                .arg(&fixture_directory)
+                .current_dir(repository.join("pkg"))
+                .env_remove("GOROOT")
+                .stdin(Stdio::piped())
+                .stdout(Stdio::piped())
+                .stderr(Stdio::piped())
+                .spawn()
+                .unwrap();
+            generator
+                .stdin
+                .take()
+                .unwrap()
+                .write_all(&serde_json::to_vec(&input).unwrap())
+                .unwrap();
+            let generated = generator.wait_with_output().unwrap();
+            assert!(
+                generated.status.success(),
+                "{}",
+                String::from_utf8_lossy(&generated.stderr)
+            );
+            let generated: Value = serde_json::from_slice(&generated.stdout).unwrap();
+            (source, generated)
+        })
+        .await
+        .unwrap();
         let ports = [free_port(), free_port()];
         let mut node = Self {
             child: None,
@@ -148,26 +154,32 @@ impl NativeExecution {
                 .spawn()
                 .unwrap(),
         );
-        for _ in 0..300 {
-            if self
-                .client
-                .post(&self.rpc)
-                .json(&json!({"jsonrpc":"2.0","id":1,"method":"eth_chainId","params":[]}))
-                .send()
-                .await
-                .is_ok()
-            {
-                assert_eq!(self.rpc("eth_chainId", json!([])).await, "0x539");
-                return;
+        let started = std::time::Instant::now();
+        let ready = async {
+            loop {
+                if self
+                    .client
+                    .post(&self.rpc)
+                    .json(&json!({"jsonrpc":"2.0","id":1,"method":"eth_chainId","params":[]}))
+                    .send()
+                    .await
+                    .is_ok()
+                {
+                    assert_eq!(self.rpc("eth_chainId", json!([])).await, "0x539");
+                    eprintln!("native EL ready after {:?}", started.elapsed());
+                    return;
+                }
+                assert!(
+                    self.child.as_mut().unwrap().try_wait().unwrap().is_none(),
+                    "native EL exited: {}",
+                    std::fs::read_to_string(self.directory.path().join("el.log")).unwrap()
+                );
+                tokio::time::sleep(std::time::Duration::from_millis(100)).await;
             }
-            assert!(
-                self.child.as_mut().unwrap().try_wait().unwrap().is_none(),
-                "native EL exited: {}",
-                std::fs::read_to_string(self.directory.path().join("el.log")).unwrap()
-            );
-            tokio::time::sleep(std::time::Duration::from_millis(100)).await;
-        }
-        panic!("native EL did not start");
+        };
+        tokio::time::timeout(std::time::Duration::from_secs(120), ready)
+            .await
+            .expect("native EL readiness deadline exceeded while replaying persisted history");
     }
 
     pub async fn rpc(&self, method: &str, params: Value) -> Value {

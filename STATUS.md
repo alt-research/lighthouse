@@ -974,3 +974,20 @@ no light-client update container. No assertion or expected root was changed.
 Internal enum names and small helper expressions were made lint-clean without
 adding suppression attributes. The complete unchanged release/debug campaigns
 and final clean-source native captures remain in progress.
+
+### 2026-12-06: Full release and compile verification
+
+The unchanged full Release suite passes 2,111 cases with zero failures and six
+inherited skips. Both presets pass actual workspace all-target release cargo
+check and strict Clippy. Workspace dependency sorting and CLI help generation
+also pass; help output is unchanged and the CLI installation used an isolated
+temporary root. Debug, chain and the remaining original matrices are in progress.
+
+The final native-pair repeat completed its 80 blocks, real registrations,
+canonical reorg and CL restart, then hit the EL cold replay readiness deadline
+under concurrent compilation. Readiness now has an explicit 120-second wall
+bound, covering persisted replay; consensus/root/signature assertions are
+unchanged. Go fixture generation and real SDK proving run on blocking workers.
+A new clean-source native capture is required before publication. EL PR186
+remains green on all 17 checks and awaits its required upstream review; the user
+will notify when that review is complete.

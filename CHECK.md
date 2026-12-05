@@ -383,3 +383,13 @@ separate open gates.
 - [x] Pass strict release all-target Clippy on both mainnet and minimal presets with `-D warnings` and no new suppressions.
 - [x] Adapt all release-only chain/fork-choice/store fixtures without removing tests or rewriting any expected root.
 - [ ] Finish complete original regression campaigns and regenerate the final native captures/build receipts from the clean committed tree.
+
+### 2026-12-06: Final source-bound qualification
+
+- [x] Pass the unchanged full Release suite: 2,111 cases, zero failures, six inherited skips.
+- [x] Pass actual workspace all-target release `cargo check` and strict Clippy for both presets.
+- [x] Pass workspace dependency ordering and regenerate CLI help with an isolated install root; help is unchanged.
+- [x] Keep SDK proof generation and Go fixture generation off async workers; bound native EL cold replay readiness by a 120-second wall deadline.
+- [ ] Requalify native and mock activation plus all historical native PQ tests from this clean source.
+- [ ] Finish unchanged Debug, chain, HTTP, fork-choice, minimal, network and EF inventories.
+- [ ] Complete exact-head hosted CI and normal merges; EL PR186 required review is pending user notification.

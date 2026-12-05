@@ -7,6 +7,7 @@ pub mod electra;
 pub mod fulu;
 pub mod gloas;
 pub mod heze;
+pub mod heze_pq_profile;
 pub mod pq;
 
 pub use altair::upgrade_to_altair;

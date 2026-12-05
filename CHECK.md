@@ -1,8 +1,8 @@
 ## 2026-12-05: Explicit Heze-based reference compatibility
 
-- [ ] Keep the historical FOCIL Heze and selected PQ types unchanged; introduce separate wire schemas for upstream 2f2bf7128c.
-- [ ] Match Heze/EIP-8483/PQ gapped state/body/request/indexed-attestation layouts against independently generated complete SSZ/root fixtures.
-- [ ] Reuse authenticated registration migration only through explicit adapters that retain all legacy input data.
+- [x] Keep the historical FOCIL Heze and selected PQ types unchanged; introduce separate wire schemas for upstream 2f2bf7128c.
+- [x] Match Heze/EIP-8483/PQ gapped state/body/request/indexed-attestation layouts against independently generated complete SSZ/root fixtures.
+- [x] Reuse authenticated registration migration only through explicit adapters that retain all legacy input data.
 - [ ] Verify latest Heze pending-deposit and first-FULL-parent differences without overwriting historical vectors.
 - [ ] Integrate the new profile into node/API/Engine dispatch and qualify it separately before activation or merge.
 
@@ -12,7 +12,7 @@
 - [x] Persist native summaries in a separate column without changing existing BLS/PQ bytes.
 - [x] Reject missing/inconsistent native summaries and projected signing messages.
 - [x] Pass direct API/gossip/store/signing controls and actual three-parent native BLS production/import.
-- [ ] Merge the isolated BLS candidate's current cache/schema corrections without losing either implementation.
+- [x] Merge the isolated BLS candidate's current cache/schema corrections without losing either implementation.
 - [ ] Complete all node/API/migration lifecycle controls, latest Heze profile and unchanged PQ replay.
 - [ ] Pass full source-matched builds/lints/hosted checks before eth2030 integration.
 ## 2026-12-05: Native validator identity API compatibility

@@ -198,7 +198,8 @@ mod test {
             }
             // EL identifying hashes differ from raw transaction hashes in c7.
             // The transaction trie must still commit to the original wire bytes.
-            let (_, root) = crate::calculate_execution_block_hash::<E>(payload, None, None);
+            let (_, root) =
+                crate::calculate_execution_block_hash::<E>(payload, None, None).unwrap();
             assert_eq!(root, vector.transaction_trie_root, "{}", vector.name);
         }
     }

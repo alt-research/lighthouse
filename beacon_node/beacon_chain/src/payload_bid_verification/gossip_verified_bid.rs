@@ -265,9 +265,12 @@ pub(crate) fn is_bid_compatible_with_head<T: BeaconChainTypes>(
     };
 
     if builds_on_parent_block && builds_on_parent_payload {
-        if spec.fork_name_at_slot::<T::EthSpec>(bid.slot()) == ForkName::Pq {
-            // Gloas p2p-interface@66f143ec: re-organizing the head is allowed only
-            // in its next slot, when it was late or its proposer equivocated.
+        if !spec.consensus_profile.is_historical()
+            || spec.fork_name_at_slot::<T::EthSpec>(bid.slot()) == ForkName::Pq
+        {
+            // Gloas p2p-interface@2f2bf712 (inherited by current Heze/EIP-8483/PQ)
+            // and the selected historical PQ profile permit only a next-slot
+            // head re-org when it was late or its proposer equivocated.
             let proto = fork_choice_read.proto_array().core_proto_array();
             let head_node = proto
                 .indices
@@ -277,13 +280,9 @@ pub(crate) fn is_bid_compatible_with_head<T: BeaconChainTypes>(
             let head_late = head_node
                 .block_timeliness_attestation_threshold()
                 .is_ok_and(|timely| !timely);
-            let proposer_equivocation = head_node.proposer_index().is_ok_and(|proposer| {
-                proto.nodes.iter().any(|node| {
-                    node.root() != head_block_root
-                        && node.slot() == head_block.slot
-                        && node.proposer_index() == Ok(proposer)
-                })
-            });
+            let proposer_equivocation = fork_choice_read
+                .proto_array()
+                .is_proposer_equivocation(head_block_root);
             return Ok(head_block.slot.saturating_add(1_u64) == bid.slot()
                 && (head_late || proposer_equivocation));
         }
@@ -562,8 +561,10 @@ impl<E: EthSpec> GossipVerifiedPayloadBid<E> {
                 proposal_state.genesis_validators_root(),
             );
             let leaf = u64::from(signed.signature.leaf_index());
-            if !state_processing::pq::is_builder_bid_leaf_index(leaf)
-                || !state_processing::pq::verify_signature(
+            if (proposal_state.fork_name_unchecked() != ForkName::PqCurrent
+                && !state_processing::pq::is_builder_bid_leaf_index(leaf))
+                || !state_processing::pq::verify_state_signature(
+                    proposal_state,
                     &builder.pubkey,
                     leaf,
                     signed_bid.message().signing_root(domain),
@@ -654,7 +655,10 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
                 {
                     event_handler.register(EventKind::ExecutionPayloadBid(Box::new(
                         ForkVersionedResponse {
-                            version: self.spec.fork_name_at_slot::<T::EthSpec>(slot),
+                            version: self
+                                .spec
+                                .consensus_profile
+                                .wire_fork(self.spec.fork_name_at_slot::<T::EthSpec>(slot)),
                             metadata: Default::default(),
                             data: (*verified.signed_bid).clone(),
                         },

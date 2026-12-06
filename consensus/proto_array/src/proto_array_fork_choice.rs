@@ -877,6 +877,27 @@ impl ProtoArrayForkChoice {
             .map_err(|e| format!("find_head failed: {:?}", e))
     }
 
+    /// Current phase0/Gloas `is_proposer_equivocation`: any two stored blocks
+    /// from the same proposer and slot, irrespective of their arrival time.
+    pub fn is_proposer_equivocation(&self, root: Hash256) -> bool {
+        let Some(head) = self
+            .proto_array
+            .indices
+            .get(&root)
+            .and_then(|index| self.proto_array.nodes.get(*index))
+        else {
+            return false;
+        };
+        let Ok(proposer) = head.proposer_index() else {
+            return false;
+        };
+        self.proto_array.nodes.iter().any(|node| {
+            node.root() != root
+                && node.slot() == head.slot()
+                && node.proposer_index() == Ok(proposer)
+        })
+    }
+
     /// Get the block to propose on during `current_slot`.
     ///
     /// This function returns a *definitive* result which should be acted on.
@@ -888,6 +909,48 @@ impl ProtoArrayForkChoice {
         equivocating_committee_weight: u64,
         spec: &ChainSpec,
     ) -> Result<ProposerHeadInfo, ProposerHeadError<Error>> {
+        if !spec.consensus_profile.is_historical() && self.is_proposer_equivocation(canonical_head)
+        {
+            // Current Gloas' second branch needs only a weak head, the next slot
+            // and proposer equivocation. It intentionally does not inherit the
+            // late-head branch's parent strength, FFG or finalization predicates.
+            let mut nodes = self
+                .proto_array
+                .iter_nodes(&canonical_head)
+                .take(2)
+                .cloned()
+                .collect::<Vec<_>>();
+            let parent_node = nodes.pop().ok_or(DoNotReOrg::MissingHeadOrParentNode)?;
+            let head_node = nodes.pop().ok_or(DoNotReOrg::MissingHeadOrParentNode)?;
+            if head_node.slot().saturating_add(1_u64) != current_slot {
+                return Err(DoNotReOrg::HeadDistance.into());
+            }
+            let threshold = calculate_committee_fraction::<E>(
+                justified_balances,
+                spec.reorg_head_weight_threshold,
+            )
+            .ok_or(Error::ReOrgThresholdOverflow)?;
+            let info = ProposerHeadInfo {
+                head_node,
+                parent_node,
+                re_org_head_weight_threshold: threshold,
+                re_org_parent_weight_threshold: calculate_committee_fraction::<E>(
+                    justified_balances,
+                    spec.reorg_parent_weight_threshold,
+                )
+                .ok_or(Error::ReOrgThresholdOverflow)?,
+                current_slot,
+                head_equivocating_balance: equivocating_committee_weight,
+            };
+            if info.head_weight() >= threshold {
+                return Err(DoNotReOrg::HeadNotWeak {
+                    head_weight: info.head_weight(),
+                    re_org_head_weight_threshold: threshold,
+                }
+                .into());
+            }
+            return Ok(info);
+        }
         let info = self.get_proposer_head_info::<E>(
             current_slot,
             canonical_head,

@@ -89,7 +89,7 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
     ) -> Result<usize, HistoricalBlockError> {
         if blocks
             .iter()
-            .any(|block| block.as_block().fork_name_unchecked() == types::ForkName::Pq)
+            .any(|block| block.as_block().fork_name_unchecked().pq_enabled())
         {
             return Err(HistoricalBlockError::UnsupportedPq);
         }

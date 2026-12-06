@@ -28,7 +28,7 @@ use tokio::{
 use tracing::{debug, info, warn};
 use types::{
     AggregateAndProofPq, Attestation, AttestationData, AttestationProof, BeaconState, Domain,
-    EthSpec, ForkName, Hash256, SignedAggregateAndProof, SignedAggregateAndProofPq, SignedRoot,
+    EthSpec, Hash256, SignedAggregateAndProof, SignedAggregateAndProofPq, SignedRoot,
     SingleAttestation, SingleAttestationPq, Slot, VrfProof, XmssPublicKey, XmssSignature,
 };
 use validator_store::{AttestationToSign, DoppelgangerStatus, DutyValidity, ValidatorStore};
@@ -515,7 +515,7 @@ impl<T: SlotClock + 'static, E: EthSpec> LighthouseValidatorStore<T, E> {
 
     fn pq_xmss_window(&self) -> Option<PreparationWindow> {
         let slot = self.slot_clock.now_or_genesis()?;
-        if self.spec.fork_name_at_slot::<E>(slot) != ForkName::Pq {
+        if !self.spec.fork_name_at_slot::<E>(slot).pq_enabled() {
             return None;
         }
         PreparationWindow::new::<E>(slot).ok()
@@ -985,6 +985,76 @@ impl<T: SlotClock + 'static, E: EthSpec> LighthouseValidatorStore<T, E> {
         .await
     }
 
+    /// Sign the EIP-8483 registration binding with a local ERC-8519 key.
+    /// The local keystore identity and the legacy BLS registration target are
+    /// separate keys. All duty signing shares the permanent leaf-zero record.
+    pub async fn sign_registration_pop(
+        &self,
+        local_pubkey: PublicKeyBytes,
+        legacy_bls_pubkey: PublicKeyBytes,
+    ) -> Result<(XmssPublicKey, XmssSignature), Error> {
+        if xmss::FAKE_CRYPTO {
+            return Err(Error::Middleware(
+                "registration PoP requires real leanXMSS".into(),
+            ));
+        }
+        legacy_bls_pubkey.decompress().map_err(|error| {
+            Error::Middleware(format!(
+                "registration requires a legacy BLS public key: {error:?}"
+            ))
+        })?;
+        let method = self.doppelganger_checked_signing_method(local_pubkey)?;
+        let protection = self.slashing_protection.clone();
+        let genesis_root = self.genesis_validators_root;
+        let cache_dir = self.pq_keys.xmss_cache_dir.clone();
+        let chain_id = self.spec.deposit_chain_id;
+        self.with_local_pq_key(local_pubkey, method, move |key, local| {
+            // A keystore without checked identity/history is not a recovery.
+            let identity = local.identity.ok_or_else(|| {
+                Error::Middleware("registration PoP requires an ERC-8519 identity".into())
+            })?;
+            protection
+                .check_xmss_signing_histories(&[local_pubkey], genesis_root)
+                .map_err(Error::Slashable)?;
+            let signer = key.verified_signer(Some(identity), || {
+                CachedSigner::load(local.seeds.xmss_seed(), local_pubkey, cache_dir.as_deref())
+            })?;
+            let xmss_pubkey = signer.key.public_key();
+            let mut chain_bytes = [0; 32];
+            for (output, input) in chain_bytes
+                .iter_mut()
+                .rev()
+                .zip(chain_id.to_be_bytes().iter().rev())
+            {
+                *output = *input;
+            }
+            let message = xmss::registration::message(
+                &chain_bytes,
+                &legacy_bls_pubkey.serialize(),
+                &xmss_pubkey,
+            );
+            // Recheck readiness atomically with reservation, and commit before
+            // signing. Failures still burn this leaf; only this binding retries.
+            protection
+                .with_transaction(|txn| {
+                    protection.check_xmss_signing_history(txn, &local_pubkey, genesis_root)?;
+                    protection.reserve_xmss_leaf(
+                        txn,
+                        &local_pubkey,
+                        xmss::registration::REGISTRATION_LEAF,
+                        Hash256::from(message),
+                    )
+                })
+                .map_err(Error::Slashable)?;
+            let signature = signer
+                .key
+                .sign(&message, xmss::registration::REGISTRATION_LEAF)
+                .map_err(|error| Error::Middleware(format!("registration PoP: {error:?}")))?;
+            Ok((xmss_pubkey, signature))
+        })
+        .await
+    }
+
     pub(super) async fn sign_pq(
         &self,
         pubkey: PublicKeyBytes,
@@ -1062,7 +1132,7 @@ impl<T: SlotClock + 'static, E: EthSpec> LighthouseValidatorStore<T, E> {
                         data,
                     } = attestation;
                     let epoch = data.target.epoch;
-                    if store.spec.fork_name_at_epoch(epoch) != ForkName::Pq
+                    if !store.spec.fork_name_at_epoch(epoch).pq_enabled()
                         || data.slot.epoch(E::slots_per_epoch()) != epoch
                         || data.index > 1
                     {
@@ -1124,7 +1194,7 @@ impl<T: SlotClock + 'static, E: EthSpec> LighthouseValidatorStore<T, E> {
         };
         let slot = aggregate.data.slot;
         let epoch = slot.epoch(E::slots_per_epoch());
-        if self.spec.fork_name_at_epoch(epoch) != ForkName::Pq
+        if !self.spec.fork_name_at_epoch(epoch).pq_enabled()
             || aggregate.data.target.epoch != epoch
             || aggregate.get_committee_indices().len() != 1
             || proof.is_empty()

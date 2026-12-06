@@ -1384,6 +1384,7 @@ async fn http_published_gloas_block_fetches_columns(
                 blobs: Some(Arc::new(BlobsList::<E>::default())),
 
                 eip8483_requests: None,
+                current_requests: None,
             });
     }
 

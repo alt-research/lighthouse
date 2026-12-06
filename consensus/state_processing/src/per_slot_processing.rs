@@ -105,21 +105,35 @@ pub fn per_slot_processing<E: EthSpec>(
             upgrade_to_gloas(state, gloas_context, spec)?;
         }
 
-        if spec.eip8483_fork_epoch == Some(state.current_epoch()) {
-            upgrade_to_eip8483(state, spec)?;
-        }
+        if !spec.consensus_profile.is_historical() {
+            if spec.heze_fork_epoch == Some(state.current_epoch()) {
+                crate::upgrade::current_profile::upgrade_to_heze(state, spec)?;
+            }
+            if !spec.consensus_profile.is_integrated_heze()
+                && spec.eip8483_fork_epoch == Some(state.current_epoch())
+            {
+                crate::upgrade::current_profile::upgrade_to_eip8483(state, spec)?;
+            }
+            if spec.pq_fork_epoch == Some(state.current_epoch()) {
+                crate::upgrade::current_profile::upgrade_to_pq(state, spec)?;
+            }
+        } else {
+            if spec.eip8483_fork_epoch == Some(state.current_epoch()) {
+                upgrade_to_eip8483(state, spec)?;
+            }
 
-        // Pq. Heze builds on Gloas, not on Pq: when both are scheduled for this epoch the state
-        // goes from Gloas to Heze directly.
-        if spec.pq_fork_epoch == Some(state.current_epoch())
-            && spec.heze_fork_epoch != Some(state.current_epoch())
-        {
-            upgrade_to_pq(state, spec)?;
-        }
+            // Pq. Heze builds on Gloas, not on Pq: when both are scheduled for this epoch the state
+            // goes from Gloas to Heze directly.
+            if spec.pq_fork_epoch == Some(state.current_epoch())
+                && spec.heze_fork_epoch != Some(state.current_epoch())
+            {
+                upgrade_to_pq(state, spec)?;
+            }
 
-        // Heze.
-        if spec.heze_fork_epoch == Some(state.current_epoch()) {
-            upgrade_to_heze(state, spec)?;
+            // Heze.
+            if spec.heze_fork_epoch == Some(state.current_epoch()) {
+                upgrade_to_heze(state, spec)?;
+            }
         }
 
         // Additionally build all caches so that all valid states that are advanced always have

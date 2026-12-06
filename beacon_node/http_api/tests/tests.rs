@@ -3578,6 +3578,9 @@ impl ApiTester {
             AttesterSlashing::Pq(slashing) => {
                 slashing.attestation_1.data.slot += 1;
             }
+            AttesterSlashing::PqCurrent(slashing) => {
+                slashing.attestation_1.data.slot += 1;
+            }
         }
 
         self.client
@@ -3606,6 +3609,9 @@ impl ApiTester {
                 slashing.attestation_1.data.slot += 1;
             }
             AttesterSlashing::Pq(slashing) => {
+                slashing.attestation_1.data.slot += 1;
+            }
+            AttesterSlashing::PqCurrent(slashing) => {
                 slashing.attestation_1.data.slot += 1;
             }
         }
@@ -6650,7 +6656,9 @@ impl ApiTester {
         assert!(metadata.execution_payload_included);
         let block_contents = match response {
             ProduceBlockV4Response::BlockAndEnvelope(block_contents) => block_contents,
-            ProduceBlockV4Response::Eip8483BlockAndEnvelope(_) => {
+            ProduceBlockV4Response::Eip8483BlockAndEnvelope(_)
+            | ProduceBlockV4Response::HezeCurrentBlockAndEnvelope(_)
+            | ProduceBlockV4Response::Eip8483CurrentBlockAndEnvelope(_) => {
                 panic!(
                     "Gloas fixture received a native EIP-8483 response; use the native lifecycle control"
                 )
@@ -13693,4 +13701,518 @@ async fn eip8483_http_production_publication_and_history_preserve_native_request
             requests
         );
     }
+}
+
+/// Exercise both public encodings with nonempty native requests and real BLS signatures.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn current_eip8483_http_production_publication_and_history_preserve_native_requests() {
+    current_registered_http_lifecycle(types::ConsensusProfile::Heze2f2bf712, "eip8483").await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn integrated_heze_http_production_publication_and_history_preserve_native_requests() {
+    current_registered_http_lifecycle(types::ConsensusProfile::HezeFe2a31bd, "heze").await;
+}
+
+async fn current_registered_http_lifecycle(profile: types::ConsensusProfile, wire_name: &str) {
+    use http_api::test_utils::InteractiveTester;
+    use ssz::Encode;
+    use types::{
+        BuilderPqRegistrationRequest, ExecutionRequests, ExecutionRequestsEip8483Current,
+        SignedExecutionPayloadEnvelopeEip8483Current,
+    };
+    type M = types::MinimalEthSpec;
+    let mut spec = ForkName::Eip8483Current.make_genesis_spec(M::default_spec());
+    spec.consensus_profile = profile;
+    if profile.is_integrated_heze() {
+        spec.heze_fork_epoch = Some(Epoch::new(0));
+        spec.eip8483_fork_epoch = None;
+    }
+    let mut tester = InteractiveTester::<M>::new_with_initializer_and_mutator(
+        Some(spec),
+        M::slots_per_epoch() as usize,
+        Some(Box::new(|builder| {
+            builder
+                .mock_execution_layer()
+                .mock_execution_layer_all_payloads_valid()
+                .deterministic_keypairs(M::slots_per_epoch() as usize)
+                .fresh_ephemeral_store()
+        })),
+        None,
+        http_api::Config::default(),
+        false,
+        NodeCustodyType::Fullnode,
+    )
+    .await;
+    tester.client = tester.client.with_consensus_profile(profile);
+    // This control isolates native request/signature transport. The existing blob/DA
+    // publication failure controls remain independent and unchanged.
+    tester
+        .harness
+        .execution_block_generator()
+        .set_generate_blobs(false);
+    for (number, ssz) in [(1, false), (2, true)] {
+        let slot = Slot::new(number);
+        tester.harness.set_current_slot(slot);
+        let mut state = tester.harness.get_current_state();
+        state_processing::state_advance::complete_state_advance(
+            &mut state,
+            None,
+            slot,
+            None,
+            &tester.harness.chain.spec,
+        )
+        .unwrap();
+        state.build_caches(&tester.harness.chain.spec).unwrap();
+        let proposer = state
+            .get_beacon_proposer_index(slot, &tester.harness.chain.spec)
+            .unwrap();
+        let key = &tester.harness.validator_keypairs[proposer];
+        let randao: SignatureBytes = tester
+            .harness
+            .sign_randao_reveal(&state, proposer, slot)
+            .into();
+        let mut requests = ExecutionRequestsEip8483Current::<M>::default();
+        requests
+            .builder_pq_registrations
+            .push(BuilderPqRegistrationRequest {
+                source_address: Address::repeat_byte(1),
+                builder_pubkey: key.pk.compress(),
+                pq_data: [number as u8; 32].into(),
+            })
+            .unwrap();
+        tester
+            .harness
+            .execution_block_generator()
+            .set_next_execution_requests(ExecutionRequests::Eip8483Current(requests.clone()));
+        let (response, metadata) = if ssz {
+            tester
+                .client
+                .post_validator_blocks_v4_ssz::<M>(
+                    slot,
+                    &randao,
+                    None,
+                    true,
+                    &BuilderConfig::empty(),
+                    None,
+                    ForkName::Eip8483Current,
+                )
+                .await
+                .unwrap()
+        } else {
+            tester
+                .client
+                .post_validator_blocks_v4::<M>(
+                    slot,
+                    &randao,
+                    None,
+                    true,
+                    &BuilderConfig::empty(),
+                    None,
+                    ForkName::Eip8483Current,
+                )
+                .await
+                .unwrap()
+        };
+        assert_eq!(metadata.consensus_version, ForkName::Eip8483Current);
+        assert!(metadata.execution_payload_included);
+        let ProduceBlockV4Response::Eip8483CurrentBlockAndEnvelope(contents) = response else {
+            panic!("native predecessor response missing");
+        };
+        let root = contents.block.tree_hash_root();
+        let envelope = contents.execution_payload_envelope;
+        assert_eq!(envelope.beacon_block_root, root);
+        assert_eq!(envelope.execution_requests, requests);
+        assert_eq!(
+            contents
+                .block
+                .body()
+                .signed_execution_payload_bid()
+                .unwrap()
+                .message()
+                .execution_requests_root(),
+            requests.tree_hash_root()
+        );
+        assert_ne!(
+            requests.tree_hash_root(),
+            requests.common_requests().tree_hash_root()
+        );
+        assert_eq!(
+            tester
+                .client
+                .get_validator_execution_payload_envelopes_current::<M>(slot, root)
+                .await
+                .unwrap()
+                .data,
+            types::ExecutionPayloadEnvelope::Eip8483Current(envelope.clone())
+        );
+        assert_eq!(
+            tester
+                .client
+                .get_validator_execution_payload_envelopes_current_ssz::<M>(slot, root)
+                .await
+                .unwrap(),
+            types::ExecutionPayloadEnvelope::Eip8483Current(envelope.clone())
+        );
+        let block = contents
+            .block
+            .sign(
+                &key.sk,
+                &state.fork(),
+                state.genesis_validators_root(),
+                &tester.harness.chain.spec,
+            )
+            .unwrap();
+        let block_request = PublishBlockRequest::try_from(Arc::new(block)).unwrap();
+        if ssz {
+            tester
+                .client
+                .post_beacon_blocks_v2_ssz(&block_request, None, None)
+                .await
+                .unwrap();
+        } else {
+            tester
+                .client
+                .post_beacon_blocks_v2(&block_request, None)
+                .await
+                .unwrap();
+        }
+        let domain = tester.harness.chain.spec.get_domain(
+            state.current_epoch(),
+            Domain::BeaconBuilder,
+            &state.fork(),
+            state.genesis_validators_root(),
+        );
+        let signed = types::SignedExecutionPayloadEnvelope::Eip8483Current(
+            SignedExecutionPayloadEnvelopeEip8483Current {
+                signature: key.sk.sign(envelope.signing_root(domain)),
+                message: envelope,
+            },
+        );
+        tester
+            .harness
+            .chain
+            .pending_payload_envelopes
+            .write()
+            .remove(root);
+        let contents = eth2::types::CurrentSignedEnvelopeContents {
+            signed_execution_payload_envelope: signed.clone(),
+            kzg_proofs: contents.kzg_proofs,
+            blobs: contents.blobs,
+        };
+        if ssz {
+            tester
+                .client
+                .post_beacon_execution_payload_envelope_current(&contents)
+                .await
+                .unwrap();
+        } else {
+            let path = tester
+                .client
+                .post_beacon_execution_payload_envelopes_path(Some(BroadcastValidation::Consensus))
+                .unwrap();
+            reqwest::Client::new()
+                .post(path)
+                .header(CONSENSUS_VERSION_HEADER, wire_name)
+                .header(BLOB_DATA_INCLUDED_HEADER, "true")
+                .json(&contents)
+                .send()
+                .await
+                .unwrap()
+                .error_for_status()
+                .unwrap();
+        }
+        tester.harness.chain.recompute_head_at_current_slot().await;
+        assert_eq!(tester.harness.chain.head_beacon_block_root(), root);
+        // Inspect raw public encodings independently of the typed client's contextual mapping.
+        let path = tester
+            .client
+            .get_beacon_execution_payload_envelopes_path(CoreBlockId::Root(root))
+            .unwrap();
+        let raw = reqwest::Client::new()
+            .get(path.clone())
+            .send()
+            .await
+            .unwrap()
+            .error_for_status()
+            .unwrap();
+        assert_eq!(raw.headers()[CONSENSUS_VERSION_HEADER], wire_name);
+        let json: serde_json::Value = raw.json().await.unwrap();
+        assert_eq!(json["version"], wire_name);
+        let raw = reqwest::Client::new()
+            .get(path)
+            .header("accept", "application/octet-stream")
+            .send()
+            .await
+            .unwrap()
+            .error_for_status()
+            .unwrap();
+        assert_eq!(raw.headers()[CONSENSUS_VERSION_HEADER], wire_name);
+        assert_eq!(raw.bytes().await.unwrap().as_ref(), signed.as_ssz_bytes());
+        let path = tester
+            .client
+            .get_debug_beacon_states_path(eth2::types::StateId::Head)
+            .unwrap();
+        let raw = reqwest::Client::new()
+            .get(path.clone())
+            .send()
+            .await
+            .unwrap()
+            .error_for_status()
+            .unwrap();
+        let json: serde_json::Value = raw.json().await.unwrap();
+        assert_eq!(json["version"], wire_name);
+        let raw = reqwest::Client::new()
+            .get(path)
+            .header("accept", "application/octet-stream")
+            .send()
+            .await
+            .unwrap()
+            .error_for_status()
+            .unwrap();
+        assert_eq!(raw.headers()[CONSENSUS_VERSION_HEADER], wire_name);
+        assert_eq!(
+            raw.bytes().await.unwrap().as_ref(),
+            tester.harness.get_current_state().as_ssz_bytes()
+        );
+        assert_eq!(
+            tester
+                .client
+                .get_beacon_execution_payload_envelopes_current::<M>(CoreBlockId::Root(root))
+                .await
+                .unwrap()
+                .unwrap()
+                .into_data(),
+            signed
+        );
+        assert_eq!(
+            tester
+                .client
+                .get_beacon_execution_payload_envelopes_current_ssz::<M>(CoreBlockId::Root(root))
+                .await
+                .unwrap()
+                .unwrap(),
+            signed
+        );
+        assert_eq!(
+            tester
+                .harness
+                .chain
+                .store
+                .get_current_payload_envelope_auth(&root)
+                .unwrap()
+                .unwrap()
+                .requests(),
+            ExecutionRequests::Eip8483Current(requests)
+        );
+    }
+}
+
+/// Real native PQ production and publication with all legacy/new request families retained.
+/// This uses the explicit reference proof transport and disposable interop keys, not an EL PoP campaign.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn current_pq_http_production_publication_and_history_preserve_all_ten_lists() {
+    current_pq_http_lifecycle(types::ConsensusProfile::Heze2f2bf712).await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn latest_pq_genesis_http_production_publication_and_history_preserve_all_ten_lists() {
+    current_pq_http_lifecycle(types::ConsensusProfile::HezeFe2a31bd).await;
+}
+
+async fn current_pq_http_lifecycle(profile: types::ConsensusProfile) {
+    use http_api::test_utils::InteractiveTester;
+    use types::*;
+    type M = MinimalEthSpec;
+    let mut spec = ForkName::PqCurrent.make_genesis_spec(M::default_spec());
+    spec.consensus_profile = profile;
+    if profile.is_integrated_heze() {
+        spec.heze_fork_epoch = Some(Epoch::new(0));
+        spec.eip8483_fork_epoch = None;
+    }
+    let mut tester = InteractiveTester::<M>::new_with_initializer_and_mutator(
+        Some(spec),
+        M::slots_per_epoch() as usize,
+        Some(Box::new(|builder| {
+            builder
+                .mock_execution_layer()
+                .mock_execution_layer_all_payloads_valid()
+                .deterministic_keypairs(M::slots_per_epoch() as usize)
+                .fresh_ephemeral_store()
+        })),
+        None,
+        http_api::Config::default(),
+        false,
+        NodeCustodyType::Fullnode,
+    )
+    .await;
+    tester.client = tester
+        .client
+        .with_consensus_profile(ConsensusProfile::Heze2f2bf712);
+    tester
+        .harness
+        .execution_block_generator()
+        .set_generate_blobs(false);
+    for number in 1..=3 {
+        let slot = Slot::new(number);
+        tester.harness.set_current_slot(slot);
+        let mut state = tester.harness.get_current_state();
+        state_processing::state_advance::complete_state_advance(
+            &mut state,
+            None,
+            slot,
+            None,
+            &tester.harness.chain.spec,
+        )
+        .unwrap();
+        state.build_caches(&tester.harness.chain.spec).unwrap();
+        let proposer = state
+            .get_beacon_proposer_index(slot, &tester.harness.chain.spec)
+            .unwrap();
+        let reveal = tester.harness.pq_randao_reveal(proposer, slot);
+        let mut requests = ExecutionRequestsPqCurrent::<M>::default();
+        requests
+            .builder_pq_registrations
+            .push(BuilderPqRegistrationRequest {
+                source_address: Address::repeat_byte(3),
+                builder_pubkey: tester.harness.validator_keypairs[0].pk.compress(),
+                pq_data: [17; 32].into(),
+            })
+            .unwrap();
+        requests
+            .validator_preregistrations
+            .push(ValidatorPreregistrationRequest {
+                pubkey: XmssPublicKey::from([number as u8 + 31; 32]),
+                withdrawal_credentials: Hash256::repeat_byte(2),
+                vrf_root: Hash256::repeat_byte(17),
+            })
+            .unwrap();
+        requests
+            .builder_preregistrations
+            .push(BuilderPreregistrationRequest {
+                pubkey: XmssPublicKey::from([number as u8 + 61; 32]),
+                withdrawal_credentials: Hash256::repeat_byte(1),
+            })
+            .unwrap();
+        tester
+            .harness
+            .execution_block_generator()
+            .set_next_execution_requests(ExecutionRequests::PqCurrent(requests.clone()));
+        let contents = tester
+            .client
+            .post_validator_blocks_pq_current::<M>(slot, &reveal, None)
+            .await
+            .unwrap();
+        let root = contents.block.tree_hash_root();
+        let envelope = contents.execution_payload_envelope;
+        assert_eq!(envelope.beacon_block_root, root);
+        assert_eq!(envelope.execution_requests, requests);
+        assert_eq!(
+            contents
+                .block
+                .body
+                .signed_execution_payload_bid
+                .message
+                .execution_requests_root,
+            requests.tree_hash_root()
+        );
+        assert_ne!(
+            requests.tree_hash_root(),
+            requests.common_requests().tree_hash_root()
+        );
+        assert_eq!(
+            tester
+                .client
+                .get_validator_execution_payload_envelopes_current_ssz::<M>(slot, root)
+                .await
+                .unwrap(),
+            ExecutionPayloadEnvelope::PqCurrent(envelope.clone())
+        );
+        let block = tester.harness.sign_pq_block(
+            BeaconBlock::PqCurrent(contents.block),
+            &state,
+            state_processing::pq::slot_leaf_index(
+                slot,
+                state_processing::pq::LEAF_OFFSET_BEACON_PROPOSER,
+            )
+            .unwrap(),
+        );
+        let request = PublishBlockRequest::try_from(Arc::new(block)).unwrap();
+        tester
+            .client
+            .post_beacon_blocks_v2_ssz(&request, None, None)
+            .await
+            .unwrap();
+        let domain = tester.harness.chain.spec.get_domain(
+            state.current_epoch(),
+            Domain::BeaconBuilder,
+            &state.fork(),
+            state.genesis_validators_root(),
+        );
+        let signed = SignedExecutionPayloadEnvelopePqCurrent {
+            signature: tester.harness.sign_pq_test_message(
+                proposer,
+                state_processing::pq::slot_leaf_index(
+                    slot,
+                    state_processing::pq::LEAF_OFFSET_PAYLOAD_ENVELOPE,
+                )
+                .unwrap(),
+                envelope.signing_root(domain),
+            ),
+            message: envelope,
+        };
+        tester
+            .harness
+            .chain
+            .pending_payload_envelopes
+            .write()
+            .remove(root);
+        let contents = eth2::types::PqCurrentSignedEnvelopeContents {
+            signed_execution_payload_envelope: signed.clone(),
+            kzg_proofs: contents.kzg_proofs,
+            blobs: contents.blobs,
+        };
+        tester
+            .client
+            .post_beacon_execution_payload_envelope_pq_current(&contents)
+            .await
+            .unwrap();
+        tester.harness.chain.recompute_head_at_current_slot().await;
+        assert_eq!(tester.harness.chain.head_beacon_block_root(), root);
+        let native = SignedExecutionPayloadEnvelope::PqCurrent(signed);
+        assert_eq!(
+            tester
+                .client
+                .get_beacon_execution_payload_envelopes_current::<M>(CoreBlockId::Root(root))
+                .await
+                .unwrap()
+                .unwrap()
+                .into_data(),
+            native
+        );
+        assert_eq!(
+            tester
+                .client
+                .get_beacon_execution_payload_envelopes_current_ssz::<M>(CoreBlockId::Root(root))
+                .await
+                .unwrap()
+                .unwrap(),
+            native
+        );
+        assert_eq!(
+            tester
+                .harness
+                .chain
+                .store
+                .get_current_payload_envelope_auth(&root)
+                .unwrap()
+                .unwrap()
+                .requests(),
+            ExecutionRequests::PqCurrent(requests)
+        );
+    }
+    let state = tester.harness.get_current_state();
+    assert_eq!(state.fork_name_unchecked(), ForkName::PqCurrent);
+    assert_eq!(state.validator_preregistrations().unwrap().len(), 2);
+    assert_eq!(state.builder_preregistrations().unwrap().len(), 2);
 }

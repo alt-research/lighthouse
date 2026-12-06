@@ -129,7 +129,11 @@ impl<'a, E: EthSpec> SignedExecutionPayloadBidRef<'a, E> {
         let object_fork = self.fork_name_unchecked();
 
         if fork_at_slot == object_fork
-            || (fork_at_slot == ForkName::Eip8483 && object_fork == ForkName::Gloas)
+            || (matches!(
+                fork_at_slot,
+                ForkName::Eip8483 | ForkName::HezeCurrent | ForkName::Eip8483Current
+            ) && object_fork == ForkName::Gloas)
+            || (fork_at_slot == ForkName::PqCurrent && object_fork == ForkName::Pq)
         {
             Ok(fork_at_slot)
         } else {
@@ -204,10 +208,17 @@ impl<E: EthSpec> ForkVersionDecode for SignedExecutionPayloadBid<E> {
             ForkName::Gloas => {
                 SignedExecutionPayloadBidGloas::from_ssz_bytes(bytes).map(Self::Gloas)
             }
+            ForkName::HezeCurrent => {
+                SignedExecutionPayloadBidGloas::from_ssz_bytes(bytes).map(Self::Gloas)
+            }
             ForkName::Eip8483 => {
                 SignedExecutionPayloadBidGloas::from_ssz_bytes(bytes).map(Self::Gloas)
             }
+            ForkName::Eip8483Current => {
+                SignedExecutionPayloadBidGloas::from_ssz_bytes(bytes).map(Self::Gloas)
+            }
             ForkName::Pq => SignedExecutionPayloadBidPq::from_ssz_bytes(bytes).map(Self::Pq),
+            ForkName::PqCurrent => SignedExecutionPayloadBidPq::from_ssz_bytes(bytes).map(Self::Pq),
             ForkName::Heze => SignedExecutionPayloadBidHeze::from_ssz_bytes(bytes).map(Self::Heze),
         }
     }
@@ -240,10 +251,19 @@ impl<'de, E: EthSpec> ContextDeserialize<'de, ForkName> for SignedExecutionPaylo
             ForkName::Gloas => {
                 Self::Gloas(Deserialize::deserialize(deserializer).map_err(convert_err)?)
             }
+            ForkName::HezeCurrent => {
+                Self::Gloas(Deserialize::deserialize(deserializer).map_err(convert_err)?)
+            }
             ForkName::Eip8483 => {
                 Self::Gloas(Deserialize::deserialize(deserializer).map_err(convert_err)?)
             }
+            ForkName::Eip8483Current => {
+                Self::Gloas(Deserialize::deserialize(deserializer).map_err(convert_err)?)
+            }
             ForkName::Pq => Self::Pq(Deserialize::deserialize(deserializer).map_err(convert_err)?),
+            ForkName::PqCurrent => {
+                Self::Pq(Deserialize::deserialize(deserializer).map_err(convert_err)?)
+            }
             ForkName::Heze => {
                 Self::Heze(Deserialize::deserialize(deserializer).map_err(convert_err)?)
             }

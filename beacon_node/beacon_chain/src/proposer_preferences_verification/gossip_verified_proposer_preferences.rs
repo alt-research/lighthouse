@@ -14,8 +14,8 @@ use slot_clock::SlotClock;
 use state_processing::builder_deposits_cache::OnboardBuildersCache;
 use tracing::debug;
 use types::{
-    ChainSpec, Domain, EthSpec, ForkName, Hash256, ProposerPreferences,
-    SignedProposerPreferencesGloas, SignedProposerPreferencesPq, SignedRoot,
+    ChainSpec, Domain, EthSpec, Hash256, ProposerPreferences, SignedProposerPreferencesGloas,
+    SignedProposerPreferencesPq, SignedRoot,
 };
 
 /// Verify that proposer preferences are consistent with the current chain state
@@ -265,7 +265,7 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
         let index = message.validator_index;
         let key = (slot, message.dependent_root);
         let current_slot = self.slot()?;
-        if self.spec.fork_name_at_epoch(epoch) != ForkName::Pq {
+        if !self.spec.fork_name_at_epoch(epoch).pq_enabled() {
             return Err(ProposerPreferencesError::InvalidProposalEpoch {
                 proposal_epoch: epoch,
             });
@@ -317,13 +317,16 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
             &proposer.fork,
             self.genesis_validators_root,
         );
-        let leaf = state_processing::pq::slot_leaf_index(
-            slot,
-            state_processing::pq::LEAF_OFFSET_PROPOSER_PREFERENCES,
-        )
+        let leaf = state_processing::pq::verification_leaf_index(&dependent_state, || {
+            state_processing::pq::slot_leaf_index(
+                slot,
+                state_processing::pq::LEAF_OFFSET_PROPOSER_PREFERENCES,
+            )
+        })
         .map_err(BeaconChainError::from)?;
         let _timer = crate::metrics::start_timer(&crate::metrics::PQ_XMSS_VERIFY_SECONDS);
-        if !state_processing::pq::verify_signature(
+        if !state_processing::pq::verify_state_signature(
+            &dependent_state,
             &pubkey,
             leaf,
             message.signing_root(domain),
@@ -385,7 +388,9 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
                 {
                     event_handler.register(EventKind::ProposerPreferences(Box::new(
                         ForkVersionedResponse {
-                            version: self.spec.fork_name_at_slot::<T::EthSpec>(proposal_slot),
+                            version: self.spec.consensus_profile.wire_fork(
+                                self.spec.fork_name_at_slot::<T::EthSpec>(proposal_slot),
+                            ),
                             metadata: Default::default(),
                             data: (*verified.signed_preferences).clone(),
                         },

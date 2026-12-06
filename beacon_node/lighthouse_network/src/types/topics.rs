@@ -58,7 +58,7 @@ pub fn core_topics_to_subscribe<E: EthSpec>(
         GossipKind::ProposerSlashing,
         GossipKind::AttesterSlashing,
     ];
-    let is_pq = fork_name == ForkName::Pq;
+    let is_pq = fork_name.pq_enabled();
     if !is_pq || !opts.pq_aggregate_transport.uses_waggle() {
         topics.push(GossipKind::BeaconAggregateAndProof);
     }
@@ -132,7 +132,7 @@ pub fn is_fork_non_core_topic(topic: &GossipTopic, fork_name: ForkName) -> bool 
         // Node may be aggregator of attestation and sync_committee_message topics for all known
         // forks
         GossipKind::Attestation(_) => true,
-        GossipKind::SyncCommitteeMessage(_) => fork_name != ForkName::Pq,
+        GossipKind::SyncCommitteeMessage(_) => !fork_name.pq_enabled(),
         // All these topics are core-only
         GossipKind::BeaconBlock
         | GossipKind::BeaconAggregateAndProof
@@ -421,7 +421,7 @@ impl WaggleKind {
     pub fn exists_at(self, fork_name: ForkName) -> bool {
         match self {
             // Match `Pq` exactly: `Heze` orders after `Pq`, but its aggregates have no proof.
-            WaggleKind::BeaconAggregateAndProof => fork_name == ForkName::Pq,
+            WaggleKind::BeaconAggregateAndProof => fork_name.pq_enabled(),
         }
     }
 }
@@ -749,7 +749,7 @@ mod tests {
             let topics = core_topics_to_subscribe::<E>(fork, &topic_config, &spec);
             let on_waggle = WaggleKind::BeaconAggregateAndProof.exists_at(fork);
             // In the PQ fork, aggregates are on waggle.
-            assert_eq!(on_waggle, fork == ForkName::Pq, "{fork}");
+            assert_eq!(on_waggle, fork.pq_enabled(), "{fork}");
             assert_eq!(
                 topics.contains(&GossipKind::BeaconAggregateAndProof),
                 !on_waggle,
@@ -777,7 +777,7 @@ mod tests {
                 let topics = core_topics_to_subscribe::<E>(fork, &config, &spec);
                 assert_eq!(
                     topics.contains(&GossipKind::BeaconAggregateAndProof),
-                    fork != ForkName::Pq || !transport.uses_waggle()
+                    !fork.pq_enabled() || !transport.uses_waggle()
                 );
             }
         }
@@ -805,30 +805,64 @@ mod tests {
         let s = HashSet::from_iter([1, 2].map(DataColumnSubnetId::new));
         let mut topic_config = get_topic_config(&s);
         topic_config.enable_light_client_server = true;
-        let latest_fork = *ForkName::list_all().last().unwrap();
-        let topics = core_topics_to_subscribe::<E>(latest_fork, &topic_config, &spec);
-
-        let mut expected_topics = vec![
-            GossipKind::BeaconBlock,
-            GossipKind::BeaconAggregateAndProof,
-            GossipKind::VoluntaryExit,
-            GossipKind::ProposerSlashing,
-            GossipKind::AttesterSlashing,
-            GossipKind::SignedContributionAndProof,
-            GossipKind::LightClientFinalityUpdate,
-            GossipKind::LightClientOptimisticUpdate,
-            GossipKind::BlsToExecutionChange,
-        ];
-        for subnet in s {
-            expected_topics.push(GossipKind::DataColumnSidecar(subnet));
-        }
-        // Need to check all the topics exist in an order independent manner
-        for expected_topic in expected_topics {
-            assert!(
-                topics.contains(&expected_topic),
-                "Should contain {:?}",
-                expected_topic
-            );
+        for fork in ForkName::list_all() {
+            let topics = core_topics_to_subscribe::<E>(fork, &topic_config, &spec);
+            let mut expected = vec![
+                GossipKind::BeaconBlock,
+                GossipKind::ProposerSlashing,
+                GossipKind::AttesterSlashing,
+            ];
+            if !fork.pq_enabled() {
+                expected.extend([
+                    GossipKind::BeaconAggregateAndProof,
+                    GossipKind::VoluntaryExit,
+                ]);
+                if fork.altair_enabled() {
+                    expected.extend([
+                        GossipKind::SignedContributionAndProof,
+                        GossipKind::LightClientFinalityUpdate,
+                        GossipKind::LightClientOptimisticUpdate,
+                    ]);
+                }
+                if fork.capella_enabled() {
+                    expected.push(GossipKind::BlsToExecutionChange);
+                }
+            } else {
+                for forbidden in [
+                    GossipKind::BeaconAggregateAndProof,
+                    GossipKind::VoluntaryExit,
+                    GossipKind::SignedContributionAndProof,
+                    GossipKind::BlsToExecutionChange,
+                    GossipKind::LightClientFinalityUpdate,
+                    GossipKind::LightClientOptimisticUpdate,
+                ] {
+                    assert!(
+                        !topics.contains(&forbidden),
+                        "{fork}: forbidden {forbidden:?}"
+                    );
+                }
+            }
+            if fork.fulu_enabled() {
+                expected.extend(
+                    s.iter()
+                        .map(|subnet| GossipKind::DataColumnSidecar(*subnet)),
+                );
+            }
+            if fork.gloas_enabled() {
+                expected.extend([
+                    GossipKind::ExecutionPayload,
+                    GossipKind::ExecutionPayloadBid,
+                    GossipKind::PayloadAttestation,
+                    GossipKind::ProposerPreferences,
+                ]);
+            }
+            if fork.heze_enabled() {
+                expected.push(GossipKind::InclusionList);
+            }
+            assert_eq!(topics.len(), expected.len(), "{fork}: unexpected topics");
+            for topic in expected {
+                assert!(topics.contains(&topic), "{fork}: missing {topic:?}");
+            }
         }
     }
 }

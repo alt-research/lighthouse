@@ -807,7 +807,10 @@ pub async fn serve<T: BeaconChainTypes>(
                         .add_execution_optimistic_finalized(execution_optimistic, finalized);
                     Ok(add_consensus_version_header(
                         warp::reply::json(&response),
-                        block.fork_name_unchecked(),
+                        chain
+                            .spec
+                            .consensus_profile
+                            .wire_fork(block.fork_name_unchecked()),
                     ))
                 })
             },
@@ -855,7 +858,10 @@ pub async fn serve<T: BeaconChainTypes>(
                     };
                     Ok(add_consensus_version_header(
                         warp::reply::json(&response),
-                        block.fork_name_unchecked(),
+                        chain
+                            .spec
+                            .consensus_profile
+                            .wire_fork(block.fork_name_unchecked()),
                     ))
                 })
             },
@@ -893,7 +899,7 @@ pub async fn serve<T: BeaconChainTypes>(
                 task_spawner.spawn_async_with_rejection(Priority::P0, async move {
                     let request = PublishBlockRequest::<T::EthSpec>::context_deserialize(
                         &value,
-                        consensus_version,
+                        chain.spec.resolve_wire_fork(consensus_version),
                     )
                     .map_err(|e| {
                         warp_utils::reject::custom_bad_request(format!("invalid JSON: {e:?}"))
@@ -932,7 +938,7 @@ pub async fn serve<T: BeaconChainTypes>(
                 task_spawner.spawn_async_with_rejection(Priority::P0, async move {
                     let block_contents = PublishBlockRequest::<T::EthSpec>::from_ssz_bytes(
                         &block_bytes,
-                        consensus_version,
+                        chain.spec.resolve_wire_fork(consensus_version),
                     )
                     .map_err(|e| {
                         warp_utils::reject::custom_bad_request(format!("invalid SSZ: {e:?}"))
@@ -975,7 +981,7 @@ pub async fn serve<T: BeaconChainTypes>(
                 task_spawner.spawn_async_with_rejection(Priority::P0, async move {
                     let request = PublishBlockRequest::<T::EthSpec>::context_deserialize(
                         &value,
-                        consensus_version,
+                        chain.spec.resolve_wire_fork(consensus_version),
                     )
                     .map_err(|e| {
                         warp_utils::reject::custom_bad_request(format!("invalid JSON: {e:?}"))
@@ -1018,7 +1024,7 @@ pub async fn serve<T: BeaconChainTypes>(
                 task_spawner.spawn_async_with_rejection(Priority::P0, async move {
                     let block_contents = PublishBlockRequest::<T::EthSpec>::from_ssz_bytes(
                         &block_bytes,
-                        consensus_version,
+                        chain.spec.resolve_wire_fork(consensus_version),
                     )
                     .map_err(|e| {
                         warp_utils::reject::custom_bad_request(format!("invalid SSZ: {e:?}"))
@@ -1127,7 +1133,7 @@ pub async fn serve<T: BeaconChainTypes>(
                     let blinded_block =
                         SignedBlindedBeaconBlock::<T::EthSpec>::context_deserialize(
                             &blinded_block_json,
-                            consensus_version,
+                            chain.spec.resolve_wire_fork(consensus_version),
                         )
                         .map(Arc::new)
                         .map_err(|e| {
@@ -1239,7 +1245,9 @@ pub async fn serve<T: BeaconChainTypes>(
 
                     let require_version = match endpoint_version {
                         V1 => ResponseIncludesVersion::No,
-                        V2 => ResponseIncludesVersion::Yes(fork_name),
+                        V2 => ResponseIncludesVersion::Yes(
+                            chain.spec.consensus_profile.wire_fork(fork_name),
+                        ),
                         _ => return Err(unsupported_version_rejection(endpoint_version)),
                     };
 
@@ -1262,7 +1270,12 @@ pub async fn serve<T: BeaconChainTypes>(
                         )
                         .map(|res| warp::reply::json(&res).into_response()),
                     }
-                    .map(|resp| add_consensus_version_header(resp, fork_name))
+                    .map(|resp| {
+                        add_consensus_version_header(
+                            resp,
+                            chain.spec.consensus_profile.wire_fork(fork_name),
+                        )
+                    })
                 })
             },
         );
@@ -1339,7 +1352,9 @@ pub async fn serve<T: BeaconChainTypes>(
 
                     let require_version = match endpoint_version {
                         V1 => ResponseIncludesVersion::No,
-                        V2 => ResponseIncludesVersion::Yes(fork_name),
+                        V2 => ResponseIncludesVersion::Yes(
+                            chain.spec.consensus_profile.wire_fork(fork_name),
+                        ),
                         _ => return Err(unsupported_version_rejection(endpoint_version)),
                     };
 
@@ -1351,7 +1366,7 @@ pub async fn serve<T: BeaconChainTypes>(
                     )?;
                     Ok(add_consensus_version_header(
                         warp::reply::json(&res).into_response(),
-                        fork_name,
+                        chain.spec.consensus_profile.wire_fork(fork_name),
                     ))
                 })
             },
@@ -1393,7 +1408,9 @@ pub async fn serve<T: BeaconChainTypes>(
                         _ => {
                             // Post as a V2 endpoint so we return the fork version.
                             execution_optimistic_finalized_beacon_response(
-                                ResponseIncludesVersion::Yes(fork_name),
+                                ResponseIncludesVersion::Yes(
+                                    chain.spec.consensus_profile.wire_fork(fork_name),
+                                ),
                                 execution_optimistic,
                                 finalized,
                                 block,
@@ -1401,7 +1418,12 @@ pub async fn serve<T: BeaconChainTypes>(
                             .map(|res| warp::reply::json(&res).into_response())
                         }
                     }
-                    .map(|resp| add_consensus_version_header(resp, fork_name))
+                    .map(|resp| {
+                        add_consensus_version_header(
+                            resp,
+                            chain.spec.consensus_profile.wire_fork(fork_name),
+                        )
+                    })
                 })
             },
         );
@@ -1449,7 +1471,9 @@ pub async fn serve<T: BeaconChainTypes>(
                         _ => {
                             // Post as a V2 endpoint so we return the fork version.
                             let res = execution_optimistic_finalized_beacon_response(
-                                ResponseIncludesVersion::Yes(fork_name),
+                                ResponseIncludesVersion::Yes(
+                                    chain.spec.consensus_profile.wire_fork(fork_name),
+                                ),
                                 execution_optimistic,
                                 finalized,
                                 &blob_sidecar_list_filtered,
@@ -1457,7 +1481,12 @@ pub async fn serve<T: BeaconChainTypes>(
                             Ok(warp::reply::json(&res).into_response())
                         }
                     }
-                    .map(|resp| add_consensus_version_header(resp, fork_name))
+                    .map(|resp| {
+                        add_consensus_version_header(
+                            resp,
+                            chain.spec.consensus_profile.wire_fork(fork_name),
+                        )
+                    })
                 })
             },
         );
@@ -1546,13 +1575,20 @@ pub async fn serve<T: BeaconChainTypes>(
                             }),
                         _ => {
                             let res = beacon_response(
-                                ResponseIncludesVersion::Yes(fork_name),
+                                ResponseIncludesVersion::Yes(
+                                    chain.spec.consensus_profile.wire_fork(fork_name),
+                                ),
                                 &preferences,
                             );
                             Ok(warp::reply::json(&res).into_response())
                         }
                     }
-                    .map(|resp| add_consensus_version_header(resp, fork_name))
+                    .map(|resp| {
+                        add_consensus_version_header(
+                            resp,
+                            chain.spec.consensus_profile.wire_fork(fork_name),
+                        )
+                    })
                 })
             },
         );
@@ -1871,12 +1907,19 @@ pub async fn serve<T: BeaconChainTypes>(
                                 ))
                             }),
                         _ => Ok(warp::reply::json(&beacon_response(
-                            ResponseIncludesVersion::Yes(fork_name),
+                            ResponseIncludesVersion::Yes(
+                                chain.spec.consensus_profile.wire_fork(fork_name),
+                            ),
                             update,
                         ))
                         .into_response()),
                     }
-                    .map(|resp| add_consensus_version_header(resp, fork_name))
+                    .map(|resp| {
+                        add_consensus_version_header(
+                            resp,
+                            chain.spec.consensus_profile.wire_fork(fork_name),
+                        )
+                    })
                 })
             },
         );
@@ -1919,12 +1962,19 @@ pub async fn serve<T: BeaconChainTypes>(
                                 ))
                             }),
                         _ => Ok(warp::reply::json(&beacon_response(
-                            ResponseIncludesVersion::Yes(fork_name),
+                            ResponseIncludesVersion::Yes(
+                                chain.spec.consensus_profile.wire_fork(fork_name),
+                            ),
                             update,
                         ))
                         .into_response()),
                     }
-                    .map(|resp| add_consensus_version_header(resp, fork_name))
+                    .map(|resp| {
+                        add_consensus_version_header(
+                            resp,
+                            chain.spec.consensus_profile.wire_fork(fork_name),
+                        )
+                    })
                 })
             },
         );
@@ -2175,7 +2225,9 @@ pub async fn serve<T: BeaconChainTypes>(
                         _ => {
                             // Post as a V2 endpoint so we return the fork version.
                             let res = execution_optimistic_finalized_beacon_response(
-                                ResponseIncludesVersion::Yes(fork_name),
+                                ResponseIncludesVersion::Yes(
+                                    chain.spec.consensus_profile.wire_fork(fork_name),
+                                ),
                                 execution_optimistic,
                                 finalized,
                                 &data_columns,
@@ -2183,7 +2235,12 @@ pub async fn serve<T: BeaconChainTypes>(
                             Ok(warp::reply::json(&res).into_response())
                         }
                     }
-                    .map(|resp| add_consensus_version_header(resp, fork_name))
+                    .map(|resp| {
+                        add_consensus_version_header(
+                            resp,
+                            chain.spec.consensus_profile.wire_fork(fork_name),
+                        )
+                    })
                 })
             },
         );
@@ -2232,7 +2289,12 @@ pub async fn serve<T: BeaconChainTypes>(
                             .status(200)
                             .body(response_bytes)
                             .map(add_ssz_content_type_header)
-                            .map(|resp: Response| add_consensus_version_header(resp, fork_name))
+                            .map(|resp: Response| {
+                                add_consensus_version_header(
+                                    resp,
+                                    chain.spec.consensus_profile.wire_fork(fork_name),
+                                )
+                            })
                             .map_err(|e| {
                                 warp_utils::reject::custom_server_error(format!(
                                     "failed to create response: {}",
@@ -2247,14 +2309,16 @@ pub async fn serve<T: BeaconChainTypes>(
                                 .fork_name(&chain.spec)
                                 .map_err(inconsistent_fork_rejection)?;
                             let res = execution_optimistic_finalized_beacon_response(
-                                ResponseIncludesVersion::Yes(fork_name),
+                                ResponseIncludesVersion::Yes(
+                                    chain.spec.consensus_profile.wire_fork(fork_name),
+                                ),
                                 execution_optimistic,
                                 finalized,
                                 &state,
                             )?;
                             Ok(add_consensus_version_header(
                                 warp::reply::json(&res).into_response(),
-                                fork_name,
+                                chain.spec.consensus_profile.wire_fork(fork_name),
                             ))
                         },
                     ),

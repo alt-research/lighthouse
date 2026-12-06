@@ -18,8 +18,8 @@ use lighthouse_network::{NetworkConfig, Subnet, SubnetDiscovery};
 use slot_clock::SlotClock;
 use tracing::{debug, error, info, warn};
 use types::{
-    AttestationData, Epoch, EthSpec, ForkName, Slot, SubnetId, SyncCommitteeSubscription,
-    SyncSubnetId, ValidatorSubscription,
+    AttestationData, Epoch, EthSpec, Slot, SubnetId, SyncCommitteeSubscription, SyncSubnetId,
+    ValidatorSubscription,
 };
 
 #[cfg(test)]
@@ -131,7 +131,7 @@ impl<T: BeaconChainTypes> SubnetService<T> {
             .now_or_genesis()
             .unwrap_or_default()
             .epoch(T::EthSpec::slots_per_epoch());
-        let is_pq = beacon_chain.spec.fork_name_at_epoch(epoch) == ForkName::Pq;
+        let is_pq = beacon_chain.spec.fork_name_at_epoch(epoch).pq_enabled();
         if config.subscribe_all_subnets {
             // We are subscribed to all subnets, set all the bits to true.
             let count = if is_pq {

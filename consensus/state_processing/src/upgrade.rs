@@ -1,6 +1,7 @@
 pub mod altair;
 pub mod bellatrix;
 pub mod capella;
+pub mod current_profile;
 pub mod deneb;
 pub mod eip8483;
 pub mod electra;

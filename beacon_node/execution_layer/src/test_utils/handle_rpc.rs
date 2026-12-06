@@ -880,6 +880,7 @@ pub async fn handle_rpc<E: EthSpec>(
                 match maybe_payload {
                     Some(payload) => {
                         let payload_body = ExecutionPayloadBodyV2::<E> {
+                            dependency_proof: None,
                             transactions: ProgressiveTransactions::new(
                                 payload
                                     .transactions()

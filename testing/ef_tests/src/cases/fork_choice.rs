@@ -1315,6 +1315,55 @@ impl<E: EthSpec> Tester<E> {
         check_equal("proposer_head", proposer_head, expected_proposer_head)
     }
 
+    fn process_current_execution_payload(
+        &self,
+        envelope: &types::SignedExecutionPayloadEnvelope<E>,
+        valid: bool,
+    ) -> Result<(), Error> {
+        let block_hash = envelope.payload().block_hash;
+        if valid {
+            self.harness
+                .mock_execution_layer
+                .as_ref()
+                .unwrap()
+                .server
+                .set_new_payload_status(
+                    block_hash,
+                    PayloadStatusV1 {
+                        status: PayloadStatusV1Status::Valid,
+                        latest_valid_hash: Some(block_hash),
+                        validation_error: None,
+                        inclusion_list_satisfied: None,
+                    },
+                );
+        }
+        let chain = self.harness.chain.clone();
+        let envelope = Arc::new(envelope.clone());
+        let result = self.block_on_dangerous(async move {
+            let verified = chain
+                .verify_current_envelope_for_rpc(envelope)
+                .await
+                .map_err(|e| {
+                    Error::InternalError(format!("current-profile envelope verification: {e:?}"))
+                })?;
+            chain
+                .process_verified_current_envelope(verified)
+                .await
+                .map_err(|e| {
+                    Error::InternalError(format!("current-profile envelope import: {e:?}"))
+                })?;
+            Ok(())
+        })?;
+        if valid {
+            result?;
+        } else if result.is_ok() {
+            return Err(Error::DidntFail(
+                "invalid current-profile envelope accepted".into(),
+            ));
+        }
+        Ok(())
+    }
+
     fn process_eip8483_execution_payload(
         &self,
         envelope: &types::SignedExecutionPayloadEnvelopeEip8483<E>,
@@ -1414,6 +1463,11 @@ impl<E: EthSpec> Tester<E> {
             SignedExecutionPayloadEnvelope::Gloas(envelope) => envelope,
             SignedExecutionPayloadEnvelope::Eip8483(envelope) => {
                 return self.process_eip8483_execution_payload(envelope, valid);
+            }
+            native @ (SignedExecutionPayloadEnvelope::HezeCurrent(_)
+            | SignedExecutionPayloadEnvelope::Eip8483Current(_)
+            | SignedExecutionPayloadEnvelope::PqCurrent(_)) => {
+                return self.process_current_execution_payload(native, valid);
             }
             SignedExecutionPayloadEnvelope::Pq(envelope) => {
                 return self.process_pq_execution_payload(envelope, valid);

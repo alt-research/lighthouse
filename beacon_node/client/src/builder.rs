@@ -182,8 +182,12 @@ where
 
         let execution_layer = if let Some(config) = config.execution_layer.clone() {
             let context = runtime_context.clone();
-            let execution_layer = ExecutionLayer::from_config(config, context.executor.clone())
-                .map_err(|e| format!("unable to start execution layer endpoints: {:?}", e))?;
+            let execution_layer = ExecutionLayer::from_config_with_profile(
+                config,
+                context.executor.clone(),
+                spec.consensus_profile,
+            )
+            .map_err(|e| format!("unable to start execution layer endpoints: {:?}", e))?;
             Some(execution_layer)
         } else {
             None

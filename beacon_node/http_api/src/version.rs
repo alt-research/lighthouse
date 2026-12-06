@@ -74,7 +74,7 @@ pub fn add_ssz_content_type_header<T: Reply>(reply: T) -> Response {
 
 /// Add the `Eth-Consensus-Version` header to a response.
 pub fn add_consensus_version_header<T: Reply>(reply: T, fork_name: ForkName) -> Response {
-    reply::with_header(reply, CONSENSUS_VERSION_HEADER, fork_name.to_string()).into_response()
+    reply::with_header(reply, CONSENSUS_VERSION_HEADER, fork_name.wire_name()).into_response()
 }
 
 /// Add the `Eth-Execution-Payload-Blinded` header to a response.

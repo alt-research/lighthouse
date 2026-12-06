@@ -122,7 +122,117 @@ pub(crate) fn post_beacon_execution_payload_envelopes_ssz<T: BeaconChainTypes>(
              network_tx: UnboundedSender<NetworkMessage<T::EthSpec>>| {
                 task_spawner.spawn_async_with_rejection(Priority::P0, async move {
                     not_synced_filter?;
+                    let fork_name = chain.spec.resolve_wire_fork(fork_name);
                     ensure_gloas_consensus_version(fork_name)?;
+                    if fork_name == ForkName::HezeCurrent {
+                        let submission = if blob_data_included {
+                            api_types::HezeCurrentSignedEnvelopeContents::from_ssz_bytes(
+                                &body_bytes,
+                            )
+                        } else {
+                            types::SignedExecutionPayloadEnvelopeHezeCurrent::from_ssz_bytes(
+                                &body_bytes,
+                            )
+                            .map(|envelope| {
+                                api_types::HezeCurrentSignedEnvelopeContents {
+                                    signed_execution_payload_envelope: envelope,
+                                    blobs: Default::default(),
+                                    kzg_proofs: Default::default(),
+                                }
+                            })
+                        }
+                        .map_err(|error| {
+                            warp_utils::reject::custom_bad_request(format!(
+                                "invalid current envelope SSZ: {error:?}"
+                            ))
+                        })?;
+                        return publish_current_envelope(
+                            (
+                                types::SignedExecutionPayloadEnvelope::HezeCurrent(
+                                    submission.signed_execution_payload_envelope,
+                                ),
+                                submission.kzg_proofs,
+                                submission.blobs,
+                            ),
+                            blob_data_included,
+                            validation_level.broadcast_validation,
+                            chain,
+                            &network_tx,
+                        )
+                        .await;
+                    }
+                    if fork_name == ForkName::Eip8483Current {
+                        let submission = if blob_data_included {
+                            api_types::Eip8483CurrentSignedEnvelopeContents::from_ssz_bytes(
+                                &body_bytes,
+                            )
+                        } else {
+                            types::SignedExecutionPayloadEnvelopeEip8483Current::from_ssz_bytes(
+                                &body_bytes,
+                            )
+                            .map(|envelope| {
+                                api_types::Eip8483CurrentSignedEnvelopeContents {
+                                    signed_execution_payload_envelope: envelope,
+                                    blobs: Default::default(),
+                                    kzg_proofs: Default::default(),
+                                }
+                            })
+                        }
+                        .map_err(|error| {
+                            warp_utils::reject::custom_bad_request(format!(
+                                "invalid current envelope SSZ: {error:?}"
+                            ))
+                        })?;
+                        return publish_current_envelope(
+                            (
+                                types::SignedExecutionPayloadEnvelope::Eip8483Current(
+                                    submission.signed_execution_payload_envelope,
+                                ),
+                                submission.kzg_proofs,
+                                submission.blobs,
+                            ),
+                            blob_data_included,
+                            validation_level.broadcast_validation,
+                            chain,
+                            &network_tx,
+                        )
+                        .await;
+                    }
+                    if fork_name == ForkName::PqCurrent {
+                        let submission = if blob_data_included {
+                            api_types::PqCurrentSignedEnvelopeContents::from_ssz_bytes(&body_bytes)
+                        } else {
+                            types::SignedExecutionPayloadEnvelopePqCurrent::from_ssz_bytes(
+                                &body_bytes,
+                            )
+                            .map(|envelope| {
+                                api_types::PqCurrentSignedEnvelopeContents {
+                                    signed_execution_payload_envelope: envelope,
+                                    blobs: Default::default(),
+                                    kzg_proofs: Default::default(),
+                                }
+                            })
+                        }
+                        .map_err(|error| {
+                            warp_utils::reject::custom_bad_request(format!(
+                                "invalid current envelope SSZ: {error:?}"
+                            ))
+                        })?;
+                        return publish_current_envelope(
+                            (
+                                types::SignedExecutionPayloadEnvelope::PqCurrent(
+                                    submission.signed_execution_payload_envelope,
+                                ),
+                                submission.kzg_proofs,
+                                submission.blobs,
+                            ),
+                            blob_data_included,
+                            validation_level.broadcast_validation,
+                            chain,
+                            &network_tx,
+                        )
+                        .await;
+                    }
                     if fork_name == ForkName::Eip8483 {
                         let submission = if blob_data_included {
                             api_types::Eip8483SignedEnvelopeContents::from_ssz_bytes(&body_bytes)
@@ -222,7 +332,113 @@ pub(crate) fn post_beacon_execution_payload_envelopes<T: BeaconChainTypes>(
              network_tx: UnboundedSender<NetworkMessage<T::EthSpec>>| {
                 task_spawner.spawn_async_with_rejection(Priority::P0, async move {
                     not_synced_filter?;
+                    let fork_name = chain.spec.resolve_wire_fork(fork_name);
                     ensure_gloas_consensus_version(fork_name)?;
+                    if fork_name == ForkName::HezeCurrent {
+                        let submission = if blob_data_included {
+                            serde_json::from_slice::<
+                                api_types::HezeCurrentSignedEnvelopeContents<T::EthSpec>,
+                            >(&body_bytes)
+                        } else {
+                            serde_json::from_slice::<
+                                types::SignedExecutionPayloadEnvelopeHezeCurrent<T::EthSpec>,
+                            >(&body_bytes)
+                            .map(|envelope| api_types::HezeCurrentSignedEnvelopeContents {
+                                signed_execution_payload_envelope: envelope,
+                                blobs: Default::default(),
+                                kzg_proofs: Default::default(),
+                            })
+                        }
+                        .map_err(|error| {
+                            warp_utils::reject::custom_bad_request(format!(
+                                "invalid current envelope JSON: {error:?}"
+                            ))
+                        })?;
+                        return publish_current_envelope(
+                            (
+                                types::SignedExecutionPayloadEnvelope::HezeCurrent(
+                                    submission.signed_execution_payload_envelope,
+                                ),
+                                submission.kzg_proofs,
+                                submission.blobs,
+                            ),
+                            blob_data_included,
+                            validation_level.broadcast_validation,
+                            chain,
+                            &network_tx,
+                        )
+                        .await;
+                    }
+                    if fork_name == ForkName::Eip8483Current {
+                        let submission = if blob_data_included {
+                            serde_json::from_slice::<
+                                api_types::Eip8483CurrentSignedEnvelopeContents<T::EthSpec>,
+                            >(&body_bytes)
+                        } else {
+                            serde_json::from_slice::<
+                                types::SignedExecutionPayloadEnvelopeEip8483Current<T::EthSpec>,
+                            >(&body_bytes)
+                            .map(|envelope| api_types::Eip8483CurrentSignedEnvelopeContents {
+                                signed_execution_payload_envelope: envelope,
+                                blobs: Default::default(),
+                                kzg_proofs: Default::default(),
+                            })
+                        }
+                        .map_err(|error| {
+                            warp_utils::reject::custom_bad_request(format!(
+                                "invalid current envelope JSON: {error:?}"
+                            ))
+                        })?;
+                        return publish_current_envelope(
+                            (
+                                types::SignedExecutionPayloadEnvelope::Eip8483Current(
+                                    submission.signed_execution_payload_envelope,
+                                ),
+                                submission.kzg_proofs,
+                                submission.blobs,
+                            ),
+                            blob_data_included,
+                            validation_level.broadcast_validation,
+                            chain,
+                            &network_tx,
+                        )
+                        .await;
+                    }
+                    if fork_name == ForkName::PqCurrent {
+                        let submission = if blob_data_included {
+                            serde_json::from_slice::<
+                                api_types::PqCurrentSignedEnvelopeContents<T::EthSpec>,
+                            >(&body_bytes)
+                        } else {
+                            serde_json::from_slice::<
+                                types::SignedExecutionPayloadEnvelopePqCurrent<T::EthSpec>,
+                            >(&body_bytes)
+                            .map(|envelope| api_types::PqCurrentSignedEnvelopeContents {
+                                signed_execution_payload_envelope: envelope,
+                                blobs: Default::default(),
+                                kzg_proofs: Default::default(),
+                            })
+                        }
+                        .map_err(|error| {
+                            warp_utils::reject::custom_bad_request(format!(
+                                "invalid current envelope JSON: {error:?}"
+                            ))
+                        })?;
+                        return publish_current_envelope(
+                            (
+                                types::SignedExecutionPayloadEnvelope::PqCurrent(
+                                    submission.signed_execution_payload_envelope,
+                                ),
+                                submission.kzg_proofs,
+                                submission.blobs,
+                            ),
+                            blob_data_included,
+                            validation_level.broadcast_validation,
+                            chain,
+                            &network_tx,
+                        )
+                        .await;
+                    }
                     if fork_name == ForkName::Eip8483 {
                         let submission = if blob_data_included {
                             serde_json::from_slice(&body_bytes)
@@ -287,6 +503,108 @@ pub(crate) fn post_beacon_execution_payload_envelopes<T: BeaconChainTypes>(
             },
         )
         .boxed()
+}
+
+type CurrentEnvelopeSubmission<E> = (
+    types::SignedExecutionPayloadEnvelope<E>,
+    KzgProofs<E>,
+    types::BlobsList<E>,
+);
+
+async fn publish_current_envelope<T: BeaconChainTypes>(
+    submission: CurrentEnvelopeSubmission<T::EthSpec>,
+    blob_data_included: bool,
+    validation_level: BroadcastValidation,
+    chain: Arc<BeaconChain<T>>,
+    network_tx: &UnboundedSender<NetworkMessage<T::EthSpec>>,
+) -> Result<Response, Rejection> {
+    let (signed_execution_payload_envelope, kzg_proofs, blobs) = submission;
+    let envelope = Arc::new(signed_execution_payload_envelope);
+    let slot = envelope.slot();
+    let root = envelope.beacon_block_root();
+    let verified = match chain
+        .verify_current_envelope_for_gossip(envelope.clone())
+        .await
+    {
+        Ok(verified) => verified,
+        Err(EnvelopeError::EnvelopeAlreadySeen { .. }) => return Ok(warp::reply().into_response()),
+        Err(error) => {
+            return Err(warp_utils::reject::custom_bad_request(format!(
+                "invalid current-profile envelope: {error:?}"
+            )));
+        }
+    };
+    let (blobs, kzg_proofs) = if blob_data_included {
+        if kzg_proofs.len() != blobs.len().saturating_mul(T::EthSpec::number_of_columns()) {
+            return Err(warp_utils::reject::custom_bad_request(
+                "current-profile blob proof count mismatch".into(),
+            ));
+        }
+        (Arc::new(blobs), Some(kzg_proofs))
+    } else {
+        let cached = chain.pending_payload_envelopes.read().get_blobs(root);
+        (cached.unwrap_or_default(), None)
+    };
+    if verified.blob_commitment_count() != blobs.len() {
+        return Err(warp_utils::reject::custom_bad_request(
+            "current-profile blob data do not match commitments".into(),
+        ));
+    }
+    if validation_level == BroadcastValidation::ConsensusAndEquivocation {
+        check_slashable(&chain, root, &verified.block)
+            .map_err(|error| warp_utils::reject::custom_bad_request(format!("{error:?}")))?;
+    }
+    let column_build = if blobs.is_empty() {
+        None
+    } else {
+        Some(spawn_build_gloas_data_columns_task(
+            &chain, root, slot, blobs, kzg_proofs,
+        )?)
+    };
+    let publish = || {
+        crate::utils::publish_pubsub_message(
+            network_tx,
+            PubsubMessage::ExecutionPayloadCurrent(Box::new(envelope.as_ref().clone())),
+        )
+        .map_err(|_| {
+            warp_utils::reject::custom_server_error(
+                "unable to publish current-profile envelope".into(),
+            )
+        })
+    };
+    if validation_level == BroadcastValidation::Gossip {
+        publish()?;
+    }
+    let status = chain
+        .process_verified_current_envelope(verified)
+        .await
+        .map_err(|error| {
+            if validation_level == BroadcastValidation::Gossip {
+                warp_utils::reject::broadcast_without_import(format!(
+                    "current-profile envelope import failed: {error:?}"
+                ))
+            } else {
+                warp_utils::reject::custom_bad_request(format!(
+                    "current-profile envelope import failed: {error:?}"
+                ))
+            }
+        })?;
+    if validation_level != BroadcastValidation::Gossip {
+        publish()?;
+    }
+    let mut imported = matches!(status, AvailabilityProcessingStatus::Imported(_, _));
+    if let Some(column_build) = column_build {
+        imported |=
+            publish_and_import_columns(&chain, network_tx, slot, column_build.await?).await?;
+    }
+    if imported {
+        chain.recompute_head_at_current_slot().await;
+        Ok(warp::reply().into_response())
+    } else {
+        Err(warp_utils::reject::broadcast_without_import(format!(
+            "current-profile envelope for slot {slot} is awaiting data columns"
+        )))
+    }
 }
 
 async fn publish_eip8483_envelope<T: BeaconChainTypes>(
@@ -945,7 +1263,9 @@ pub(crate) fn get_beacon_execution_payload_envelopes<T: BeaconChainTypes>(
                             }),
                         _ => {
                             let res = execution_optimistic_finalized_beacon_response(
-                                ResponseIncludesVersion::Yes(fork_name),
+                                ResponseIncludesVersion::Yes(
+                                    chain.spec.consensus_profile.wire_fork(fork_name),
+                                ),
                                 execution_optimistic,
                                 finalized,
                                 &envelope,
@@ -953,7 +1273,12 @@ pub(crate) fn get_beacon_execution_payload_envelopes<T: BeaconChainTypes>(
                             Ok(warp::reply::json(&res).into_response())
                         }
                     }
-                    .map(|resp| add_consensus_version_header(resp, fork_name))
+                    .map(|resp| {
+                        add_consensus_version_header(
+                            resp,
+                            chain.spec.consensus_profile.wire_fork(fork_name),
+                        )
+                    })
                 })
             },
         )

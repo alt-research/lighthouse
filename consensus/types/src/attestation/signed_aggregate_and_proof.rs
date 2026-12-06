@@ -168,8 +168,8 @@ impl<'de, E: EthSpec> ContextDeserialize<'de, ForkName> for SignedAggregateAndPr
     {
         // [Modified in Gloas:EIP7688] Electra and Gloas serialize identically in JSON, so the
         // fork context must pick the variant.
-        // Match `Pq` exactly: `Heze` orders after `Pq` but uses the Gloas variant.
-        if context == ForkName::Pq {
+        // Both PQ profiles share this wire type; non-PQ Gloas descendants retain BLS.
+        if context.pq_enabled() {
             SignedAggregateAndProofPq::<E>::deserialize(deserializer)
                 .map_err(serde::de::Error::custom)
                 .map(SignedAggregateAndProof::Pq)

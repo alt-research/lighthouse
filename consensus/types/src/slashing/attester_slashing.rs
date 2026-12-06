@@ -1,3 +1,4 @@
+use crate::IndexedAttestationPqCurrent;
 use context_deserialize::{ContextDeserialize, context_deserialize};
 use educe::Educe;
 use serde::{Deserialize, Deserializer, Serialize};
@@ -15,7 +16,7 @@ use crate::{
 };
 
 #[superstruct(
-    variants(Base, Electra, Gloas, Pq),
+    variants(Base, Electra, Gloas, Pq, PqCurrent),
     variant_attributes(
         derive(
             Educe,
@@ -66,6 +67,7 @@ pub enum AttesterSlashingOnDisk<E: EthSpec> {
     Electra(AttesterSlashingElectra<E>),
     Gloas(AttesterSlashingGloas<E>),
     Pq(AttesterSlashingPq<E>),
+    PqCurrent(AttesterSlashingPqCurrent<E>),
 }
 
 #[derive(Debug, Clone, Encode)]
@@ -75,6 +77,7 @@ pub enum AttesterSlashingRefOnDisk<'a, E: EthSpec> {
     Electra(&'a AttesterSlashingElectra<E>),
     Gloas(&'a AttesterSlashingGloas<E>),
     Pq(&'a AttesterSlashingPq<E>),
+    PqCurrent(&'a AttesterSlashingPqCurrent<E>),
 }
 
 impl<E: EthSpec> From<AttesterSlashing<E>> for AttesterSlashingOnDisk<E> {
@@ -84,6 +87,7 @@ impl<E: EthSpec> From<AttesterSlashing<E>> for AttesterSlashingOnDisk<E> {
             AttesterSlashing::Electra(attester_slashing) => Self::Electra(attester_slashing),
             AttesterSlashing::Gloas(attester_slashing) => Self::Gloas(attester_slashing),
             AttesterSlashing::Pq(attester_slashing) => Self::Pq(attester_slashing),
+            AttesterSlashing::PqCurrent(attester_slashing) => Self::PqCurrent(attester_slashing),
         }
     }
 }
@@ -95,6 +99,9 @@ impl<E: EthSpec> From<AttesterSlashingOnDisk<E>> for AttesterSlashing<E> {
             AttesterSlashingOnDisk::Electra(attester_slashing) => Self::Electra(attester_slashing),
             AttesterSlashingOnDisk::Gloas(attester_slashing) => Self::Gloas(attester_slashing),
             AttesterSlashingOnDisk::Pq(attester_slashing) => Self::Pq(attester_slashing),
+            AttesterSlashingOnDisk::PqCurrent(attester_slashing) => {
+                Self::PqCurrent(attester_slashing)
+            }
         }
     }
 }
@@ -108,6 +115,9 @@ impl<'a, E: EthSpec> From<AttesterSlashingRefOnDisk<'a, E>> for AttesterSlashing
             }
             AttesterSlashingRefOnDisk::Gloas(attester_slashing) => Self::Gloas(attester_slashing),
             AttesterSlashingRefOnDisk::Pq(attester_slashing) => Self::Pq(attester_slashing),
+            AttesterSlashingRefOnDisk::PqCurrent(attester_slashing) => {
+                Self::PqCurrent(attester_slashing)
+            }
         }
     }
 }
@@ -119,6 +129,7 @@ impl<'a, E: EthSpec> From<AttesterSlashingRef<'a, E>> for AttesterSlashingRefOnD
             AttesterSlashingRef::Electra(attester_slashing) => Self::Electra(attester_slashing),
             AttesterSlashingRef::Gloas(attester_slashing) => Self::Gloas(attester_slashing),
             AttesterSlashingRef::Pq(attester_slashing) => Self::Pq(attester_slashing),
+            AttesterSlashingRef::PqCurrent(attester_slashing) => Self::PqCurrent(attester_slashing),
         }
     }
 }
@@ -162,6 +173,11 @@ impl<'de, E: EthSpec> ContextDeserialize<'de, ForkName> for AttesterSlashing<E> 
         D: Deserializer<'de>,
     {
         // Match `Pq` exactly: `Heze` orders after `Pq` but uses the Gloas variant.
+        if context == ForkName::PqCurrent {
+            return AttesterSlashingPqCurrent::<E>::deserialize(deserializer)
+                .map_err(serde::de::Error::custom)
+                .map(AttesterSlashing::PqCurrent);
+        }
         if context == ForkName::Pq {
             AttesterSlashingPq::<E>::deserialize(deserializer)
                 .map_err(serde::de::Error::custom)

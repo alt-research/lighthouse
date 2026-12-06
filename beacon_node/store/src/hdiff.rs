@@ -185,7 +185,7 @@ impl HDiffBuffer {
             // is post altair, all its items will show up in the diff as is.
             vec![]
         };
-        let validators_are_pq = beacon_state.fork_name_unchecked() == types::ForkName::Pq;
+        let validators_are_pq = beacon_state.fork_name_unchecked().pq_enabled();
         let validators = beacon_state.take_validators().to_vec();
         let historical_roots = std::mem::take(beacon_state.historical_roots_mut()).to_vec();
         let historical_summaries =
@@ -1182,6 +1182,56 @@ mod tests {
 
         assert_eq!(restored.as_ssz_bytes(), target.as_ssz_bytes());
         assert_eq!(restored.canonical_root().unwrap(), target_root);
+    }
+
+    #[test]
+    fn current_state_diffs_preserve_all_native_registries_and_sparse_roots() {
+        use types::{ForkName, ForkVersionDecode, MinimalEthSpec};
+        let config = StoreConfig::default();
+        let cases = [
+            (ForkName::HezeCurrent, include_bytes!("../../../consensus/state_processing/tests/fixtures/heze-pq-2f2bf7128c/mixed.heze.ssz").as_slice()),
+            (ForkName::Eip8483Current, include_bytes!("../../../consensus/state_processing/tests/fixtures/heze-pq-2f2bf7128c/mixed.eip8483.ssz").as_slice()),
+            (ForkName::PqCurrent, include_bytes!("../../../consensus/state_processing/tests/fixtures/heze-pq-2f2bf7128c/mixed.pq.ssz").as_slice()),
+        ];
+        let mut previous = None;
+        for (fork, bytes) in cases {
+            let spec = fork.make_genesis_spec(MinimalEthSpec::default_spec());
+            let original =
+                BeaconState::<MinimalEthSpec>::from_ssz_bytes_by_fork(bytes, fork).unwrap();
+            let mut target = original.clone();
+            if fork.pq_enabled() {
+                target.get_validator_mut(0).unwrap().vrf_root = Hash256::repeat_byte(27);
+            } else {
+                target.get_validator_mut(0).unwrap().slashed = true;
+            }
+            let expected = target.as_ssz_bytes();
+            let expected_root = target.canonical_root().unwrap();
+            let mut source = HDiffBuffer::from_state(original.clone());
+            let diff = HDiff::compute(&source, &HDiffBuffer::from_state(target), &config).unwrap();
+            HDiff::from_store_bytes(&diff.as_store_bytes())
+                .unwrap()
+                .apply(&mut source, &config)
+                .unwrap();
+            let mut restored = source.as_state::<MinimalEthSpec>(&spec).unwrap();
+            assert_eq!(restored.as_ssz_bytes(), expected, "{fork}");
+            assert_eq!(restored.canonical_root().unwrap(), expected_root, "{fork}");
+            if let Some(mut source) = previous.take() {
+                let target = HDiffBuffer::from_state(original.clone());
+                HDiff::compute(&source, &target, &config)
+                    .unwrap()
+                    .apply(&mut source, &config)
+                    .unwrap();
+                assert_eq!(
+                    source
+                        .as_state::<MinimalEthSpec>(&spec)
+                        .unwrap()
+                        .as_ssz_bytes(),
+                    bytes,
+                    "fork-boundary diff {fork}"
+                );
+            }
+            previous = Some(HDiffBuffer::from_state(original));
+        }
     }
 
     #[test]

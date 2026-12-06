@@ -374,7 +374,7 @@ impl TestRig {
     pub fn default() -> Self {
         // Before Fulu, FuluTestType is irrelevant
         Self::new(TestRigConfig {
-            fulu_test_type: FuluTestType::WeFullnodeThemSupernode,
+            fulu_test_type: FuluTestType::LocalFullnodeRemoteSupernode,
             node_custody_type_override: None,
         })
     }
@@ -382,7 +382,7 @@ impl TestRig {
     #[allow(dead_code)]
     pub fn with_custody_type(node_custody_type: NodeCustodyType) -> Self {
         Self::new(TestRigConfig {
-            fulu_test_type: FuluTestType::WeFullnodeThemSupernode,
+            fulu_test_type: FuluTestType::LocalFullnodeRemoteSupernode,
             node_custody_type_override: Some(node_custody_type),
         })
     }
@@ -480,7 +480,7 @@ impl TestRig {
                                 "Sending custom process result to lookup id {id}: {result:?}"
                             ));
                             self.push_sync_message(SyncMessage::BlockComponentProcessed {
-                                process_type: BlockProcessType::SingleBlock { id },
+                                process_type: BlockProcessType::Block { id },
                                 result,
                             });
                         } else {
@@ -1226,9 +1226,7 @@ impl TestRig {
     }
 
     async fn new_gloas_full_empty_fork() -> Option<(Self, FullEmptyFork)> {
-        let Some(mut r) = Self::new_fulu_peer_test(FuluTestType::WeSupernodeThemSupernode) else {
-            return None;
-        };
+        let mut r = Self::new_fulu_peer_test(FuluTestType::BothSupernodes)?;
         if !r.is_after_gloas() {
             return None;
         }
@@ -2254,7 +2252,7 @@ async fn pq_restart_repairs_finalized_parent(skipped_checkpoint: bool) {
         .mock_execution_layer_all_payloads_valid()
         .testing_slot_clock(slot_clock)
         .build();
-    let mut rig = TestRig::from_harness(harness, FuluTestType::WeFullnodeThemSupernode);
+    let mut rig = TestRig::from_harness(harness, FuluTestType::LocalFullnodeRemoteSupernode);
     let child_peer = rig.new_connected_supernode_peer();
     let block_only_peer = rig.new_connected_supernode_peer();
     rig.send_sync_message(SyncMessage::MissingRangeParentPayload {
@@ -2992,10 +2990,10 @@ macro_rules! fulu_peer_matrix_tests {
 
 fulu_peer_matrix_tests!(
     [
-        we_supernode_them_supernode => FuluTestType::WeSupernodeThemSupernode,
-        we_supernode_them_fullnodes => FuluTestType::WeSupernodeThemFullnodes,
-        we_fullnode_them_supernode => FuluTestType::WeFullnodeThemSupernode,
-        we_fullnode_them_fullnodes => FuluTestType::WeFullnodeThemFullnodes,
+        we_supernode_them_supernode => FuluTestType::BothSupernodes,
+        we_supernode_them_fullnodes => FuluTestType::LocalSupernodeRemoteFullnodes,
+        we_fullnode_them_supernode => FuluTestType::LocalFullnodeRemoteSupernode,
+        we_fullnode_them_fullnodes => FuluTestType::BothFullnodes,
     ]
 );
 
@@ -3073,7 +3071,7 @@ async fn crypto_on_fail_with_invalid_block_signature() {
 
 #[tokio::test]
 async fn crypto_on_fail_with_bad_column_proposer_signature() {
-    let Some(mut r) = TestRig::new_fulu_peer_test(FuluTestType::WeSupernodeThemSupernode) else {
+    let Some(mut r) = TestRig::new_fulu_peer_test(FuluTestType::BothSupernodes) else {
         return;
     };
     // Gloas columns have no per-column proposer signature.
@@ -3095,7 +3093,7 @@ async fn crypto_on_fail_with_bad_column_proposer_signature() {
 
 #[tokio::test]
 async fn crypto_on_fail_with_bad_column_kzg_proof() {
-    let Some(mut r) = TestRig::new_fulu_peer_test(FuluTestType::WeSupernodeThemSupernode) else {
+    let Some(mut r) = TestRig::new_fulu_peer_test(FuluTestType::BothSupernodes) else {
         return;
     };
     if r.is_after_gloas() {

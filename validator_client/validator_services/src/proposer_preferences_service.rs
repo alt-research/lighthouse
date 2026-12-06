@@ -177,7 +177,7 @@ impl<S: ValidatorStore + 'static, T: SlotClock + 'static> ProposerPreferencesSer
         fork_name: ForkName,
         preferences_to_sign: Vec<(PublicKeyBytes, ProposerPreferences)>,
     ) -> Vec<(u64, Slot)> {
-        if fork_name == ForkName::Pq {
+        if fork_name.pq_enabled() {
             let mut signed = Vec::new();
             for (pubkey, preferences) in preferences_to_sign {
                 // Preferences intentionally target future slots; only an already-passed slot expires.

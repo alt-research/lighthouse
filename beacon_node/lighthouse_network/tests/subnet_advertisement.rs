@@ -90,15 +90,24 @@ fn check_pq_topics(network: &Network<E>, digest: [u8; 4]) {
 
 #[tokio::test]
 async fn pq_at_genesis_advertises_only_the_active_subnets() {
+    assert_pq_genesis_subnets(ForkName::Pq).await;
+}
+
+#[tokio::test]
+async fn current_pq_at_genesis_advertises_only_the_active_subnets() {
+    assert_pq_genesis_subnets(ForkName::PqCurrent).await;
+}
+
+async fn assert_pq_genesis_subnets(fork: ForkName) {
     let runtime = TestRuntime::default();
     let path = tempfile::tempdir().unwrap();
-    let spec = Arc::new(ForkName::Pq.make_genesis_spec(spec_with_all_forks_enabled()));
+    let spec = Arc::new(fork.make_genesis_spec(spec_with_all_forks_enabled()));
     let (mut network, globals, context) =
-        build_network(&runtime, path.path(), ForkName::Pq, spec, true).await;
+        build_network(&runtime, path.path(), fork, spec, true).await;
     check_advertisement(&globals, [0; 8], [0]);
 
     let digest = context.current_fork_digest();
-    network.subscribe_new_fork_topics(ForkName::Pq, digest);
+    network.subscribe_new_fork_topics(fork, digest);
     network.update_core_subnet_advertisement();
     check_advertisement(&globals, [255, 255, 0, 0, 0, 0, 0, 0], [0]);
     check_pq_topics(&network, digest);
@@ -110,8 +119,21 @@ async fn pq_at_genesis_advertises_only_the_active_subnets() {
 
 #[tokio::test]
 async fn pq_transition_clears_legacy_subnet_advertisements() {
+    assert_pq_transition_subnets(ForkName::Pq, spec_with_all_forks_enabled()).await;
+}
+
+#[tokio::test]
+async fn current_pq_transition_clears_legacy_subnet_advertisements() {
+    assert_pq_transition_subnets(
+        ForkName::PqCurrent,
+        crate::common::current_profile_spec(&spec_with_all_forks_enabled()),
+    )
+    .await;
+}
+
+async fn assert_pq_transition_subnets(fork: ForkName, spec: ChainSpec) {
     let runtime = TestRuntime::default();
-    let spec = Arc::new(spec_with_all_forks_enabled());
+    let spec = Arc::new(spec);
     for subscribe_all in [true, false] {
         let path = tempfile::tempdir().unwrap();
         let (mut network, globals, context) = build_network(
@@ -133,10 +155,10 @@ async fn pq_transition_clears_legacy_subnet_advertisements() {
             check_advertisement(&globals, [2, 0, 2, 0, 0, 0, 0, 0], [1]);
         }
 
-        let pq_context = fork_context(ForkName::Pq, &spec);
+        let pq_context = fork_context(fork, &spec);
         let digest = pq_context.current_fork_digest();
-        network.subscribe_new_fork_topics(ForkName::Pq, digest);
-        context.update_current_fork(ForkName::Pq, digest, pq_context.current_fork_epoch());
+        network.subscribe_new_fork_topics(fork, digest);
+        context.update_current_fork(fork, digest, pq_context.current_fork_epoch());
         network.update_fork_version(EnrForkId {
             fork_digest: digest,
             ..Default::default()

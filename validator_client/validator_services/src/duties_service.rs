@@ -31,7 +31,7 @@ use std::time::Duration;
 use task_executor::TaskExecutor;
 use tokio::{sync::mpsc::Sender, time::sleep};
 use tracing::{debug, error, info, warn};
-use types::{ChainSpec, Epoch, EthSpec, ForkName, Hash256, SelectionProof, Slot};
+use types::{ChainSpec, Epoch, EthSpec, Hash256, SelectionProof, Slot};
 use validator_metrics::{ATTESTATION_DUTY, get_int_gauge, set_int_gauge};
 use validator_store::{DoppelgangerStatus, Error as ValidatorStoreError, ValidatorStore};
 
@@ -774,7 +774,10 @@ pub fn start_update_service<S: ValidatorStore + 'static, T: SlotClock + 'static>
                     .slot_clock
                     .now_or_genesis()
                     .is_some_and(|slot| {
-                        duties_service.spec.fork_name_at_slot::<S::E>(slot) == ForkName::Pq
+                        duties_service
+                            .spec
+                            .fork_name_at_slot::<S::E>(slot)
+                            .pq_enabled()
                     });
                 if !pq && let Err(e) = poll_sync_committee_duties(&duties_service).await {
                     error!(
@@ -939,7 +942,12 @@ pub async fn poll_validator_indices<S: ValidatorStore + 'static, T: SlotClock + 
     let pq = duties_service
         .slot_clock
         .now_or_genesis()
-        .is_some_and(|slot| duties_service.spec.fork_name_at_slot::<S::E>(slot) == ForkName::Pq);
+        .is_some_and(|slot| {
+            duties_service
+                .spec
+                .fork_name_at_slot::<S::E>(slot)
+                .pq_enabled()
+        });
     if pq {
         duties_service
             .validator_store
@@ -1410,7 +1418,7 @@ async fn poll_beacon_attesters_for_epoch<S: ValidatorStore + 'static, T: SlotClo
     // lock. Only close a removed/replaced duty while its publication cutoff is still ahead.
     let mut superseded_measurement_duties = Vec::new();
     if pq_measurement::global().is_some()
-        && duties_service.spec.fork_name_at_epoch(epoch) == ForkName::Pq
+        && duties_service.spec.fork_name_at_epoch(epoch).pq_enabled()
     {
         let replacements = new_duties
             .iter()
@@ -1495,7 +1503,7 @@ async fn poll_beacon_attesters_for_epoch<S: ValidatorStore + 'static, T: SlotClo
         pq_measurement::duty::complete(&key, "superseded", "reorg", None);
     }
 
-    if duties_service.spec.fork_name_at_epoch(epoch) == ForkName::Pq {
+    if duties_service.spec.fork_name_at_epoch(epoch).pq_enabled() {
         if pq_measurement::global().is_some() {
             for duty in &new_duties {
                 if duty.is_aggregator != Some(true) {
@@ -1626,7 +1634,7 @@ async fn post_validator_duties_attester<S: ValidatorStore, T: SlotClock + 'stati
         })
         .await
         .map_err(|e| Error::FailedToDownloadAttesters(e.to_string()))?;
-    if duties_service.spec.fork_name_at_epoch(epoch) == ForkName::Pq {
+    if duties_service.spec.fork_name_at_epoch(epoch).pq_enabled() {
         let keys = local_pq_duty_keys(duties_service);
         response
             .data
@@ -1749,7 +1757,7 @@ async fn post_validator_duties_ptc<S: ValidatorStore, T: SlotClock + 'static>(
         })
         .await
         .map_err(|e| Error::FailedToDownloadPtc(e.to_string()))?;
-    if duties_service.spec.fork_name_at_epoch(epoch) == ForkName::Pq {
+    if duties_service.spec.fork_name_at_epoch(epoch).pq_enabled() {
         let keys = local_pq_duty_keys(duties_service);
         response
             .data
@@ -2155,7 +2163,7 @@ async fn fetch_and_store_proposer_duties<S: ValidatorStore, T: SlotClock + 'stat
         Ok(mut response) => {
             let dependent_root = response.dependent_root;
 
-            if duties_service.spec.fork_name_at_epoch(epoch) == ForkName::Pq {
+            if duties_service.spec.fork_name_at_epoch(epoch).pq_enabled() {
                 let keys = local_pq_duty_keys(duties_service);
                 response
                     .data
@@ -2168,7 +2176,7 @@ async fn fetch_and_store_proposer_duties<S: ValidatorStore, T: SlotClock + 'stat
                 .filter(|proposer_duty| local_pubkeys.contains(&proposer_duty.pubkey))
                 .collect::<Vec<_>>();
 
-            if duties_service.spec.fork_name_at_epoch(epoch) == ForkName::Pq {
+            if duties_service.spec.fork_name_at_epoch(epoch).pq_enabled() {
                 duties_service.validator_store.set_pq_proposer_hints(
                     epoch,
                     relevant_duties
@@ -2185,7 +2193,7 @@ async fn fetch_and_store_proposer_duties<S: ValidatorStore, T: SlotClock + 'stat
                 "Downloaded proposer duties"
             );
             if pq_measurement::global().is_some()
-                && duties_service.spec.fork_name_at_epoch(epoch) == ForkName::Pq
+                && duties_service.spec.fork_name_at_epoch(epoch).pq_enabled()
             {
                 for duty in &relevant_duties {
                     if let Some(start) = duties_service.slot_clock.start_of(duty.slot) {

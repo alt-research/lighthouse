@@ -10,6 +10,7 @@ arbitrary = ["dep:arbitrary"]
 fake_crypto = []
 
 [dependencies]
+alloy-primitives = { workspace = true }
 arbitrary = { workspace = true, optional = true }
 ethereum_hashing = { workspace = true }
 ethereum_ssz = { workspace = true }
@@ -21,4 +22,5 @@ tree_hash = { workspace = true }
 zeroize = { workspace = true }
 
 [dev-dependencies]
+eth2_interop_keypairs = { path = "../../common/eth2_interop_keypairs" }
 serde_json = { workspace = true }

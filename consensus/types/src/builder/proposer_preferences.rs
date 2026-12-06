@@ -54,10 +54,14 @@ impl ForkVersionDecode for SignedProposerPreferences {
     fn from_ssz_bytes_by_fork(bytes: &[u8], fork: ForkName) -> Result<Self, ssz::DecodeError> {
         match fork {
             ForkName::Pq => SignedProposerPreferencesPq::from_ssz_bytes(bytes).map(Self::Pq),
-            ForkName::Gloas | ForkName::Heze => {
+            ForkName::PqCurrent => SignedProposerPreferencesPq::from_ssz_bytes(bytes).map(Self::Pq),
+            ForkName::Gloas | ForkName::Heze | ForkName::HezeCurrent => {
                 SignedProposerPreferencesGloas::from_ssz_bytes(bytes).map(Self::Gloas)
             }
             ForkName::Eip8483 => {
+                SignedProposerPreferencesGloas::from_ssz_bytes(bytes).map(Self::Gloas)
+            }
+            ForkName::Eip8483Current => {
                 SignedProposerPreferencesGloas::from_ssz_bytes(bytes).map(Self::Gloas)
             }
             _ => Err(ssz::DecodeError::BytesInvalid(format!(
@@ -74,10 +78,16 @@ impl<'de> ContextDeserialize<'de, ForkName> for SignedProposerPreferences {
     ) -> Result<Self, D::Error> {
         match fork {
             ForkName::Pq => SignedProposerPreferencesPq::deserialize(deserializer).map(Self::Pq),
-            ForkName::Gloas | ForkName::Heze => {
+            ForkName::PqCurrent => {
+                SignedProposerPreferencesPq::deserialize(deserializer).map(Self::Pq)
+            }
+            ForkName::Gloas | ForkName::Heze | ForkName::HezeCurrent => {
                 SignedProposerPreferencesGloas::deserialize(deserializer).map(Self::Gloas)
             }
             ForkName::Eip8483 => {
+                SignedProposerPreferencesGloas::deserialize(deserializer).map(Self::Gloas)
+            }
+            ForkName::Eip8483Current => {
                 SignedProposerPreferencesGloas::deserialize(deserializer).map(Self::Gloas)
             }
             _ => Err(serde::de::Error::custom(format!(

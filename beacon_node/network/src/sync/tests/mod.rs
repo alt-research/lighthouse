@@ -91,32 +91,26 @@ struct TestRig {
 }
 
 enum FuluTestType {
-    WeSupernodeThemSupernode,
-    WeSupernodeThemFullnodes,
-    WeFullnodeThemSupernode,
-    WeFullnodeThemFullnodes,
+    BothSupernodes,
+    LocalSupernodeRemoteFullnodes,
+    LocalFullnodeRemoteSupernode,
+    BothFullnodes,
 }
 
 impl FuluTestType {
     fn we_node_custody_type(&self) -> NodeCustodyType {
         match self {
-            Self::WeSupernodeThemSupernode | Self::WeSupernodeThemFullnodes => {
+            Self::BothSupernodes | Self::LocalSupernodeRemoteFullnodes => {
                 NodeCustodyType::Supernode
             }
-            Self::WeFullnodeThemSupernode | Self::WeFullnodeThemFullnodes => {
-                NodeCustodyType::Fullnode
-            }
+            Self::LocalFullnodeRemoteSupernode | Self::BothFullnodes => NodeCustodyType::Fullnode,
         }
     }
 
     fn them_node_custody_type(&self) -> NodeCustodyType {
         match self {
-            Self::WeSupernodeThemSupernode | Self::WeFullnodeThemSupernode => {
-                NodeCustodyType::Supernode
-            }
-            Self::WeSupernodeThemFullnodes | Self::WeFullnodeThemFullnodes => {
-                NodeCustodyType::Fullnode
-            }
+            Self::BothSupernodes | Self::LocalFullnodeRemoteSupernode => NodeCustodyType::Supernode,
+            Self::LocalSupernodeRemoteFullnodes | Self::BothFullnodes => NodeCustodyType::Fullnode,
         }
     }
 }

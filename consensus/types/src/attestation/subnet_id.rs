@@ -94,7 +94,7 @@ impl SubnetId {
         let committees_since_epoch_start =
             committee_count_at_slot.safe_mul(slots_since_epoch_start)?;
 
-        let subnet_count = if spec.fork_name_at_slot::<E>(slot) == crate::ForkName::Pq {
+        let subnet_count = if spec.fork_name_at_slot::<E>(slot).pq_enabled() {
             spec.attestation_subnet_count_pq
         } else {
             spec.attestation_subnet_count

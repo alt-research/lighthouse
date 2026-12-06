@@ -15,7 +15,7 @@ pub(super) fn pq_genesis_keys<E: EthSpec>(
     keypairs: &[Keypair],
     spec: &ChainSpec,
 ) -> Option<Arc<Vec<PqGenesisKeys>>> {
-    (spec.fork_name_at_slot::<E>(spec.genesis_slot) == ForkName::Pq).then(|| {
+    (spec.fork_name_at_slot::<E>(spec.genesis_slot).pq_enabled()).then(|| {
         Arc::new(
             keypairs
                 .par_iter()
@@ -131,6 +131,14 @@ impl<E: EthSpec, Hot: ItemStore, Cold: ItemStore>
         sign_pq_block(block, state, leaf, keys, &self.spec)
     }
 
+    /// Use the same cached disposable interop VRF tree as the genesis registry.
+    pub fn pq_randao_reveal(&self, validator_index: usize, slot: Slot) -> VrfProof {
+        self.pq_keys.as_ref().expect("PQ harness keys")[validator_index]
+            .vrf
+            .proof(slot)
+            .expect("PQ test VRF")
+    }
+
     pub fn sign_pq_test_message(
         &self,
         validator_index: usize,
@@ -159,12 +167,23 @@ fn make_pq_block<E: EthSpec>(
     let proposer_index = state
         .get_beacon_proposer_index(slot, spec)
         .expect("proposer");
-    let mut block = BeaconBlockPq::<E, FullPayload<E>>::empty(spec);
-    block.slot = slot;
-    block.parent_root = parent_root;
-    block.proposer_index = proposer_index as u64;
-    block.body.eth1_data = state.eth1_data().clone();
-    block.body.randao_reveal = keys[proposer_index].vrf.proof(slot).expect("VRF proof");
+    let current = spec.fork_name_at_slot::<E>(slot) == ForkName::PqCurrent;
+    let mut block = if current {
+        BeaconBlock::PqCurrent(types::BeaconBlockPqCurrent::<E, FullPayload<E>>::empty(
+            spec,
+        ))
+    } else {
+        BeaconBlock::Pq(BeaconBlockPq::<E, FullPayload<E>>::empty(spec))
+    };
+    *block.slot_mut() = slot;
+    *block.parent_root_mut() = parent_root;
+    *block.proposer_index_mut() = proposer_index as u64;
+    if !current {
+        *block.body_mut().eth1_data_mut().expect("legacy Eth1 body") =
+            state.eth1_data().expect("legacy Eth1 state").clone();
+    }
+    *block.body_mut().randao_reveal_pq_mut().expect("PQ reveal") =
+        keys[proposer_index].vrf.proof(slot).expect("VRF proof");
 
     let prev_randao = *state
         .get_randao_mix(state.current_epoch())
@@ -173,7 +192,10 @@ fn make_pq_block<E: EthSpec>(
         ethereum_hashing::hash32_concat(parent_root.as_slice(), &slot.as_u64().to_le_bytes())
             .into(),
     );
-    block.body.signed_execution_payload_bid = SignedExecutionPayloadBidPq {
+    *block
+        .body_mut()
+        .signed_execution_payload_bid_pq_mut()
+        .expect("PQ bid") = SignedExecutionPayloadBidPq {
         message: ExecutionPayloadBidGloas {
             parent_block_hash: revealed_parent
                 .unwrap_or_else(|| *state.latest_block_hash().expect("execution parent")),
@@ -182,7 +204,11 @@ fn make_pq_block<E: EthSpec>(
             prev_randao,
             builder_index: BUILDER_INDEX_SELF_BUILD,
             slot,
-            execution_requests_root: ExecutionRequestsPq::<E>::default().tree_hash_root(),
+            execution_requests_root: if current {
+                types::ExecutionRequestsPqCurrent::<E>::default().tree_hash_root()
+            } else {
+                ExecutionRequestsPq::<E>::default().tree_hash_root()
+            },
             blob_kzg_commitments,
             ..Default::default()
         },
@@ -194,18 +220,17 @@ fn make_pq_block<E: EthSpec>(
         let (attestation, proof) = make_pq_attestation(&state, vote_slot, validators, keys, spec);
         if let Some(attestation) = attestation {
             block
-                .body
-                .attestations
+                .body_mut()
+                .attestations_pq_mut()
+                .expect("PQ attestations")
                 .push(attestation)
                 .expect("one attestation fits");
-            block.body.proof = proof;
+            *block.body_mut().proof_mut().expect("PQ proof") = proof;
         }
     }
 
-    let block = SignedBeaconBlock::Pq(SignedBeaconBlockPq {
-        message: block,
-        signature: XmssSignature::empty(),
-    });
+    let block =
+        SignedBeaconBlock::from_block(block, XmssSignature::empty()).expect("PQ signed block");
     per_block_processing(
         &mut state,
         &block,
@@ -215,13 +240,11 @@ fn make_pq_block<E: EthSpec>(
         spec,
     )
     .expect("apply PQ block");
-    let SignedBeaconBlock::Pq(mut block) = block else {
-        unreachable!("PQ harness just built a PQ block");
-    };
-    block.message.state_root = state.canonical_root().expect("hash PQ post state");
+    let (mut block, _) = block.deconstruct();
+    *block.state_root_mut() = state.canonical_root().expect("hash PQ post state");
 
     let leaf = pq::slot_leaf_index(slot, LEAF_OFFSET_BEACON_PROPOSER).expect("proposer leaf");
-    let signed = sign_pq_block(BeaconBlock::Pq(block.message), &state, leaf, keys, spec);
+    let signed = sign_pq_block(block, &state, leaf, keys, spec);
     ((Arc::new(signed), None), state)
 }
 
@@ -320,9 +343,12 @@ fn make_pq_attestation<E: EthSpec>(
                 .collect()
         })
         .collect::<Vec<_>>();
-    let proof = ReferenceBackend
-        .prove(&statements, &signatures)
-        .expect("reference attestation proof");
+    let proof = if state.fork_name_unchecked() == ForkName::PqCurrent {
+        pq_prover::CurrentReferenceBackend.prove(&statements, &signatures)
+    } else {
+        ReferenceBackend.prove(&statements, &signatures)
+    }
+    .expect("reference attestation proof");
     (
         Some(attestation),
         AttestationProof::<E>::new(proof.into_bytes()).expect("bounded proof"),

@@ -46,7 +46,7 @@ pub fn attester_duties<T: BeaconChainTypes>(
         || request_epoch == current_epoch + 1
         || request_epoch == tolerant_current_epoch + 1
     {
-        if chain.spec.fork_name_at_epoch(request_epoch) == types::ForkName::Pq {
+        if chain.spec.fork_name_at_epoch(request_epoch).pq_enabled() {
             // The committee shuffling cache does not include the aggregation
             // committee window, which may need an epoch transition.
             compute_attester_duties_from_state(request_epoch, request_indices, chain)
@@ -240,7 +240,7 @@ fn convert_to_api_response<T: BeaconChainTypes>(
         .validator_duty_pubkey_bytes_many(epoch, &usize_indices)
         .map_err(warp_utils::reject::unhandled_error)?;
 
-    let pq_state = state.filter(|state| state.fork_name_unchecked() == types::ForkName::Pq);
+    let pq_state = state.filter(|state| state.fork_name_unchecked().pq_enabled());
     let data = duties
         .into_iter()
         .zip(indices)

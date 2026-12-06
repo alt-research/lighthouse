@@ -167,45 +167,69 @@ impl<E: EthSpec> RangeSyncBlock<E> {
                 .signed_execution_payload_bid()
                 .map_err(|e| format!("missing signed_execution_payload_bid: {e:?}"))?
                 .message();
-            match (
-                &envelope.pq_auth,
-                &envelope.eip8483_requests,
-                block.fork_name_unchecked(),
-            ) {
-                (Some(auth), None, ForkName::Pq) => {
-                    let message = envelope.message();
-                    if message.slot() != block.slot()
-                        || message.beacon_block_root != block_root
-                        || message.builder_index != execution_bid.builder_index()
-                        || message.payload.block_hash != execution_bid.block_hash()
-                        || auth.0.tree_hash_root() != execution_bid.execution_requests_root()
-                    {
-                        return Err("PQ envelope does not match its block or committed bid".into());
-                    }
+            if let Some(auth) = &envelope.current_auth {
+                let message = envelope.message();
+                if envelope.pq_auth.is_some()
+                    || envelope.eip8483_requests.is_some()
+                    || auth.fork_name() != block.fork_name_unchecked()
+                    || !auth.matches_summary(&types::SignedExecutionPayloadEnvelopeSummary::from(
+                        envelope.envelope().as_ref(),
+                    ))
+                    || message.slot() != block.slot()
+                    || message.beacon_block_root != block_root
+                    || message.builder_index != execution_bid.builder_index()
+                    || message.payload.block_hash != execution_bid.block_hash()
+                    || auth.requests().tree_hash_root() != execution_bid.execution_requests_root()
+                {
+                    return Err(
+                        "current envelope does not match its native block or committed requests"
+                            .into(),
+                    );
                 }
-                (None, Some(requests), ForkName::Eip8483) => {
-                    state_processing::per_block_processing::verify_eip8483_execution_request_list_lengths(requests)
-                        .map_err(|error| format!("Invalid EIP-8483 requests: {error:?}"))?;
-                    if requests.common_requests() != envelope.message().execution_requests {
-                        return Err(
-                            "EIP-8483 common requests do not match the retained envelope".into(),
-                        );
+            } else {
+                match (
+                    &envelope.pq_auth,
+                    &envelope.eip8483_requests,
+                    block.fork_name_unchecked(),
+                ) {
+                    (Some(auth), None, ForkName::Pq) => {
+                        let message = envelope.message();
+                        if message.slot() != block.slot()
+                            || message.beacon_block_root != block_root
+                            || message.builder_index != execution_bid.builder_index()
+                            || message.payload.block_hash != execution_bid.block_hash()
+                            || auth.0.tree_hash_root() != execution_bid.execution_requests_root()
+                        {
+                            return Err(
+                                "PQ envelope does not match its block or committed bid".into()
+                            );
+                        }
                     }
-                    crate::payload_envelope_verification::gossip_verified_envelope::verify_envelope_consistency_with_requests_root(
+                    (None, Some(requests), ForkName::Eip8483) => {
+                        state_processing::per_block_processing::verify_eip8483_execution_request_list_lengths(requests)
+                        .map_err(|error| format!("Invalid EIP-8483 requests: {error:?}"))?;
+                        if requests.common_requests() != envelope.message().execution_requests {
+                            return Err(
+                                "EIP-8483 common requests do not match the retained envelope"
+                                    .into(),
+                            );
+                        }
+                        crate::payload_envelope_verification::gossip_verified_envelope::verify_envelope_consistency_with_requests_root(
                         envelope.message(), &block, execution_bid, Slot::new(0), requests.tree_hash_root(),
                     ).map_err(|error| format!("Inconsistent EIP-8483 envelope: {error:?}"))?;
+                    }
+                    (None, None, ForkName::Gloas | ForkName::Heze) => {
+                        // Range sync imports blocks before the peer's finalized slot.
+                        verify_envelope_consistency(
+                            envelope.message(),
+                            &block,
+                            execution_bid,
+                            Slot::new(0),
+                        )
+                        .map_err(|error| format!("Inconsistent envelope: {error:?}"))?;
+                    }
+                    _ => return Err("envelope variant does not match its block fork".into()),
                 }
-                (None, None, ForkName::Gloas | ForkName::Heze) => {
-                    // Range sync imports blocks before the peer's finalized slot.
-                    verify_envelope_consistency(
-                        envelope.message(),
-                        &block,
-                        execution_bid,
-                        Slot::new(0),
-                    )
-                    .map_err(|error| format!("Inconsistent envelope: {error:?}"))?;
-                }
-                _ => return Err("envelope variant does not match its block fork".into()),
             }
             // Sync-only check, deliberately not part of gossip validation: needed before
             // recomputing the execution block hash, which takes this root as input.

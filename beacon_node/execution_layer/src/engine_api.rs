@@ -1,4 +1,5 @@
 use crate::engines::ForkchoiceState;
+use crate::http::ENGINE_GET_PAYLOAD_BODIES_BY_HASH_V3;
 use crate::http::{
     ENGINE_FORKCHOICE_UPDATED_V1, ENGINE_FORKCHOICE_UPDATED_V2, ENGINE_FORKCHOICE_UPDATED_V3,
     ENGINE_FORKCHOICE_UPDATED_V4, ENGINE_FORKCHOICE_UPDATED_V5, ENGINE_GET_BLOBS_V2,
@@ -6,8 +7,9 @@ use crate::http::{
     ENGINE_GET_INCLUSION_LIST_V1, ENGINE_GET_PAYLOAD_BODIES_BY_HASH_V1,
     ENGINE_GET_PAYLOAD_BODIES_BY_HASH_V2, ENGINE_GET_PAYLOAD_V1, ENGINE_GET_PAYLOAD_V2,
     ENGINE_GET_PAYLOAD_V3, ENGINE_GET_PAYLOAD_V4, ENGINE_GET_PAYLOAD_V5, ENGINE_GET_PAYLOAD_V6,
-    ENGINE_NEW_PAYLOAD_V1, ENGINE_NEW_PAYLOAD_V2, ENGINE_NEW_PAYLOAD_V3, ENGINE_NEW_PAYLOAD_V4,
-    ENGINE_NEW_PAYLOAD_V5, ENGINE_NEW_PAYLOAD_V6,
+    ENGINE_GET_PAYLOAD_V8, ENGINE_NEW_PAYLOAD_V1, ENGINE_NEW_PAYLOAD_V2, ENGINE_NEW_PAYLOAD_V3,
+    ENGINE_NEW_PAYLOAD_V4, ENGINE_NEW_PAYLOAD_V5, ENGINE_NEW_PAYLOAD_V6,
+    ENGINE_NEW_PAYLOAD_V7_PQ8288,
 };
 use eth2::types::{
     BlobsBundle, SsePayloadAttributes, SsePayloadAttributesV1, SsePayloadAttributesV2,
@@ -63,7 +65,7 @@ pub enum Error {
     ExecutionHeadBlockNotFound,
     ParentHashEqualsBlockHash(ExecutionBlockHash),
     PayloadIdUnavailable,
-    SszError(ssz_types::Error),
+    Ssz(ssz_types::Error),
     DeserializeWithdrawals(ssz_types::Error),
     DeserializeDepositRequests(ssz_types::Error),
     DeserializeWithdrawalRequests(ssz_types::Error),
@@ -101,7 +103,7 @@ impl From<auth::Error> for Error {
 
 impl From<ssz_types::Error> for Error {
     fn from(e: ssz_types::Error) -> Self {
-        Error::SszError(e)
+        Error::Ssz(e)
     }
 }
 
@@ -351,7 +353,19 @@ pub struct ProposeBlindedBlockResponse {
 }
 
 #[superstruct(
-    variants(Bellatrix, Capella, Deneb, Electra, Fulu, Gloas, Eip8483, Heze),
+    variants(
+        Bellatrix,
+        Capella,
+        Deneb,
+        Electra,
+        Fulu,
+        Gloas,
+        Eip8483,
+        Heze,
+        HezeCurrent,
+        Eip8483Current,
+        PqCurrent
+    ),
     variant_attributes(derive(Clone, Debug, PartialEq),),
     cast_error(ty = "Error", expr = "Error::IncorrectStateVariant"),
     partial_getter_error(ty = "Error", expr = "Error::IncorrectStateVariant")
@@ -372,16 +386,39 @@ pub struct GetPayloadResponse<E: EthSpec> {
     #[superstruct(only(Fulu), partial_getter(rename = "execution_payload_fulu"))]
     pub execution_payload: ExecutionPayloadFulu<E>,
     #[superstruct(
-        only(Gloas, Eip8483),
+        only(Gloas, Eip8483, HezeCurrent, Eip8483Current, PqCurrent),
         partial_getter(rename = "execution_payload_gloas")
     )]
     pub execution_payload: ExecutionPayloadGloas<E>,
     #[superstruct(only(Heze), partial_getter(rename = "execution_payload_heze"))]
     pub execution_payload: ExecutionPayloadHeze<E>,
     pub block_value: Uint256,
-    #[superstruct(only(Deneb, Electra, Fulu, Gloas, Eip8483, Heze))]
+    #[superstruct(only(
+        Deneb,
+        Electra,
+        Fulu,
+        Gloas,
+        Eip8483,
+        Heze,
+        HezeCurrent,
+        Eip8483Current,
+        PqCurrent
+    ))]
     pub blobs_bundle: BlobsBundle<E>,
-    #[superstruct(only(Deneb, Electra, Fulu, Gloas, Eip8483, Heze), partial_getter(copy))]
+    #[superstruct(
+        only(
+            Deneb,
+            Electra,
+            Fulu,
+            Gloas,
+            Eip8483,
+            Heze,
+            HezeCurrent,
+            Eip8483Current,
+            PqCurrent
+        ),
+        partial_getter(copy)
+    )]
     pub should_override_builder: bool,
     #[superstruct(
         only(Electra, Fulu),
@@ -392,6 +429,21 @@ pub struct GetPayloadResponse<E: EthSpec> {
     pub requests: types::ExecutionRequestsGloas<E>,
     #[superstruct(only(Eip8483), partial_getter(rename = "execution_requests_eip8483"))]
     pub requests: types::ExecutionRequestsEip8483<E>,
+    #[superstruct(
+        only(HezeCurrent),
+        partial_getter(rename = "execution_requests_heze_current")
+    )]
+    pub requests: types::ExecutionRequestsHezeCurrent<E>,
+    #[superstruct(
+        only(Eip8483Current),
+        partial_getter(rename = "execution_requests_eip8483_current")
+    )]
+    pub requests: types::ExecutionRequestsEip8483Current<E>,
+    #[superstruct(
+        only(PqCurrent),
+        partial_getter(rename = "execution_requests_pq_current")
+    )]
+    pub requests: types::ExecutionRequestsPqCurrent<E>,
 }
 
 impl<E: EthSpec> GetPayloadResponse<E> {
@@ -417,6 +469,9 @@ impl<'a, E: EthSpec> From<GetPayloadResponseRef<'a, E>> for ExecutionPayloadRef<
             GetPayloadResponseRef::Electra(inner) => Self::Electra(&inner.execution_payload),
             GetPayloadResponseRef::Fulu(inner) => Self::Fulu(&inner.execution_payload),
             GetPayloadResponseRef::Gloas(inner) => Self::Gloas(&inner.execution_payload),
+            GetPayloadResponseRef::Eip8483Current(inner) => Self::Gloas(&inner.execution_payload),
+            GetPayloadResponseRef::HezeCurrent(inner) => Self::Gloas(&inner.execution_payload),
+            GetPayloadResponseRef::PqCurrent(inner) => Self::Gloas(&inner.execution_payload),
             GetPayloadResponseRef::Eip8483(inner) => Self::Gloas(&inner.execution_payload),
             GetPayloadResponseRef::Heze(inner) => Self::Heze(&inner.execution_payload),
         }
@@ -432,6 +487,9 @@ impl<E: EthSpec> From<GetPayloadResponse<E>> for ExecutionPayload<E> {
             GetPayloadResponse::Electra(inner) => Self::Electra(inner.execution_payload),
             GetPayloadResponse::Fulu(inner) => Self::Fulu(inner.execution_payload),
             GetPayloadResponse::Gloas(inner) => Self::Gloas(inner.execution_payload),
+            GetPayloadResponse::Eip8483Current(inner) => Self::Gloas(inner.execution_payload),
+            GetPayloadResponse::HezeCurrent(inner) => Self::Gloas(inner.execution_payload),
+            GetPayloadResponse::PqCurrent(inner) => Self::Gloas(inner.execution_payload),
             GetPayloadResponse::Eip8483(inner) => Self::Gloas(inner.execution_payload),
             GetPayloadResponse::Heze(inner) => Self::Heze(inner.execution_payload),
         }
@@ -484,6 +542,24 @@ impl<E: EthSpec> From<GetPayloadResponse<E>>
                 Some(inner.blobs_bundle),
                 Some(ExecutionRequests::Gloas(inner.requests)),
             ),
+            GetPayloadResponse::Eip8483Current(inner) => (
+                ExecutionPayload::Gloas(inner.execution_payload),
+                inner.block_value,
+                Some(inner.blobs_bundle),
+                Some(ExecutionRequests::Eip8483Current(inner.requests)),
+            ),
+            GetPayloadResponse::HezeCurrent(inner) => (
+                ExecutionPayload::Gloas(inner.execution_payload),
+                inner.block_value,
+                Some(inner.blobs_bundle),
+                Some(ExecutionRequests::HezeCurrent(inner.requests)),
+            ),
+            GetPayloadResponse::PqCurrent(inner) => (
+                ExecutionPayload::Gloas(inner.execution_payload),
+                inner.block_value,
+                Some(inner.blobs_bundle),
+                Some(ExecutionRequests::PqCurrent(inner.requests)),
+            ),
             GetPayloadResponse::Eip8483(inner) => (
                 ExecutionPayload::Gloas(inner.execution_payload),
                 inner.block_value,
@@ -523,6 +599,7 @@ pub struct ExecutionPayloadBodyV2<E: EthSpec> {
     pub transactions: ProgressiveTransactions,
     pub withdrawals: Option<ProgressiveWithdrawals<E>>,
     pub block_access_list: Option<BlockAccessList>,
+    pub dependency_proof: Option<types::DependencyProof8288>,
 }
 
 impl<E: EthSpec> ExecutionPayloadBodyV1<E> {
@@ -677,6 +754,7 @@ pub struct EngineCapabilities {
     pub new_payload_v4: bool,
     pub new_payload_v5: bool,
     pub new_payload_v6: bool,
+    pub new_payload_v7_pq8288: bool,
     pub forkchoice_updated_v1: bool,
     pub forkchoice_updated_v2: bool,
     pub forkchoice_updated_v3: bool,
@@ -684,12 +762,14 @@ pub struct EngineCapabilities {
     pub forkchoice_updated_v5: bool,
     pub get_payload_bodies_by_hash_v1: bool,
     pub get_payload_bodies_by_hash_v2: bool,
+    pub get_payload_bodies_by_hash_v3: bool,
     pub get_payload_v1: bool,
     pub get_payload_v2: bool,
     pub get_payload_v3: bool,
     pub get_payload_v4: bool,
     pub get_payload_v5: bool,
     pub get_payload_v6: bool,
+    pub get_payload_v8: bool,
     pub get_client_version_v1: bool,
     pub get_blobs_v2: bool,
     pub get_blobs_v3: bool,
@@ -711,6 +791,15 @@ impl EngineCapabilities {
         }
         if self.new_payload_v4 {
             response.push(ENGINE_NEW_PAYLOAD_V4);
+        }
+        if self.new_payload_v7_pq8288 {
+            response.push(ENGINE_NEW_PAYLOAD_V7_PQ8288);
+        }
+        if self.get_payload_bodies_by_hash_v3 {
+            response.push(ENGINE_GET_PAYLOAD_BODIES_BY_HASH_V3);
+        }
+        if self.get_payload_v8 {
+            response.push(ENGINE_GET_PAYLOAD_V8);
         }
         if self.new_payload_v5 {
             response.push(ENGINE_NEW_PAYLOAD_V5);
@@ -999,6 +1088,54 @@ mod eip8483_getpayload_tests {
         assert_eq!(
             proposal.eip8483_requests.unwrap().as_ssz_bytes(),
             requests.as_ssz_bytes()
+        );
+    }
+    #[test]
+    fn current_typed_responses_keep_legacy_registration_lists_above_the_historical_cap() {
+        use ssz::Decode;
+        let requests = types::ExecutionRequestsEip8483Current::<Spec>::from_ssz_bytes(
+            &std::fs::read(std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(
+                "../../consensus/types/tests/fixtures/eip8483-caps-2f2bf7128c/builders-17.ssz",
+            ))
+            .unwrap(),
+        )
+        .unwrap();
+        let typed = GetPayloadResponseEip8483Current {
+            execution_payload: ExecutionPayloadGloas::default(),
+            block_value: Uint256::ZERO,
+            blobs_bundle: BlobsBundle::default(),
+            should_override_builder: false,
+            requests: requests.clone(),
+        };
+        let (_, _, _, normalized): (ExecutionPayload<Spec>, _, _, _) =
+            GetPayloadResponse::Eip8483Current(typed.clone()).into();
+        assert_eq!(
+            normalized,
+            Some(ExecutionRequests::Eip8483Current(requests.clone()))
+        );
+        let proposal = crate::BlockProposalContentsGloas::try_from(typed).unwrap();
+        assert_eq!(proposal.current_requests, normalized);
+        let pq = types::ExecutionRequestsPqCurrent::from(&requests);
+        assert_eq!(pq.builder_pq_registrations.len(), 17);
+        let typed = GetPayloadResponsePqCurrent {
+            execution_payload: ExecutionPayloadGloas::default(),
+            block_value: Uint256::ZERO,
+            blobs_bundle: BlobsBundle::default(),
+            should_override_builder: false,
+            requests: pq.clone(),
+        };
+        let (_, _, _, normalized): (ExecutionPayload<Spec>, _, _, _) =
+            GetPayloadResponse::PqCurrent(typed.clone()).into();
+        assert_eq!(normalized, Some(ExecutionRequests::PqCurrent(pq)));
+        let proposal = crate::BlockProposalContentsGloas::try_from(typed).unwrap();
+        assert_eq!(proposal.current_requests, normalized);
+        assert_eq!(
+            proposal
+                .current_requests
+                .unwrap()
+                .to_ref()
+                .get_execution_requests_list()[0][0],
+            6
         );
     }
 }

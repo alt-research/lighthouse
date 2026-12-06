@@ -322,6 +322,9 @@ pub enum DBColumn {
     /// Exact BLS-signed seven-list EIP-8483 envelope summaries (schema 34).
     #[strum(serialize = "epr")]
     Eip8483PayloadSummary,
+    /// Native current-profile envelope authentication (schema 35).
+    #[strum(serialize = "cpa")]
+    CurrentPayloadAuth,
     /// For persisting in-memory state to the database.
     #[strum(serialize = "bch")]
     BeaconChain,
@@ -437,7 +440,8 @@ impl DBColumn {
             | Self::PayloadBody
             | Self::PayloadSummary
             | Self::PqPayloadAuth
-            | Self::Eip8483PayloadSummary => 32,
+            | Self::Eip8483PayloadSummary
+            | Self::CurrentPayloadAuth => 32,
             Self::BeaconBlockRoots
             | Self::BeaconDataColumnCustodyInfo
             | Self::BeaconBlockRootsChunked

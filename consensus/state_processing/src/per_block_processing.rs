@@ -19,6 +19,7 @@ use types::{
 
 pub use self::verify_attester_slashing::{
     get_slashable_indices, get_slashable_indices_modular, verify_attester_slashing,
+    verify_attester_slashing_with_backend,
 };
 pub use self::verify_proposer_slashing::{verify_proposer_slashing, verify_proposer_slashing_pq};
 pub use altair::sync_committee::process_sync_aggregate;
@@ -147,7 +148,7 @@ pub fn per_block_processing<E: EthSpec, Payload: AbstractExecPayload<E>>(
     state.build_slashings_cache()?;
 
     let verify_signatures = match block_signature_strategy {
-        BlockSignatureStrategy::VerifyBulk if fork_name == ForkName::Pq => VerifySignatures::True,
+        BlockSignatureStrategy::VerifyBulk if fork_name.pq_enabled() => VerifySignatures::True,
         BlockSignatureStrategy::VerifyBulk => {
             // Verify all signatures in the block at once.
             block_verify!(
@@ -199,11 +200,13 @@ pub fn per_block_processing<E: EthSpec, Payload: AbstractExecPayload<E>>(
         if state.fork_name_unchecked().gloas_enabled() {
             withdrawals::gloas::process_withdrawals::<E>(state, spec)?;
             let signed_bid = block.body().signed_execution_payload_bid()?;
-            parent_slot = Some(if fork_name == ForkName::Pq {
-                previous_block_slot
-            } else {
-                state.latest_execution_payload_bid()?.slot()
-            });
+            parent_slot = Some(
+                if fork_name.pq_enabled() || fork_name.is_current_profile() {
+                    previous_block_slot
+                } else {
+                    state.latest_execution_payload_bid()?.slot()
+                },
+            );
             process_execution_payload_bid(state, signed_bid, verify_signatures, spec)?;
         } else {
             if state.fork_name_unchecked().capella_enabled() {
@@ -218,7 +221,9 @@ pub fn per_block_processing<E: EthSpec, Payload: AbstractExecPayload<E>>(
     }
 
     process_randao(state, block, verify_randao, ctxt, spec)?;
-    process_eth1_data(state, block.body().eth1_data())?;
+    if fork_name.has_eth1_data() {
+        process_eth1_data(state, block.body().eth1_data()?)?;
+    }
     process_operations(
         state,
         block.body(),
@@ -329,6 +334,20 @@ pub fn verify_block_signature<E: EthSpec, Payload: AbstractExecPayload<E>>(
         );
         return Ok(());
     }
+    if let SignedBeaconBlock::PqCurrent(block) = block {
+        verify!(
+            block.message.proposer_index == proposer_index,
+            HeaderInvalid::ProposerIndexMismatch {
+                block_proposer_index: block.message.proposer_index,
+                state_proposer_index: proposer_index,
+            }
+        );
+        verify!(
+            pq::verify_current_proposer_signature(state, block, block_root, spec)?,
+            HeaderInvalid::ProposalSignatureInvalid
+        );
+        return Ok(());
+    }
     verify!(
         block_proposal_signature_set(
             state,
@@ -354,15 +373,19 @@ pub fn process_randao<E: EthSpec, Payload: AbstractExecPayload<E>>(
     ctxt: &mut ConsensusContext<E>,
     spec: &ChainSpec,
 ) -> Result<(), BlockProcessingError> {
-    if let BeaconBlockBodyRef::Pq(body) = block.body() {
+    let vrf_reveal = match block.body() {
+        BeaconBlockBodyRef::Pq(body) => Some(&body.randao_reveal),
+        BeaconBlockBodyRef::PqCurrent(body) => Some(&body.randao_reveal),
+        _ => None,
+    };
+    if let Some(reveal) = vrf_reveal {
         let proposer = state.get_validator(ctxt.get_proposer_index(state, spec)? as usize)?;
         block_verify!(
-            pq::is_valid_vrf_proof(&body.randao_reveal, state.slot(), proposer.vrf_root),
+            pq::is_valid_vrf_proof(reveal, state.slot(), proposer.vrf_root),
             BlockProcessingError::RandaoSignatureInvalid
         );
         let epoch = state.current_epoch();
-        let leaf = body
-            .randao_reveal
+        let leaf = reveal
             .first()
             .ok_or(BlockProcessingError::RandaoSignatureInvalid)?;
         let mix = ethereum_hashing::hash(
@@ -405,10 +428,10 @@ pub fn process_eth1_data<E: EthSpec>(
     eth1_data: &Eth1Data,
 ) -> Result<(), BeaconStateError> {
     if let Some(new_eth1_data) = get_new_eth1_data(state, eth1_data)? {
-        *state.eth1_data_mut() = new_eth1_data;
+        *state.eth1_data_mut()? = new_eth1_data;
     }
 
-    state.eth1_data_votes_mut().push(eth1_data.clone())?;
+    state.eth1_data_votes_mut()?.push(eth1_data.clone())?;
 
     Ok(())
 }
@@ -418,9 +441,9 @@ pub fn process_eth1_data<E: EthSpec>(
 pub fn get_new_eth1_data<E: EthSpec>(
     state: &BeaconState<E>,
     eth1_data: &Eth1Data,
-) -> Result<Option<Eth1Data>, ArithError> {
+) -> Result<Option<Eth1Data>, BeaconStateError> {
     let num_votes = state
-        .eth1_data_votes()
+        .eth1_data_votes()?
         .iter()
         .filter(|vote| *vote == eth1_data)
         .count();
@@ -615,6 +638,25 @@ pub fn process_parent_execution_payload<E: EthSpec, Payload: AbstractExecPayload
         .message()
         .parent_block_hash();
     let parent_bid = state.latest_execution_payload_bid()?;
+    if state.fork_name_unchecked().is_current_profile() {
+        let requests = match block.body() {
+            BeaconBlockBodyRef::HezeCurrent(body) => {
+                ExecutionRequests::HezeCurrent(body.parent_execution_requests.clone())
+            }
+            BeaconBlockBodyRef::Eip8483Current(body) => {
+                ExecutionRequests::Eip8483Current(body.parent_execution_requests.clone())
+            }
+            BeaconBlockBodyRef::PqCurrent(body) => {
+                ExecutionRequests::PqCurrent(body.parent_execution_requests.clone())
+            }
+            _ => return Err(BeaconStateError::IncorrectStateVariant.into()),
+        };
+        verify_current_parent_requests(&requests, parent_bid, bid_parent_block_hash, spec)?;
+        if bid_parent_block_hash != parent_bid.block_hash() {
+            return Ok(());
+        }
+        return apply_parent_execution_payload_current(state, &requests, spec);
+    }
     if let BeaconBlockBodyRef::Eip8483(body) = block.body() {
         let requests = &body.parent_execution_requests;
         if bid_parent_block_hash != parent_bid.block_hash() {
@@ -690,6 +732,141 @@ pub fn process_parent_execution_payload<E: EthSpec, Payload: AbstractExecPayload
     );
 
     apply_parent_execution_payload(state, requests, spec)
+}
+
+/// Validate the actual parent bid's schema; skipped child slots do not advance that schema.
+pub fn verify_current_parent_requests<E: EthSpec>(
+    requests: &ExecutionRequests<E>,
+    parent_bid: ExecutionPayloadBidRef<'_, E>,
+    child_parent_hash: ExecutionBlockHash,
+    spec: &ChainSpec,
+) -> Result<(), BlockProcessingError> {
+    let epoch = parent_bid.slot().epoch(E::slots_per_epoch());
+    let (empty, root) = match requests {
+        ExecutionRequests::HezeCurrent(requests) => (
+            *requests == ExecutionRequestsHezeCurrent::default(),
+            requests.tree_hash_root(),
+        ),
+        ExecutionRequests::Eip8483Current(requests) => {
+            let root = if epoch
+                < spec
+                    .pq_registration_fork_epoch()
+                    .ok_or(BeaconStateError::IncorrectStateVariant)?
+            {
+                block_verify!(
+                    requests.validator_pq_registrations.is_empty()
+                        && requests.builder_pq_registrations.is_empty(),
+                    BlockProcessingError::NonEmptyParentExecutionRequests
+                );
+                requests.common_requests().tree_hash_root()
+            } else {
+                requests.tree_hash_root()
+            };
+            (
+                *requests == ExecutionRequestsEip8483Current::default(),
+                root,
+            )
+        }
+        ExecutionRequests::PqCurrent(requests) => {
+            let root = if epoch
+                < spec
+                    .pq_fork_epoch
+                    .ok_or(BeaconStateError::IncorrectStateVariant)?
+            {
+                block_verify!(
+                    requests.validator_preregistrations.is_empty()
+                        && requests.builder_preregistrations.is_empty()
+                        && requests.voluntary_exits.is_empty(),
+                    BlockProcessingError::NonEmptyParentExecutionRequests
+                );
+                ExecutionRequestsEip8483Current::<E> {
+                    deposits: requests.deposits.clone(),
+                    withdrawals: requests.withdrawals.clone(),
+                    consolidations: requests.consolidations.clone(),
+                    builder_deposits: requests.builder_deposits.clone(),
+                    builder_exits: requests.builder_exits.clone(),
+                    validator_pq_registrations: requests.validator_pq_registrations.clone(),
+                    builder_pq_registrations: requests.builder_pq_registrations.clone(),
+                }
+                .tree_hash_root()
+            } else {
+                requests.tree_hash_root()
+            };
+            (*requests == ExecutionRequestsPqCurrent::default(), root)
+        }
+        _ => return Err(BeaconStateError::IncorrectStateVariant.into()),
+    };
+    if child_parent_hash != parent_bid.block_hash() {
+        block_verify!(empty, BlockProcessingError::NonEmptyParentExecutionRequests);
+        return Ok(());
+    }
+    block_verify!(
+        root == parent_bid.execution_requests_root(),
+        BlockProcessingError::ExecutionRequestsRootMismatch {
+            expected: parent_bid.execution_requests_root(),
+            found: root
+        }
+    );
+    Ok(())
+}
+
+/// Apply current native requests in normative order, retaining deprecated PQ lists in the commitment.
+pub fn apply_parent_execution_payload_current<E: EthSpec>(
+    state: &mut BeaconState<E>,
+    requests: &ExecutionRequests<E>,
+    spec: &ChainSpec,
+) -> Result<(), BlockProcessingError> {
+    let common = match (state.fork_name_unchecked(), requests) {
+        (ForkName::HezeCurrent, ExecutionRequests::HezeCurrent(requests)) => {
+            requests.common_requests()
+        }
+        (ForkName::Eip8483Current, ExecutionRequests::Eip8483Current(requests)) => {
+            requests.common_requests()
+        }
+        (ForkName::PqCurrent, ExecutionRequests::PqCurrent(requests)) => requests.common_requests(),
+        _ => return Err(BeaconStateError::IncorrectStateVariant.into()),
+    };
+    verify_execution_request_list_lengths(&common)?;
+    state.update_pubkey_cache()?;
+    let parent_slot = state.latest_block_header().slot;
+    settle_parent_payload_payment(state, parent_slot)?;
+    process_operations::process_deposit_requests(state, &common.deposits, spec)?;
+    process_operations::process_withdrawal_requests(state, &common.withdrawals, spec)?;
+    process_operations::process_consolidation_requests(state, &common.consolidations, spec)?;
+    process_operations::process_builder_deposit_requests(state, &common.builder_deposits, spec)?;
+    process_operations::process_builder_exit_requests(state, &common.builder_exits, spec)?;
+    match requests {
+        ExecutionRequests::Eip8483Current(requests) => {
+            let predecessor = state.as_eip8483current_mut()?;
+            for request in &requests.validator_pq_registrations {
+                predecessor.process_validator_pq_registration_request(request, spec)?;
+            }
+            for request in &requests.builder_pq_registrations {
+                predecessor.process_builder_pq_registration_request(request, spec)?;
+            }
+        }
+        ExecutionRequests::PqCurrent(requests) => {
+            verify_pq_current_execution_request_list_lengths(requests)?;
+            // Registration lists 5/6 remain committed but have no post-PQ effects.
+            process_operations::process_validator_preregistration_requests(
+                state,
+                &requests.validator_preregistrations,
+                spec,
+            )?;
+            process_operations::process_builder_preregistration_requests(
+                state,
+                &requests.builder_preregistrations,
+                spec,
+            )?;
+            process_operations::process_voluntary_exit_requests(
+                state,
+                &requests.voluntary_exits,
+                spec,
+            )?;
+        }
+        _ => {}
+    }
+    mark_parent_payload_available(state, parent_slot)
 }
 
 /// Apply the parent execution payload's deferred effects to the state.
@@ -876,6 +1053,45 @@ pub fn verify_execution_request_list_lengths<E: EthSpec>(
         requests.builder_deposits.len(),
         requests.builder_exits.len(),
     )
+}
+
+pub fn verify_pq_current_execution_request_list_lengths<E: EthSpec>(
+    requests: &ExecutionRequestsPqCurrent<E>,
+) -> Result<(), BlockProcessingError> {
+    verify_execution_request_list_lengths(&requests.common_requests())?;
+    for (kind, length, max) in [
+        (
+            "validator_pq_registrations",
+            requests.validator_pq_registrations.len(),
+            1024,
+        ),
+        (
+            "builder_pq_registrations",
+            requests.builder_pq_registrations.len(),
+            1024,
+        ),
+        (
+            "validator_preregistrations",
+            requests.validator_preregistrations.len(),
+            E::max_validator_preregistration_requests_per_payload(),
+        ),
+        (
+            "builder_preregistrations",
+            requests.builder_preregistrations.len(),
+            E::max_builder_preregistration_requests_per_payload(),
+        ),
+        (
+            "voluntary_exits",
+            requests.voluntary_exits.len(),
+            E::max_voluntary_exit_requests_per_payload(),
+        ),
+    ] {
+        block_verify!(
+            length <= max,
+            BlockProcessingError::OperationListTooLong { kind, length, max }
+        );
+    }
+    Ok(())
 }
 
 pub fn verify_pq_execution_request_list_lengths<E: EthSpec>(

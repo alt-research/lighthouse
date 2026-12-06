@@ -321,7 +321,10 @@ impl<E: EthSpec> Builder<EphemeralHarnessType<E>> {
 
         let mutator = move |builder: BeaconChainBuilder<_>| {
             let spec = builder.get_spec();
-            let header = generate_genesis_header::<E>(spec);
+            let header = genesis_state_builder
+                .execution_payload_header()
+                .cloned()
+                .or_else(|| generate_genesis_header::<E>(spec));
             let builder_with_header =
                 genesis_state_builder.set_opt_execution_payload_header(header.clone());
             let eth1_block_hash = Hash256::from_slice(DEFAULT_ETH1_BLOCK_HASH);
@@ -452,7 +455,10 @@ impl<E: EthSpec> Builder<DiskHarnessType<E>> {
         });
 
         let mutator = move |builder: BeaconChainBuilder<_>| {
-            let header = generate_genesis_header::<E>(builder.get_spec());
+            let header = genesis_state_builder
+                .execution_payload_header()
+                .cloned()
+                .or_else(|| generate_genesis_header::<E>(builder.get_spec()));
             let genesis_state = genesis_state_builder
                 .set_opt_execution_payload_header(header)
                 .build_genesis_state(
@@ -850,10 +856,16 @@ pub fn mock_execution_layer_from_parts<E: EthSpec>(
         HARNESS_GENESIS_TIME
             + (spec.get_slot_duration().as_secs()) * E::slots_per_epoch() * epoch.as_u64()
     });
-    let heze_time = spec.heze_fork_epoch.map(|epoch| {
-        HARNESS_GENESIS_TIME
-            + (spec.get_slot_duration().as_secs()) * E::slots_per_epoch() * epoch.as_u64()
-    });
+    // The mock's Heze Engine fork is historical FOCIL (FCU V5). Current Heze
+    // inherits Gloas FCU V4 and must not activate that incompatible API family.
+    let heze_time = spec
+        .is_heze_scheduled()
+        .then_some(spec.heze_fork_epoch)
+        .flatten()
+        .map(|epoch| {
+            HARNESS_GENESIS_TIME
+                + (spec.get_slot_duration().as_secs()) * E::slots_per_epoch() * epoch.as_u64()
+        });
 
     let kzg = get_kzg(&spec);
 
@@ -1334,7 +1346,10 @@ where
         assert_ne!(slot, 0, "can't produce a block at slot 0");
         assert!(slot >= state.slot());
 
-        if self.spec.fork_name_at_slot::<E>(slot) == ForkName::Eip8483 {
+        if matches!(
+            self.spec.fork_name_at_slot::<E>(slot),
+            ForkName::Eip8483 | ForkName::HezeCurrent | ForkName::Eip8483Current
+        ) {
             let status = self
                 .chain
                 .canonical_head
@@ -1661,7 +1676,7 @@ where
         assert_ne!(slot, 0, "can't produce a block at slot 0");
         assert!(slot >= state.slot());
 
-        if self.spec.fork_name_at_slot::<E>(slot) == ForkName::Pq {
+        if self.spec.fork_name_at_slot::<E>(slot).pq_enabled() {
             let (contents, state) = self.make_pq_block(state, slot, &[]).await;
             return (contents, None, state);
         }
@@ -1794,7 +1809,24 @@ where
                         types::SignedExecutionPayloadEnvelopeEip8483 { message, signature },
                     )
                 }
-                types::ExecutionPayloadEnvelope::Pq(_) => {
+                types::ExecutionPayloadEnvelope::HezeCurrent(message) => {
+                    let signature = self.validator_keypairs[proposer_index]
+                        .sk
+                        .sign(message.signing_root(domain));
+                    types::SignedExecutionPayloadEnvelope::HezeCurrent(
+                        types::SignedExecutionPayloadEnvelopeHezeCurrent { message, signature },
+                    )
+                }
+                types::ExecutionPayloadEnvelope::Eip8483Current(message) => {
+                    let signature = self.validator_keypairs[proposer_index]
+                        .sk
+                        .sign(message.signing_root(domain));
+                    types::SignedExecutionPayloadEnvelope::Eip8483Current(
+                        types::SignedExecutionPayloadEnvelopeEip8483Current { message, signature },
+                    )
+                }
+                types::ExecutionPayloadEnvelope::Pq(_)
+                | types::ExecutionPayloadEnvelope::PqCurrent(_) => {
                     panic!("native BLS producer returned PQ envelope")
                 }
             }
@@ -1983,7 +2015,7 @@ where
             state_root: Hash256::zero(),
             body: BeaconBlockBodyBellatrix {
                 randao_reveal,
-                eth1_data: state.eth1_data().clone(),
+                eth1_data: state.eth1_data().expect("legacy Eth1 state").clone(),
                 graffiti: Graffiti::default(),
                 proposer_slashings: VariableList::empty(),
                 attester_slashings: VariableList::empty(),
@@ -3460,9 +3492,15 @@ where
         let deposit_data_list = VariableList::<_, U4294967296>::try_from(leaves.clone()).unwrap();
 
         // Setting the deposit_root to be the tree_hash_root of the VarList
-        state.eth1_data_mut().deposit_root = deposit_data_list.tree_hash_root();
-        state.eth1_data_mut().deposit_count = num_deposits as u64;
-        *state.eth1_deposit_index_mut() = 0;
+        state
+            .eth1_data_mut()
+            .expect("legacy Eth1 state")
+            .deposit_root = deposit_data_list.tree_hash_root();
+        state
+            .eth1_data_mut()
+            .expect("legacy Eth1 state")
+            .deposit_count = num_deposits as u64;
+        *state.eth1_deposit_index_mut().expect("legacy Eth1 state") = 0;
 
         // Building the merkle tree used for generating proofs
         let tree = MerkleTree::create(&leaves[..], self.spec.deposit_contract_tree_depth as usize);
@@ -3616,7 +3654,7 @@ where
         state: &BeaconState<E>,
         block_state_root: Hash256,
     ) {
-        let (signed_envelope, eip8483_requests) = match signed_envelope {
+        let (signed_envelope, eip8483_requests, current_auth) = match signed_envelope {
             types::SignedExecutionPayloadEnvelope::Gloas(envelope) => {
                 state_processing::envelope_processing::verify_execution_payload_envelope(
                     state,
@@ -3626,7 +3664,7 @@ where
                     &self.spec,
                 )
                 .expect("should verify Gloas envelope");
-                (envelope, None)
+                (envelope, None, None)
             }
             types::SignedExecutionPayloadEnvelope::Eip8483(envelope) => {
                 state_processing::envelope_processing::verify_eip8483_execution_payload_envelope(
@@ -3638,9 +3676,25 @@ where
                 )
                 .expect("should verify native EIP-8483 envelope");
                 let (projected, requests) = envelope.into_projection();
-                (projected, Some(requests))
+                (projected, Some(requests), None)
             }
-            types::SignedExecutionPayloadEnvelope::Pq(_) => {
+            native @ (types::SignedExecutionPayloadEnvelope::HezeCurrent(_)
+            | types::SignedExecutionPayloadEnvelope::Eip8483Current(_)) => {
+                state_processing::envelope_processing::verify_current_execution_payload_envelope(
+                    state,
+                    &native,
+                    state_processing::VerifySignatures::True,
+                    block_state_root,
+                    &self.spec,
+                )
+                .expect("verify native current BLS envelope");
+                let (projected, auth) = native
+                    .into_current_projection()
+                    .expect("current projection");
+                (projected, None, Some(auth))
+            }
+            types::SignedExecutionPayloadEnvelope::Pq(_)
+            | types::SignedExecutionPayloadEnvelope::PqCurrent(_) => {
                 panic!("BLS harness received PQ envelope")
             }
         };
@@ -3671,11 +3725,25 @@ where
             execution_payload: &signed_envelope.message.payload,
             versioned_hashes,
             parent_beacon_block_root: block.message().parent_root(),
-            execution_requests: match &eip8483_requests {
-                Some(requests) => types::ExecutionRequestsRef::Eip8483(requests),
-                None => {
-                    types::ExecutionRequestsRef::Gloas(&signed_envelope.message.execution_requests)
+            execution_requests: match &current_auth {
+                Some(types::CurrentEnvelopeAuth::Heze((requests, _))) => {
+                    types::ExecutionRequestsRef::HezeCurrent(requests)
                 }
+                Some(types::CurrentEnvelopeAuth::Eip8483((requests, _))) => {
+                    types::ExecutionRequestsRef::Eip8483Current(requests)
+                }
+                Some(types::CurrentEnvelopeAuth::Pq(auth)) => {
+                    types::ExecutionRequestsRef::PqCurrent(&auth.0)
+                }
+                Some(types::CurrentEnvelopeAuth::Pq8288(auth)) => {
+                    types::ExecutionRequestsRef::PqCurrent(&auth.0)
+                }
+                None => match &eip8483_requests {
+                    Some(requests) => types::ExecutionRequestsRef::Eip8483(requests),
+                    None => types::ExecutionRequestsRef::Gloas(
+                        &signed_envelope.message.execution_requests,
+                    ),
+                },
             },
         });
 
@@ -3726,6 +3794,15 @@ where
                     store::DBColumn::Eip8483PayloadSummary,
                     block_root.as_slice().to_vec(),
                     summary.as_ssz_bytes(),
+                ),
+            ));
+        }
+        if let Some(auth) = current_auth {
+            ops.push(store::StoreOp::KeyValueOp(
+                store::KeyValueStoreOp::PutKeyValue(
+                    store::DBColumn::CurrentPayloadAuth,
+                    block_root.as_slice().to_vec(),
+                    auth.as_ssz_bytes(),
                 ),
             ));
         }
@@ -3994,25 +4071,27 @@ where
         BlockError,
     > {
         self.set_current_slot(slot);
-        let (block_contents, opt_envelope, new_state) =
-            if self.spec.fork_name_at_slot::<E>(slot) == ForkName::Eip8483 {
-                let status = self
-                    .chain
-                    .canonical_head
-                    .cached_head()
-                    .head_payload_status();
-                Box::pin(self.try_make_bls_block_with_native_envelope_on(state, slot, status))
-                    .await
-                    .expect("native BLS block production should succeed")
-            } else {
-                let (contents, envelope, state) =
-                    Box::pin(self.make_block_with_envelope(state, slot)).await;
-                (
-                    contents,
-                    envelope.map(types::SignedExecutionPayloadEnvelope::Gloas),
-                    state,
-                )
-            };
+        let (block_contents, opt_envelope, new_state) = if matches!(
+            self.spec.fork_name_at_slot::<E>(slot),
+            ForkName::Eip8483 | ForkName::HezeCurrent | ForkName::Eip8483Current
+        ) {
+            let status = self
+                .chain
+                .canonical_head
+                .cached_head()
+                .head_payload_status();
+            Box::pin(self.try_make_bls_block_with_native_envelope_on(state, slot, status))
+                .await
+                .expect("native BLS block production should succeed")
+        } else {
+            let (contents, envelope, state) =
+                Box::pin(self.make_block_with_envelope(state, slot)).await;
+            (
+                contents,
+                envelope.map(types::SignedExecutionPayloadEnvelope::Gloas),
+                state,
+            )
+        };
 
         let block_hash = self
             .process_block(
@@ -4082,7 +4161,7 @@ where
         validators: &[usize],
         sync_committee_strategy: SyncCommitteeStrategy,
     ) -> Result<(SignedBeaconBlockHash, BeaconState<E>), BlockError> {
-        if self.spec.fork_name_at_slot::<E>(slot) == ForkName::Pq {
+        if self.spec.fork_name_at_slot::<E>(slot).pq_enabled() {
             self.set_current_slot(slot);
             let (block, post_state) = self.make_pq_block(state, slot, validators).await;
             let block_hash = self

@@ -73,3 +73,7 @@ journal/WAL state and make a consistent offline SQLite backup; copying only
 the main file while journal state is pending can lose reservations. Restore with both initialization flags absent. The caller
 is responsible for complete, current history and exclusive use across machines.
 Older DBs without readiness need a separately reviewed migration.
+
+For the separate latest Heze/EIP-8483/PQ lineage, see the [current activation
+qualification plan](../../../docs/reviews/pq-devnet-2/CURRENT_HEZE_ACTIVATION.md).
+The selected-profile smoke configuration above is preserved unchanged.

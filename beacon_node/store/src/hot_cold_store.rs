@@ -13,8 +13,8 @@ use crate::metadata::{
 };
 use crate::state_cache::{PutStateOutcome, StateCache};
 use crate::{
-    BlobSidecarListFromRoot, DBColumn, DatabaseBlock, Error, ItemStore, KeyValueStoreOp, StoreItem,
-    StoreOp, get_data_column_key,
+    BlobSidecarListFromRoot, DBColumn, DatabaseBlock, Error, ItemStore, KeyValueStore,
+    KeyValueStoreOp, StoreItem, StoreOp, get_data_column_key,
     metrics::{self, COLD_METRIC, HOT_METRIC},
     parse_data_column_key,
 };
@@ -350,6 +350,9 @@ impl<E: EthSpec> HotColdDB<E, BeaconNodeBackend, BeaconNodeBackend> {
             );
         }
 
+        // Profile validation precedes config writes and schema migration.
+        db.validate_consensus_profile_identity()?;
+
         // Ensure that any on-disk config is compatible with the supplied config.
         //
         // We do this prior to the migration now, because we don't want the migration using the
@@ -384,6 +387,14 @@ impl<E: EthSpec> HotColdDB<E, BeaconNodeBackend, BeaconNodeBackend> {
         // Advanced states for invalid blocks that were never written to the DB, or descendants of
         // heads can be safely pruned at the expense of potentially having to recompute them in the
         // future. However this would require a new dedicated pruning routine.
+
+        if !db.spec.consensus_profile.is_historical() {
+            db.hot_db.put_bytes_sync(
+                DBColumn::BeaconMeta,
+                crate::metadata::CONSENSUS_PROFILE_KEY.as_slice(),
+                Self::CURRENT_PROFILE_IDENTITY,
+            )?;
+        }
 
         // If configured, run a foreground compaction pass.
         if db.config.compact_on_init {
@@ -709,6 +720,16 @@ impl<E: EthSpec, Hot: ItemStore, Cold: ItemStore> HotColdDB<E, Hot, Cold> {
                 <(ExecutionRequestsPq<E>, XmssSignature)>::from_ssz_bytes(&auth)
                     .map_err(Error::from)
             })
+            .transpose()
+    }
+
+    pub fn get_current_payload_envelope_auth(
+        &self,
+        block_root: &Hash256,
+    ) -> Result<Option<types::CurrentEnvelopeAuth<E>>, Error> {
+        self.hot_db
+            .get_bytes(DBColumn::CurrentPayloadAuth, block_root.as_slice())?
+            .map(|bytes| types::CurrentEnvelopeAuth::from_ssz_bytes(&bytes).map_err(Error::from))
             .transpose()
     }
 
@@ -1412,6 +1433,10 @@ impl<E: EthSpec, Hot: ItemStore, Cold: ItemStore> HotColdDB<E, Hot, Cold> {
                     ));
                     key_value_batch.push(KeyValueStoreOp::DeleteKey(
                         DBColumn::PqPayloadAuth,
+                        block_root.as_slice().to_vec(),
+                    ));
+                    key_value_batch.push(KeyValueStoreOp::DeleteKey(
+                        DBColumn::CurrentPayloadAuth,
                         block_root.as_slice().to_vec(),
                     ));
 
@@ -3122,6 +3147,47 @@ impl<E: EthSpec, Hot: ItemStore, Cold: ItemStore> HotColdDB<E, Hot, Cold> {
 
     /// Whether a schema-34 reader is required by native requests or retained fork states.
     /// A future schedule alone does not make historical BLS bytes incompatible.
+    const CURRENT_PROFILE_IDENTITY: &'static [u8] =
+        b"heze-pq/2f2bf7128c2431f947d4c605fbeda819b9301212";
+
+    /// A reader must never reinterpret persisted current states under the historical lineage.
+    pub fn validate_consensus_profile_identity(&self) -> Result<(), Error> {
+        self.spec
+            .validate_consensus_profile()
+            .map_err(Error::MigrationError)?;
+        let stored = self.hot_db.get_bytes(
+            DBColumn::BeaconMeta,
+            crate::metadata::CONSENSUS_PROFILE_KEY.as_slice(),
+        )?;
+        match stored {
+            Some(identity) if !self.spec.consensus_profile.is_historical() && identity == Self::CURRENT_PROFILE_IDENTITY => Ok(()),
+            Some(_) => Err(Error::MigrationError("Persisted consensus profile differs from the selected reader".into())),
+            None if !self.spec.consensus_profile.is_historical() && self.has_current_profile_history()? => Err(Error::MigrationError("Cannot reinterpret existing post-Heze history without a current-profile identity".into())),
+            None => Ok(()),
+        }
+    }
+
+    pub fn has_current_profile_history(&self) -> Result<bool, Error> {
+        if let Some(entry) = self
+            .hot_db
+            .iter_column::<Hash256>(DBColumn::CurrentPayloadAuth)
+            .next()
+        {
+            entry?;
+            return Ok(true);
+        }
+        for fork in [
+            types::ForkName::HezeCurrent,
+            types::ForkName::Eip8483Current,
+            types::ForkName::PqCurrent,
+        ] {
+            if self.has_fork_state_history(fork)? {
+                return Ok(true);
+            }
+        }
+        Ok(false)
+    }
+
     pub fn has_eip8483_registry_history(&self) -> Result<bool, Error> {
         if let Some(entry) = self
             .hot_db
@@ -3758,7 +3824,7 @@ pub fn migrate_database<E: EthSpec, Hot: ItemStore, Cold: ItemStore>(
     let header = finalized_state.latest_block_header();
     let retain_pq_block_state = header.slot < finalized_state.slot()
         && header.slot < anchor_info.state_upper_limit
-        && store.spec.fork_name_at_slot::<E>(header.slot) == ForkName::Pq;
+        && store.spec.fork_name_at_slot::<E>(header.slot).pq_enabled();
     let retained_state = if retain_pq_block_state {
         let state_root = header.state_root;
         if let Some(state) = store.get_hot_state(&state_root, false)? {
@@ -4261,6 +4327,50 @@ impl BytesKey {
 mod tests {
     use super::*;
     use bls::Signature;
+
+    #[test]
+    fn current_profile_identity_rejects_reinterpretation_before_metadata_writes() {
+        type E = MinimalEthSpec;
+        let spec = Arc::new(ForkName::HezeCurrent.make_genesis_spec(E::default_spec()));
+        let db =
+            HotColdDB::<E, MemoryStore, MemoryStore>::open_ephemeral(StoreConfig::default(), spec)
+                .unwrap();
+        let key = crate::metadata::CONSENSUS_PROFILE_KEY;
+        assert!(db.validate_consensus_profile_identity().is_ok());
+        db.hot_db
+            .put_bytes(
+                DBColumn::BeaconMeta,
+                key.as_slice(),
+                HotColdDB::<E, MemoryStore, MemoryStore>::CURRENT_PROFILE_IDENTITY,
+            )
+            .unwrap();
+        assert!(db.validate_consensus_profile_identity().is_ok());
+        db.hot_db
+            .put_bytes(DBColumn::BeaconMeta, key.as_slice(), b"wrong-profile")
+            .unwrap();
+        assert!(db.validate_consensus_profile_identity().is_err());
+        assert_eq!(
+            db.hot_db
+                .get_bytes(DBColumn::BeaconMeta, key.as_slice())
+                .unwrap()
+                .unwrap(),
+            b"wrong-profile"
+        );
+        let historical = HotColdDB::<E, MemoryStore, MemoryStore>::open_ephemeral(
+            StoreConfig::default(),
+            Arc::new(E::default_spec()),
+        )
+        .unwrap();
+        historical
+            .hot_db
+            .put_bytes(
+                DBColumn::BeaconMeta,
+                key.as_slice(),
+                HotColdDB::<E, MemoryStore, MemoryStore>::CURRENT_PROFILE_IDENTITY,
+            )
+            .unwrap();
+        assert!(historical.validate_consensus_profile_identity().is_err());
+    }
 
     #[test]
     fn pq_registry_history_checks_hot_and_cold_slots_and_retained_authentication() {

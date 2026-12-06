@@ -258,7 +258,7 @@ async fn invalid_deposit_deposit_count_too_big() {
         .unwrap();
 
     let big_deposit_count = NUM_DEPOSITS + 1;
-    state.eth1_data_mut().deposit_count = big_deposit_count;
+    state.eth1_data_mut().unwrap().deposit_count = big_deposit_count;
     let result = process_operations::process_deposits(
         state,
         &head_block.body().deposits().to_cow_slice(),
@@ -297,7 +297,7 @@ async fn invalid_deposit_count_too_small() {
         .unwrap();
 
     let small_deposit_count = NUM_DEPOSITS - 1;
-    state.eth1_data_mut().deposit_count = small_deposit_count;
+    state.eth1_data_mut().unwrap().deposit_count = small_deposit_count;
     let result = process_operations::process_deposits(
         state,
         &head_block.body().deposits().to_cow_slice(),
@@ -334,11 +334,11 @@ async fn invalid_deposit_bad_merkle_proof() {
         .body_mut()
         .set_deposits_from_iter(deposits)
         .unwrap();
-    let bad_index = state.eth1_deposit_index() as usize;
+    let bad_index = state.eth1_deposit_index().unwrap() as usize;
 
     // Manually offsetting deposit count and index to trigger bad merkle proof
-    state.eth1_data_mut().deposit_count += 1;
-    *state.eth1_deposit_index_mut() += 1;
+    state.eth1_data_mut().unwrap().deposit_count += 1;
+    *state.eth1_deposit_index_mut().unwrap() += 1;
     let result = process_operations::process_deposits(
         state,
         &head_block.body().deposits().to_cow_slice(),
@@ -768,6 +768,9 @@ async fn invalid_attester_slashing_not_slashable() {
         AttesterSlashing::Pq(attester_slashing) => {
             attester_slashing.attestation_1 = attester_slashing.attestation_2.clone();
         }
+        AttesterSlashing::PqCurrent(attester_slashing) => {
+            attester_slashing.attestation_1 = attester_slashing.attestation_2.clone();
+        }
     }
 
     let mut state = harness.get_current_state();
@@ -810,6 +813,10 @@ async fn invalid_attester_slashing_1_invalid() {
                 ssz_types::ProgressiveVariableList::new(vec![2, 1]).unwrap();
         }
         AttesterSlashing::Pq(attester_slashing) => {
+            attester_slashing.attestation_1.attesting_indices =
+                ssz_types::ProgressiveVariableList::new(vec![2, 1]).unwrap();
+        }
+        AttesterSlashing::PqCurrent(attester_slashing) => {
             attester_slashing.attestation_1.attesting_indices =
                 ssz_types::ProgressiveVariableList::new(vec![2, 1]).unwrap();
         }
@@ -858,6 +865,10 @@ async fn invalid_attester_slashing_2_invalid() {
                 ssz_types::ProgressiveVariableList::new(vec![2, 1]).unwrap();
         }
         AttesterSlashing::Pq(attester_slashing) => {
+            attester_slashing.attestation_2.attesting_indices =
+                ssz_types::ProgressiveVariableList::new(vec![2, 1]).unwrap();
+        }
+        AttesterSlashing::PqCurrent(attester_slashing) => {
             attester_slashing.attestation_2.attesting_indices =
                 ssz_types::ProgressiveVariableList::new(vec![2, 1]).unwrap();
         }

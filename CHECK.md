@@ -1,3 +1,17 @@
+## 2026-12-05: Activate the current Heze/EIP-8483/PQ node profile
+
+- [x] Start from merged eth2030 0d7d77817; retain all 40 current remote heads and frozen historical profiles.
+- [x] Recheck consensus-specs pq 2f2bf7128c and EIP-8483 edba685d7f; preserve their explicit request-tag distinction.
+- [x] Match all eight frozen current-profile states through native runtime decoding, direct/cached roots, and native migration entry points.
+- [x] Match sparse current bodies, indexed-attestation proof position and ten-list requests; preserve both 16/1,024 builder-cap profiles and persisted legacy selectors.
+- [x] Match the registered predecessor root through actual current-state owner checks and registration calls, then migrate the retained material to PQ.
+- [x] Add separately typed current-profile runtime forks, canonical external names and profile-bound configuration/storage identity.
+- [x] Connect Heze Eth1 removal/EIP-8365, native EIP-8483 registration limits, current PQ queues and first-FULL parent execution to slot/epoch processing.
+- [x] Connect production, signature/domain dispatch, Engine, gossip/RPC, HTTP, light clients and persistence without changing legacy variants.
+- [x] Reserve validator registration PoP leaf 0 durably with exact chain/BLS/XMSS binding and complete-history rules; builder signer integration remains separate.
+- [ ] Execute independent immutable full-state/block vectors, real-PoP paired EL/CL fork/restart/reorg controls and all original PQ regressions.
+- [ ] Pass local compilation, both optimized lints, real release and every applicable hosted check before publishing/merging.
+
 ## 2026-12-05: Full-block RPC transport progress under load
 
 - [x] Retain the complete c9e57809b Debug failure: six original full-block chunks time out at the unchanged 300-second deadline.
@@ -290,3 +304,196 @@ and source identities. Network passes do not waive the remaining gates.
 - [x] Retain all seven request lists through getPayloadV6 decoding and normalized payload conversion.
 - [x] Execute exact Engine record, fork-gating, ordering/truncation, actual exit cleanup and response-preservation controls (11 component tests total).
 - [ ] Carry extended requests through envelope admission, DA caches, durable storage and API/P2P streaming before node qualification.
+
+## Current Heze full-node integration checkpoint (2026-12-05)
+
+- [x] Preserve historical selectors, all frozen SSZ captures and expected roots.
+- [x] Build every workspace target with separate native current-profile schemas.
+- [x] Carry complete current requests through Engine normalization, BLS block production, pending envelopes, DA, atomic storage and API/P2P streaming.
+- [x] Add schema 35 and explicit persisted-profile fencing; preserve BLS-only downgrade compatibility.
+- [x] Match all nine frozen parent-bid controls using the actual native runtime checker.
+- [x] Verify current carried-leaf semantics in reference and real leanVM backends while retaining the historical SDK guard and strict leaf-0 PoP.
+- [x] Pass ten independent native controls, all thirteen real prover tests and all twenty-nine store tests.
+- [ ] Complete original chain/type/state-processing/HTTP/network regressions and lint.
+- [ ] Finish current PQ producer/validator-client dispatch and canonical external API contexts.
+- [ ] Qualify complete slot/epoch/deposit controls, protected builder signing and paired native CL/EL activation/reorg/restart.
+- [ ] Publish the fully qualified PR, pass hosted CI at its exact head, and merge normally into eth2030.
+
+EL registration PR186 is based on PR184 without dropping any implementation. Its
+pre-PR nine-job CI is green; upstream real-PROOF families and normal review are
+separate open gates.
+
+### Current producer and proof admission follow-up
+
+- [x] Implement native current PQ production/VC publication and canonical metadata contexts.
+- [x] Pass seven new independent full epoch/queue oracles without replacing existing roots.
+- [x] Verify real current indexed slashing proofs with the configured node backend and preserve trusted replay semantics.
+- [x] Audit shared PQ gossip/duty/subnet/lookup gates while retaining schema-specific historical dispatch.
+- [ ] Finish builder PoP CLI/recovery and native current HTTP/gossip acceptance.
+- [ ] Complete all unchanged debug/release/chain/HTTP/network/EF campaigns and lint.
+- [ ] Qualify paired current Heze/EIP-8483/PQ activation, replay/reorg/restart before publishing the CL PR.
+- [x] Observe all 17 EL PR186 checks green; normal required review is still outstanding.
+
+### Default-stack and native HTTP repair campaign
+
+- [x] Pass the real builder keystore/history/PoP control (including offline restore).
+- [x] Pass all 182 focused repairs after the first unchanged full Debug run, without stack-size changes.
+- [x] Pass current EIP-8483 native HTTP production/publication/history with complete requests.
+- [x] Re-audit all 40 remote CL heads and unchanged existing vectors.
+- [ ] Finish current PQ native HTTP lifecycle and rerun the entire Debug campaign.
+- [ ] Complete full release/all-target lint and native activation/reorg/restart/EL pairing, then hosted CI and normal merge.
+
+### Current native activation acceptance
+
+- [x] Pass the complete unchanged Debug campaign: 1,562 cases, 9 inherited ignores.
+- [x] Pass both current EIP-8483/PQ HTTP lifecycles with all request lists retained.
+- [x] Cross all four scheduled forks in an 80-block native CL campaign with actual SDK aggregates, registration migration and quorum finality.
+- [x] Close/reopen LevelDB and restore exact current head/state/envelope history.
+- [x] Add the complete activation campaign to mandatory WOOF CI with labelled captures.
+- [ ] Complete native CL/EL PoP composition and reorg/restart, full original release suites and lint.
+- [ ] Publish the source-bound CL PR, wait for every hosted gate and merge normally to eth2030.
+
+### Release compatibility regression
+
+- [ ] Rerun the unchanged full release campaign after adapting fallible legacy Eth1 accessors and exhaustive current slashing mutation helpers; preserve every assertion.
+
+### Actual execution-client composition
+
+- [x] Run eight real SDK leaf-zero PoP transactions through the native EL registration contracts before activation.
+- [x] Check the exact EIP-7708 transfer and EIP-8483 anonymous registration records; no synthetic registration injection in native mode.
+- [x] Receive registrations through Engine API, cross Gloas/Heze/EIP-8483/PQ over 80 blocks, include real SDK aggregates and finalize.
+- [x] Restart both native clients and restore the exact CL head/state/envelope history and EL canonical hash.
+- [x] Add a mandatory separately captured native-pair run to WOOF without removing the mock or historical tests.
+- [ ] Extend composition to an owned builder and qualify canonical reorg; complete the remaining release and hosted gates.
+
+- [x] Qualify one owned builder through actual native EL PoP, CL registration and PQ migration alongside eight validators.
+- [x] Identify and remove unintended workspace-wide minimal-preset activation from current oracle dependencies.
+- [ ] Rerun every originally failed Release family and all independent current oracle controls, then the complete Release campaign.
+
+### Complete native composition and final regression gates
+
+- [x] Pass the full native pair with one owned builder and eight validators, all real PoP receipts, actual PTC/BLS/XMSS wire votes and 47 SDK attestations.
+- [x] Execute an actual canonical reorg from current Heze into EIP-8483; retain the correct original parent schema and reject re-signed request-root mutations.
+- [x] Reach epoch-8 finality; restart both clients; retain canonical envelope authentication and verify atomic pruning of both finalized orphan sidecars.
+- [x] Pass all 114 originally affected release families/current oracles with zero skips after isolating the preset and providing the CI-required JDK 25.
+- [x] Preserve all 40 remote CL branch ancestors; add zero ignore attributes and modify zero pre-existing fixture files.
+- [ ] Finish strict release all-target Clippy for both presets, complete unchanged debug/release/chain/HTTP/network/EF campaigns, and bind final captures/builds to the clean source commit.
+- [ ] Publish the CL PR, pass every applicable hosted check at its exact head and merge normally to eth2030. EL PR186 still needs the user's required upstream review.
+
+- [x] Pass strict release all-target Clippy on both mainnet and minimal presets with `-D warnings` and no new suppressions.
+- [x] Adapt all release-only chain/fork-choice/store fixtures without removing tests or rewriting any expected root.
+- [ ] Finish complete original regression campaigns and regenerate the final native captures/build receipts from the clean committed tree.
+
+### 2026-12-06: Final source-bound qualification
+
+- [x] Pass the unchanged full Release suite: 2,111 cases, zero failures, six inherited skips.
+- [x] Pass actual workspace all-target release `cargo check` and strict Clippy for both presets.
+- [x] Pass workspace dependency ordering and regenerate CLI help with an isolated install root; help is unchanged.
+- [x] Keep SDK proof generation and Go fixture generation off async workers; bound native EL cold replay readiness by a 120-second wall deadline.
+- [ ] Requalify native and mock activation plus all historical native PQ tests from this clean source.
+- [ ] Finish unchanged Debug, chain, HTTP, fork-choice, minimal, network and EF inventories.
+- [ ] Complete exact-head hosted CI and normal merges; EL PR186 required review is pending user notification.
+
+### Latest-fork HTTP pruning compatibility
+
+- [x] Preserve the complete HTTP failure: Fulu mainnet 222 passes; minimal 39 passes and one latest-fork fixture failure.
+- [ ] Extend generic PQ harness production to the native current schema and retain the historical schema.
+- [ ] Supply the pruning fixture's explicit reference prover without changing latest-fork selection or any state/root assertions.
+- [ ] Recheck both presets and repeat all original HTTP groups plus affected historical/current node controls.
+
+- [x] Pass all nine original network groups: 726 executed cases across phase0/Fulu/Gloas, preserving their preset partitions and real-crypto controls.
+- [x] Pass all four native/historical pruning controls (82.561 seconds); preserve every original root/finality assertion and the latest-fork selection.
+- [x] Pass the repaired targets' actual minimal cargo check and complete strict minimal all-target Clippy.
+- [ ] Repeat the full HTTP matrix and historical/native controls from the committed repair; finish minimal EF, mainnet lint, source receipts and hosted qualification.
+
+## 2026-12-06: Newly published integrated Heze PQ registration
+
+Upstream pq advanced during qualification to fe2a31bd5314a673b4fcb21ae8b6a353ca824f35
+(2026-12-05 16:50 UTC). The EIP-8483 predecessor is folded into Heze.
+
+- [x] Read the complete new normative diff and executable fork/schema definitions.
+- [ ] Preserve the historical and 2f2bf712 profiles, all existing selectors, vectors and qualified artifacts.
+- [x] Add explicit integrated-Heze selection, Gloas-to-Heze registration initialization and direct Heze-to-PQ activation.
+- [ ] Verify canonical metadata, domains, Engine requests, full-parent schema, persistence and protected signing under the new profile.
+- [ ] Add independent immutable new-source oracles and native PoP/reorg/restart acceptance without replacing existing roots.
+- [ ] Recheck unchanged EL contract behavior and the pending PR186 review without bypassing protection.
+- [ ] Complete all required local/hosted gates at the final source and merge normally.
+
+### Integrated-Heze core checkpoint
+
+- [x] Add an immutable `heze-fe2a31bd53` profile, reject an independent EIP-8483 fork and retain all older scheduling/codec identities.
+- [x] Match all 20 new mainnet/minimal full-state snapshots and eight wire vectors from the official source; preserve Gloas predecessor domains and bid commitments.
+- [x] Match all 16 independent Heze parent decisions, including skipped slots, wrong schemas, registration injection and empty parents.
+- [x] Pass all 471 current-profile/types cases with zero ignores and actual cargo check.
+- [ ] Complete profile-bound public metadata and latest native pairing/CI; core success alone is not full-node acceptance.
+
+## 2026-12-06: User priority — latest PQ genesis and native 8288 devnet
+
+The user accepts starting directly from the newest PQ genesis. Legacy startup
+and scheduled fork migration are not launch prerequisites. Keep their existing
+implementations and tests; prioritize the complete composed devnet instead.
+
+- [x] Recheck upstream PROOF 75fa26cc (now merged), 8288 rewrite 87000095, Engine d2a7534c and PQ fe2a31bd.
+- [x] Publish an explicit genesis-selected latest profile; reject ambiguous feature combinations.
+- [x] Start latest PQ validators from ERC-8517/8519 keys with durable XMSS history and strict real-SDK verification.
+- [x] Carry and retain real 8288 dependency proofs through CL SSZ, Engine, EL validation, history and peer synchronization.
+- [x] Exercise complete/stripped transaction identity, pool admission, proof aggregation and HASCLAIM authorization with real leanSPHINCS proofs.
+- [ ] Run two real CL/EL/VC pairs from genesis to common nonoptimistic finality, transaction/receipt inclusion, restart and catch-up.
+- [x] Validate all three PQ aggregate transports and rotating committee counts; retain distinct explicit historical profiles.
+- [ ] Pass applicable CI without new ignores or changed old expected roots, then submit and merge normally into eth2030.
+
+### Fresh latest-PQ genesis tooling
+
+- [x] Add an explicit public-material genesis builder for `heze-fe2a31bd53` with PQ active at slot zero; require matching actual EL genesis identity.
+- [x] Preserve supplied XMSS keys/VRF roots without BLS-derived fallback; validate duplicate keys, active set and committee rotation; refuse output overwrite.
+- [x] Pass actual lcli all-target cargo check and three new genesis controls; keep the normative Heze previous-version field from official fe2a31bd genesis helpers.
+- [ ] Complete real paired process acceptance and all applicable latest-profile gates.
+
+The user selected the private 8288 genesis identity on 2026-12-06: complete and
+stripped forms share the existing signature hash as their RPC/receipt ID.
+This rule must be explicit in the composed profile; older identities stay intact.
+
+- [x] Preserve the old PQ HTTP test and add latest `heze-fe2a31bd53` PQ-at-genesis coverage; all five lifecycle controls pass.
+- [x] Build the actual lcli binary, exercise pq-genesis help, and run the required Lighthouse CLI-help generation without global installation.
+- [x] Require fresh public-material latest-genesis controls in WOOF CI.
+
+## Private genesis composition: pq8288-87000095-sighash-v1
+
+The user explicitly selected the private canonical signature-hash identity.
+Preserve every historical/current fixture and expected root. This composition
+starts at PQ genesis and uses a distinct private PQ fork version 0x82880001.
+
+- [x] Add explicit profile/fork validation and retain the integrated Heze lineage.
+- [x] Carry the bounded proof ByteList in private payload SSZ and JSON; preserve the exact old encoding when absent.
+- [x] Bind private payload proof presence to the active profile and verify both derived EL commitments during block-hash checks.
+- [x] Select provisional Engine newPayloadV7/getPayloadV8/bodyV3 for this profile only.
+- [x] Add independent private SSZ/EL header vectors without changing existing roots.
+- [ ] Run actual SDK nodes/validators to common nonoptimistic finality, restart and catch-up.
+- [ ] Pass local builds, affected tests and exact-head hosted checks before normal merge.
+
+- [x] Finish EL validator/builder preregistration and voluntary-exit request contracts (tags 0x07/0x08/0x09), including actual XMSS ownership verification and no post-PQ legacy registrations.
+
+
+### Actual private PQ/8288 process acceptance (2026-12-06)
+
+- [x] Run two current CL/EL/VC pairs with 128 fresh protected SDK validators and no unbound-leaf flag; finalize the real stripped/aggregated PQ wallet transaction and apply exact validator/builder preregistration bindings.
+- [x] Preserve all six original datadirs/latest signing histories through clean gossipsub/waggle/announce-pull restarts; require newly produced common finalized history (epochs 64/70/74).
+- [x] Independently reconstruct included transaction/dependency/header hashes, retrieve and genuinely verify the retained nonempty aggregate on both ELs, and reject corrupted-proof/changed-claim controls.
+- [x] Observe finalized 4/2/1-committee examples with identical roots; qualify third fresh EL proof import in the separate real-SDK encrypted-RLPx integration campaign.
+- [x] Reaudit all 41 currently published fork heads as ancestors, preserve every existing vector/root and all 1,167 pre-existing test functions in changed Rust files, and add no ignores.
+- [ ] Finish current-source ordinary matrix and applicable exact-head hosted checks, then merge normally into eth2030.
+
+- [x] Repair PR30 integrated-reference setup using a dedicated fe2a31bd dependency lock; install into a fresh environment and reproduce all 122 integrated plus 19 private immutable oracle files without changing predecessor constraints or roots.
+
+### PR30 Debug stream progress and paused-clock publication barriers
+
+- [x] Preserve the complete 4,096-column streaming case and all ten-second per-chunk production deadlines; yield the test responder after each queued frame so cooperative poll budget cannot starve transport progress.
+- [x] Wait for actual signature-publisher completion before advancing the test's virtual clock; retain exact slot/root and duplicate-post assertions. All thirteen relevant Debug controls pass.
+- [ ] Run required local cargo check, affected Debug/release controls and complete current-head hosted gates without new ignores or changed roots.
+
+### PR30 latest-genesis CI inventory
+
+- [x] Preserve the hosted failure: all four selected genesis tests pass, but the old three-case summary guard rejects the complete log.
+- [x] Require the four existing genesis test names individually and the exact four-pass, zero-failure, zero-ignore summary; retain the original test command and all root assertions.
+- [x] Admit the actual hosted log and reject all eleven missing-case/replacement/failed/ignored/stale-count controls; rerun all four unchanged release genesis tests and pass the exact workflow guard; pass required all-target lcli cargo check.
+- [ ] Require complete current-head hosted CI after the workflow-only correction.

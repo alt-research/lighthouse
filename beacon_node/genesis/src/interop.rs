@@ -68,6 +68,11 @@ impl<E: EthSpec> InteropGenesisBuilder<E> {
         self.set_withdrawal_credentials_fn(Box::new(alternating_eth1_withdrawal_credentials_fn))
     }
 
+    /// Optional explicit execution genesis, preserved by the node test harness.
+    pub fn execution_payload_header(&self) -> Option<&ExecutionPayloadHeader<E>> {
+        self.execution_payload_header.as_ref()
+    }
+
     pub fn set_execution_payload_header(
         self,
         execution_payload_header: ExecutionPayloadHeader<E>,
@@ -113,7 +118,7 @@ impl<E: EthSpec> InteropGenesisBuilder<E> {
             .map(initial_balance_fn)
             .collect::<Vec<_>>();
 
-        if spec.fork_name_at_slot::<E>(spec.genesis_slot) == types::ForkName::Pq {
+        if spec.fork_name_at_slot::<E>(spec.genesis_slot).pq_enabled() {
             let pq_keys = keypairs
                 .par_iter()
                 .map(|key| crate::pq::PqGenesisKeys::legacy_from_bls(&key.sk))
@@ -297,7 +302,7 @@ mod test {
         .expect("should build state");
 
         assert_eq!(
-            state.eth1_data().block_hash,
+            state.eth1_data().expect("pre-Heze Eth1 state").block_hash,
             Hash256::from_slice(&[0x42; 32]),
             "eth1 block hash should be co-ordinated junk"
         );
@@ -460,7 +465,7 @@ mod test {
         .expect("should build state");
 
         assert_eq!(
-            state.eth1_data().block_hash,
+            state.eth1_data().expect("pre-Heze Eth1 state").block_hash,
             Hash256::from_slice(&[0x42; 32]),
             "eth1 block hash should be co-ordinated junk"
         );

@@ -135,10 +135,13 @@ impl<E: EthSpec> ForkVersionDecode for ExecutionPayloadBid<E> {
                 "unsupported fork for ExecutionPayloadBid: {fork_name}"
             ))),
             // The PQ spec does not modify `ExecutionPayloadBid`, so Pq reuses the Gloas variant.
-            ForkName::Gloas | ForkName::Pq => {
+            ForkName::Gloas | ForkName::Pq | ForkName::HezeCurrent | ForkName::PqCurrent => {
                 ExecutionPayloadBidGloas::from_ssz_bytes(bytes).map(Self::Gloas)
             }
             ForkName::Eip8483 => ExecutionPayloadBidGloas::from_ssz_bytes(bytes).map(Self::Gloas),
+            ForkName::Eip8483Current => {
+                ExecutionPayloadBidGloas::from_ssz_bytes(bytes).map(Self::Gloas)
+            }
             ForkName::Heze => ExecutionPayloadBidHeze::from_ssz_bytes(bytes).map(Self::Heze),
         }
     }
@@ -168,10 +171,13 @@ impl<'de, E: EthSpec> ContextDeserialize<'de, ForkName> for ExecutionPayloadBid<
                     context
                 )));
             }
-            ForkName::Gloas | ForkName::Pq => {
+            ForkName::Gloas | ForkName::Pq | ForkName::HezeCurrent | ForkName::PqCurrent => {
                 Self::Gloas(Deserialize::deserialize(deserializer).map_err(convert_err)?)
             }
             ForkName::Eip8483 => {
+                Self::Gloas(Deserialize::deserialize(deserializer).map_err(convert_err)?)
+            }
+            ForkName::Eip8483Current => {
                 Self::Gloas(Deserialize::deserialize(deserializer).map_err(convert_err)?)
             }
             ForkName::Heze => {
@@ -195,8 +201,14 @@ impl<'a, E: EthSpec> ExecutionPayloadBidRef<'a, E> {
         let object_fork = self.fork_name_unchecked();
 
         if fork_at_slot == object_fork
-            || (matches!(fork_at_slot, ForkName::Pq | ForkName::Eip8483)
-                && object_fork == ForkName::Gloas)
+            || (matches!(
+                fork_at_slot,
+                ForkName::Pq
+                    | ForkName::Eip8483
+                    | ForkName::HezeCurrent
+                    | ForkName::Eip8483Current
+                    | ForkName::PqCurrent
+            ) && object_fork == ForkName::Gloas)
         {
             Ok(fork_at_slot)
         } else {

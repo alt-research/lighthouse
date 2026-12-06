@@ -17,9 +17,9 @@ use state_processing::{
 };
 use std::sync::Arc;
 use tracing::debug;
-use types::{AttestationPq, AttestationProof, BeaconState, EthSpec, ExecutionRequestsPq, Slot};
+use types::{AttestationPq, AttestationProof, BeaconState, EthSpec, Slot};
 
-type ProposalState<E> = (BeaconState<E>, Option<ExecutionRequestsPq<E>>);
+type ProposalState<E> = (BeaconState<E>, Option<types::ExecutionRequests<E>>);
 
 pub(crate) struct PreparedAttestations<E: EthSpec> {
     pub(crate) attestations: Vec<AttestationPq<E>>,
@@ -101,7 +101,18 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
             let Some(envelope) = head.snapshot.execution_envelope.as_ref() else {
                 return Ok(None);
             };
-            Some((&envelope.execution_requests).into())
+            Some(
+                if self.spec.fork_name_at_slot::<T::EthSpec>(slot) == types::ForkName::PqCurrent {
+                    self.load_current_parent_requests(parent, envelope, types::ForkName::PqCurrent)
+                        .map_err(|error| {
+                            BeaconChainError::DBInconsistent(format!(
+                                "Current parent authentication: {error:?}"
+                            ))
+                        })?
+                } else {
+                    types::ExecutionRequests::Pq((&envelope.execution_requests).into())
+                },
+            )
         } else {
             None
         };
@@ -180,7 +191,8 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
             scheduler.skip(job);
             return Ok(());
         };
-        let view = ProposalView::new(&state, &self.spec, parent.as_ref())?.with_reward_cache()?;
+        let view = ProposalView::new_for_requests(&state, &self.spec, parent.as_ref())?
+            .with_reward_cache()?;
         let candidates = input.unwrap_or_else(|| self.op_pool.pq_attestation_candidates(latest));
         let baseline = scheduler.ready(job);
         let reference = provers.aggregate.name() == "reference";
@@ -312,8 +324,8 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
             let Some((state, parent)) = self.speculative_pq_state(slot)? else {
                 return Ok(());
             };
-            let view =
-                ProposalView::new(&state, &self.spec, parent.as_ref())?.with_reward_cache()?;
+            let view = ProposalView::new_for_requests(&state, &self.spec, parent.as_ref())?
+                .with_reward_cache()?;
             let Some(credits) = view.bundle_credits(&prepared.attestations, &prepared.statements)
             else {
                 return Ok(());

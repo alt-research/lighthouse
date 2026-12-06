@@ -1,4 +1,3 @@
-use crate::ForkName;
 use std::{num::NonZeroUsize, ops::Range, sync::Arc};
 
 use educe::Educe;
@@ -135,11 +134,11 @@ impl CommitteeCache {
 
         let active_validator_indices = get_active_validator_indices(state.validators(), epoch);
 
-        if active_validator_indices.is_empty() && state.fork_name_unchecked() != ForkName::Pq {
+        if active_validator_indices.is_empty() && !state.fork_name_unchecked().pq_enabled() {
             return Err(BeaconStateError::InsufficientValidators);
         }
 
-        let committees_per_slot = if state.fork_name_unchecked() == ForkName::Pq {
+        let committees_per_slot = if state.fork_name_unchecked().pq_enabled() {
             E::get_pq_committee_count_per_slot(active_validator_indices.len(), epoch, spec)?
         } else {
             E::get_committee_count_per_slot(active_validator_indices.len(), spec)?

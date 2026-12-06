@@ -18,6 +18,24 @@ pub fn is_valid_indexed_attestation<E: EthSpec>(
     verify_signatures: VerifySignatures,
     spec: &ChainSpec,
 ) -> Result<()> {
+    is_valid_indexed_attestation_with_backend(
+        state,
+        indexed_attestation,
+        verify_signatures,
+        spec,
+        None,
+    )
+}
+
+/// Verify with the node's explicitly selected proof encoding. The spec-only entry point
+/// above retains the reference backend for immutable consensus-spec vectors.
+pub fn is_valid_indexed_attestation_with_backend<E: EthSpec>(
+    state: &BeaconState<E>,
+    indexed_attestation: IndexedAttestationRef<E>,
+    verify_signatures: VerifySignatures,
+    spec: &ChainSpec,
+    backend: Option<&dyn pq_prover::ProverBackend>,
+) -> Result<()> {
     let indices = indexed_attestation.attesting_indices_to_vec();
 
     // Verify that indices aren't empty
@@ -26,7 +44,10 @@ pub fn is_valid_indexed_attestation<E: EthSpec>(
     // [New in Gloas:EIP7688] Gloas attesting indices have no type-level bound, so check the
     // spec's maximum here. Pre-Gloas attestation types already enforce an equal or tighter bound
     // in SSZ.
-    let max_indices = if matches!(indexed_attestation, IndexedAttestationRef::Pq(_)) {
+    let max_indices = if matches!(
+        indexed_attestation,
+        IndexedAttestationRef::Pq(_) | IndexedAttestationRef::PqCurrent(_)
+    ) {
         E::MaxValidatorsPerCommittee::to_usize().saturating_mul(E::max_committees_per_slot_pq())
     } else {
         E::MaxValidatorsPerSlot::to_usize()
@@ -60,6 +81,25 @@ pub fn is_valid_indexed_attestation<E: EthSpec>(
             let statement = crate::pq::attestation_statement(state, &indexed.data, &indices, spec)?;
             verify!(
                 crate::pq::verify_attestation_proof::<E>(&[statement], &indexed.proof),
+                Invalid::BadSignature
+            );
+        }
+    } else if let IndexedAttestationRef::PqCurrent(indexed) = indexed_attestation {
+        if verify_signatures.is_true() {
+            let statement = crate::pq::attestation_statement(state, &indexed.data, &indices, spec)?;
+            verify!(
+                match backend {
+                    Some(backend) => backend
+                        .verify(
+                            &[statement],
+                            &pq_prover::Proof::from_bytes(indexed.proof.to_vec())
+                        )
+                        .unwrap_or(false),
+                    None => crate::pq::verify_current_attestation_proof::<E>(
+                        &[statement],
+                        &indexed.proof
+                    ),
+                },
                 Invalid::BadSignature
             );
         }

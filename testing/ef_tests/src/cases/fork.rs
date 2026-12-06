@@ -30,11 +30,16 @@ pub struct ForkTest<E: EthSpec> {
 impl<E: EthSpec> LoadCase for ForkTest<E> {
     fn load_from_dir(path: &Path, fork_name: ForkName) -> Result<Self, Error> {
         let metadata: Metadata = yaml_decode_file(&path.join("meta.yaml"))?;
-        assert_eq!(metadata.fork_name(), fork_name);
+        assert_eq!(
+            fork_name
+                .make_genesis_spec(E::default_spec())
+                .resolve_wire_fork(metadata.fork_name()),
+            fork_name
+        );
 
         // Decode pre-state with previous fork. Heze builds on Gloas, not on Pq.
         let previous_fork = match fork_name {
-            ForkName::Heze => ForkName::Gloas,
+            ForkName::Heze | ForkName::HezeCurrent => ForkName::Gloas,
             _ => fork_name.previous_fork().unwrap_or(ForkName::Base),
         };
         let pre_spec = &previous_fork.make_genesis_spec(E::default_spec());
@@ -82,6 +87,21 @@ impl<E: EthSpec> Case for ForkTest<E> {
             .map(|_| result_state),
             ForkName::Eip8483 => {
                 state_processing::upgrade::upgrade_to_eip8483(&mut result_state, spec)
+                    .map(|_| result_state)
+            }
+            ForkName::HezeCurrent => {
+                state_processing::upgrade::current_profile::upgrade_to_heze(&mut result_state, spec)
+                    .map(|_| result_state)
+            }
+            ForkName::Eip8483Current => {
+                state_processing::upgrade::current_profile::upgrade_to_eip8483(
+                    &mut result_state,
+                    spec,
+                )
+                .map(|_| result_state)
+            }
+            ForkName::PqCurrent => {
+                state_processing::upgrade::current_profile::upgrade_to_pq(&mut result_state, spec)
                     .map(|_| result_state)
             }
             ForkName::Pq => upgrade_to_pq(&mut result_state, spec).map(|_| result_state),

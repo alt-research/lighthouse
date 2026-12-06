@@ -22,7 +22,7 @@ pub fn initialize_beacon_state_from_eth1<E: EthSpec>(
     execution_payload_header: Option<ExecutionPayloadHeader<E>>,
     spec: &ChainSpec,
 ) -> Result<BeaconState<E>, BlockProcessingError> {
-    if spec.fork_name_at_slot::<E>(spec.genesis_slot) == ForkName::Pq {
+    if spec.fork_name_at_slot::<E>(spec.genesis_slot).pq_enabled() {
         return Err(BeaconStateError::PqUnsupported("initialize_beacon_state_from_eth1").into());
     }
     let genesis_time = eth2_genesis_time(eth1_timestamp, spec)?;
@@ -43,7 +43,7 @@ pub fn initialize_beacon_state_from_eth1<E: EthSpec>(
         deposit_tree
             .push_leaf(deposit.data.tree_hash_root())
             .map_err(BlockProcessingError::MerkleTreeError)?;
-        state.eth1_data_mut().deposit_root = deposit_tree.root();
+        state.eth1_data_mut()?.deposit_root = deposit_tree.root();
         let Deposit { proof, data } = deposit;
         apply_deposit(&mut state, data, Some(proof), true, spec)?;
     }
@@ -67,7 +67,7 @@ pub fn initialize_pq_genesis<E: EthSpec>(
     execution_payload_header: Option<ExecutionPayloadHeader<E>>,
     spec: &ChainSpec,
 ) -> Result<BeaconState<E>, BlockProcessingError> {
-    if spec.fork_name_at_slot::<E>(spec.genesis_slot) != ForkName::Pq {
+    if !spec.fork_name_at_slot::<E>(spec.genesis_slot).pq_enabled() {
         return Err(BeaconStateError::IncorrectStateVariant.into());
     }
     let el_hash = execution_payload_header
@@ -182,7 +182,7 @@ fn complete_genesis_upgrades<E: EthSpec>(
         // calling `initialize_beacon_state_from_eth1()`. But the sync committees
         // are actually calcuated back in `upgrade_to_altair()`. We need to
         // re-calculate the sync committees here now that the state is `Electra`
-        if spec.fork_name_at_slot::<E>(spec.genesis_slot) != ForkName::Pq {
+        if !spec.fork_name_at_slot::<E>(spec.genesis_slot).pq_enabled() {
             let sync_committee = Arc::new(state.get_next_sync_committee(spec)?);
             *state.current_sync_committee_mut()? = sync_committee.clone();
             *state.next_sync_committee_mut()? = sync_committee;
@@ -231,8 +231,19 @@ fn complete_genesis_upgrades<E: EthSpec>(
         bid.block_hash = ExecutionBlockHash::default();
     }
 
-    if spec.eip8483_fork_epoch == Some(E::genesis_epoch()) {
-        upgrade_to_eip8483(&mut state, spec)?;
+    let current_profile = !spec.consensus_profile.is_historical();
+    if current_profile && spec.heze_fork_epoch == Some(E::genesis_epoch()) {
+        crate::upgrade::current_profile::upgrade_to_heze(&mut state, spec)?;
+        state.fork_mut().previous_version = spec.heze_fork_version;
+    }
+    if !spec.consensus_profile.is_integrated_heze()
+        && spec.eip8483_fork_epoch == Some(E::genesis_epoch())
+    {
+        if current_profile {
+            crate::upgrade::current_profile::upgrade_to_eip8483(&mut state, spec)?;
+        } else {
+            upgrade_to_eip8483(&mut state, spec)?;
+        }
         state.fork_mut().previous_version = spec.eip8483_fork_version;
     }
 
@@ -241,11 +252,17 @@ fn complete_genesis_upgrades<E: EthSpec>(
     if spec
         .pq_fork_epoch
         .is_some_and(|fork_epoch| fork_epoch == E::genesis_epoch())
-        && spec
-            .heze_fork_epoch
-            .is_none_or(|fork_epoch| fork_epoch != E::genesis_epoch())
+        && (current_profile
+            || spec
+                .heze_fork_epoch
+                .is_none_or(|fork_epoch| fork_epoch != E::genesis_epoch()))
     {
-        upgrade_to_pq(&mut state, spec)?;
+        let el_genesis_hash = *state.latest_block_hash()?;
+        if current_profile {
+            crate::upgrade::current_profile::upgrade_to_pq(&mut state, spec)?;
+        } else {
+            upgrade_to_pq(&mut state, spec)?;
+        }
         if let Some(validators) = pq_validators {
             for validator in validators {
                 state.add_validator_to_registry(
@@ -282,18 +299,29 @@ fn complete_genesis_upgrades<E: EthSpec>(
         }
 
         // PQ genesis uses the Gloas version as its previous version.
-        let el_genesis_hash = ExecutionBlockHash::from_root(state.eth1_data().block_hash);
+        let el_genesis_hash = if current_profile {
+            el_genesis_hash
+        } else {
+            ExecutionBlockHash::from_root(state.eth1_data()?.block_hash)
+        };
         *state.latest_block_hash_mut()? = el_genesis_hash;
         let bid = state.latest_execution_payload_bid_gloas_mut()?;
         bid.parent_block_hash = el_genesis_hash;
-        bid.execution_requests_root = ExecutionRequestsPq::<E>::default().tree_hash_root();
-        *state.deposit_requests_start_index_mut()? = 0;
+        bid.execution_requests_root = if current_profile {
+            types::ExecutionRequestsPqCurrent::<E>::default().tree_hash_root()
+        } else {
+            ExecutionRequestsPq::<E>::default().tree_hash_root()
+        };
+        if !current_profile {
+            *state.deposit_requests_start_index_mut()? = 0;
+        }
     }
 
     // Upgrade to heze if configured from genesis.
-    if spec
-        .heze_fork_epoch
-        .is_some_and(|fork_epoch| fork_epoch == E::genesis_epoch())
+    if !current_profile
+        && spec
+            .heze_fork_epoch
+            .is_some_and(|fork_epoch| fork_epoch == E::genesis_epoch())
     {
         upgrade_to_heze(&mut state, spec)?;
 
@@ -340,6 +368,18 @@ pub fn genesis_block<E: EthSpec>(
         | BeaconBlock::Deneb(_)
         | BeaconBlock::Electra(_)
         | BeaconBlock::Fulu(_) => {}
+        BeaconBlock::HezeCurrent(block) => {
+            block.body.signed_execution_payload_bid.message =
+                state.latest_execution_payload_bid_gloas()?.clone();
+        }
+        BeaconBlock::Eip8483Current(block) => {
+            block.body.signed_execution_payload_bid.message =
+                state.latest_execution_payload_bid_gloas()?.clone();
+        }
+        BeaconBlock::PqCurrent(block) => {
+            block.body.signed_execution_payload_bid.message =
+                state.latest_execution_payload_bid_gloas()?.clone();
+        }
         BeaconBlock::Gloas(gloas_block) => {
             gloas_block.body.signed_execution_payload_bid.message =
                 state.latest_execution_payload_bid_gloas()?.clone();
@@ -415,7 +455,7 @@ pub fn validate_pq_rotation_genesis<E: EthSpec>(
     if spec.x_committee_counts.is_empty() {
         return Ok(());
     }
-    if state.slot() != spec.genesis_slot || state.fork_name_unchecked() != ForkName::Pq {
+    if state.slot() != spec.genesis_slot || !state.fork_name_unchecked().pq_enabled() {
         return Err("Committee rotation requires a PQ genesis state".into());
     }
     let active = state
@@ -430,13 +470,11 @@ pub fn validate_pq_rotation_genesis<E: EthSpec>(
     crate::pq::initialize_aggregation_committee_window(&mut expected, spec)
         .map_err(|e| format!("Cannot compute experiment genesis aggregation window: {e:?}"))?;
     if expected
-        .as_pq()
+        .aggregation_committee_window()
         .map_err(|e| format!("{e:?}"))?
-        .aggregation_committee_window
         != state
-            .as_pq()
+            .aggregation_committee_window()
             .map_err(|e| format!("{e:?}"))?
-            .aggregation_committee_window
     {
         return Err(
             "Genesis aggregation committee window does not match X_COMMITTEE_COUNTS".into(),

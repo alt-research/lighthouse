@@ -2,12 +2,15 @@ mod eth1_data;
 mod execution_block_header;
 #[macro_use]
 mod execution_payload;
+mod pq8288_payload;
+pub use pq8288_payload::{DependencyProof8288, optional_proof_json as dependency_proof8288_json};
 mod bls_to_execution_change;
 mod dumb_macros;
 mod execution_payload_bid;
 mod execution_payload_envelope;
 #[macro_use]
 mod execution_payload_header;
+mod current_envelope_auth;
 mod execution_proof;
 mod execution_requests;
 mod inclusion_list;
@@ -15,6 +18,7 @@ mod payload;
 mod signed_bls_to_execution_change;
 mod signed_execution_payload_bid;
 mod signed_execution_payload_envelope;
+pub use current_envelope_auth::CurrentEnvelopeAuth;
 mod signed_inclusion_list;
 
 pub use bls_to_execution_change::BlsToExecutionChange;
@@ -32,8 +36,10 @@ pub use execution_payload_bid::{
     ExecutionPayloadBidRefMut,
 };
 pub use execution_payload_envelope::{
-    ExecutionPayloadEnvelope, ExecutionPayloadEnvelopeEip8483, ExecutionPayloadEnvelopeGloas,
-    ExecutionPayloadEnvelopePq,
+    ExecutionPayloadEnvelope, ExecutionPayloadEnvelopeEip8483,
+    ExecutionPayloadEnvelopeEip8483Current, ExecutionPayloadEnvelopeGloas,
+    ExecutionPayloadEnvelopeHezeCurrent, ExecutionPayloadEnvelopePq,
+    ExecutionPayloadEnvelopePqCurrent,
 };
 pub use execution_payload_header::{
     ExecutionPayloadHeader, ExecutionPayloadHeaderBellatrix, ExecutionPayloadHeaderCapella,
@@ -46,8 +52,10 @@ pub use execution_proof::{
 };
 pub use execution_requests::{
     BuilderDepositRequests, BuilderExitRequests, ConsolidationRequests, DepositRequests,
-    ExecutionRequests, ExecutionRequestsEip8483, ExecutionRequestsElectra, ExecutionRequestsGloas,
-    ExecutionRequestsPq, ExecutionRequestsRef, RequestType, WithdrawalRequests,
+    ExecutionRequests, ExecutionRequestsEip8483, ExecutionRequestsEip8483Current,
+    ExecutionRequestsElectra, ExecutionRequestsGloas, ExecutionRequestsHezeCurrent,
+    ExecutionRequestsPq, ExecutionRequestsPqCurrent, ExecutionRequestsRef, RequestType,
+    WithdrawalRequests,
 };
 pub use inclusion_list::{InclusionList, InclusionListCommittee};
 pub use payload::{
@@ -64,8 +72,11 @@ pub use signed_execution_payload_bid::{
 };
 pub use signed_execution_payload_envelope::{
     ExecutionPayloadBody, ExecutionPayloadHeaderGloas, SignedExecutionPayloadEnvelope,
-    SignedExecutionPayloadEnvelopeEip8483, SignedExecutionPayloadEnvelopeGloas,
-    SignedExecutionPayloadEnvelopePq, SignedExecutionPayloadEnvelopeSummary,
-    SignedExecutionPayloadEnvelopeSummaryEip8483,
+    SignedExecutionPayloadEnvelopeEip8483, SignedExecutionPayloadEnvelopeEip8483Current,
+    SignedExecutionPayloadEnvelopeGloas, SignedExecutionPayloadEnvelopeHezeCurrent,
+    SignedExecutionPayloadEnvelopePq, SignedExecutionPayloadEnvelopePqCurrent,
+    SignedExecutionPayloadEnvelopeSummary, SignedExecutionPayloadEnvelopeSummaryEip8483,
+    SignedExecutionPayloadEnvelopeSummaryEip8483Current,
+    SignedExecutionPayloadEnvelopeSummaryHezeCurrent,
 };
 pub use signed_inclusion_list::SignedInclusionList;

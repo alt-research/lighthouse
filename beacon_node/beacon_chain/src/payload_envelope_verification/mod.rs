@@ -35,7 +35,9 @@ use types::{
     SignedExecutionPayloadEnvelopePq, Slot,
 };
 
+mod current;
 mod eip8483;
+pub use current::VerifiedCurrentEnvelope;
 pub mod execution_pending_envelope;
 pub mod gossip_verified_envelope;
 pub mod import;
@@ -60,6 +62,7 @@ pub struct AvailableEnvelope<E: EthSpec> {
     envelope: Arc<SignedExecutionPayloadEnvelopeGloas<E>>,
     pub(crate) pq_auth: Option<PqEnvelopeAuth<E>>,
     pub(crate) eip8483_requests: Option<Arc<types::ExecutionRequestsEip8483<E>>>,
+    pub(crate) current_auth: Option<Arc<types::CurrentEnvelopeAuth<E>>>,
     pub columns: DataColumnSidecarList<E>,
 }
 
@@ -123,6 +126,7 @@ impl<E: EthSpec> AvailableEnvelope<E> {
                 columns: filtered_columns,
                 pq_auth: None,
                 eip8483_requests: None,
+                current_auth: None,
             })
         } else if columns.is_empty() {
             Ok(Self {
@@ -130,6 +134,7 @@ impl<E: EthSpec> AvailableEnvelope<E> {
                 columns,
                 pq_auth: None,
                 eip8483_requests: None,
+                current_auth: None,
             })
         } else {
             warn!(
@@ -141,6 +146,7 @@ impl<E: EthSpec> AvailableEnvelope<E> {
                 columns: vec![],
                 pq_auth: None,
                 eip8483_requests: None,
+                current_auth: None,
             })
         }
     }
@@ -164,6 +170,16 @@ impl<E: EthSpec> AvailableEnvelope<E> {
                 envelope.eip8483_requests = Some(Arc::new(requests));
                 Ok(envelope)
             }
+            native @ (SignedExecutionPayloadEnvelope::HezeCurrent(_)
+            | SignedExecutionPayloadEnvelope::Eip8483Current(_)
+            | SignedExecutionPayloadEnvelope::PqCurrent(_)) => {
+                let (projected, auth) = native.into_current_projection().map_err(|_| {
+                    AvailabilityCheckError::Unexpected("current envelope projection failed".into())
+                })?;
+                let mut envelope = Self::new(Arc::new(projected), columns, bid, custody_context)?;
+                envelope.current_auth = Some(Arc::new(auth));
+                Ok(envelope)
+            }
             SignedExecutionPayloadEnvelope::Pq(envelope) => {
                 let (projected, auth) = envelope.into_projection();
                 let mut envelope = Self::new(Arc::new(projected), columns, bid, custody_context)?;
@@ -171,6 +187,14 @@ impl<E: EthSpec> AvailableEnvelope<E> {
                 Ok(envelope)
             }
         }
+    }
+
+    pub(super) fn current_envelope(&self) -> Option<SignedExecutionPayloadEnvelope<E>> {
+        Some(
+            self.current_auth
+                .as_deref()?
+                .restore(self.envelope.as_ref().clone()),
+        )
     }
 
     pub(super) fn eip8483_envelope(
@@ -231,6 +255,7 @@ pub struct AvailabilityPendingExecutedEnvelope<E: EthSpec> {
     pub envelope: Arc<SignedExecutionPayloadEnvelopeGloas<E>>,
     pub(crate) pq_auth: Option<PqEnvelopeAuth<E>>,
     pub(crate) eip8483_requests: Option<Arc<types::ExecutionRequestsEip8483<E>>>,
+    pub(crate) current_auth: Option<Arc<types::CurrentEnvelopeAuth<E>>>,
     pub block_root: Hash256,
     pub payload_verification_outcome: PayloadVerificationOutcome,
 }
@@ -245,6 +270,7 @@ impl<E: EthSpec> AvailabilityPendingExecutedEnvelope<E> {
             envelope,
             pq_auth: None,
             eip8483_requests: None,
+            current_auth: None,
             block_root,
             payload_verification_outcome,
         }
@@ -611,7 +637,8 @@ mod payload_hash_tests {
             ExecutionPayloadRef::Gloas(&payload),
             Some(parent_beacon_block_root),
             Some(ExecutionRequestsRef::Gloas(&requests)),
-        );
+        )
+        .unwrap();
         payload.block_hash = block_hash;
 
         SignedExecutionPayloadEnvelopeGloas {
@@ -670,7 +697,8 @@ mod payload_hash_tests {
             Some(ExecutionRequestsRef::Gloas(
                 &envelope.message.execution_requests,
             )),
-        );
+        )
+        .unwrap();
         assert!(verify_envelope_payload_hash(&envelope, &heze).is_ok());
         assert!(verify_envelope_payload_hash(&envelope, &make_block(slot)).is_err());
     }
@@ -711,7 +739,8 @@ mod payload_hash_tests {
             Some(ExecutionRequestsRef::Gloas(
                 &envelope.message.execution_requests,
             )),
-        );
+        )
+        .unwrap();
         block
             .body
             .signed_execution_payload_bid

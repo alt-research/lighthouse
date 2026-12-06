@@ -44,4 +44,5 @@ zeroize = { workspace = true, optional = true }
 arbitrary = { workspace = true }
 builder_types = { workspace = true, features = ["arbitrary"] }
 tokio = { workspace = true }
+tree_hash = { workspace = true }
 types = { workspace = true, features = ["arbitrary"] }

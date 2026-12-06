@@ -287,7 +287,7 @@ where
     ) -> Result<Option<(Vec<PtcDuty>, PayloadAttestationData)>, String> {
         let slot = trigger.slot();
         let freshness = PqDuty::new(
-            self.chain_spec.fork_name_at_slot::<S::E>(slot) == types::ForkName::Pq,
+            self.chain_spec.fork_name_at_slot::<S::E>(slot).pq_enabled(),
             DutyValidity::CurrentSlot(slot),
             &self.slot_clock,
             "ptc",
@@ -437,7 +437,7 @@ where
             &validator_metrics::PAYLOAD_ATTESTATION_SERVICE_TIMES,
             &[validator_metrics::PAYLOAD_ATTESTATIONS],
         );
-        if self.chain_spec.fork_name_at_slot::<S::E>(slot) == types::ForkName::Pq {
+        if self.chain_spec.fork_name_at_slot::<S::E>(slot).pq_enabled() {
             let freshness = PqDuty::new(
                 true,
                 DutyValidity::CurrentSlot(slot),

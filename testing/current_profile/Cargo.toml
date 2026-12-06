@@ -1,0 +1,18 @@
+[package]
+name = "current_profile"
+version = "0.1.0"
+edition = { workspace = true }
+publish = false
+
+[dev-dependencies]
+bls = { workspace = true }
+context_deserialize = { workspace = true }
+ethereum_ssz = { workspace = true }
+hex = { workspace = true }
+pq_prover = { workspace = true }
+serde_json = { workspace = true }
+state_processing = { workspace = true }
+tree_hash = { workspace = true }
+# Fixtures select MinimalEthSpec explicitly; never change the workspace-wide Spec alias.
+types = { workspace = true }
+xmss = { workspace = true }

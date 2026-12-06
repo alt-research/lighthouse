@@ -31,12 +31,15 @@ enum EnvelopeAuthentication<E: EthSpec> {
     Gloas,
     Pq(PqAuthentication<E>),
     Eip8483(Box<types::ExecutionRequestsEip8483<E>>),
+    Current(Box<types::CurrentEnvelopeAuth<E>>),
 }
 
 #[derive(Debug)]
 pub enum Error {
     PayloadMissingFromExecutionLayer(ExecutionBlockHash),
     MissingPqAuthentication(Hash256),
+    MissingCurrentAuthentication(Hash256),
+    InconsistentCurrentSummary(Hash256),
     MissingEip8483Authentication(Hash256),
     InconsistentEip8483Summary(Hash256),
     PayloadBodiesByHashV2Failure(Box<execution_layer::Error>),
@@ -46,6 +49,7 @@ pub enum Error {
     },
     PayloadBodyMissingWithdrawals(ExecutionBlockHash),
     PayloadBodyMissingBlockAccessList(ExecutionBlockHash),
+    InvalidDependencyProof(String),
     SummaryBlockRootMismatch {
         requested: Hash256,
         summary: Hash256,
@@ -128,6 +132,27 @@ impl<T: BeaconChainTypes> PayloadEnvelopeStreamer<T> {
         }
 
         let authentication = match self.spec.fork_name_at_slot::<T::EthSpec>(summary.slot()) {
+            fork @ (ForkName::HezeCurrent | ForkName::Eip8483Current | ForkName::PqCurrent) => {
+                match self
+                    .adapter
+                    .get_current_payload_envelope_auth(beacon_block_root)
+                {
+                    Ok(Some(auth))
+                        if auth.fork_name() == fork && auth.matches_summary(&summary) =>
+                    {
+                        EnvelopeAuthentication::Current(Box::new(auth))
+                    }
+                    Ok(_) => {
+                        return LoadedEnvelope::Complete(Err(Error::MissingCurrentAuthentication(
+                            *beacon_block_root,
+                        )
+                        .into()));
+                    }
+                    Err(error) => {
+                        return LoadedEnvelope::Complete(Err(BeaconChainError::DBError(error)));
+                    }
+                }
+            }
             ForkName::Pq => match self.adapter.get_pq_payload_envelope_auth(beacon_block_root) {
                 Ok(Some(auth)) => EnvelopeAuthentication::Pq(Box::new(auth)),
                 Ok(None) => {
@@ -343,6 +368,7 @@ fn reconstruct_envelope_from_body<E: EthSpec>(
             .ok_or(Error::PayloadBodyMissingBlockAccessList(
                 expected_payload_hash,
             ))?;
+    let dependency_proof = payload_body.dependency_proof;
     let envelope = native_envelope(
         summary.into_envelope_from_payload_body(
             payload_body.transactions,
@@ -351,11 +377,21 @@ fn reconstruct_envelope_from_body<E: EthSpec>(
         ),
         authentication,
     );
+    if dependency_proof
+        .as_ref()
+        .is_some_and(|proof| envelope.payload().dependency_proof.as_ref() != Some(proof))
+    {
+        return Err(Error::InvalidDependencyProof(
+            "retained authentication/proof response mismatch".into(),
+        )
+        .into());
+    }
     let (computed_payload_hash, _) = execution_layer::calculate_execution_block_hash(
         ExecutionPayloadRef::Gloas(envelope.payload()),
         Some(envelope.parent_beacon_block_root()),
         Some(envelope.execution_requests()),
-    );
+    )
+    .map_err(|error| Error::InvalidDependencyProof(format!("{error:?}")))?;
     if expected_payload_hash != computed_payload_hash {
         return Err(Error::ComputedPayloadHashMismatch {
             expected: expected_payload_hash,
@@ -378,6 +414,7 @@ fn native_envelope<E: EthSpec>(
         EnvelopeAuthentication::Eip8483(requests) => SignedExecutionPayloadEnvelope::Eip8483(
             types::SignedExecutionPayloadEnvelopeEip8483::from_projection(envelope, *requests),
         ),
+        EnvelopeAuthentication::Current(auth) => auth.restore(envelope),
         EnvelopeAuthentication::Gloas => SignedExecutionPayloadEnvelope::Gloas(envelope),
     }
 }

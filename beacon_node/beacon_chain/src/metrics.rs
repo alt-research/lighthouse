@@ -2389,10 +2389,17 @@ fn scrape_head_state<E: EthSpec>(state: &BeaconState<E>, state_root: Hash256) {
         &HEAD_STATE_VALIDATOR_BALANCES,
         state.balances().iter().sum(),
     );
-    set_gauge_by_u64(&HEAD_STATE_ETH1_DEPOSIT_INDEX, state.eth1_deposit_index());
+    // EIP-8015 removes these fields. Clear obsolete gauges after the fork.
+    set_gauge_by_u64(
+        &HEAD_STATE_ETH1_DEPOSIT_INDEX,
+        state.eth1_deposit_index().unwrap_or(0),
+    );
     set_gauge_by_u64(
         &HEAD_STATE_ETH1_DEPOSITS_INTEROP,
-        state.eth1_data().deposit_count,
+        state
+            .eth1_data()
+            .map(|data| data.deposit_count)
+            .unwrap_or(0),
     );
 
     let mut num_active: usize = 0;

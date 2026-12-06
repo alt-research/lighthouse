@@ -229,6 +229,25 @@ impl<E: EthSpec> VerifyOperation<E> for SignedVoluntaryExit {
     }
 }
 
+impl<E: EthSpec> SigVerifiedOp<AttesterSlashing<E>, E> {
+    /// Verify both indexed proofs and all non-cryptographic slashing conditions.
+    pub fn validate_with_pq_backend(
+        op: AttesterSlashing<E>,
+        state: &BeaconState<E>,
+        spec: &ChainSpec,
+        backend: &dyn pq_prover::ProverBackend,
+    ) -> Result<Self, AttesterSlashingValidationError> {
+        crate::per_block_processing::verify_attester_slashing_with_backend(
+            state,
+            op.to_ref(),
+            VerifySignatures::True,
+            spec,
+            Some(backend),
+        )?;
+        Ok(Self::new(op, state))
+    }
+}
+
 impl<E: EthSpec> VerifyOperation<E> for AttesterSlashing<E> {
     type Error = AttesterSlashingValidationError;
 
@@ -388,9 +407,10 @@ impl<E: EthSpec> TryFrom<SigVerifiedOp<AttesterSlashing<E>, E>>
                 verified_against: slashing.verified_against,
                 _phantom: PhantomData,
             }),
-            AttesterSlashing::Electra(_) | AttesterSlashing::Gloas(_) | AttesterSlashing::Pq(_) => {
-                Err("non-base attester slashing".to_string())
-            }
+            AttesterSlashing::Electra(_)
+            | AttesterSlashing::Gloas(_)
+            | AttesterSlashing::Pq(_)
+            | AttesterSlashing::PqCurrent(_) => Err("non-base attester slashing".to_string()),
         }
     }
 }

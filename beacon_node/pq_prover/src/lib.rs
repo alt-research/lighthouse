@@ -9,8 +9,10 @@
 //! supplied signature's leaf; a recursive proof cannot establish that index on verification.
 
 mod claims;
+mod current_reference;
 mod in_process;
 mod reference;
+pub use current_reference::CurrentReferenceBackend;
 
 pub use claims::{statements_to_claims, statements_to_claims_bytes};
 pub use in_process::{InProcessBackend, MAX_CHILDREN_PER_AGGREGATE, merge_plan};
@@ -184,6 +186,21 @@ fn check_packed_claims(
 /// Checks that `signatures` has one group per statement and one signature per public key,
 /// each made at its statement's leaf.
 fn check_shape(statements: &[Statement], signatures: &[Vec<XmssSignature>]) -> Result<(), Error> {
+    check_signature_shape(statements, signatures, true)
+}
+
+fn check_shape_current(
+    statements: &[Statement],
+    signatures: &[Vec<XmssSignature>],
+) -> Result<(), Error> {
+    check_signature_shape(statements, signatures, false)
+}
+
+fn check_signature_shape(
+    statements: &[Statement],
+    signatures: &[Vec<XmssSignature>],
+    bind_leaf: bool,
+) -> Result<(), Error> {
     if statements.len() != signatures.len() {
         return Err(Error::InvalidInput(format!(
             "{} statements but {} signature groups",
@@ -201,7 +218,7 @@ fn check_shape(statements: &[Statement], signatures: &[Vec<XmssSignature>]) -> R
         }
         for (signature_index, signature) in group.iter().enumerate() {
             let found = u64::from(signature.leaf_index());
-            if found != statement.leaf_index {
+            if bind_leaf && found != statement.leaf_index {
                 return Err(Error::LeafIndexMismatch {
                     statement: statement_index,
                     signature: signature_index,

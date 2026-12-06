@@ -140,7 +140,7 @@ impl<E: EthSpec> Attestation<E> {
         spec: &ChainSpec,
     ) -> Result<Self, Error> {
         let fork_name = spec.fork_name_at_slot::<E>(slot);
-        if fork_name == ForkName::Pq {
+        if fork_name.pq_enabled() {
             let mut committee_bits = CommitteeBitsPq::<E>::default();
             committee_bits
                 .set(committee_index as usize, true)
@@ -838,8 +838,8 @@ impl<'de, E: EthSpec> ContextDeserialize<'de, ForkName> for Attestation<E> {
     where
         D: Deserializer<'de>,
     {
-        // Match `Pq` exactly: `Heze` orders after `Pq` but uses the Gloas attestation.
-        if context == ForkName::Pq {
+        // Both PQ profiles share this sparse attestation; other Gloas descendants retain BLS.
+        if context.pq_enabled() {
             AttestationPq::<E>::deserialize(deserializer)
                 .map_err(serde::de::Error::custom)
                 .map(Attestation::Pq)
@@ -933,8 +933,8 @@ impl SingleAttestation {
         fork_name: ForkName,
     ) -> Result<Self, ssz::DecodeError> {
         use ssz::Decode;
-        // Match `Pq` exactly: `Heze` orders after `Pq` but keeps the BLS variant.
-        if fork_name == ForkName::Pq {
+        // Both PQ profiles share this wire type; historical FOCIL Heze retains BLS.
+        if fork_name.pq_enabled() {
             SingleAttestationPq::from_ssz_bytes(bytes).map(Self::Pq)
         } else {
             SingleAttestationElectra::from_ssz_bytes(bytes).map(Self::Electra)
@@ -957,7 +957,7 @@ impl SingleAttestation {
                 ));
             }
         };
-        if fork_name == ForkName::Pq {
+        if fork_name.pq_enabled() {
             Err(Error::PqUnsupported(
                 "a BLS SingleAttestation cannot be converted to a Pq IndexedAttestation",
             ))
@@ -988,8 +988,8 @@ impl<'de> ContextDeserialize<'de, ForkName> for SingleAttestation {
     where
         D: Deserializer<'de>,
     {
-        // Match `Pq` exactly: `Heze` orders after `Pq` but keeps the BLS variant.
-        if context == ForkName::Pq {
+        // Both PQ profiles share this wire type; historical FOCIL Heze retains BLS.
+        if context.pq_enabled() {
             SingleAttestationPq::deserialize(deserializer)
                 .map_err(serde::de::Error::custom)
                 .map(SingleAttestation::Pq)

@@ -1626,3 +1626,19 @@ async fn web3signer_validator_creation() {
         .assert_enabled_validators_count(1)
         .assert_validators_count(1);
 }
+
+#[tokio::test]
+async fn registration_pop_endpoint_requires_auth_and_a_local_pq_identity() {
+    let tester = ApiTester::new().await;
+    let local = PublicKeyBytes::empty();
+    let target = Keypair::random().pk.compress();
+    let tester = tester
+        .test_with_invalid_auth(move |client| async move {
+            client.post_registration_pop(&local, target).await
+        })
+        .await;
+    assert_server_error_code(
+        tester.client.post_registration_pop(&local, target).await,
+        400,
+    );
+}

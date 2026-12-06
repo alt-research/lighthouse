@@ -835,6 +835,7 @@ mod data_availability_checker_tests {
         AvailabilityPendingExecutedEnvelope {
             pq_auth: None,
             eip8483_requests: None,
+            current_auth: None,
             envelope: Arc::new(SignedExecutionPayloadEnvelopeGloas {
                 message: ExecutionPayloadEnvelopeGloas {
                     payload: ExecutionPayloadGloas::default(),

@@ -20,7 +20,7 @@ use std::marker::PhantomData;
 use std::time::{Duration, Instant};
 use strum::IntoStaticStr;
 use tracing::{Span, debug, error, instrument, warn};
-use types::{Epoch, EthSpec, ExecutionBlockHash, ForkName, Hash256, Slot};
+use types::{Epoch, EthSpec, ExecutionBlockHash, Hash256, Slot};
 
 /// Blocks are downloaded in batches from peers. This constant specifies how many epochs worth of
 /// blocks per batch are requested _at most_. A batch may request less blocks to account for
@@ -55,7 +55,7 @@ fn missing_pq_parent_payload<E: EthSpec>(
         .collect();
     blocks
         .iter()
-        .filter(|block| block.as_block().fork_name_unchecked() == ForkName::Pq)
+        .filter(|block| block.as_block().fork_name_unchecked().pq_enabled())
         .find_map(|block| {
             let root = block.as_block().parent_root();
             if available_roots.contains(&root) {
@@ -996,7 +996,7 @@ impl<T: BeaconChainTypes> SyncingChain<T> {
         let _guard = self.span.clone().entered();
         let batch_state = self.visualize_batch_state();
         if let Some(batch) = self.batches.get_mut(&batch_id) {
-            if let RpcResponseError::BlockComponentCouplingError(coupling_error) = &err {
+            if let RpcResponseError::BlockComponentCoupling(coupling_error) = &err {
                 match coupling_error {
                     CouplingError::DataColumnPeerFailure { error, .. } => {
                         debug!(?batch_id, error, "Block components coupling error");
@@ -1397,6 +1397,7 @@ impl From<RangeSyncType> for SyncingChainType {
 mod pq_tests {
     use super::*;
     use std::sync::Arc;
+    use types::ForkName;
     use types::{BeaconBlock, BeaconBlockPq, EmptyBlock, SignedBeaconBlock, Spec};
 
     #[test]

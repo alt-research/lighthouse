@@ -16,8 +16,7 @@ use std::sync::Arc;
 use std::time::Duration;
 use tracing::{debug, warn};
 use types::{
-    ChainSpec, DataColumnSubnetId, EnrForkId, EthSpec, ForkContext, ForkName, SubnetId,
-    SyncSubnetId,
+    ChainSpec, DataColumnSubnetId, EnrForkId, EthSpec, ForkContext, SubnetId, SyncSubnetId,
 };
 
 pub const NETWORK_KEY_FILENAME: &str = "key";
@@ -288,7 +287,9 @@ pub(crate) fn create_whitelist_filter(
 ) -> gossipsub::WhitelistSubscriptionFilter {
     let mut possible_hashes = HashSet::new();
     for fork_digest in fork_context.all_fork_digests() {
-        let pq = fork_context.get_fork_from_context_bytes(fork_digest) == Some(&ForkName::Pq);
+        let pq = fork_context
+            .get_fork_from_context_bytes(fork_digest)
+            .is_some_and(|fork| fork.pq_enabled());
         let mut add = |kind| {
             let topic: gossipsub::IdentTopic =
                 GossipTopic::new(kind, GossipEncoding::SSZSnappy, fork_digest).into();

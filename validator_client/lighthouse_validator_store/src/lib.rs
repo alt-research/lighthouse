@@ -39,6 +39,8 @@ use validator_store::{
 
 mod pq;
 mod pq_work;
+#[cfg(test)]
+mod registration_tests;
 mod vrf_state;
 mod xmss_cache;
 mod xmss_cache_source;
@@ -514,7 +516,7 @@ impl<T: SlotClock + 'static, E: EthSpec> LighthouseValidatorStore<T, E> {
         let signing_context = self.signing_context(Domain::BeaconProposer, signing_epoch);
         let domain_hash = signing_context.domain_hash(&self.spec);
 
-        if block.to_ref().fork_name_unchecked() == types::ForkName::Pq {
+        if block.to_ref().fork_name_unchecked().pq_enabled() {
             let signature = self
                 .sign_pq(
                     validator_pubkey,
@@ -1112,7 +1114,10 @@ impl<T: SlotClock + 'static, E: EthSpec> ValidatorStore for LighthouseValidatorS
         // Forks can only change at an epoch boundary. The attestation
         // service submits a batch for one slot.
         if attestations.first().is_some_and(|attestation| {
-            store.spec.fork_name_at_epoch(attestation.data.target.epoch) == types::ForkName::Pq
+            store
+                .spec
+                .fork_name_at_epoch(attestation.data.target.epoch)
+                .pq_enabled()
         }) {
             return store
                 .sign_pq_attestations(attestations)
@@ -1577,6 +1582,55 @@ impl<T: SlotClock + 'static, E: EthSpec> ValidatorStore for LighthouseValidatorS
 
     /// Sign an `ExecutionPayloadEnvelopeGloas` for Gloas (local building).
     /// The proposer acts as the builder and signs with the BeaconBuilder domain.
+    async fn sign_current_bls_execution_payload_envelope(
+        &self,
+        validator_pubkey: PublicKeyBytes,
+        envelope: types::ExecutionPayloadEnvelope<E>,
+    ) -> Result<types::SignedExecutionPayloadEnvelope<E>, Error> {
+        let fork = self
+            .spec
+            .fork_name_at_slot::<E>(envelope.payload().slot_number);
+        match (&envelope, fork) {
+            (types::ExecutionPayloadEnvelope::HezeCurrent(_), types::ForkName::HezeCurrent)
+            | (
+                types::ExecutionPayloadEnvelope::Eip8483Current(_),
+                types::ForkName::Eip8483Current,
+            ) => {}
+            _ => {
+                return Err(Error::Middleware(
+                    "Envelope differs from the selected current BLS profile".into(),
+                ));
+            }
+        }
+        let signing_context = self.signing_context(
+            Domain::BeaconBuilder,
+            envelope.payload().slot_number.epoch(E::slots_per_epoch()),
+        );
+        let signing_method = self.doppelganger_bypassed_signing_method(validator_pubkey)?;
+        let signature = signing_method
+            .get_signature::<E, FullPayload<E>>(
+                SignableMessage::CurrentExecutionPayloadEnvelope(&envelope),
+                signing_context,
+                &self.spec,
+                &self.task_executor,
+            )
+            .await
+            .map_err(Error::SpecificError)?;
+        match envelope {
+            types::ExecutionPayloadEnvelope::HezeCurrent(message) => {
+                Ok(types::SignedExecutionPayloadEnvelope::HezeCurrent(
+                    types::SignedExecutionPayloadEnvelopeHezeCurrent { message, signature },
+                ))
+            }
+            types::ExecutionPayloadEnvelope::Eip8483Current(message) => {
+                Ok(types::SignedExecutionPayloadEnvelope::Eip8483Current(
+                    types::SignedExecutionPayloadEnvelopeEip8483Current { message, signature },
+                ))
+            }
+            _ => Err(Error::Middleware("Current BLS envelope required".into())),
+        }
+    }
+
     async fn sign_eip8483_execution_payload_envelope(
         &self,
         validator_pubkey: PublicKeyBytes,
@@ -1686,6 +1740,33 @@ impl<T: SlotClock + 'static, E: EthSpec> ValidatorStore for LighthouseValidatorS
 
         Ok(SignedProposerPreferencesGloas {
             message: preferences,
+            signature,
+        })
+    }
+
+    async fn sign_pq_current_execution_payload_envelope(
+        &self,
+        pubkey: PublicKeyBytes,
+        envelope: types::ExecutionPayloadEnvelopePqCurrent<E>,
+    ) -> Result<types::SignedExecutionPayloadEnvelopePqCurrent<E>, Error> {
+        use state_processing::pq::{LEAF_OFFSET_PAYLOAD_ENVELOPE, slot_leaf_index};
+        let slot = envelope.payload.slot_number;
+        let domain = self
+            .signing_context(Domain::BeaconBuilder, slot.epoch(E::slots_per_epoch()))
+            .domain_hash(&self.spec);
+        let leaf =
+            slot_leaf_index(slot, LEAF_OFFSET_PAYLOAD_ENVELOPE).map_err(pq::pq_leaf_error)?;
+        let signature = self
+            .sign_pq(
+                pubkey,
+                leaf,
+                envelope.signing_root(domain),
+                None,
+                validator_store::DutyValidity::CurrentSlot(slot),
+            )
+            .await?;
+        Ok(types::SignedExecutionPayloadEnvelopePqCurrent {
+            message: envelope,
             signature,
         })
     }

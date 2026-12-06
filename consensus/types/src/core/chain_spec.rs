@@ -49,8 +49,77 @@ pub enum Domain {
 ///
 /// Contains a mixture of "preset" and "config" values w.r.t to the EF definitions.
 #[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
+/// Selects a complete, immutable fork lineage. Historical roots are unchanged.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum ConsensusProfile {
+    #[default]
+    Historical,
+    #[serde(rename = "heze-2f2bf7128c")]
+    Heze2f2bf712,
+    #[serde(rename = "heze-fe2a31bd53")]
+    HezeFe2a31bd,
+    #[serde(rename = "pq8288-87000095-sighash-v1")]
+    Pq8288Genesis,
+}
+
+impl ConsensusProfile {
+    pub fn resolve_wire_fork(self, fork: ForkName) -> ForkName {
+        if self.is_historical() {
+            return fork;
+        }
+        if self.is_integrated_heze() {
+            return match fork {
+                // The integrated Heze has the registered-BLS native schema.
+                ForkName::Heze | ForkName::HezeCurrent => ForkName::Eip8483Current,
+                ForkName::Pq => ForkName::PqCurrent,
+                other => other,
+            };
+        }
+        match fork {
+            ForkName::Heze => ForkName::HezeCurrent,
+            ForkName::Eip8483 => ForkName::Eip8483Current,
+            ForkName::Pq => ForkName::PqCurrent,
+            other => other,
+        }
+    }
+
+    pub fn is_historical(&self) -> bool {
+        *self == Self::Historical
+    }
+
+    pub fn is_integrated_heze(&self) -> bool {
+        matches!(self, Self::HezeFe2a31bd | Self::Pq8288Genesis)
+    }
+
+    pub fn is_private_pq8288(&self) -> bool {
+        *self == Self::Pq8288Genesis
+    }
+
+    /// Public version metadata only. Runtime data retains its exact native schema.
+    pub fn wire_fork(self, fork: ForkName) -> ForkName {
+        if self.is_integrated_heze() && fork == ForkName::Eip8483Current {
+            ForkName::HezeCurrent
+        } else {
+            fork
+        }
+    }
+
+    pub fn reference_revision(self) -> Option<&'static str> {
+        match self {
+            Self::Historical => None,
+            Self::Heze2f2bf712 => Some("2f2bf7128c2431f947d4c605fbeda819b9301212"),
+            Self::HezeFe2a31bd | Self::Pq8288Genesis => {
+                Some("fe2a31bd5314a673b4fcb21ae8b6a353ca824f35")
+            }
+        }
+    }
+}
+
+#[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
 #[derive(PartialEq, Debug, Clone)]
 pub struct ChainSpec {
+    pub consensus_profile: ConsensusProfile,
     /*
      * Config name
      */
@@ -387,8 +456,78 @@ pub struct ChainSpec {
 }
 
 impl ChainSpec {
+    /// Validate the complete current fork lineage before constructing any runtime state.
+    /// Resolve canonical API names only under this explicitly selected lineage.
+    pub fn resolve_wire_fork(&self, fork: ForkName) -> ForkName {
+        self.consensus_profile.resolve_wire_fork(fork)
+    }
+
+    pub fn validate_consensus_profile(&self) -> Result<(), String> {
+        if self.consensus_profile.is_historical() {
+            return Ok(());
+        }
+        let scheduled =
+            |epoch: Option<Epoch>| epoch.filter(|epoch| *epoch != self.far_future_epoch);
+        if self.consensus_profile.is_integrated_heze()
+            && scheduled(self.eip8483_fork_epoch).is_some()
+        {
+            return Err("Integrated Heze has no independent EIP-8483 fork".into());
+        }
+        if self.consensus_profile.is_private_pq8288()
+            && (self.pq_fork_epoch != Some(Epoch::new(0))
+                || self.heze_fork_epoch != Some(Epoch::new(0))
+                || self.pq_fork_version != [0x82, 0x88, 0x00, 0x01])
+        {
+            return Err(
+                "Private PQ8288 requires PQ/Heze genesis and private PQ version 0x82880001".into(),
+            );
+        }
+        let mut forks = vec![
+            (
+                "Gloas",
+                scheduled(self.gloas_fork_epoch),
+                self.gloas_fork_version,
+            ),
+            (
+                "Heze",
+                scheduled(self.heze_fork_epoch),
+                self.heze_fork_version,
+            ),
+        ];
+        if !self.consensus_profile.is_integrated_heze() {
+            forks.push((
+                "EIP-8483",
+                scheduled(self.eip8483_fork_epoch),
+                self.eip8483_fork_version,
+            ));
+        }
+        forks.push(("PQ", scheduled(self.pq_fork_epoch), self.pq_fork_version));
+        let mut previous = None;
+        let mut versions = std::collections::HashSet::new();
+        let mut disabled = false;
+        for (name, epoch, version) in forks {
+            match epoch {
+                None => disabled = true,
+                Some(epoch) => {
+                    if disabled {
+                        return Err(format!("Current {name} requires every predecessor fork"));
+                    }
+                    if previous.is_some_and(|previous| epoch < previous) {
+                        return Err(format!("Current {name} activates before its predecessor"));
+                    }
+                    if !versions.insert(version) {
+                        return Err(format!("Current {name} reuses a scheduled fork version"));
+                    }
+                    previous = Some(epoch);
+                }
+            }
+        }
+        Ok(())
+    }
+
     /// Setup-time checks only; runtime stage selection never repairs the schedule.
     pub fn validate_pq_committee_config<E: EthSpec>(&self) -> Result<(), String> {
+        self.validate_consensus_profile()?;
         let cap = self.x_max_committee_count_per_slot;
         if cap == 0 || cap > E::max_committees_per_slot_pq() {
             return Err("X_MAX_COMMITTEE_COUNT_PER_SLOT outside preset bounds".into());
@@ -490,6 +629,18 @@ impl ChainSpec {
 
     /// Returns the name of the fork which is active at `epoch`.
     pub fn fork_name_at_epoch(&self, epoch: Epoch) -> ForkName {
+        if !self.consensus_profile.is_historical() {
+            for fork in [
+                ForkName::PqCurrent,
+                ForkName::Eip8483Current,
+                ForkName::HezeCurrent,
+            ] {
+                if self.fork_epoch(fork).is_some_and(|at| epoch >= at) {
+                    return fork;
+                }
+            }
+        }
+
         let forks = [
             (self.heze_fork_epoch, ForkName::Heze),
             (self.pq_fork_epoch, ForkName::Pq),
@@ -508,6 +659,11 @@ impl ChainSpec {
             if let Some(fork_epoch) = fork_epoch_opt
                 && epoch >= *fork_epoch
             {
+                if !self.consensus_profile.is_historical()
+                    && matches!(fork_name, ForkName::Heze | ForkName::Eip8483 | ForkName::Pq)
+                {
+                    continue;
+                }
                 return *fork_name;
             }
         }
@@ -527,8 +683,15 @@ impl ChainSpec {
             ForkName::Fulu => self.fulu_fork_version,
             ForkName::Gloas => self.gloas_fork_version,
             ForkName::Eip8483 => self.eip8483_fork_version,
-            ForkName::Pq => self.pq_fork_version,
-            ForkName::Heze => self.heze_fork_version,
+            ForkName::Eip8483Current => {
+                if self.consensus_profile.is_integrated_heze() {
+                    self.heze_fork_version
+                } else {
+                    self.eip8483_fork_version
+                }
+            }
+            ForkName::Pq | ForkName::PqCurrent => self.pq_fork_version,
+            ForkName::Heze | ForkName::HezeCurrent => self.heze_fork_version,
         }
     }
 
@@ -539,6 +702,23 @@ impl ChainSpec {
 
     /// For a given fork name, return the epoch at which it activates.
     pub fn fork_epoch(&self, fork_name: ForkName) -> Option<Epoch> {
+        let current = !self.consensus_profile.is_historical();
+        match fork_name {
+            ForkName::HezeCurrent => {
+                return (current && !self.consensus_profile.is_integrated_heze())
+                    .then_some(self.heze_fork_epoch)
+                    .flatten();
+            }
+            ForkName::Eip8483Current => {
+                return current
+                    .then_some(self.pq_registration_fork_epoch())
+                    .flatten();
+            }
+            ForkName::PqCurrent => return current.then_some(self.pq_fork_epoch).flatten(),
+            ForkName::Heze | ForkName::Eip8483 | ForkName::Pq if current => return None,
+            _ => (),
+        }
+
         match fork_name {
             ForkName::Base => Some(Epoch::new(0)),
             ForkName::Altair => self.altair_fork_epoch,
@@ -551,6 +731,7 @@ impl ChainSpec {
             ForkName::Eip8483 => self.eip8483_fork_epoch,
             ForkName::Pq => self.pq_fork_epoch,
             ForkName::Heze => self.heze_fork_epoch,
+            ForkName::HezeCurrent | ForkName::Eip8483Current | ForkName::PqCurrent => None,
         }
     }
 
@@ -603,8 +784,10 @@ impl ChainSpec {
 
     /// Returns true if `HEZE_FORK_EPOCH` is set and is not set to `FAR_FUTURE_EPOCH`.
     pub fn is_heze_scheduled(&self) -> bool {
-        self.heze_fork_epoch
-            .is_some_and(|heze_fork_epoch| heze_fork_epoch != self.far_future_epoch)
+        self.consensus_profile.is_historical()
+            && self
+                .heze_fork_epoch
+                .is_some_and(|heze_fork_epoch| heze_fork_epoch != self.far_future_epoch)
     }
 
     /// Returns a full `Fork` struct for a given epoch.
@@ -645,12 +828,23 @@ impl ChainSpec {
 
     fn previous_fork_for_version(&self, fork_name: ForkName) -> ForkName {
         // Heze is only supported as an upgrade from Gloas.
-        if fork_name == ForkName::Heze
+        if matches!(fork_name, ForkName::Heze | ForkName::HezeCurrent)
+            || (self.consensus_profile.is_integrated_heze()
+                && fork_name == ForkName::Eip8483Current)
             || (fork_name == ForkName::Pq && self.eip8483_fork_epoch.is_none())
         {
             ForkName::Gloas
         } else {
             fork_name.previous_fork().unwrap_or(ForkName::Base)
+        }
+    }
+
+    /// The registration feature starts at Heze in the integrated lineage.
+    pub fn pq_registration_fork_epoch(&self) -> Option<Epoch> {
+        if self.consensus_profile.is_integrated_heze() {
+            self.heze_fork_epoch
+        } else {
+            self.eip8483_fork_epoch
         }
     }
 
@@ -1096,7 +1290,7 @@ impl ChainSpec {
 
     /// Spec: `get_aggregate_attestation_due_ms`. Returns the epoch-appropriate threshold.
     pub fn get_aggregate_attestation_due<E: EthSpec>(&self, slot: Slot) -> Duration {
-        if self.fork_name_at_slot::<E>(slot) == ForkName::Pq {
+        if self.fork_name_at_slot::<E>(slot).pq_enabled() {
             return self.get_pq_aggregate_due(0);
         }
         if self.fork_name_at_slot::<E>(slot).gloas_enabled() {
@@ -1338,6 +1532,7 @@ impl ChainSpec {
             /*
              * Config name
              */
+            consensus_profile: ConsensusProfile::Historical,
             config_name: Some("mainnet".to_string()),
             /*
              * Constants
@@ -1709,6 +1904,7 @@ impl ChainSpec {
         let boot_nodes = vec![];
 
         Self {
+            consensus_profile: ConsensusProfile::Historical,
             config_name: None,
             max_committees_per_slot: 4,
             x_max_committee_count_per_slot: 4,
@@ -1825,6 +2021,7 @@ impl ChainSpec {
     /// Returns a `ChainSpec` compatible with the Gnosis Beacon Chain specification.
     pub fn gnosis() -> Self {
         Self {
+            consensus_profile: ConsensusProfile::Historical,
             config_name: Some("gnosis".to_string()),
             /*
              * Constants
@@ -2346,6 +2543,8 @@ impl<T> IntoIterator for EpochSchedule<T> {
 #[derive(Serialize, Deserialize, Debug, PartialEq, Clone)]
 #[serde(rename_all = "UPPERCASE")]
 pub struct Config {
+    #[serde(default, skip_serializing_if = "ConsensusProfile::is_historical")]
+    pub consensus_profile: ConsensusProfile,
     #[serde(default)]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub config_name: Option<String>,
@@ -3144,6 +3343,7 @@ impl Config {
 
     pub fn from_chain_spec<E: EthSpec>(spec: &ChainSpec) -> Self {
         Self {
+            consensus_profile: spec.consensus_profile,
             config_name: spec.config_name.clone(),
             preset_base: E::spec_name().to_string(),
 
@@ -3337,6 +3537,7 @@ impl Config {
     pub fn apply_to_chain_spec<E: EthSpec>(&self, chain_spec: &ChainSpec) -> Option<ChainSpec> {
         // Pattern match here to avoid missing any fields.
         let &Config {
+            consensus_profile,
             ref config_name,
             ref preset_base,
             terminal_total_difficulty,
@@ -3503,6 +3704,7 @@ impl Config {
         }
 
         let spec = ChainSpec {
+            consensus_profile,
             config_name: config_name.clone(),
             min_genesis_active_validator_count,
             min_genesis_time,
@@ -5403,6 +5605,105 @@ mod pq_rotation_tests {
         assert!(
             spec.validate_pq_committee_genesis::<MinimalEthSpec>(too_many)
                 .is_err()
+        );
+    }
+
+    fn integrated_heze_spec() -> ChainSpec {
+        let mut spec = ForkName::Gloas.make_genesis_spec(ChainSpec::minimal());
+        spec.consensus_profile = ConsensusProfile::HezeFe2a31bd;
+        spec.heze_fork_epoch = Some(Epoch::new(2));
+        spec.eip8483_fork_epoch = None;
+        spec.pq_fork_epoch = Some(Epoch::new(4));
+        spec.x_max_committee_count_per_slot = 1;
+        spec.x_committee_counts.clear();
+        spec
+    }
+
+    #[test]
+    fn integrated_heze_schedule_domains_and_canonical_schema() {
+        let spec = integrated_heze_spec();
+        spec.validate_consensus_profile().unwrap();
+        assert_eq!(spec.fork_name_at_epoch(Epoch::new(1)), ForkName::Gloas);
+        assert_eq!(
+            spec.fork_name_at_epoch(Epoch::new(2)),
+            ForkName::Eip8483Current
+        );
+        assert_eq!(spec.fork_name_at_epoch(Epoch::new(4)), ForkName::PqCurrent);
+        assert_eq!(spec.fork_epoch(ForkName::HezeCurrent), None);
+        assert_eq!(spec.fork_epoch(ForkName::Eip8483), None);
+        assert_eq!(spec.pq_registration_fork_epoch(), Some(Epoch::new(2)));
+        let heze = spec.fork_at_epoch(Epoch::new(2));
+        assert_eq!(heze.previous_version, spec.gloas_fork_version);
+        assert_eq!(heze.current_version, spec.heze_fork_version);
+        assert_eq!(heze.epoch, Epoch::new(2));
+        let pq = spec.fork_at_epoch(Epoch::new(4));
+        assert_eq!(pq.previous_version, spec.heze_fork_version);
+        assert_eq!(pq.current_version, spec.pq_fork_version);
+        assert_eq!(
+            spec.consensus_profile
+                .wire_fork(ForkName::Eip8483Current)
+                .wire_name(),
+            "heze"
+        );
+        assert_eq!(
+            spec.resolve_wire_fork(ForkName::Heze),
+            ForkName::Eip8483Current
+        );
+        assert_eq!(
+            ConsensusProfile::Heze2f2bf712.resolve_wire_fork(ForkName::Heze),
+            ForkName::HezeCurrent
+        );
+        assert_eq!(
+            ConsensusProfile::Heze2f2bf712
+                .wire_fork(ForkName::Eip8483Current)
+                .wire_name(),
+            "eip8483"
+        );
+        assert_eq!(
+            ConsensusProfile::Historical.resolve_wire_fork(ForkName::Heze),
+            ForkName::Heze
+        );
+    }
+
+    #[test]
+    fn integrated_heze_rejects_extra_forks_and_invalid_domains() {
+        let spec = integrated_heze_spec();
+        let mut bad = spec.clone();
+        bad.eip8483_fork_epoch = Some(Epoch::new(3));
+        assert!(
+            bad.validate_consensus_profile()
+                .unwrap_err()
+                .contains("no independent EIP-8483")
+        );
+        bad = spec.clone();
+        bad.heze_fork_epoch = Some(Epoch::new(5));
+        assert!(bad.validate_consensus_profile().is_err());
+        bad = spec.clone();
+        bad.heze_fork_epoch = None;
+        assert!(bad.validate_consensus_profile().is_err());
+        bad = spec;
+        bad.heze_fork_version = bad.gloas_fork_version;
+        assert!(bad.validate_consensus_profile().is_err());
+    }
+
+    #[test]
+    fn integrated_heze_profile_roundtrips_explicit_network_configuration() {
+        let spec = integrated_heze_spec();
+        let config = Config::from_chain_spec::<MinimalEthSpec>(&spec);
+        let yaml = config.to_yaml_string().unwrap();
+        assert!(yaml.contains("CONSENSUS_PROFILE: heze-fe2a31bd53"));
+        let decoded: Config = yaml_serde::from_str(&yaml).unwrap();
+        assert_eq!(decoded.consensus_profile, ConsensusProfile::HezeFe2a31bd);
+        let restored = decoded
+            .apply_to_chain_spec::<MinimalEthSpec>(&ChainSpec::minimal())
+            .unwrap();
+        assert_eq!(
+            restored.fork_at_epoch(Epoch::new(2)),
+            spec.fork_at_epoch(Epoch::new(2))
+        );
+        assert_eq!(
+            restored.fork_at_epoch(Epoch::new(4)),
+            spec.fork_at_epoch(Epoch::new(4))
         );
     }
 }

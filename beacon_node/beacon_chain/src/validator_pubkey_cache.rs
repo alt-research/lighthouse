@@ -91,7 +91,7 @@ impl<T: BeaconChainTypes> ValidatorPubkeyCache<T> {
         &mut self,
         state: &BeaconState<T::EthSpec>,
     ) -> Result<Vec<StoreOp<'static, T::EthSpec>>, BeaconChainError> {
-        let is_pq = state.fork_name_unchecked() == types::ForkName::Pq;
+        let is_pq = state.fork_name_unchecked().pq_enabled();
         let start = if is_pq && self.pq_identities.iter().any(|value| !value) {
             0
         } else {

@@ -19,7 +19,7 @@ pub fn get_aggregate_attestation<T: BeaconChainTypes>(
     accept_header: Option<Accept>,
 ) -> Result<Response, warp::reject::Rejection> {
     let fork_name = chain.spec.fork_name_at_slot::<T::EthSpec>(slot);
-    if fork_name == types::ForkName::Pq {
+    if fork_name.pq_enabled() {
         if endpoint_version != V2 {
             return Err(unsupported_version_rejection(endpoint_version));
         }
@@ -45,17 +45,22 @@ pub fn get_aggregate_attestation<T: BeaconChainTypes>(
                 .status(200)
                 .body(data.as_ssz_bytes())
                 .map(add_ssz_content_type_header)
-                .map(|res| add_consensus_version_header(res, fork_name))
+                .map(|res| {
+                    add_consensus_version_header(
+                        res,
+                        chain.spec.consensus_profile.wire_fork(fork_name),
+                    )
+                })
                 .map_err(|error| warp_utils::reject::custom_server_error(error.to_string()))
         } else {
             Ok(add_consensus_version_header(
                 warp::reply::json(&ForkVersionedResponse {
-                    version: fork_name,
+                    version: chain.spec.consensus_profile.wire_fork(fork_name),
                     metadata: EmptyMetadata {},
                     data,
                 })
                 .into_response(),
-                fork_name,
+                chain.spec.consensus_profile.wire_fork(fork_name),
             ))
         };
     }
@@ -95,20 +100,22 @@ pub fn get_aggregate_attestation<T: BeaconChainTypes>(
             .status(200)
             .body(aggregate_attestation.as_ssz_bytes())
             .map(add_ssz_content_type_header)
-            .map(|res| add_consensus_version_header(res, fork_name))
+            .map(|res| {
+                add_consensus_version_header(res, chain.spec.consensus_profile.wire_fork(fork_name))
+            })
             .map_err(|e| {
                 warp_utils::reject::custom_server_error(format!("failed to create response: {}", e))
             }),
         _ => {
             if endpoint_version == V2 {
                 let fork_versioned_response = ForkVersionedResponse {
-                    version: fork_name,
+                    version: chain.spec.consensus_profile.wire_fork(fork_name),
                     metadata: EmptyMetadata {},
                     data: aggregate_attestation,
                 };
                 Ok(add_consensus_version_header(
                     warp::reply::json(&fork_versioned_response).into_response(),
-                    fork_name,
+                    chain.spec.consensus_profile.wire_fork(fork_name),
                 ))
             } else if endpoint_version == V1 {
                 Ok(

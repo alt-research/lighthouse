@@ -1269,62 +1269,57 @@ mod tests {
     #[test]
     fn mixed_v17_v29_invalidation() {
         let balances = vec![1];
-        let mut ops = vec![];
-
-        // V17 block at slot 31 (pre-Gloas).
-        ops.push(Operation::ProcessBlock {
-            slot: Slot::new(Spec::slots_per_epoch() - 1),
-            root: get_root(1),
-            parent_root: get_root(0),
-            justified_checkpoint: get_checkpoint(0),
-            finalized_checkpoint: get_checkpoint(0),
-            execution_payload_parent_hash: None,
-            execution_payload_block_hash: None,
-        });
-
-        // V29 block at slot 32 (first Gloas slot), child of block 1.
-        ops.push(Operation::ProcessBlock {
-            slot: Slot::new(Spec::slots_per_epoch()),
-            root: get_root(2),
-            parent_root: get_root(1),
-            justified_checkpoint: get_checkpoint(0),
-            finalized_checkpoint: get_checkpoint(0),
-            execution_payload_parent_hash: Some(get_hash(1)),
-            execution_payload_block_hash: Some(get_hash(2)),
-        });
-
-        // Vote for block 2 (V29) so both blocks have weight.
-        ops.push(Operation::ProcessAttestation {
-            validator_index: 0,
-            block_root: get_root(2),
-            attestation_slot: Slot::new(Spec::slots_per_epoch()),
-        });
-
-        // FindHead triggers apply_score_changes which materializes the vote.
-        ops.push(Operation::FindHead {
-            justified_checkpoint: get_checkpoint(0),
-            finalized_checkpoint: get_checkpoint(0),
-            justified_state_balances: balances.clone(),
-            expected_head: get_root(2),
-            current_slot: Slot::new(Spec::slots_per_epoch()),
-            expected_payload_status: None,
-        });
-
-        // Invalidate block 1 (V17). filter_node_tree excludes the entire branch.
-        ops.push(Operation::InvalidatePayload {
-            head_hash: get_hash(1),
-            latest_valid_ancestor: Some(get_hash(0)),
-        });
-
-        // Head falls back to genesis — the invalid branch is no longer selectable.
-        ops.push(Operation::FindHead {
-            justified_checkpoint: get_checkpoint(0),
-            finalized_checkpoint: get_checkpoint(0),
-            justified_state_balances: balances.clone(),
-            expected_head: get_root(0),
-            current_slot: Slot::new(Spec::slots_per_epoch()),
-            expected_payload_status: None,
-        });
+        let ops = vec![
+            // V17 block at slot 31 (pre-Gloas).
+            Operation::ProcessBlock {
+                slot: Slot::new(Spec::slots_per_epoch() - 1),
+                root: get_root(1),
+                parent_root: get_root(0),
+                justified_checkpoint: get_checkpoint(0),
+                finalized_checkpoint: get_checkpoint(0),
+                execution_payload_parent_hash: None,
+                execution_payload_block_hash: None,
+            },
+            // V29 block at slot 32 (first Gloas slot), child of block 1.
+            Operation::ProcessBlock {
+                slot: Slot::new(Spec::slots_per_epoch()),
+                root: get_root(2),
+                parent_root: get_root(1),
+                justified_checkpoint: get_checkpoint(0),
+                finalized_checkpoint: get_checkpoint(0),
+                execution_payload_parent_hash: Some(get_hash(1)),
+                execution_payload_block_hash: Some(get_hash(2)),
+            },
+            // Vote for block 2 (V29) so both blocks have weight.
+            Operation::ProcessAttestation {
+                validator_index: 0,
+                block_root: get_root(2),
+                attestation_slot: Slot::new(Spec::slots_per_epoch()),
+            },
+            // FindHead triggers apply_score_changes which materializes the vote.
+            Operation::FindHead {
+                justified_checkpoint: get_checkpoint(0),
+                finalized_checkpoint: get_checkpoint(0),
+                justified_state_balances: balances.clone(),
+                expected_head: get_root(2),
+                current_slot: Slot::new(Spec::slots_per_epoch()),
+                expected_payload_status: None,
+            },
+            // Invalidate block 1 (V17). filter_node_tree excludes the entire branch.
+            Operation::InvalidatePayload {
+                head_hash: get_hash(1),
+                latest_valid_ancestor: Some(get_hash(0)),
+            },
+            // Head falls back to genesis — the invalid branch is no longer selectable.
+            Operation::FindHead {
+                justified_checkpoint: get_checkpoint(0),
+                finalized_checkpoint: get_checkpoint(0),
+                justified_state_balances: balances.clone(),
+                expected_head: get_root(0),
+                current_slot: Slot::new(Spec::slots_per_epoch()),
+                expected_payload_status: None,
+            },
+        ];
 
         ForkChoiceTestDefinition {
             finalized_block_slot: Slot::new(0),

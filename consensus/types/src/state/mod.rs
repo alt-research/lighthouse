@@ -18,10 +18,11 @@ pub use balance::Balance;
 pub use beacon_state::{
     Balances, BalancesGloas, BalancesMut, BalancesOwned, BalancesRef, BeaconState,
     BeaconStateAltair, BeaconStateBase, BeaconStateBellatrix, BeaconStateCapella, BeaconStateDeneb,
-    BeaconStateEip8483, BeaconStateElectra, BeaconStateError, BeaconStateFulu, BeaconStateGloas,
-    BeaconStateHash, BeaconStateHeze, BeaconStatePq, BeaconStateRef, BuilderRegistryEntry,
-    CACHED_EPOCHS, DEFAULT_PRE_ELECTRA_WS_PERIOD, ValidatorRegistryEntry, Validators,
-    ValidatorsGloas, ValidatorsMut, ValidatorsOwned, ValidatorsPq, ValidatorsRef,
+    BeaconStateEip8483, BeaconStateEip8483Current, BeaconStateElectra, BeaconStateError,
+    BeaconStateFulu, BeaconStateGloas, BeaconStateHash, BeaconStateHeze, BeaconStateHezeCurrent,
+    BeaconStatePq, BeaconStatePqCurrent, BeaconStateRef, BuilderRegistryEntry, CACHED_EPOCHS,
+    DEFAULT_PRE_ELECTRA_WS_PERIOD, ValidatorRegistryEntry, Validators, ValidatorsGloas,
+    ValidatorsMut, ValidatorsOwned, ValidatorsPq, ValidatorsRef,
 };
 pub use committee_cache::{
     CommitteeCache, compute_committee_index_in_epoch, compute_committee_range_in_epoch,

@@ -25,7 +25,7 @@ pub fn get_attestation_participation_flag_indices<E: EthSpec>(
     inclusion_delay: u64,
     spec: &ChainSpec,
 ) -> Result<SmallVec<[usize; NUM_FLAG_INDICES]>, Error> {
-    let is_pq = state.fork_name_unchecked() == types::ForkName::Pq;
+    let is_pq = state.fork_name_unchecked().pq_enabled();
     let justified_checkpoint = if data.target.epoch == state.current_epoch() {
         state.current_justified_checkpoint()
     } else {

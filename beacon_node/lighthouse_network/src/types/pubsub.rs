@@ -9,9 +9,10 @@ use std::io::{Error, ErrorKind};
 use std::sync::Arc;
 use types::{
     AttesterSlashing, AttesterSlashingBase, AttesterSlashingElectra, AttesterSlashingGloas,
-    AttesterSlashingPq, CellBitmap, DataColumnSidecar, DataColumnSubnetId, EthSpec, ForkContext,
-    ForkName, ForkVersionDecode, Hash256, LightClientFinalityUpdate, LightClientOptimisticUpdate,
-    PartialDataColumn, PartialDataColumnFulu, PartialDataColumnGloas, PartialDataColumnGroupId,
+    AttesterSlashingPq, AttesterSlashingPqCurrent, CellBitmap, DataColumnSidecar,
+    DataColumnSubnetId, EthSpec, ForkContext, ForkName, ForkVersionDecode, Hash256,
+    LightClientFinalityUpdate, LightClientOptimisticUpdate, PartialDataColumn,
+    PartialDataColumnFulu, PartialDataColumnGloas, PartialDataColumnGroupId,
     PartialDataColumnHeader, PartialDataColumnSidecarFulu, PartialDataColumnSidecarGloas,
     PayloadAttestationMessageGloas, PayloadAttestationMessagePq, ProposerSlashingBase,
     ProposerSlashingPq, SignedAggregateAndProof, SignedAggregateAndProofBase,
@@ -51,6 +52,7 @@ pub enum PubsubMessage<E: EthSpec> {
     ExecutionPayload(Box<SignedExecutionPayloadEnvelopeGloas<E>>),
     ExecutionPayloadEip8483(Box<SignedExecutionPayloadEnvelopeEip8483<E>>),
     ExecutionPayloadPq(Box<SignedExecutionPayloadEnvelopePq<E>>),
+    ExecutionPayloadCurrent(Box<types::SignedExecutionPayloadEnvelope<E>>),
     /// Gossipsub message providing notification of a payload attestation message.
     PayloadAttestation(Box<PayloadAttestationMessageGloas>),
     PayloadAttestationPq(Box<PayloadAttestationMessagePq>),
@@ -185,6 +187,12 @@ impl<E: EthSpec> PubsubMessage<E> {
                 format!("{:#x}", envelope.message.beacon_block_root),
                 format!("{:#x}", envelope.message.payload.block_hash.0),
             ),
+            Self::ExecutionPayloadCurrent(envelope) => envelope_object(
+                envelope.slot().as_u64(),
+                envelope.builder_index(),
+                format!("{:#x}", envelope.beacon_block_root()),
+                format!("{:#x}", envelope.payload().block_hash.0),
+            ),
             Self::ExecutionPayloadPq(envelope) => envelope_object(
                 envelope.message.payload.slot_number.as_u64(),
                 envelope.message.builder_index,
@@ -223,7 +231,8 @@ impl<E: EthSpec> PubsubMessage<E> {
             PubsubMessage::BlsToExecutionChange(_) => GossipKind::BlsToExecutionChange,
             PubsubMessage::ExecutionPayload(_)
             | PubsubMessage::ExecutionPayloadEip8483(_)
-            | PubsubMessage::ExecutionPayloadPq(_) => GossipKind::ExecutionPayload,
+            | PubsubMessage::ExecutionPayloadPq(_)
+            | PubsubMessage::ExecutionPayloadCurrent(_) => GossipKind::ExecutionPayload,
             PubsubMessage::PayloadAttestation(_) | PubsubMessage::PayloadAttestationPq(_) => {
                 GossipKind::PayloadAttestation
             }
@@ -270,7 +279,7 @@ impl<E: EthSpec> PubsubMessage<E> {
                                 //
                                 // Match `Pq` exactly: `Heze` orders after `Pq` but uses the
                                 // Gloas variant.
-                                if fork_name == ForkName::Pq {
+                                if fork_name.pq_enabled() {
                                     if data.len() > E::max_signed_aggregate_and_proof_size_pq() {
                                         return Err(format!(
                                             "SignedAggregateAndProof size {} exceeds MAX_SIGNED_AGGREGATE_AND_PROOF_SIZE_PQ {}",
@@ -392,8 +401,9 @@ impl<E: EthSpec> PubsubMessage<E> {
                         Ok(PubsubMessage::VoluntaryExit(Box::new(voluntary_exit)))
                     }
                     GossipKind::ProposerSlashing => {
-                        if fork_context.get_fork_from_context_bytes(gossip_topic.fork_digest)
-                            == Some(&ForkName::Pq)
+                        if fork_context
+                            .get_fork_from_context_bytes(gossip_topic.fork_digest)
+                            .is_some_and(|fork| fork.pq_enabled())
                         {
                             let slashing = ProposerSlashingPq::from_ssz_bytes(data)
                                 .map_err(|e| format!("{e:?}"))?;
@@ -409,7 +419,7 @@ impl<E: EthSpec> PubsubMessage<E> {
                         {
                             Some(&fork_name) => {
                                 // [Modified in Gloas:EIP7688] see `BeaconAggregateAndProof` above.
-                                if fork_name == ForkName::Pq {
+                                if fork_name.pq_enabled() {
                                     if data.len() > E::max_attester_slashing_size_pq() {
                                         return Err(format!(
                                             "AttesterSlashing size {} exceeds MAX_ATTESTER_SLASHING_SIZE_PQ {}",
@@ -417,10 +427,17 @@ impl<E: EthSpec> PubsubMessage<E> {
                                             E::max_attester_slashing_size_pq()
                                         ));
                                     }
-                                    AttesterSlashing::Pq(
-                                        AttesterSlashingPq::from_ssz_bytes(data)
-                                            .map_err(|e| format!("{:?}", e))?,
-                                    )
+                                    if fork_name == ForkName::PqCurrent {
+                                        AttesterSlashing::PqCurrent(
+                                            AttesterSlashingPqCurrent::from_ssz_bytes(data)
+                                                .map_err(|e| format!("{e:?}"))?,
+                                        )
+                                    } else {
+                                        AttesterSlashing::Pq(
+                                            AttesterSlashingPq::from_ssz_bytes(data)
+                                                .map_err(|e| format!("{e:?}"))?,
+                                        )
+                                    }
                                 } else if fork_name.gloas_enabled() {
                                     if data.len() > E::max_attester_slashing_size() {
                                         return Err(format!(
@@ -478,6 +495,18 @@ impl<E: EthSpec> PubsubMessage<E> {
                         )))
                     }
                     GossipKind::ExecutionPayload => {
+                        if let Some(fork) = fork_context
+                            .get_fork_from_context_bytes(gossip_topic.fork_digest)
+                            .filter(|fork| fork.is_current_profile())
+                        {
+                            return types::SignedExecutionPayloadEnvelope::from_ssz_bytes_by_fork(
+                                data, *fork,
+                            )
+                            .map(|envelope| {
+                                PubsubMessage::ExecutionPayloadCurrent(Box::new(envelope))
+                            })
+                            .map_err(|error| format!("{error:?}"));
+                        }
                         if fork_context.get_fork_from_context_bytes(gossip_topic.fork_digest)
                             == Some(&ForkName::Eip8483)
                         {
@@ -487,8 +516,9 @@ impl<E: EthSpec> PubsubMessage<E> {
                                 })
                                 .map_err(|error| format!("{error:?}"));
                         }
-                        if fork_context.get_fork_from_context_bytes(gossip_topic.fork_digest)
-                            == Some(&ForkName::Pq)
+                        if fork_context
+                            .get_fork_from_context_bytes(gossip_topic.fork_digest)
+                            .is_some_and(|fork| fork.pq_enabled())
                         {
                             return SignedExecutionPayloadEnvelopePq::from_ssz_bytes(data)
                                 .map(|envelope| {
@@ -532,8 +562,9 @@ impl<E: EthSpec> PubsubMessage<E> {
                         )))
                     }
                     GossipKind::PayloadAttestation => {
-                        if fork_context.get_fork_from_context_bytes(gossip_topic.fork_digest)
-                            == Some(&ForkName::Pq)
+                        if fork_context
+                            .get_fork_from_context_bytes(gossip_topic.fork_digest)
+                            .is_some_and(|fork| fork.pq_enabled())
                         {
                             return PayloadAttestationMessagePq::from_ssz_bytes(data)
                                 .map(|message| {
@@ -549,8 +580,9 @@ impl<E: EthSpec> PubsubMessage<E> {
                         )))
                     }
                     GossipKind::ProposerPreferences => {
-                        if fork_context.get_fork_from_context_bytes(gossip_topic.fork_digest)
-                            == Some(&ForkName::Pq)
+                        if fork_context
+                            .get_fork_from_context_bytes(gossip_topic.fork_digest)
+                            .is_some_and(|fork| fork.pq_enabled())
                         {
                             return SignedProposerPreferencesPq::from_ssz_bytes(data)
                                 .map(|preferences| {
@@ -647,6 +679,7 @@ impl<E: EthSpec> PubsubMessage<E> {
             PubsubMessage::ExecutionPayload(data) => data.as_ssz_bytes(),
             PubsubMessage::ExecutionPayloadEip8483(data) => data.as_ssz_bytes(),
             PubsubMessage::ExecutionPayloadPq(data) => data.as_ssz_bytes(),
+            PubsubMessage::ExecutionPayloadCurrent(data) => data.as_ssz_bytes(),
             PubsubMessage::PayloadAttestation(data) => data.as_ssz_bytes(),
             PubsubMessage::PayloadAttestationPq(data) => data.as_ssz_bytes(),
             PubsubMessage::ExecutionPayloadBid(data) => data.as_ssz_bytes(),
@@ -805,6 +838,12 @@ impl<E: EthSpec> std::fmt::Display for PubsubMessage<E> {
                 "Signed EIP-8483 execution payload envelope at slot {} for {:?}",
                 data.message.payload.slot_number, data.message.beacon_block_root
             ),
+            PubsubMessage::ExecutionPayloadCurrent(data) => write!(
+                f,
+                "Signed current-profile envelope at slot {} for {:?}",
+                data.slot(),
+                data.beacon_block_root()
+            ),
             PubsubMessage::ExecutionPayloadPq(data) => write!(
                 f,
                 "Signed PQ execution payload envelope at slot {} for {:?}",
@@ -900,6 +939,39 @@ mod tests {
                 "gossip must preserve the {fork} block variant"
             );
         }
+    }
+
+    #[test]
+    fn current_pq_gossip_preserves_the_native_indexed_attestation_root() {
+        use tree_hash::TreeHash;
+        type Minimal = types::MinimalEthSpec;
+        let bytes = include_bytes!(
+            "../../../../consensus/state_processing/tests/fixtures/heze-pq-2f2bf7128c/pq-attester-slashing.ssz"
+        );
+        let spec = ForkName::PqCurrent.make_genesis_spec(Minimal::default_spec());
+        let context = ForkContext::new::<Minimal>(Slot::new(0), Hash256::ZERO, &spec);
+        let topic = GossipTopic::new(
+            GossipKind::AttesterSlashing,
+            GossipEncoding::default(),
+            context.current_fork_digest(),
+        );
+        let decoded = PubsubMessage::<Minimal>::decode(
+            &TopicHash::from_raw(String::from(topic)),
+            bytes,
+            &context,
+        )
+        .unwrap();
+        let PubsubMessage::AttesterSlashing(slashing) = decoded else {
+            panic!("attester slashing required")
+        };
+        assert!(matches!(slashing.as_ref(), AttesterSlashing::PqCurrent(_)));
+        let expected = include_str!(
+            "../../../../consensus/state_processing/tests/fixtures/heze-pq-2f2bf7128c/pq-attester-slashing.root"
+        );
+        assert_eq!(format!("{:#x}", slashing.tree_hash_root()), expected.trim());
+        assert_eq!(slashing.as_ssz_bytes(), bytes);
+        let old = AttesterSlashingPq::<Minimal>::from_ssz_bytes(bytes).unwrap();
+        assert_ne!(old.tree_hash_root(), slashing.tree_hash_root());
     }
 
     /// A spec with every fork up to Fulu scheduled at genesis.

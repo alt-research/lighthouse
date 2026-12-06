@@ -26,7 +26,7 @@ use crate::{
 ///
 /// Spec v0.12.1
 #[superstruct(
-    variants(Base, Electra, Gloas, Pq),
+    variants(Base, Electra, Gloas, Pq, PqCurrent),
     variant_attributes(
         derive(
             Debug,
@@ -56,6 +56,11 @@ use crate::{
         Pq(tree_hash(
             struct_behaviour = "progressive_container",
             active_fields(1, 1, 1)
+        ))
+    ,
+        PqCurrent(tree_hash(
+            struct_behaviour = "progressive_container",
+            active_fields(1, 1, 0, 1)
         ))
     ),
     cast_error(
@@ -87,7 +92,10 @@ pub struct IndexedAttestation<E: EthSpec> {
     #[serde(with = "ssz_types::serde_utils::quoted_u64_var_list")]
     pub attesting_indices: VariableList<u64, E::MaxValidatorsPerSlot>,
     // [Modified in Gloas:EIP7688]
-    #[superstruct(only(Gloas, Pq), partial_getter(rename = "attesting_indices_gloas"))]
+    #[superstruct(
+        only(Gloas, Pq, PqCurrent),
+        partial_getter(rename = "attesting_indices_gloas")
+    )]
     #[serde(with = "ssz_types::serde_utils::quoted_u64_var_list")]
     pub attesting_indices: ProgressiveVariableList<u64, E::MaxValidatorsPerSlot>,
     pub data: AttestationData,
@@ -95,7 +103,7 @@ pub struct IndexedAttestation<E: EthSpec> {
     #[superstruct(only(Base, Electra, Gloas))]
     pub signature: AggregateSignature,
     // [New in Pq] A STARK proof of the XMSS signatures of the attesting indices.
-    #[superstruct(only(Pq))]
+    #[superstruct(only(Pq, PqCurrent))]
     #[serde(with = "ssz_types::serde_utils::hex_var_list")]
     pub proof: AttestationProof<E>,
 }
@@ -167,6 +175,9 @@ impl<E: EthSpec> IndexedAttestation<E> {
             Self::Pq(_) => Err(AttestationError::PqUnsupported(
                 "a Pq IndexedAttestation has no BLS signature",
             )),
+            Self::PqCurrent(_) => Err(AttestationError::PqUnsupported(
+                "a Pq IndexedAttestation has no BLS signature",
+            )),
         }
     }
 
@@ -178,6 +189,11 @@ impl<E: EthSpec> IndexedAttestation<E> {
             Self::Electra(att) => (att.data, att.signature),
             Self::Gloas(att) => return Ok(att),
             Self::Pq(_) => {
+                return Err(AttestationError::PqUnsupported(
+                    "a Pq IndexedAttestation has no BLS signature",
+                ));
+            }
+            Self::PqCurrent(_) => {
                 return Err(AttestationError::PqUnsupported(
                     "a Pq IndexedAttestation has no BLS signature",
                 ));
@@ -256,6 +272,7 @@ impl<E: EthSpec> Hash for IndexedAttestation<E> {
             IndexedAttestation::Electra(att) => att.attesting_indices.hash(state),
             IndexedAttestation::Gloas(att) => att.attesting_indices.hash(state),
             IndexedAttestation::Pq(att) => att.attesting_indices.hash(state),
+            IndexedAttestation::PqCurrent(att) => att.attesting_indices.hash(state),
         };
         self.data().hash(state);
         match self {
@@ -263,6 +280,7 @@ impl<E: EthSpec> Hash for IndexedAttestation<E> {
             IndexedAttestation::Electra(att) => att.signature.as_ssz_bytes().hash(state),
             IndexedAttestation::Gloas(att) => att.signature.as_ssz_bytes().hash(state),
             IndexedAttestation::Pq(att) => att.proof.hash(state),
+            IndexedAttestation::PqCurrent(att) => att.proof.hash(state),
         }
     }
 }

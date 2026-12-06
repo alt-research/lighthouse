@@ -115,8 +115,12 @@ impl<E: EthSpec> LightClientBootstrap<E> {
             ForkName::Electra => Self::Electra(LightClientBootstrapElectra::from_ssz_bytes(bytes)?),
             ForkName::Fulu => Self::Fulu(LightClientBootstrapFulu::from_ssz_bytes(bytes)?),
             ForkName::Gloas => Self::Gloas(LightClientBootstrapGloas::from_ssz_bytes(bytes)?),
+            ForkName::HezeCurrent => Self::Gloas(LightClientBootstrapGloas::from_ssz_bytes(bytes)?),
             ForkName::Eip8483 => Self::Gloas(LightClientBootstrapGloas::from_ssz_bytes(bytes)?),
-            ForkName::Base | ForkName::Pq | ForkName::Heze => {
+            ForkName::Eip8483Current => {
+                Self::Gloas(LightClientBootstrapGloas::from_ssz_bytes(bytes)?)
+            }
+            ForkName::Base | ForkName::Pq | ForkName::Heze | ForkName::PqCurrent => {
                 return Err(ssz::DecodeError::BytesInvalid(format!(
                     "LightClientBootstrap decoding for {fork_name} not implemented"
                 )));
@@ -138,8 +142,10 @@ impl<E: EthSpec> LightClientBootstrap<E> {
             ForkName::Electra => <LightClientBootstrapElectra<E> as Encode>::ssz_fixed_len(),
             ForkName::Fulu => <LightClientBootstrapFulu<E> as Encode>::ssz_fixed_len(),
             ForkName::Gloas => <LightClientBootstrapGloas<E> as Encode>::ssz_fixed_len(),
+            ForkName::HezeCurrent => <LightClientBootstrapGloas<E> as Encode>::ssz_fixed_len(),
             ForkName::Eip8483 => <LightClientBootstrapGloas<E> as Encode>::ssz_fixed_len(),
-            ForkName::Pq | ForkName::Heze => {
+            ForkName::Eip8483Current => <LightClientBootstrapGloas<E> as Encode>::ssz_fixed_len(),
+            ForkName::Pq | ForkName::Heze | ForkName::PqCurrent => {
                 <LightClientBootstrapAltair<E> as Encode>::ssz_fixed_len()
             }
         };
@@ -199,6 +205,13 @@ impl<E: EthSpec> LightClientBootstrap<E> {
                     .try_into()
                     .map_err(LightClientError::SszTypesError)?,
             }),
+            ForkName::HezeCurrent => Self::Gloas(LightClientBootstrapGloas {
+                header: LightClientHeaderGloas::block_to_light_client_header(block)?,
+                current_sync_committee,
+                current_sync_committee_branch: current_sync_committee_branch
+                    .try_into()
+                    .map_err(LightClientError::SszTypesError)?,
+            }),
             ForkName::Eip8483 => Self::Gloas(LightClientBootstrapGloas {
                 header: LightClientHeaderGloas::block_to_light_client_header(block)?,
                 current_sync_committee,
@@ -206,7 +219,15 @@ impl<E: EthSpec> LightClientBootstrap<E> {
                     .try_into()
                     .map_err(LightClientError::SszTypesError)?,
             }),
+            ForkName::Eip8483Current => Self::Gloas(LightClientBootstrapGloas {
+                header: LightClientHeaderGloas::block_to_light_client_header(block)?,
+                current_sync_committee,
+                current_sync_committee_branch: current_sync_committee_branch
+                    .try_into()
+                    .map_err(LightClientError::SszTypesError)?,
+            }),
             ForkName::Pq => return Err(LightClientError::PqNotImplemented),
+            ForkName::PqCurrent => return Err(LightClientError::PqNotImplemented),
             ForkName::Heze => return Err(LightClientError::HezeNotImplemented),
         };
 
@@ -268,6 +289,13 @@ impl<E: EthSpec> LightClientBootstrap<E> {
                     .try_into()
                     .map_err(LightClientError::SszTypesError)?,
             }),
+            ForkName::HezeCurrent => Self::Gloas(LightClientBootstrapGloas {
+                header: LightClientHeaderGloas::block_to_light_client_header(block)?,
+                current_sync_committee,
+                current_sync_committee_branch: current_sync_committee_branch
+                    .try_into()
+                    .map_err(LightClientError::SszTypesError)?,
+            }),
             ForkName::Eip8483 => Self::Gloas(LightClientBootstrapGloas {
                 header: LightClientHeaderGloas::block_to_light_client_header(block)?,
                 current_sync_committee,
@@ -275,7 +303,15 @@ impl<E: EthSpec> LightClientBootstrap<E> {
                     .try_into()
                     .map_err(LightClientError::SszTypesError)?,
             }),
+            ForkName::Eip8483Current => Self::Gloas(LightClientBootstrapGloas {
+                header: LightClientHeaderGloas::block_to_light_client_header(block)?,
+                current_sync_committee,
+                current_sync_committee_branch: current_sync_committee_branch
+                    .try_into()
+                    .map_err(LightClientError::SszTypesError)?,
+            }),
             ForkName::Pq => return Err(LightClientError::PqNotImplemented),
+            ForkName::PqCurrent => return Err(LightClientError::PqNotImplemented),
             ForkName::Heze => return Err(LightClientError::HezeNotImplemented),
         };
 
@@ -319,10 +355,16 @@ impl<'de, E: EthSpec> ContextDeserialize<'de, ForkName> for LightClientBootstrap
             ForkName::Gloas => {
                 Self::Gloas(Deserialize::deserialize(deserializer).map_err(convert_err)?)
             }
+            ForkName::HezeCurrent => {
+                Self::Gloas(Deserialize::deserialize(deserializer).map_err(convert_err)?)
+            }
             ForkName::Eip8483 => {
                 Self::Gloas(Deserialize::deserialize(deserializer).map_err(convert_err)?)
             }
-            ForkName::Pq | ForkName::Heze => {
+            ForkName::Eip8483Current => {
+                Self::Gloas(Deserialize::deserialize(deserializer).map_err(convert_err)?)
+            }
+            ForkName::Pq | ForkName::Heze | ForkName::PqCurrent => {
                 return Err(serde::de::Error::custom(format!(
                     "LightClientBootstrap failed to deserialize: unsupported fork '{}'",
                     context

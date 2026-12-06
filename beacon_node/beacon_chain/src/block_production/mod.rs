@@ -210,14 +210,20 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
             .compute_slot_component_duration(self.spec.proposer_reorg_cutoff_bps)
             .ok()?;
 
+        let current_equivocation = !self.spec.consensus_profile.is_historical()
+            && self
+                .canonical_head
+                .fork_choice_read_lock()
+                .proto_array()
+                .is_proposer_equivocation(canonical_head);
         let proposing_on_time = slot_delay < re_org_cutoff_duration;
-        if !proposing_on_time {
+        if !proposing_on_time && !current_equivocation {
             debug!(reason = "not proposing on time", "Not attempting re-org");
             return None;
         }
 
         let head_late = self.block_observed_after_attestation_deadline(canonical_head, head_slot);
-        if !head_late {
+        if !head_late && !current_equivocation {
             debug!(reason = "head not late", "Not attempting re-org");
             return None;
         }

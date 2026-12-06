@@ -7,7 +7,7 @@ use std::mem;
 use std::sync::Arc;
 use types::{
     BeaconState, BeaconStateAltair, BeaconStateError as Error, ChainSpec, EpochCache, EthSpec,
-    Fork, ForkName, ParticipationFlags, PendingAttestation, RelativeEpoch, SyncCommittee,
+    Fork, ParticipationFlags, PendingAttestation, RelativeEpoch, SyncCommittee,
 };
 
 /// Translate the participation information from the epoch prior to the fork into Altair's format.
@@ -53,7 +53,7 @@ pub fn upgrade_to_altair<E: EthSpec>(
     // Local PQ genesis constructs intermediate states with the PQ registry. Its
     // final state has no sync committees.
     let pq_genesis = pre_state.slot() == spec.genesis_slot
-        && spec.fork_name_at_slot::<E>(spec.genesis_slot) == ForkName::Pq;
+        && spec.fork_name_at_slot::<E>(spec.genesis_slot).pq_enabled();
     let epoch = pre_state.current_epoch();
     let pre = pre_state.as_base_mut()?;
 

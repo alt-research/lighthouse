@@ -42,7 +42,7 @@ pub fn upgrade_state_to_fulu<E: EthSpec>(
     let epoch = pre_state.current_epoch();
     let empty_pq_bootstrap = pre_state.slot() == spec.genesis_slot
         && pre_state.validators().is_empty()
-        && spec.fork_name_at_slot::<E>(spec.genesis_slot) == types::ForkName::Pq;
+        && spec.fork_name_at_slot::<E>(spec.genesis_slot).pq_enabled();
     let proposer_lookahead = if empty_pq_bootstrap {
         Vector::from_elem(0)?
     } else {

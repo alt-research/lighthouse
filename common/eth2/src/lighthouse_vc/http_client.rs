@@ -693,6 +693,23 @@ impl ValidatorClientHttpClient {
         self.post(path, &()).await
     }
 
+    /// `POST /lighthouse/validators/{local_pq_pubkey}/registration_pop`
+    pub async fn post_registration_pop(
+        &self,
+        local_pubkey: &PublicKeyBytes,
+        bls_pubkey: PublicKeyBytes,
+    ) -> Result<GenericResponse<RegistrationPoPResponse>, Error> {
+        let mut path = self.server.expose_full().clone();
+        path.path_segments_mut()
+            .map_err(|()| Error::InvalidUrl(self.server.clone()))?
+            .push("lighthouse")
+            .push("validators")
+            .push(&local_pubkey.to_string())
+            .push("registration_pop");
+        self.post(path, &RegistrationPoPRequest { bls_pubkey })
+            .await
+    }
+
     /// `GET /eth/v1/validator/{pubkey}/graffiti`
     pub async fn get_graffiti(
         &self,

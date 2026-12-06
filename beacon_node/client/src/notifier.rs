@@ -582,7 +582,13 @@ fn methods_required_for_fork(
                 missing_methods.push(ENGINE_NEW_PAYLOAD_V4);
             }
         }
-        ForkName::Gloas | ForkName::Eip8483 | ForkName::Pq | ForkName::Heze => {
+        ForkName::Gloas
+        | ForkName::Eip8483
+        | ForkName::Pq
+        | ForkName::Heze
+        | ForkName::HezeCurrent
+        | ForkName::Eip8483Current
+        | ForkName::PqCurrent => {
             if !capabilities.get_payload_v6 {
                 missing_methods.push(ENGINE_GET_PAYLOAD_V6);
             }

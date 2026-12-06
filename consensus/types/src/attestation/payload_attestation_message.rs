@@ -45,10 +45,14 @@ impl ForkVersionDecode for PayloadAttestationMessage {
     fn from_ssz_bytes_by_fork(bytes: &[u8], fork: ForkName) -> Result<Self, ssz::DecodeError> {
         match fork {
             ForkName::Pq => PayloadAttestationMessagePq::from_ssz_bytes(bytes).map(Self::Pq),
-            ForkName::Gloas | ForkName::Heze => {
+            ForkName::PqCurrent => PayloadAttestationMessagePq::from_ssz_bytes(bytes).map(Self::Pq),
+            ForkName::Gloas | ForkName::Heze | ForkName::HezeCurrent => {
                 PayloadAttestationMessageGloas::from_ssz_bytes(bytes).map(Self::Gloas)
             }
             ForkName::Eip8483 => {
+                PayloadAttestationMessageGloas::from_ssz_bytes(bytes).map(Self::Gloas)
+            }
+            ForkName::Eip8483Current => {
                 PayloadAttestationMessageGloas::from_ssz_bytes(bytes).map(Self::Gloas)
             }
             _ => Err(ssz::DecodeError::BytesInvalid(format!(
@@ -65,10 +69,16 @@ impl<'de> ContextDeserialize<'de, ForkName> for PayloadAttestationMessage {
     ) -> Result<Self, D::Error> {
         match fork {
             ForkName::Pq => PayloadAttestationMessagePq::deserialize(deserializer).map(Self::Pq),
-            ForkName::Gloas | ForkName::Heze => {
+            ForkName::PqCurrent => {
+                PayloadAttestationMessagePq::deserialize(deserializer).map(Self::Pq)
+            }
+            ForkName::Gloas | ForkName::Heze | ForkName::HezeCurrent => {
                 PayloadAttestationMessageGloas::deserialize(deserializer).map(Self::Gloas)
             }
             ForkName::Eip8483 => {
+                PayloadAttestationMessageGloas::deserialize(deserializer).map(Self::Gloas)
+            }
+            ForkName::Eip8483Current => {
                 PayloadAttestationMessageGloas::deserialize(deserializer).map(Self::Gloas)
             }
             _ => Err(serde::de::Error::custom(format!(

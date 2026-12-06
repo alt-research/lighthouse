@@ -205,17 +205,17 @@ pub enum SyncMessage<E: EthSpec> {
 /// The type of processing specified for a received block.
 #[derive(Debug, Clone)]
 pub enum BlockProcessType {
-    SingleBlock { id: Id },
-    SingleCustodyColumn(Id),
-    SinglePayloadEnvelope(Id),
+    Block { id: Id },
+    CustodyColumn(Id),
+    PayloadEnvelope(Id),
 }
 
 impl BlockProcessType {
     pub fn id(&self) -> Id {
         match self {
-            BlockProcessType::SingleBlock { id }
-            | BlockProcessType::SingleCustodyColumn(id)
-            | BlockProcessType::SinglePayloadEnvelope(id) => *id,
+            BlockProcessType::Block { id }
+            | BlockProcessType::CustodyColumn(id)
+            | BlockProcessType::PayloadEnvelope(id) => *id,
         }
     }
 }

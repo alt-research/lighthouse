@@ -1,0 +1,52 @@
+{
+  "base_revision": "fe2a31bd5314a673b4fcb21ae8b6a353ca824f35",
+  "presets": {
+    "mainnet": {
+      "empty.legacy": {
+        "length": 540,
+        "root": "0x19e3b044dae3657cb2628406b78c61d8796fd490922f17441576a5bfbe8501df",
+        "sha256": "88ddbfb90ac4a0c67acf9d9a3700a08a34ca33a3e0eba4deed92cfe911544ac8"
+      },
+      "empty.private": {
+        "length": 544,
+        "root": "0x0a0386232447e510a36f7cce6a49c0f31912de93ac0bfe4a2c5ded1b698f51e1",
+        "sha256": "6f1da6e113f9c29f2abd5bf180da12139cd68c63a622929eefe70fe31b75237c"
+      },
+      "proof.legacy": {
+        "length": 559,
+        "root": "0x453d8134fabaab1cb867bcd94abc94bf1afaf49348f0865fe385e91be6333651",
+        "sha256": "5bde595d161d1538b71366ed7778d31767426a46eccd1800c142cf1809533422"
+      },
+      "proof.private": {
+        "length": 595,
+        "root": "0x79f4f373f084099be3e6c2295e1f3536dd605f27f2c853c91783633625fb757f",
+        "sha256": "b4c884584b074192b3b414a58c520c346b1f3abf81530f3bfce829d40521e230"
+      }
+    },
+    "minimal": {
+      "empty.legacy": {
+        "length": 540,
+        "root": "0x19e3b044dae3657cb2628406b78c61d8796fd490922f17441576a5bfbe8501df",
+        "sha256": "88ddbfb90ac4a0c67acf9d9a3700a08a34ca33a3e0eba4deed92cfe911544ac8"
+      },
+      "empty.private": {
+        "length": 544,
+        "root": "0x0a0386232447e510a36f7cce6a49c0f31912de93ac0bfe4a2c5ded1b698f51e1",
+        "sha256": "6f1da6e113f9c29f2abd5bf180da12139cd68c63a622929eefe70fe31b75237c"
+      },
+      "proof.legacy": {
+        "length": 559,
+        "root": "0x453d8134fabaab1cb867bcd94abc94bf1afaf49348f0865fe385e91be6333651",
+        "sha256": "5bde595d161d1538b71366ed7778d31767426a46eccd1800c142cf1809533422"
+      },
+      "proof.private": {
+        "length": 595,
+        "root": "0x79f4f373f084099be3e6c2295e1f3536dd605f27f2c853c91783633625fb757f",
+        "sha256": "b4c884584b074192b3b414a58c520c346b1f3abf81530f3bfce829d40521e230"
+      }
+    }
+  },
+  "private_extension": "Append ByteList[1048576] dependency_proof and activate field 19",
+  "profile": "pq8288-87000095-sighash-v1",
+  "proof_bytes": "Synthetic SSZ-only bytes; not cryptographic proof acceptance"
+}

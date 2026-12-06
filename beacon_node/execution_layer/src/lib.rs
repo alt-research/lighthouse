@@ -64,6 +64,7 @@ mod keccak;
 mod metrics;
 pub mod payload_cache;
 mod payload_status;
+mod pq8288;
 pub mod test_utils;
 pub mod versioned_hashes;
 
@@ -224,6 +225,7 @@ pub struct BlockProposalContentsGloas<E: EthSpec> {
     pub blobs_and_proofs: (BlobsList<E>, KzgProofs<E>),
     pub execution_requests: ExecutionRequestsGloas<E>,
     pub eip8483_requests: Option<types::ExecutionRequestsEip8483<E>>,
+    pub current_requests: Option<types::ExecutionRequests<E>>,
     pub should_override_builder: bool,
 }
 
@@ -242,6 +244,7 @@ impl<E: EthSpec> TryFrom<GetPayloadResponseGloas<E>> for BlockProposalContentsGl
             blobs_and_proofs: (response.blobs_bundle.blobs, response.blobs_bundle.proofs),
             execution_requests: response.requests,
             eip8483_requests: None,
+            current_requests: None,
             should_override_builder: response.should_override_builder,
         })
     }
@@ -259,6 +262,65 @@ impl<E: EthSpec> TryFrom<GetPayloadResponseEip8483<E>> for BlockProposalContents
             requests: common,
         })?;
         contents.eip8483_requests = Some(response.requests);
+        Ok(contents)
+    }
+}
+
+impl<E: EthSpec> TryFrom<engine_api::GetPayloadResponseHezeCurrent<E>>
+    for BlockProposalContentsGloas<E>
+{
+    type Error = ssz_types::Error;
+    fn try_from(
+        response: engine_api::GetPayloadResponseHezeCurrent<E>,
+    ) -> Result<Self, Self::Error> {
+        let common = response.requests.common_requests();
+        let mut contents = Self::try_from(GetPayloadResponseGloas {
+            execution_payload: response.execution_payload,
+            block_value: response.block_value,
+            blobs_bundle: response.blobs_bundle,
+            should_override_builder: response.should_override_builder,
+            requests: common,
+        })?;
+        contents.current_requests = Some(types::ExecutionRequests::HezeCurrent(response.requests));
+        Ok(contents)
+    }
+}
+
+impl<E: EthSpec> TryFrom<engine_api::GetPayloadResponseEip8483Current<E>>
+    for BlockProposalContentsGloas<E>
+{
+    type Error = ssz_types::Error;
+    fn try_from(
+        response: engine_api::GetPayloadResponseEip8483Current<E>,
+    ) -> Result<Self, Self::Error> {
+        let common = response.requests.common_requests();
+        let mut contents = Self::try_from(GetPayloadResponseGloas {
+            execution_payload: response.execution_payload,
+            block_value: response.block_value,
+            blobs_bundle: response.blobs_bundle,
+            should_override_builder: response.should_override_builder,
+            requests: common,
+        })?;
+        contents.current_requests =
+            Some(types::ExecutionRequests::Eip8483Current(response.requests));
+        Ok(contents)
+    }
+}
+
+impl<E: EthSpec> TryFrom<engine_api::GetPayloadResponsePqCurrent<E>>
+    for BlockProposalContentsGloas<E>
+{
+    type Error = ssz_types::Error;
+    fn try_from(response: engine_api::GetPayloadResponsePqCurrent<E>) -> Result<Self, Self::Error> {
+        let common = response.requests.common_requests();
+        let mut contents = Self::try_from(GetPayloadResponseGloas {
+            execution_payload: response.execution_payload,
+            block_value: response.block_value,
+            blobs_bundle: response.blobs_bundle,
+            should_override_builder: response.should_override_builder,
+            requests: common,
+        })?;
+        contents.current_requests = Some(types::ExecutionRequests::PqCurrent(response.requests));
         Ok(contents)
     }
 }
@@ -328,7 +390,10 @@ impl<E: EthSpec, Payload: AbstractExecPayload<E>> TryFrom<GetPayloadResponse<E>>
                     Some(
                         ExecutionRequests::Gloas(_)
                         | ExecutionRequests::Eip8483(_)
-                        | ExecutionRequests::Pq(_),
+                        | ExecutionRequests::Pq(_)
+                        | ExecutionRequests::HezeCurrent(_)
+                        | ExecutionRequests::Eip8483Current(_)
+                        | ExecutionRequests::PqCurrent(_),
                     ) => {
                         return Err(Error::InvalidPayloadConversion);
                     }
@@ -562,6 +627,14 @@ pub struct ExecutionLayer<E: EthSpec> {
 impl<E: EthSpec> ExecutionLayer<E> {
     /// Instantiate `Self` with an Execution engine specified in `Config`, using JSON-RPC via HTTP.
     pub fn from_config(config: Config, executor: TaskExecutor) -> Result<Self, Error> {
+        Self::from_config_with_profile(config, executor, types::ConsensusProfile::Historical)
+    }
+
+    pub fn from_config_with_profile(
+        config: Config,
+        executor: TaskExecutor,
+        profile: types::ConsensusProfile,
+    ) -> Result<Self, Error> {
         let Config {
             execution_endpoint: url,
             builder_url,
@@ -615,7 +688,8 @@ impl<E: EthSpec> ExecutionLayer<E> {
                 .map_err(|e| Error::InvalidJWTSecret(format!("{:?}", e)))?;
             debug!(endpoint = %execution_url, jwt_path = ?secret_file.as_path(),"Loaded execution endpoint");
             let api = HttpJsonRpc::new_with_auth(execution_url, auth, execution_timeout_multiplier)
-                .map_err(Error::ApiError)?;
+                .map_err(Error::ApiError)?
+                .with_consensus_profile(profile);
             Engine::new(api, executor.clone())
         };
 
@@ -984,6 +1058,9 @@ impl<E: EthSpec> ExecutionLayer<E> {
         let contents = match payload_response {
             GetPayloadResponse::Gloas(response) => response.try_into()?,
             GetPayloadResponse::Eip8483(response) => response.try_into()?,
+            GetPayloadResponse::HezeCurrent(response) => response.try_into()?,
+            GetPayloadResponse::Eip8483Current(response) => response.try_into()?,
+            GetPayloadResponse::PqCurrent(response) => response.try_into()?,
             _ => {
                 return Err(Error::Unexpected(
                     "post-Gloas payload response required".to_owned(),
@@ -1733,7 +1810,10 @@ impl<E: EthSpec> ExecutionLayer<E> {
         hashes: Vec<ExecutionBlockHash>,
     ) -> Result<Vec<Option<ExecutionPayloadBodyV2<E>>>, Error> {
         let capabilities = self.get_engine_capabilities(None).await?;
-        if !capabilities.get_payload_bodies_by_hash_v2 {
+        if (self.engine().api.is_private_pq8288() && !capabilities.get_payload_bodies_by_hash_v3)
+            || (!self.engine().api.is_private_pq8288()
+                && !capabilities.get_payload_bodies_by_hash_v2)
+        {
             return Err(Error::PayloadBodiesByHashV2NotSupported);
         }
 
@@ -2188,6 +2268,7 @@ mod test {
             ..Default::default()
         };
         let expected_body = ExecutionPayloadBodyV2 {
+            dependency_proof: None,
             transactions: payload.transactions.clone(),
             withdrawals: Some(payload.withdrawals.clone()),
             block_access_list: Some(payload.block_access_list.clone()),

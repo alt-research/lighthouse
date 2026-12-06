@@ -966,18 +966,33 @@ mod tests {
         chain_spec.heze_fork_epoch = Some(Epoch::new(10));
 
         // check that we have all forks covered
-        assert!(
-            ForkName::list_all()
-                .iter()
-                .all(|fork| chain_spec.fork_epoch(*fork).is_some())
-        );
+        assert!(ForkName::list_all().iter().all(|fork| {
+            chain_spec.fork_epoch(*fork).is_some()
+                || current_profile_spec(&chain_spec)
+                    .fork_epoch(*fork)
+                    .is_some()
+        }));
         chain_spec
     }
 
+    fn current_profile_spec(spec: &ChainSpec) -> ChainSpec {
+        let mut spec = spec.clone();
+        spec.consensus_profile = types::ConsensusProfile::Heze2f2bf712;
+        spec.heze_fork_epoch = Some(Epoch::new(8));
+        spec.eip8483_fork_epoch = Some(Epoch::new(9));
+        spec.pq_fork_epoch = Some(Epoch::new(10));
+        spec
+    }
+
     fn fork_context(fork_name: ForkName, spec: &ChainSpec) -> ForkContext {
+        let spec = if fork_name.is_current_profile() && spec.consensus_profile.is_historical() {
+            current_profile_spec(spec)
+        } else {
+            spec.clone()
+        };
         let current_epoch = spec.fork_epoch(fork_name);
         let current_slot = current_epoch.unwrap().start_slot(Spec::slots_per_epoch());
-        ForkContext::new::<Spec>(current_slot, Hash256::zero(), spec)
+        ForkContext::new::<Spec>(current_slot, Hash256::zero(), &spec)
     }
 
     /// Smallest sized block across all current forks. Useful for testing
@@ -2022,6 +2037,65 @@ mod tests {
                     ),
                     Ok(Some(response)),
                     "{protocol:?} must round-trip a {fork} block"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn integrated_heze_contexts_preserve_registered_bls_and_pq_blocks() {
+        let mut spec = ForkName::Gloas.make_genesis_spec(Spec::default_spec());
+        spec.consensus_profile = types::ConsensusProfile::HezeFe2a31bd;
+        spec.heze_fork_epoch = Some(Epoch::new(2));
+        spec.eip8483_fork_epoch = None;
+        spec.pq_fork_epoch = Some(Epoch::new(4));
+        let context = ForkContext::new::<Spec>(Slot::new(0), Hash256::ZERO, &spec);
+        assert!(!context.fork_exists(ForkName::HezeCurrent));
+        assert!(!context.fork_exists(ForkName::Eip8483));
+        for (epoch, fork) in [
+            (0, ForkName::Gloas),
+            (2, ForkName::Eip8483Current),
+            (4, ForkName::PqCurrent),
+        ] {
+            let slot = Epoch::new(epoch).start_slot(Spec::slots_per_epoch());
+            assert_eq!(
+                context.get_fork_from_context_bytes(context.context_bytes(Epoch::new(epoch))),
+                Some(&fork)
+            );
+            let mut block = BeaconBlock::<Spec>::empty(&spec);
+            *block.slot_mut() = slot;
+            // Construct the scheduled schema, including all seven Heze request lists.
+            if epoch > 0 {
+                let mut at_genesis = spec.clone();
+                at_genesis.heze_fork_epoch = Some(Epoch::new(0));
+                at_genesis.pq_fork_epoch = (epoch == 4).then_some(Epoch::new(0));
+                block = BeaconBlock::empty(&at_genesis);
+                *block.slot_mut() = slot;
+            }
+            let block = Arc::new(SignedBeaconBlock::with_empty_signature(block));
+            assert_eq!(block.message().fork_name_unchecked(), fork);
+            for (protocol, response) in [
+                (
+                    SupportedProtocol::BlocksByRangeV2,
+                    RpcSuccessResponse::BlocksByRange(block.clone()),
+                ),
+                (
+                    SupportedProtocol::BlocksByRootV2,
+                    RpcSuccessResponse::BlocksByRoot(block.clone()),
+                ),
+                (
+                    SupportedProtocol::BlocksByHeadV1,
+                    RpcSuccessResponse::BlocksByHead(block.clone()),
+                ),
+            ] {
+                assert_eq!(
+                    encode_then_decode_response(
+                        protocol,
+                        RpcResponse::Success(response.clone()),
+                        fork,
+                        &spec
+                    ),
+                    Ok(Some(response))
                 );
             }
         }

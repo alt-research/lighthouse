@@ -117,9 +117,6 @@ pub type WithdrawalsRef<'a, E> = ListRef<'a, Withdrawal, <E as EthSpec>::MaxWith
             Clone,
             Serialize,
             Deserialize,
-            Encode,
-            Decode,
-            TreeHash,
             Educe,
         ),
         context_deserialize(ForkName),
@@ -132,11 +129,12 @@ pub type WithdrawalsRef<'a, E> = ListRef<'a, Withdrawal, <E as EthSpec>::MaxWith
         ),
     ),
     specific_variant_attributes(
-        Gloas(tree_hash(
-            struct_behaviour = "progressive_container",
-            active_fields(1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1)
-        )),
-        Heze(tree_hash(
+        Bellatrix(derive(Encode, Decode, TreeHash)),
+        Capella(derive(Encode, Decode, TreeHash)),
+        Deneb(derive(Encode, Decode, TreeHash)),
+        Electra(derive(Encode, Decode, TreeHash)),
+        Fulu(derive(Encode, Decode, TreeHash)),
+        Heze(derive(Encode, Decode, TreeHash), tree_hash(
             struct_behaviour = "progressive_container",
             active_fields(1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1)
         ))
@@ -221,6 +219,15 @@ pub struct ExecutionPayload<E: EthSpec> {
     pub block_access_list: BlockAccessList,
     #[superstruct(only(Gloas, Heze), partial_getter(copy))]
     pub slot_number: Slot,
+    /// Private genesis-only 8288 extension. None preserves the exact old schema;
+    /// Some(empty) is an available proof committed by the extended schema.
+    #[superstruct(only(Gloas))]
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        with = "super::pq8288_payload::optional_proof_json"
+    )]
+    pub dependency_proof: Option<super::pq8288_payload::DependencyProof8288>,
 }
 
 impl<'a, E: EthSpec> ExecutionPayloadRef<'a, E> {
@@ -281,10 +288,13 @@ impl<E: EthSpec> ForkVersionDecode for ExecutionPayload<E> {
             ForkName::Electra => ExecutionPayloadElectra::from_ssz_bytes(bytes).map(Self::Electra),
             ForkName::Fulu => ExecutionPayloadFulu::from_ssz_bytes(bytes).map(Self::Fulu),
             // The PQ spec does not modify `ExecutionPayload`, so Pq reuses the Gloas variant.
-            ForkName::Gloas | ForkName::Pq => {
+            ForkName::Gloas | ForkName::Pq | ForkName::HezeCurrent | ForkName::PqCurrent => {
                 ExecutionPayloadGloas::from_ssz_bytes(bytes).map(Self::Gloas)
             }
             ForkName::Eip8483 => ExecutionPayloadGloas::from_ssz_bytes(bytes).map(Self::Gloas),
+            ForkName::Eip8483Current => {
+                ExecutionPayloadGloas::from_ssz_bytes(bytes).map(Self::Gloas)
+            }
             ForkName::Heze => ExecutionPayloadHeze::from_ssz_bytes(bytes).map(Self::Heze),
         }
     }
@@ -334,10 +344,13 @@ impl<'de, E: EthSpec> ContextDeserialize<'de, ForkName> for ExecutionPayload<E> 
             ForkName::Fulu => {
                 Self::Fulu(Deserialize::deserialize(deserializer).map_err(convert_err)?)
             }
-            ForkName::Gloas | ForkName::Pq => {
+            ForkName::Gloas | ForkName::Pq | ForkName::HezeCurrent | ForkName::PqCurrent => {
                 Self::Gloas(Deserialize::deserialize(deserializer).map_err(convert_err)?)
             }
             ForkName::Eip8483 => {
+                Self::Gloas(Deserialize::deserialize(deserializer).map_err(convert_err)?)
+            }
+            ForkName::Eip8483Current => {
                 Self::Gloas(Deserialize::deserialize(deserializer).map_err(convert_err)?)
             }
             ForkName::Heze => {

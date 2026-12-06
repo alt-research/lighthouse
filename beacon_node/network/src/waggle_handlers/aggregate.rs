@@ -2391,9 +2391,9 @@ enum Error {
     OtherHeaderHeld(AggregateId),
     // `DecodeError` implements neither `Display` nor `std::error::Error`.
     #[error("SSZ decode error: {0:?}")]
-    SszDecodeError(DecodeError),
+    SszDecode(DecodeError),
     #[error("SSZ types error: {0:?}")]
-    SszTypesError(ssz_types::Error),
+    SszTypes(ssz_types::Error),
     #[error("snappy error: {0}")]
     Snappy(snap::Error),
     /// A piece decompresses to more bytes than the largest valid piece has.
@@ -2441,7 +2441,7 @@ fn encode_piece<E: EthSpec>(
 ) -> Result<Vec<u8>, Error> {
     let piece = AggregatePiece::<E> {
         signed_header: VariableList::new(signed_header.cloned().into_iter().collect())
-            .map_err(Error::SszTypesError)?,
+            .map_err(Error::SszTypes)?,
         chunk: chunk.clone(),
     };
     snap::raw::Encoder::new()
@@ -2467,7 +2467,7 @@ fn decode_piece<E: EthSpec>(data: &[u8]) -> Result<Piece<E>, Error> {
     let AggregatePiece {
         signed_header,
         chunk,
-    } = AggregatePiece::<E>::from_ssz_bytes(&ssz_bytes).map_err(Error::SszDecodeError)?;
+    } = AggregatePiece::<E>::from_ssz_bytes(&ssz_bytes).map_err(Error::SszDecode)?;
     let signed_header = Vec::from(signed_header).pop();
     if let Some(header_len) = signed_header
         .as_ref()
@@ -2487,12 +2487,12 @@ impl<E: EthSpec> TryFrom<ObjectPieces> for Message<E> {
 
     fn try_from(value: ObjectPieces) -> Result<Self, Self::Error> {
         Ok(Self {
-            id: AggregateId::from_ssz_bytes(&value.object_id).map_err(Error::SszDecodeError)?,
+            id: AggregateId::from_ssz_bytes(&value.object_id).map_err(Error::SszDecode)?,
             metadata: value
                 .metadata
                 .map(|metadata| ProofChunkMetadata::from_ssz_bytes(&metadata))
                 .transpose()
-                .map_err(Error::SszDecodeError)?,
+                .map_err(Error::SszDecode)?,
             piece: value.pieces.map(|piece| decode_piece(&piece)).transpose()?,
         })
     }
@@ -2771,14 +2771,14 @@ mod tests {
             };
             assert!(matches!(
                 Message::<E>::try_from(pieces),
-                Err(Error::SszDecodeError(_))
+                Err(Error::SszDecode(_))
             ));
         }
         // The metadata is two bitmaps of the chunks.
         let pieces = object_pieces(aggregate.id, Some(vec![0; 15].into()), None);
         assert!(matches!(
             Message::<E>::try_from(pieces),
-            Err(Error::SszDecodeError(_))
+            Err(Error::SszDecode(_))
         ));
         // The pieces are snappy compressed.
         let ssz_piece = AggregatePiece::<E> {
@@ -2797,7 +2797,7 @@ mod tests {
             .unwrap();
         assert!(matches!(
             decode_piece::<E>(&truncated),
-            Err(Error::SszDecodeError(_))
+            Err(Error::SszDecode(_))
         ));
     }
 
@@ -2813,7 +2813,7 @@ mod tests {
             let result = decode_piece::<E>(&data);
             // Zeroes are no valid `AggregatePiece`, but are only decoded if short enough.
             if valid {
-                assert!(matches!(result, Err(Error::SszDecodeError(_))));
+                assert!(matches!(result, Err(Error::SszDecode(_))));
             } else {
                 assert!(matches!(result, Err(Error::DecompressedTooLarge(_))));
             }

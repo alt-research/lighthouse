@@ -18,7 +18,9 @@ pub fn calculate_execution_block_hash<E: EthSpec>(
     payload: ExecutionPayloadRef<E>,
     parent_beacon_block_root: Option<Hash256>,
     execution_requests: Option<ExecutionRequestsRef<E>>,
-) -> (ExecutionBlockHash, Hash256) {
+) -> Result<(ExecutionBlockHash, Hash256), crate::Error> {
+    let commitments =
+        crate::pq8288::dependency_commitments(payload).map_err(crate::Error::InvalidPayloadBody)?;
     // Calculate the transactions root.
     // We're currently using a deprecated Parity library for this. We should move to a
     // better alternative when one appears, possibly following Reth.
@@ -60,11 +62,16 @@ pub fn calculate_execution_block_hash<E: EthSpec>(
     );
 
     // Hash the RLP encoding of the block header.
-    let rlp_block_header = rlp_encode_block_header(&exec_block_header);
-    (
+    let mut rlp_block_header = rlp_encode_block_header(&exec_block_header);
+    if let Some((proof, dependencies)) = commitments {
+        rlp_block_header =
+            crate::pq8288::append_commitments(&rlp_block_header, proof, dependencies)
+                .map_err(crate::Error::InvalidPayloadBody)?;
+    }
+    Ok((
         ExecutionBlockHash::from_root(keccak256(&rlp_block_header)),
         rlp_transactions_root,
-    )
+    ))
 }
 
 /// RLP encode a withdrawal.

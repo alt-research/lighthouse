@@ -84,6 +84,7 @@ pub enum EnvelopeProcessingError {
     },
     /// The envelope was deemed invalid by the execution engine.
     ExecutionInvalid,
+    PrivateProofProfileMismatch,
 }
 
 impl From<BeaconStateError> for EnvelopeProcessingError {
@@ -198,6 +199,87 @@ pub fn verify_pq_execution_payload_envelope<E: EthSpec>(
     )
 }
 
+/// Verify the original current-profile signed message, including every request list.
+pub fn verify_current_execution_payload_envelope<E: EthSpec>(
+    state: &BeaconState<E>,
+    signed_envelope: &types::SignedExecutionPayloadEnvelope<E>,
+    verify_signatures: VerifySignatures,
+    block_state_root: Hash256,
+    spec: &ChainSpec,
+) -> Result<(), EnvelopeProcessingError> {
+    if signed_envelope.payload().dependency_proof.is_some()
+        != spec.consensus_profile.is_private_pq8288()
+    {
+        return Err(EnvelopeProcessingError::PrivateProofProfileMismatch);
+    }
+    macro_rules! verify_bls {
+        ($envelope:expr, $fork:ident) => {{
+            if state.fork_name_unchecked() != types::ForkName::$fork {
+                return Err(BeaconStateError::IncorrectStateVariant.into());
+            }
+            if verify_signatures.is_true() && !$envelope.verify_signature_with_state(state, spec)? {
+                return Err(EnvelopeProcessingError::BadSignature);
+            }
+        }};
+    }
+    match signed_envelope {
+        types::SignedExecutionPayloadEnvelope::HezeCurrent(envelope) => {
+            verify_bls!(envelope, HezeCurrent)
+        }
+        types::SignedExecutionPayloadEnvelope::Eip8483Current(envelope) => {
+            verify_bls!(envelope, Eip8483Current)
+        }
+        types::SignedExecutionPayloadEnvelope::PqCurrent(envelope) => {
+            state.as_pqcurrent()?;
+            if verify_signatures.is_true() {
+                let message = &envelope.message;
+                let pubkey = if message.builder_index == BUILDER_INDEX_SELF_BUILD {
+                    state
+                        .get_validator(state.latest_block_header().proposer_index as usize)?
+                        .pubkey
+                } else {
+                    state.get_builder(message.builder_index)?.pubkey
+                };
+                let domain = spec.get_domain(
+                    message.payload.slot_number.epoch(E::slots_per_epoch()),
+                    Domain::BeaconBuilder,
+                    &state.fork(),
+                    state.genesis_validators_root(),
+                );
+                if !crate::pq::verify_current_signature(
+                    &pubkey,
+                    message.signing_root(domain),
+                    &envelope.signature,
+                ) {
+                    return Err(EnvelopeProcessingError::BadSignature);
+                }
+            }
+        }
+        _ => return Err(BeaconStateError::IncorrectStateVariant.into()),
+    }
+    verify_execution_payload_envelope_fields(
+        state,
+        signed_envelope.payload(),
+        match signed_envelope {
+            types::SignedExecutionPayloadEnvelope::HezeCurrent(envelope) => {
+                envelope.message.builder_index
+            }
+            types::SignedExecutionPayloadEnvelope::Eip8483Current(envelope) => {
+                envelope.message.builder_index
+            }
+            types::SignedExecutionPayloadEnvelope::PqCurrent(envelope) => {
+                envelope.message.builder_index
+            }
+            _ => return Err(BeaconStateError::IncorrectStateVariant.into()),
+        },
+        signed_envelope.beacon_block_root(),
+        signed_envelope.parent_beacon_block_root(),
+        signed_envelope.execution_requests().tree_hash_root(),
+        block_state_root,
+        spec,
+    )
+}
+
 #[allow(clippy::too_many_arguments)]
 fn verify_execution_payload_envelope_fields<E: EthSpec>(
     state: &BeaconState<E>,
@@ -209,6 +291,9 @@ fn verify_execution_payload_envelope_fields<E: EthSpec>(
     block_state_root: Hash256,
     spec: &ChainSpec,
 ) -> Result<(), EnvelopeProcessingError> {
+    if payload.dependency_proof.is_some() != spec.consensus_profile.is_private_pq8288() {
+        return Err(EnvelopeProcessingError::PrivateProofProfileMismatch);
+    }
     if let Some(index) = payload
         .transactions
         .iter()
@@ -425,5 +510,44 @@ mod tests {
             ),
             "expected ParentBeaconBlockRootMismatch, got: {result:?}"
         );
+    }
+}
+
+#[cfg(test)]
+mod private_8288_profile_tests {
+    use super::*;
+    use types::{ConsensusProfile, Eth1Data, ForkName, MinimalEthSpec};
+
+    #[test]
+    fn private_8288_proof_presence_is_checked_before_any_envelope_state_fields() {
+        type E = MinimalEthSpec;
+        let mut spec = ForkName::Gloas.make_genesis_spec(E::default_spec());
+        let state = BeaconState::<E>::new(0, Eth1Data::default(), &spec);
+        let mut payload = ExecutionPayloadGloas::<E> {
+            dependency_proof: Some(types::DependencyProof8288::empty()),
+            ..Default::default()
+        };
+        let verify = |payload: &ExecutionPayloadGloas<E>, spec: &ChainSpec| {
+            verify_execution_payload_envelope_fields(
+                &state,
+                payload,
+                0,
+                Hash256::default(),
+                Hash256::default(),
+                Hash256::default(),
+                Hash256::default(),
+                spec,
+            )
+        };
+        assert!(matches!(
+            verify(&payload, &spec),
+            Err(EnvelopeProcessingError::PrivateProofProfileMismatch)
+        ));
+        spec.consensus_profile = ConsensusProfile::Pq8288Genesis;
+        payload.dependency_proof = None;
+        assert!(matches!(
+            verify(&payload, &spec),
+            Err(EnvelopeProcessingError::PrivateProofProfileMismatch)
+        ));
     }
 }

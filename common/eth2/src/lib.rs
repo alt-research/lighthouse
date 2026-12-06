@@ -174,6 +174,18 @@ pub struct BeaconNodeHttpClient {
     client: reqwest::Client,
     server: SensitiveUrl,
     timeouts: Timeouts,
+    consensus_profile: types::ConsensusProfile,
+}
+
+/// Only API version metadata is contextual. Application data is never inspected for schema guesses.
+fn resolve_response_versions(value: &mut serde_json::Value, profile: types::ConsensusProfile) {
+    for name in ["version", "consensus_version"] {
+        if let Some(tag) = value.get_mut(name)
+            && let Some(fork) = tag.as_str().and_then(|name| name.parse::<ForkName>().ok())
+        {
+            *tag = serde_json::Value::String(profile.resolve_wire_fork(fork).to_string());
+        }
+    }
 }
 
 impl Eq for BeaconNodeHttpClient {}
@@ -190,6 +202,7 @@ impl BeaconNodeHttpClient {
             client: reqwest::Client::new(),
             server,
             timeouts,
+            consensus_profile: types::ConsensusProfile::Historical,
         }
     }
 
@@ -202,8 +215,43 @@ impl BeaconNodeHttpClient {
             client,
             server,
             timeouts,
+            consensus_profile: types::ConsensusProfile::Historical,
         }
     }
+    /// Bind ambiguous canonical fork names to the explicitly selected network profile.
+    pub fn with_consensus_profile(mut self, profile: types::ConsensusProfile) -> Self {
+        self.consensus_profile = profile;
+        self
+    }
+
+    fn resolve_response_versions(&self, value: &mut serde_json::Value) {
+        resolve_response_versions(value, self.consensus_profile);
+    }
+
+    async fn json_response<T: DeserializeOwned>(&self, response: Response) -> Result<T, Error> {
+        if self.consensus_profile.is_historical() {
+            return response.json().await.map_err(Into::into);
+        }
+        let mut value: serde_json::Value =
+            serde_json::from_slice(&response.bytes().await?).map_err(Error::InvalidJson)?;
+        self.resolve_response_versions(&mut value);
+        serde_json::from_value(value).map_err(Error::InvalidJson)
+    }
+
+    fn contextual_headers(&self, mut headers: HeaderMap) -> HeaderMap {
+        if let Some(fork) = headers
+            .get(CONSENSUS_VERSION_HEADER)
+            .and_then(|value| value.to_str().ok())
+            .and_then(|value| value.parse::<ForkName>().ok())
+        {
+            let resolved = self.consensus_profile.resolve_wire_fork(fork);
+            if let Ok(value) = HeaderValue::from_str(&resolved.to_string()) {
+                headers.insert(CONSENSUS_VERSION_HEADER, value);
+            }
+        }
+        headers
+    }
+
     // Returns a reference to the `SensitiveUrl` of the server.
     pub fn server(&self) -> &SensitiveUrl {
         &self.server
@@ -227,7 +275,7 @@ impl BeaconNodeHttpClient {
     /// Perform a HTTP GET request.
     async fn get<T: DeserializeOwned, U: IntoUrl>(&self, url: U) -> Result<T, Error> {
         let response = self.get_response(url, |b| b).await?;
-        Ok(response.json().await?)
+        self.json_response(response).await
     }
 
     /// Perform an HTTP GET request, returning the `Response` for processing.
@@ -251,7 +299,7 @@ impl BeaconNodeHttpClient {
         let response = self
             .get_response(url, |builder| builder.timeout(timeout))
             .await?;
-        Ok(response.json().await?)
+        self.json_response(response).await
     }
 
     /// Perform a HTTP GET request, returning `None` on a 404 error.
@@ -261,7 +309,7 @@ impl BeaconNodeHttpClient {
             .await
             .optional()?
         {
-            Some(response) => Ok(Some(response.json().await?)),
+            Some(response) => Ok(Some(self.json_response(response).await?)),
             None => Ok(None),
         }
     }
@@ -277,7 +325,7 @@ impl BeaconNodeHttpClient {
             .await
             .optional()?;
         match opt_response {
-            Some(response) => Ok(Some(response.json().await?)),
+            Some(response) => Ok(Some(self.json_response(response).await?)),
             None => Ok(None),
         }
     }
@@ -314,7 +362,8 @@ impl BeaconNodeHttpClient {
             data: serde_json::Value,
         }
 
-        let helper: Helper = serde_json::from_slice(&bytes).map_err(Error::InvalidJson)?;
+        let mut helper: Helper = serde_json::from_slice(&bytes).map_err(Error::InvalidJson)?;
+        helper.version = self.consensus_profile.resolve_wire_fork(helper.version);
 
         let metadata: Meta = serde_json::from_value(helper.metadata).map_err(Error::InvalidJson)?;
 
@@ -365,7 +414,7 @@ impl BeaconNodeHttpClient {
 
         match opt_response {
             Some(resp) => {
-                let response_headers = resp.headers().clone();
+                let response_headers = self.contextual_headers(resp.headers().clone());
                 let parsed_response = parser(resp, response_headers).await?;
                 Ok(Some(parsed_response))
             }
@@ -397,7 +446,10 @@ impl BeaconNodeHttpClient {
                 .post(url)
                 .timeout(timeout)
                 .accept(accept_header)
-                .header(CONSENSUS_VERSION_HEADER, fork_name.to_string()),
+                .header(
+                    CONSENSUS_VERSION_HEADER,
+                    self.consensus_profile.wire_fork(fork_name).wire_name(),
+                ),
         );
         let response = request.send().await?;
 
@@ -405,7 +457,7 @@ impl BeaconNodeHttpClient {
 
         match opt_response {
             Some(resp) => {
-                let response_headers = resp.headers().clone();
+                let response_headers = self.contextual_headers(resp.headers().clone());
                 let parsed_response = parser(resp, response_headers).await?;
                 Ok(Some(parsed_response))
             }
@@ -425,11 +477,8 @@ impl BeaconNodeHttpClient {
         url: U,
         body: &T,
     ) -> Result<R, Error> {
-        self.post_generic(url, body, None)
-            .await?
-            .json()
+        self.json_response(self.post_generic(url, body, None).await?)
             .await
-            .map_err(Into::into)
     }
 
     async fn post_with_opt_response<T: Serialize, U: IntoUrl, R: DeserializeOwned>(
@@ -438,7 +487,7 @@ impl BeaconNodeHttpClient {
         body: &T,
     ) -> Result<Option<R>, Error> {
         if let Some(response) = self.post_generic(url, body, None).await.optional()? {
-            response.json().await.map_err(Into::into)
+            self.json_response(response).await
         } else {
             Ok(None)
         }
@@ -470,7 +519,10 @@ impl BeaconNodeHttpClient {
             .json(body)
             .timeout(timeout.unwrap_or(self.timeouts.default));
         if let Some(fork) = fork {
-            request = request.header(CONSENSUS_VERSION_HEADER, fork.to_string());
+            request = request.header(
+                CONSENSUS_VERSION_HEADER,
+                self.consensus_profile.wire_fork(fork).wire_name(),
+            );
         }
         if let Some(value) = measurement
             .filter(|value| value.len() <= 16 * 1024)
@@ -502,11 +554,8 @@ impl BeaconNodeHttpClient {
         body: &V,
         timeout: Duration,
     ) -> Result<T, Error> {
-        self.post_generic(url, body, Some(timeout))
-            .await?
-            .json()
+        self.json_response(self.post_generic(url, body, Some(timeout)).await?)
             .await
-            .map_err(Error::from)
     }
 
     /// Perform a HTTP POST request using an 'accept' header, returning `None` on a 404 error.
@@ -573,7 +622,10 @@ impl BeaconNodeHttpClient {
             .client
             .post(url)
             .timeout(timeout.unwrap_or(self.timeouts.default))
-            .header(CONSENSUS_VERSION_HEADER, fork.to_string());
+            .header(
+                CONSENSUS_VERSION_HEADER,
+                self.consensus_profile.wire_fork(fork).wire_name(),
+            );
         if let Some(blob_data_included) = blob_data_included {
             builder = builder.header(BLOB_DATA_INCLUDED_HEADER, blob_data_included.to_string());
         }
@@ -596,7 +648,10 @@ impl BeaconNodeHttpClient {
             .client
             .post(url)
             .timeout(timeout.unwrap_or(self.timeouts.default))
-            .header(CONSENSUS_VERSION_HEADER, fork.to_string())
+            .header(
+                CONSENSUS_VERSION_HEADER,
+                self.consensus_profile.wire_fork(fork).wire_name(),
+            )
             .header("Content-Type", "application/octet-stream");
         if let Some(blob_data_included) = blob_data_included {
             builder = builder.header(BLOB_DATA_INCLUDED_HEADER, blob_data_included.to_string());
@@ -3139,17 +3194,13 @@ impl BeaconNodeHttpClient {
                     let header_metadata = ProduceBlockV3Metadata::try_from(&headers)
                         .map_err(Error::InvalidHeaders)?;
                     if header_metadata.execution_payload_blinded {
-                        let blinded_response = response
-                            .json::<ForkVersionedResponse<BlindedBeaconBlock<E>,
-                                ProduceBlockV3Metadata>>()
-                            .await?
+                        let blinded_response = self.json_response::<ForkVersionedResponse<BlindedBeaconBlock<E>,
+                                ProduceBlockV3Metadata>>(response).await?
                             .map_data(ProduceBlockV3Response::Blinded);
                         Ok((blinded_response, header_metadata))
                     } else {
-                        let full_block_response= response
-                            .json::<ForkVersionedResponse<FullBlockContents<E>,
-                            ProduceBlockV3Metadata>>()
-                            .await?
+                        let full_block_response= self.json_response::<ForkVersionedResponse<FullBlockContents<E>,
+                            ProduceBlockV3Metadata>>(response).await?
                             .map_data(ProduceBlockV3Response::Full);
                         Ok((full_block_response, header_metadata))
                     }
@@ -3313,6 +3364,47 @@ impl BeaconNodeHttpClient {
         .await
     }
 
+    pub async fn post_validator_blocks_pq_current<E: EthSpec>(
+        &self,
+        slot: Slot,
+        randao_reveal: &VrfProof,
+        graffiti: Option<&Graffiti>,
+    ) -> Result<PqCurrentBlockAndEnvelope<E>, Error> {
+        let mut path = self.eth_path(V4)?;
+        path.path_segments_mut()
+            .map_err(|()| Error::InvalidUrl(self.server.clone()))?
+            .push("validator")
+            .push("blocks")
+            .push(&slot.to_string());
+        path.query_pairs_mut()
+            .append_pair(
+                "randao_reveal",
+                &serde_utils::hex::encode(randao_reveal.as_ssz_bytes()),
+            )
+            .append_pair("include_payload", "true");
+        if let Some(graffiti) = graffiti {
+            path.query_pairs_mut()
+                .append_pair("graffiti", &graffiti.to_string());
+        }
+        let result = self
+            .post_response_with_response_headers(
+                path,
+                Accept::Json,
+                ForkName::Pq,
+                self.timeouts.get_validator_block,
+                |request| request.json(&BuilderConfig::empty()),
+                |response, _| async move {
+                    let response: ForkVersionedResponse<
+                        PqCurrentBlockAndEnvelope<E>,
+                        ProduceBlockV4Metadata,
+                    > = self.json_response(response).await?;
+                    Ok(response.data)
+                },
+            )
+            .await?;
+        result.ok_or(Error::StatusCode(StatusCode::NOT_FOUND))
+    }
+
     pub async fn post_validator_blocks_pq<E: EthSpec>(
         &self,
         slot: Slot,
@@ -3346,7 +3438,7 @@ impl BeaconNodeHttpClient {
                     let response: ForkVersionedResponse<
                         PqBlockAndEnvelope<E>,
                         ProduceBlockV4Metadata,
-                    > = response.json().await?;
+                    > = self.json_response(response).await?;
                     Ok(response.data)
                 },
             )
@@ -3396,35 +3488,52 @@ impl BeaconNodeHttpClient {
                     let metadata = ProduceBlockV4Metadata::try_from(&headers)
                         .map_err(Error::InvalidHeaders)?;
                     let block_response = if metadata.execution_payload_included
+                        && metadata.consensus_version == ForkName::HezeCurrent
+                    {
+                        ProduceBlockV4Response::HezeCurrentBlockAndEnvelope(
+                            self.json_response::<ForkVersionedResponse<
+                                HezeCurrentBlockAndEnvelope<E>,
+                                ProduceBlockV4Metadata,
+                            >>(response)
+                                .await?
+                                .data,
+                        )
+                    } else if metadata.execution_payload_included
+                        && metadata.consensus_version == ForkName::Eip8483Current
+                    {
+                        ProduceBlockV4Response::Eip8483CurrentBlockAndEnvelope(
+                            self.json_response::<ForkVersionedResponse<
+                                Eip8483CurrentBlockAndEnvelope<E>,
+                                ProduceBlockV4Metadata,
+                            >>(response)
+                                .await?
+                                .data,
+                        )
+                    } else if metadata.execution_payload_included
                         && metadata.consensus_version == ForkName::Eip8483
                     {
                         ProduceBlockV4Response::Eip8483BlockAndEnvelope(
-                            response
-                                .json::<ForkVersionedResponse<
-                                    Eip8483BlockAndEnvelope<E>,
-                                    ProduceBlockV4Metadata,
-                                >>()
+                            self.json_response::<ForkVersionedResponse<
+                                Eip8483BlockAndEnvelope<E>,
+                                ProduceBlockV4Metadata,
+                            >>(response)
                                 .await?
                                 .data,
                         )
                     } else if metadata.execution_payload_included {
                         ProduceBlockV4Response::BlockAndEnvelope(
-                            response
-                                .json::<ForkVersionedResponse<
+                            self.json_response::<ForkVersionedResponse<
                                     BlockAndEnvelope<E>,
                                     ProduceBlockV4Metadata,
-                                >>()
-                                .await?
+                                >>(response).await?
                                 .data,
                         )
                     } else {
                         ProduceBlockV4Response::BlockOnly(
-                            response
-                                .json::<ForkVersionedResponse<
+                            self.json_response::<ForkVersionedResponse<
                                     BeaconBlock<E>,
                                     ProduceBlockV4Metadata,
-                                >>()
-                                .await?
+                                >>(response).await?
                                 .data,
                         )
                     };
@@ -3503,6 +3612,26 @@ impl BeaconNodeHttpClient {
                         .map_err(Error::InvalidHeaders)?;
                     let response_bytes = response.bytes().await?;
                     let block_response = if metadata.execution_payload_included
+                        && metadata.consensus_version == ForkName::HezeCurrent
+                    {
+                        ProduceBlockV4Response::HezeCurrentBlockAndEnvelope(
+                            HezeCurrentBlockAndEnvelope::from_ssz_bytes_for_fork(
+                                &response_bytes,
+                                metadata.consensus_version,
+                            )
+                            .map_err(Error::InvalidSsz)?,
+                        )
+                    } else if metadata.execution_payload_included
+                        && metadata.consensus_version == ForkName::Eip8483Current
+                    {
+                        ProduceBlockV4Response::Eip8483CurrentBlockAndEnvelope(
+                            Eip8483CurrentBlockAndEnvelope::from_ssz_bytes_for_fork(
+                                &response_bytes,
+                                metadata.consensus_version,
+                            )
+                            .map_err(Error::InvalidSsz)?,
+                        )
+                    } else if metadata.execution_payload_included
                         && metadata.consensus_version == ForkName::Eip8483
                     {
                         ProduceBlockV4Response::Eip8483BlockAndEnvelope(
@@ -3539,6 +3668,45 @@ impl BeaconNodeHttpClient {
     }
 
     /// `GET v1/validator/execution_payload_envelopes/{slot}/{beacon_block_root}`
+    pub async fn get_validator_execution_payload_envelopes_current<E: EthSpec>(
+        &self,
+        slot: Slot,
+        beacon_block_root: Hash256,
+    ) -> Result<ForkVersionedResponse<types::ExecutionPayloadEnvelope<E>>, Error> {
+        self.require_current_profile()?;
+        let mut path = self.eth_path(V1)?;
+
+        path.path_segments_mut()
+            .map_err(|()| Error::InvalidUrl(self.server.clone()))?
+            .push("validator")
+            .push("execution_payload_envelopes")
+            .push(&slot.to_string())
+            .push(&beacon_block_root.to_string());
+
+        self.get(path).await
+    }
+
+    pub async fn get_validator_execution_payload_envelopes_current_ssz<E: EthSpec>(
+        &self,
+        slot: Slot,
+        beacon_block_root: Hash256,
+    ) -> Result<types::ExecutionPayloadEnvelope<E>, Error> {
+        let mut path = self.eth_path(V1)?;
+        path.path_segments_mut()
+            .map_err(|()| Error::InvalidUrl(self.server.clone()))?
+            .extend([
+                "validator",
+                "execution_payload_envelopes",
+                &slot.to_string(),
+                &beacon_block_root.to_string(),
+            ]);
+        self.get_response_with_response_headers(path, Accept::Ssz, self.timeouts.get_validator_block,
+            |response, headers| async move {
+                let fork = Self::current_fork_header(&headers)?;
+                <types::ExecutionPayloadEnvelope<E> as ::types::ForkVersionDecode>::from_ssz_bytes_by_fork(&response.bytes().await?, fork).map_err(Error::InvalidSsz)
+            }).await?.ok_or(Error::StatusCode(StatusCode::NOT_FOUND))
+    }
+
     pub async fn get_validator_execution_payload_envelopes_eip8483<E: EthSpec>(
         &self,
         slot: Slot,
@@ -3671,6 +3839,26 @@ impl BeaconNodeHttpClient {
     /// `POST v1/beacon/execution_payload_envelopes` in SSZ format
     ///
     /// See [`Self::post_beacon_execution_payload_envelopes`] for the request semantics.
+    pub async fn post_beacon_execution_payload_envelopes_current_ssz<E: EthSpec>(
+        &self,
+        envelope: &types::SignedExecutionPayloadEnvelope<E>,
+        fork_name: ForkName,
+        validation_level: Option<BroadcastValidation>,
+    ) -> Result<(), Error> {
+        let path = self.post_beacon_execution_payload_envelopes_path(validation_level)?;
+
+        self.post_generic_with_envelope_headers_and_ssz_body(
+            path,
+            envelope.as_ssz_bytes(),
+            Some(self.timeouts.proposal),
+            fork_name,
+            Some(false),
+            None,
+        )
+        .await?;
+
+        Ok(())
+    }
     pub async fn post_beacon_execution_payload_envelopes_eip8483_ssz<E: EthSpec>(
         &self,
         envelope: &types::SignedExecutionPayloadEnvelopeEip8483<E>,
@@ -3781,6 +3969,44 @@ impl BeaconNodeHttpClient {
     }
 
     /// `POST v1/beacon/execution_payload_bids`
+    pub async fn post_beacon_execution_payload_envelope_current<E: EthSpec>(
+        &self,
+        contents: &CurrentSignedEnvelopeContents<E>,
+    ) -> Result<(), Error> {
+        let fork = contents
+            .signed_execution_payload_envelope
+            .current_fork_name()
+            .ok_or_else(|| Error::InvalidHeaders("native current envelope required".into()))?;
+        let path = self
+            .post_beacon_execution_payload_envelopes_path(Some(BroadcastValidation::Consensus))?;
+        self.post_generic_with_envelope_headers_and_ssz_body(
+            path,
+            contents.as_ssz_bytes(),
+            Some(self.timeouts.proposal),
+            fork,
+            Some(true),
+            None,
+        )
+        .await?;
+        Ok(())
+    }
+    pub async fn post_beacon_execution_payload_envelope_pq_current<E: EthSpec>(
+        &self,
+        contents: &PqCurrentSignedEnvelopeContents<E>,
+    ) -> Result<(), Error> {
+        let path = self
+            .post_beacon_execution_payload_envelopes_path(Some(BroadcastValidation::Consensus))?;
+        self.post_generic_with_envelope_headers_and_ssz_body(
+            path,
+            contents.as_ssz_bytes(),
+            Some(self.timeouts.proposal),
+            ForkName::Pq,
+            Some(true),
+            None,
+        )
+        .await?;
+        Ok(())
+    }
     pub async fn post_beacon_execution_payload_envelope_pq<E: EthSpec>(
         &self,
         contents: &PqSignedEnvelopeContents<E>,
@@ -3902,6 +4128,61 @@ impl BeaconNodeHttpClient {
         self.get_opt(path)
             .await
             .map(|opt| opt.map(BeaconResponse::ForkVersioned))
+    }
+
+    /// Read any native current-profile envelope using canonical, explicitly contextual metadata.
+    pub async fn get_beacon_execution_payload_envelopes_current<E: EthSpec>(
+        &self,
+        block_id: BlockId,
+    ) -> Result<
+        Option<
+            ExecutionOptimisticFinalizedBeaconResponse<types::SignedExecutionPayloadEnvelope<E>>,
+        >,
+        Error,
+    > {
+        self.require_current_profile()?;
+        let path = self.get_beacon_execution_payload_envelopes_path(block_id)?;
+        self.get_opt(path)
+            .await
+            .map(|opt| opt.map(BeaconResponse::ForkVersioned))
+    }
+
+    pub async fn get_beacon_execution_payload_envelopes_current_ssz<E: EthSpec>(
+        &self,
+        block_id: BlockId,
+    ) -> Result<Option<types::SignedExecutionPayloadEnvelope<E>>, Error> {
+        let path = self.get_beacon_execution_payload_envelopes_path(block_id)?;
+        self.get_response_with_response_headers(path, Accept::Ssz, self.timeouts.get_beacon_blocks_ssz,
+            |response, headers| async move {
+                let fork = Self::current_fork_header(&headers)?;
+                <types::SignedExecutionPayloadEnvelope<E> as ::types::ForkVersionDecode>::from_ssz_bytes_by_fork(&response.bytes().await?, fork).map_err(Error::InvalidSsz)
+            }).await
+    }
+
+    fn require_current_profile(&self) -> Result<(), Error> {
+        if self.consensus_profile.is_historical() {
+            Err(Error::InvalidHeaders(
+                "explicit current consensus profile required".into(),
+            ))
+        } else {
+            Ok(())
+        }
+    }
+
+    fn current_fork_header(headers: &HeaderMap) -> Result<ForkName, Error> {
+        let fork: ForkName = headers
+            .get(CONSENSUS_VERSION_HEADER)
+            .ok_or_else(|| Error::InvalidHeaders("missing consensus version".into()))?
+            .to_str()
+            .map_err(|error| Error::InvalidHeaders(error.to_string()))?
+            .parse()
+            .map_err(Error::InvalidHeaders)?;
+        if !fork.is_current_profile() {
+            return Err(Error::InvalidHeaders(
+                "explicit current consensus profile required".into(),
+            ));
+        }
+        Ok(fork)
     }
 
     /// Read a native EIP-8483 envelope without projecting its registration requests.
@@ -4155,7 +4436,8 @@ impl BeaconNodeHttpClient {
             .push(&slot.to_string())
             .push(&validator_index.to_string())
             .push(&dependent_root.to_string());
-        Ok(self.get_response(path, |b| b).await?.json().await?)
+        self.json_response(self.get_response(path, |b| b).await?)
+            .await
     }
 
     /// `POST validator/inclusion_list`
@@ -4224,7 +4506,9 @@ impl BeaconNodeHttpClient {
             return Ok(None);
         }
 
-        Ok(Some(BeaconResponse::ForkVersioned(response.json().await?)))
+        Ok(Some(BeaconResponse::ForkVersioned(
+            self.json_response(response).await?,
+        )))
     }
 
     /// `GET validator/payload_attestation_data?slot` in SSZ format
@@ -4641,11 +4925,22 @@ impl BeaconNodeHttpClient {
                 Ok(Event::Message(_)) => continue,
             }
         }
-        Ok(Box::pin(es.filter_map(|event| async move {
+        let profile = self.consensus_profile;
+        Ok(Box::pin(es.filter_map(move |event| async move {
             match event {
                 Ok(Event::Open) => None,
                 Ok(Event::Message(message)) => {
-                    Some(EventKind::from_sse_bytes(&message.event, &message.data))
+                    let data = if profile.is_historical() {
+                        Ok(message.data)
+                    } else {
+                        serde_json::from_str::<serde_json::Value>(&message.data)
+                            .map_err(Error::InvalidJson)
+                            .and_then(|mut value| {
+                                resolve_response_versions(&mut value, profile);
+                                serde_json::to_string(&value).map_err(Error::InvalidJson)
+                            })
+                    };
+                    Some(data.and_then(|data| EventKind::from_sse_bytes(&message.event, &data)))
                 }
                 Err(err) => Some(Err(Error::SseClient(err.into()))),
             }
@@ -4791,5 +5086,190 @@ mod tests {
             eth_v2_prefix("http://localhost:5052/"),
             eth_v2_prefix("http://localhost:5052")
         );
+    }
+    #[test]
+    fn explicit_profile_resolves_canonical_metadata_without_rewriting_application_data() {
+        use ::types::ConsensusProfile;
+        for (wire, internal) in [
+            ("heze", ForkName::HezeCurrent),
+            ("eip8483", ForkName::Eip8483Current),
+            ("pq", ForkName::PqCurrent),
+        ] {
+            let original = serde_json::json!({"version": wire, "consensus_version": wire,
+                "data": {"version": wire, "consensus_version": "application-owned"}});
+            let mut historical = original.clone();
+            resolve_response_versions(&mut historical, ConsensusProfile::Historical);
+            assert_eq!(historical, original);
+            let client = BeaconNodeHttpClient::new(
+                SensitiveUrl::parse("http://localhost:5052").unwrap(),
+                Timeouts::set_all(Duration::from_secs(1)),
+            )
+            .with_consensus_profile(ConsensusProfile::Heze2f2bf712);
+            let mut current = original.clone();
+            client.resolve_response_versions(&mut current);
+            assert_eq!(current["version"], internal.to_string());
+            assert_eq!(current["consensus_version"], internal.to_string());
+            assert_eq!(current["data"], original["data"]);
+            assert_eq!(serde_json::to_value(internal).unwrap(), wire);
+            let mut headers = HeaderMap::new();
+            headers.insert(
+                CONSENSUS_VERSION_HEADER,
+                HeaderValue::from_str(wire).unwrap(),
+            );
+            assert_eq!(
+                client.contextual_headers(headers)[CONSENSUS_VERSION_HEADER],
+                internal.to_string()
+            );
+        }
+    }
+    #[test]
+    fn current_modular_production_json_and_ssz_keep_native_blocks_and_requests() {
+        use ::types::*;
+        use ssz::Encode;
+        use tree_hash::TreeHash;
+        type E = MinimalEthSpec;
+        macro_rules! roundtrip {
+            ($fork:expr, $dto:ident, $envelope:ident, $requests:expr) => {{
+                let fork = $fork;
+                let block = BeaconBlock::<E>::empty(&fork.make_genesis_spec(E::default_spec()));
+                let envelope = $envelope {
+                    payload: ExecutionPayloadGloas::<E>::default(),
+                    execution_requests: $requests,
+                    builder_index: ::types::consts::gloas::BUILDER_INDEX_SELF_BUILD,
+                    beacon_block_root: block.canonical_root(),
+                    parent_beacon_block_root: Hash256::ZERO,
+                };
+                let response = $dto {
+                    block,
+                    execution_payload_envelope: envelope,
+                    kzg_proofs: Default::default(),
+                    blobs: Default::default(),
+                };
+                let mut json = serde_json::to_value(ForkVersionedResponse {
+                    version: fork,
+                    metadata: EmptyMetadata::default(),
+                    data: &response,
+                })
+                .unwrap();
+                assert_eq!(json["version"], fork.wire_name());
+                resolve_response_versions(&mut json, ConsensusProfile::Heze2f2bf712);
+                let restored: ForkVersionedResponse<$dto<E>> =
+                    serde_json::from_value(json).unwrap();
+                assert_eq!(restored.version, fork);
+                assert_eq!(restored.data.block.to_ref().fork_name_unchecked(), fork);
+                assert_eq!(
+                    restored.data.execution_payload_envelope.tree_hash_root(),
+                    response.execution_payload_envelope.tree_hash_root()
+                );
+                let bytes = response.as_ssz_bytes();
+                let decoded = $dto::<E>::from_ssz_bytes_for_fork(&bytes, fork).unwrap();
+                assert_eq!(decoded.as_ssz_bytes(), bytes);
+                assert_eq!(
+                    decoded.execution_payload_envelope.execution_requests,
+                    response.execution_payload_envelope.execution_requests
+                );
+            }};
+        }
+        roundtrip!(
+            ForkName::HezeCurrent,
+            HezeCurrentBlockAndEnvelope,
+            ExecutionPayloadEnvelopeHezeCurrent,
+            ExecutionRequestsHezeCurrent::default()
+        );
+        let mut requests = ExecutionRequestsEip8483Current::<E>::default();
+        requests
+            .validator_pq_registrations
+            .push(ValidatorPqRegistrationRequest {
+                source_address: Address::repeat_byte(3),
+                validator_pubkey: bls::PublicKeyBytes::empty(),
+                pq_data: [7; 64].into(),
+            })
+            .unwrap();
+        roundtrip!(
+            ForkName::Eip8483Current,
+            Eip8483CurrentBlockAndEnvelope,
+            ExecutionPayloadEnvelopeEip8483Current,
+            requests
+        );
+    }
+    #[tokio::test]
+    async fn current_json_accessors_refuse_an_unspecified_profile_before_network_io() {
+        let client = BeaconNodeHttpClient::new(
+            SensitiveUrl::parse("http://127.0.0.1:1").unwrap(),
+            Timeouts::set_all(Duration::from_secs(1)),
+        );
+        assert!(matches!(
+            client
+                .get_validator_execution_payload_envelopes_current::<::types::MinimalEthSpec>(
+                    Slot::new(1),
+                    Hash256::ZERO
+                )
+                .await,
+            Err(Error::InvalidHeaders(_))
+        ));
+        assert!(matches!(
+            client
+                .get_beacon_execution_payload_envelopes_current::<::types::MinimalEthSpec>(
+                    BlockId::Head
+                )
+                .await,
+            Err(Error::InvalidHeaders(_))
+        ));
+    }
+
+    #[test]
+    fn integrated_heze_metadata_preserves_application_version_fields() {
+        let mut value = serde_json::json!({
+            "version": "heze", "consensus_version": "heze",
+            "data": {"version": "pq", "nested": {"consensus_version": "eip8483"}},
+        });
+        let data = value["data"].clone();
+        resolve_response_versions(&mut value, ::types::ConsensusProfile::HezeFe2a31bd);
+        assert_eq!(value["version"], "eip8483-current");
+        assert_eq!(value["consensus_version"], "eip8483-current");
+        assert_eq!(value["data"], data);
+    }
+
+    #[test]
+    fn integrated_heze_canonical_state_response_preserves_independent_bytes() {
+        use crate::beacon_response::{EmptyMetadata, ForkVersionedResponse};
+        use ::types::{BeaconState, ConsensusProfile, ForkName, ForkVersionDecode, MinimalEthSpec};
+        use ssz::Encode;
+        let path = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(
+            "../../consensus/state_processing/tests/fixtures/heze-integrated-fe2a31bd/minimal/mixed.heze-initial.ssz",
+        );
+        let raw = std::fs::read(path).unwrap();
+        let state =
+            BeaconState::<MinimalEthSpec>::from_ssz_bytes_by_fork(&raw, ForkName::Eip8483Current)
+                .unwrap();
+        let profile = ConsensusProfile::HezeFe2a31bd;
+        let mut value = serde_json::to_value(ForkVersionedResponse {
+            version: profile.wire_fork(ForkName::Eip8483Current),
+            metadata: EmptyMetadata::default(),
+            data: state,
+        })
+        .unwrap();
+        assert_eq!(value["version"], "heze");
+        let application_data = value["data"].clone();
+        assert!(
+            serde_json::from_value::<ForkVersionedResponse<BeaconState<MinimalEthSpec>>>(
+                value.clone()
+            )
+            .is_err()
+        );
+        let mut wrong_profile = value.clone();
+        resolve_response_versions(&mut wrong_profile, ConsensusProfile::Heze2f2bf712);
+        assert!(
+            serde_json::from_value::<ForkVersionedResponse<BeaconState<MinimalEthSpec>>>(
+                wrong_profile
+            )
+            .is_err()
+        );
+        resolve_response_versions(&mut value, profile);
+        assert_eq!(value["data"], application_data);
+        let response: ForkVersionedResponse<BeaconState<MinimalEthSpec>> =
+            serde_json::from_value(value).unwrap();
+        assert_eq!(response.version, ForkName::Eip8483Current);
+        assert_eq!(response.data.as_ssz_bytes(), raw);
     }
 }

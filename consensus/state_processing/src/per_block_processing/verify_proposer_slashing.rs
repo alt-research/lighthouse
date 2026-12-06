@@ -52,9 +52,14 @@ pub fn verify_proposer_slashing_pq<E: EthSpec>(
         &state.fork(),
         state.genesis_validators_root(),
     );
-    let leaf = crate::pq::slot_leaf_index(header_1.slot, crate::pq::LEAF_OFFSET_BEACON_PROPOSER)?;
+    let leaf = if state.fork_name_unchecked() == types::ForkName::PqCurrent {
+        0
+    } else {
+        crate::pq::slot_leaf_index(header_1.slot, crate::pq::LEAF_OFFSET_BEACON_PROPOSER)?
+    };
     verify!(
-        crate::pq::verify_signature(
+        crate::pq::verify_state_signature(
+            state,
             &proposer.pubkey,
             leaf,
             header_1.signing_root(domain),
@@ -63,7 +68,8 @@ pub fn verify_proposer_slashing_pq<E: EthSpec>(
         Invalid::BadProposal1Signature
     );
     verify!(
-        crate::pq::verify_signature(
+        crate::pq::verify_state_signature(
+            state,
             &proposer.pubkey,
             leaf,
             header_2.signing_root(domain),

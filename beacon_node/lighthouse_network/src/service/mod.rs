@@ -1325,6 +1325,10 @@ impl<E: EthSpec> Network<E> {
         active_validators: usize,
         current_slot: Slot,
     ) -> Result<(), String> {
+        // A scheduled PQ fork changes committee/subnet geometry after genesis.
+        self.score_settings = self
+            .score_settings
+            .for_slot(&self.fork_context.spec, current_slot);
         let (beacon_block_params, beacon_aggregate_proof_params, beacon_attestation_subnet_params) =
             self.score_settings
                 .get_dynamic_topic_params(active_validators, current_slot)?;
@@ -1462,7 +1466,7 @@ impl<E: EthSpec> Network<E> {
     }
 
     fn subnet_is_active_at_fork(&self, subnet: Subnet, fork: ForkName) -> bool {
-        if fork != ForkName::Pq {
+        if !fork.pq_enabled() {
             return true;
         }
         match subnet {
@@ -1478,7 +1482,7 @@ impl<E: EthSpec> Network<E> {
     }
 
     fn update_subnet_advertisement(&mut self, subscribe_all: bool) {
-        let is_pq = self.fork_context.current_fork_name() == ForkName::Pq;
+        let is_pq = self.fork_context.current_fork_name().pq_enabled();
         if !is_pq && !subscribe_all {
             return;
         }
@@ -1765,7 +1769,7 @@ impl<E: EthSpec> Network<E> {
                             && self
                                 .fork_context
                                 .get_fork_from_context_bytes(topic.fork_digest)
-                                == Some(&types::ForkName::Pq)
+                                .is_some_and(|fork| fork.pq_enabled())
                     }) {
                     let id = format!("0x{}", hex::encode(&id.0));
                     if let Some(received) = measurement_received {

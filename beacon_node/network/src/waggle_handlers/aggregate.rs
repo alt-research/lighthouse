@@ -105,6 +105,21 @@ pub(crate) type ForkDigest = [u8; 4];
 /// The peers on the topic.
 type TopicPeers = HashMap<PeerId, Peer>;
 
+/// A head-state eligibility decision and its local peer-scoring policy.
+/// Both are read from the same head snapshot, avoiding a fork-choice race.
+pub(crate) struct SlotAggregatorEligibility {
+    eligible: bool,
+    penalize_ineligible: bool,
+}
+
+fn score_ineligible_aggregator(
+    slot_epoch: Epoch,
+    finalized_epoch: Epoch,
+    maximum_finality_delay: u64,
+) -> bool {
+    slot_epoch.as_u64().saturating_sub(finalized_epoch.as_u64()) <= maximum_finality_delay
+}
+
 /// What the aggregate dissemination service needs of the beacon chain.
 ///
 /// Verifying a header and processing an aggregate are work for the beacon processor, which
@@ -113,7 +128,11 @@ type TopicPeers = HashMap<PeerId, Peer>;
 pub(crate) trait AggregateProcessor<E: EthSpec>: Send + Sync + 'static {
     /// Whether `aggregator_index` is in the aggregation committee of one of the committees of
     /// `slot`. `None` if the state of the head block doesn't tell.
-    fn is_aggregator_at_slot(&self, slot: Slot, aggregator_index: u64) -> Option<bool>;
+    fn is_aggregator_at_slot(
+        &self,
+        slot: Slot,
+        aggregator_index: u64,
+    ) -> Option<SlotAggregatorEligibility>;
 
     /// Whether a valid aggregate with the attestation data and committee of `attestation` is
     /// known whose attesters include all attesters of `attestation`.
@@ -141,8 +160,23 @@ pub(crate) trait AggregateProcessor<E: EthSpec>: Send + Sync + 'static {
 }
 
 impl<T: BeaconChainTypes> AggregateProcessor<T::EthSpec> for Arc<NetworkBeaconProcessor<T>> {
-    fn is_aggregator_at_slot(&self, slot: Slot, aggregator_index: u64) -> Option<bool> {
-        self.chain.is_pq_aggregator_at_slot(slot, aggregator_index)
+    fn is_aggregator_at_slot(
+        &self,
+        slot: Slot,
+        aggregator_index: u64,
+    ) -> Option<SlotAggregatorEligibility> {
+        let head = self.chain.head_snapshot();
+        let state = &head.beacon_state;
+        let eligible =
+            state_processing::pq::is_aggregator_at_slot(state, slot, aggregator_index).ok()?;
+        Some(SlotAggregatorEligibility {
+            eligible,
+            penalize_ineligible: score_ineligible_aggregator(
+                slot.epoch(T::EthSpec::slots_per_epoch()),
+                state.finalized_checkpoint().epoch,
+                self.chain.spec.min_epochs_to_inactivity_penalty,
+            ),
+        })
     }
 
     fn is_superset_known(&self, attestation: &AttestationPq<T::EthSpec>) -> bool {
@@ -1052,15 +1086,21 @@ impl<E: EthSpec, S: SlotClock, P: AggregateProcessor<E>> AggregateDisseminationS
                 .processor
                 .is_aggregator_at_slot(id.slot, id.aggregator_index)
             {
-                Some(true) => {}
-                Some(false) => {
+                Some(eligibility) if eligibility.eligible => {}
+                Some(eligibility) => {
                     debug!(%peer_id, ?id, "Message about aggregate of ineligible aggregator");
-                    self.penalize_peer(
-                        peer_id,
-                        None,
-                        PeerAction::LowToleranceError,
-                        "waggle_ineligible_aggregator",
-                    );
+                    // EIP-8529 requires rejection, but peer penalties are SHOULD.
+                    // After prolonged nonfinality, honest forks can have different
+                    // head-state committees. Keep rejecting before tracking or
+                    // requesting data without banning the peers needed to sync.
+                    if eligibility.penalize_ineligible {
+                        self.penalize_peer(
+                            peer_id,
+                            None,
+                            PeerAction::LowToleranceError,
+                            "waggle_ineligible_aggregator",
+                        );
+                    }
                     return false;
                 }
                 None => {
@@ -3555,6 +3595,8 @@ mod tests {
         ineligible: Mutex<HashSet<u64>>,
         /// Whether the aggregators of the slots are unknown, as when our head is far behind.
         committees_unknown: Mutex<bool>,
+        /// Head committees may differ between long-lived unfinalized forks.
+        fork_dependent_committees: Mutex<bool>,
         /// The attestations of the valid aggregates that are known.
         valid_aggregates: Mutex<Vec<AttestationPq<E>>>,
         /// The headers that are to be verified.
@@ -3566,9 +3608,15 @@ mod tests {
     }
 
     impl AggregateProcessor<E> for Arc<MockProcessor> {
-        fn is_aggregator_at_slot(&self, _slot: Slot, aggregator_index: u64) -> Option<bool> {
-            (!*self.committees_unknown.lock())
-                .then(|| !self.ineligible.lock().contains(&aggregator_index))
+        fn is_aggregator_at_slot(
+            &self,
+            _slot: Slot,
+            aggregator_index: u64,
+        ) -> Option<SlotAggregatorEligibility> {
+            (!*self.committees_unknown.lock()).then(|| SlotAggregatorEligibility {
+                eligible: !self.ineligible.lock().contains(&aggregator_index),
+                penalize_ineligible: !*self.fork_dependent_committees.lock(),
+            })
         }
 
         fn is_superset_known(&self, attestation: &AttestationPq<E>) -> bool {
@@ -4344,6 +4392,75 @@ mod tests {
         assert!(!rig.tracks(aggregate.id));
         assert_eq!(rig.headers_to_verify(), 0);
         assert!(rig.service.aggregators.is_empty());
+    }
+
+    #[tokio::test]
+    async fn fork_dependent_ineligible_announcements_are_dropped_without_tracking_or_penalty() {
+        let mut rig = Rig::new();
+        let aggregate = TestAggregate::default();
+        rig.processor.ineligible.lock().insert(AGGREGATOR);
+        *rig.processor.fork_dependent_committees.lock() = true;
+        let (peer, receiver) = rig.add_peer();
+
+        rig.receive(peer, aggregate.id, Some(metadata(&[1], &[])), None);
+        rig.receive(peer, aggregate.id, None, Some(aggregate.piece(3, true)));
+        assert!(!rig.tracks(aggregate.id));
+        assert_eq!(rig.headers_to_verify(), 0);
+        assert!(rig.service.aggregators.is_empty());
+        assert!(sent(&receiver).is_empty());
+        assert!(rig.reports().is_empty());
+
+        // Healthy finality restores the existing penalty. The rejected ID did
+        // not acquire tracking state or suppress a later check.
+        *rig.processor.fork_dependent_committees.lock() = false;
+        rig.receive(peer, aggregate.id, Some(metadata(&[1], &[])), None);
+        assert_eq!(rig.reports(), vec![(peer, "waggle_ineligible_aggregator")]);
+        assert!(!rig.tracks(aggregate.id));
+    }
+
+    #[test]
+    fn ineligible_scoring_follows_the_inactivity_boundary_without_overflow() {
+        assert!(score_ineligible_aggregator(
+            Epoch::new(12),
+            Epoch::new(10),
+            4
+        ));
+        assert!(score_ineligible_aggregator(
+            Epoch::new(14),
+            Epoch::new(10),
+            4
+        ));
+        assert!(!score_ineligible_aggregator(
+            Epoch::new(15),
+            Epoch::new(10),
+            4
+        ));
+        assert!(score_ineligible_aggregator(
+            Epoch::new(9),
+            Epoch::new(10),
+            4
+        ));
+        assert!(!score_ineligible_aggregator(
+            Epoch::new(u64::MAX),
+            Epoch::new(0),
+            4
+        ));
+    }
+
+    #[tokio::test]
+    async fn invalid_chunk_penalties_remain_active_during_prolonged_nonfinality() {
+        let mut rig = Rig::new();
+        *rig.processor.fork_dependent_committees.lock() = true;
+        let aggregate = TestAggregate::default();
+        let peer = PeerId::random();
+        let piece = Piece {
+            chunk: aggregate.altered_chunk(3),
+            ..aggregate.piece(3, true)
+        };
+        rig.receive(peer, aggregate.id, None, Some(piece));
+        assert_eq!(rig.reports(), vec![(peer, "waggle_invalid_chunk")]);
+        assert_eq!(rig.headers_to_verify(), 0);
+        assert!(!rig.holds_header(aggregate.id));
     }
 
     #[tokio::test]

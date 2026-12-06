@@ -261,17 +261,45 @@ async fn run_backfill(current: bool, prune_payloads: bool) {
         .mock_execution_layer()
         .mock_execution_layer_all_payloads_valid()
         .build();
-    let swap_registry = || target.swap_validator_pubkey_cache_for_testing(&wrong_registry);
-    swap_registry();
+    let mut foreign_cache =
+        beacon_chain::validator_pubkey_cache::ValidatorPubkeyCache::load_from_store(
+            wrong_registry.chain.store.clone(),
+        )
+        .unwrap();
+    target.swap_validator_pubkey_cache_for_testing(&mut foreign_cache);
     let wrong_registry_result =
         chain.import_historical_block_batch(make_batch(false, false, false));
-    swap_registry();
-    assert!(matches!(
-        wrong_registry_result,
-        Err(HistoricalBlockError::MissingProposerPubkey { .. })
-            | Err(HistoricalBlockError::InvalidEnvelope { .. })
-            | Err(HistoricalBlockError::InvalidSignature)
-    ));
+    target.swap_validator_pubkey_cache_for_testing(&mut foreign_cache);
+    assert!(
+        matches!(
+            wrong_registry_result,
+            Err(HistoricalBlockError::InvalidEnvelope { .. })
+                | Err(HistoricalBlockError::InvalidSignature)
+        ),
+        "unexpected foreign registry result: {wrong_registry_result:?}"
+    );
+    assert_eq!(chain.store.get_anchor_info(), initial_anchor);
+    let empty_store = Arc::new(
+        store::HotColdDB::<E, store::MemoryStore, store::MemoryStore>::open_ephemeral(
+            store::StoreConfig::default(),
+            source.spec.clone(),
+        )
+        .unwrap(),
+    );
+    let mut empty_cache =
+        beacon_chain::validator_pubkey_cache::ValidatorPubkeyCache::load_from_store(empty_store)
+            .unwrap();
+    target.swap_validator_pubkey_cache_for_testing(&mut empty_cache);
+    let missing_registry_result =
+        chain.import_historical_block_batch(make_batch(false, false, false));
+    target.swap_validator_pubkey_cache_for_testing(&mut empty_cache);
+    assert!(
+        matches!(
+            missing_registry_result,
+            Err(HistoricalBlockError::MissingProposerPubkey { .. })
+        ),
+        "unexpected missing registry result: {missing_registry_result:?}"
+    );
     assert_eq!(chain.store.get_anchor_info(), initial_anchor);
     let invalid_proposal = chain.import_historical_block_batch(make_batch(true, false, false));
     assert!(

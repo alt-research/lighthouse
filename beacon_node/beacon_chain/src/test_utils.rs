@@ -1147,14 +1147,8 @@ where
 
     /// Inject a foreign registry into a disposable harness without changing persisted state.
     #[cfg(any(test, feature = "arbitrary"))]
-    pub fn swap_validator_pubkey_cache_for_testing(&self, other: &Self) {
-        assert!(!Arc::ptr_eq(&self.chain, &other.chain));
-        // Test-only lock order: receiver cache, then the distinct foreign cache.
-        // Disposable harnesses must not invoke this concurrently in reverse order.
-        std::mem::swap(
-            &mut *self.chain.validator_pubkey_cache.write(),
-            &mut *other.chain.validator_pubkey_cache.write(),
-        );
+    pub fn swap_validator_pubkey_cache_for_testing(&self, other: &mut ValidatorPubkeyCache<T>) {
+        std::mem::swap(&mut *self.chain.validator_pubkey_cache.write(), other);
     }
 
     pub fn get_timestamp_at_slot(&self) -> u64 {

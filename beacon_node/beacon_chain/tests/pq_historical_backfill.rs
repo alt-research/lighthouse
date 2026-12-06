@@ -6,7 +6,6 @@ use beacon_chain::test_utils::{BeaconChainHarness, EphemeralHarnessType};
 use slot_clock::SlotClock;
 use ssz::Encode;
 use std::sync::Arc;
-use tree_hash::TreeHash;
 use types::*;
 
 type E = MinimalEthSpec;
@@ -122,14 +121,14 @@ async fn run_backfill(current: bool, prune_payloads: bool) {
             _ => panic!("PQ fixture registry"),
         },
     };
-    let request_root = if current {
+    let requests = if current {
         let mut requests = ExecutionRequestsPqCurrent::<E>::default();
         requests.voluntary_exits.push(exit).unwrap();
-        requests.tree_hash_root()
+        ExecutionRequests::PqCurrent(requests)
     } else {
         let mut requests = ExecutionRequestsPq::<E>::default();
         requests.voluntary_exits.push(exit).unwrap();
-        requests.tree_hash_root()
+        ExecutionRequests::Pq(requests)
     };
     let (mut first, state1) = source
         .make_pq_block_with_bid_and_requests(
@@ -138,7 +137,7 @@ async fn run_backfill(current: bool, prune_payloads: bool) {
             &[],
             None,
             Default::default(),
-            Some(request_root),
+            Some(requests.clone()),
         )
         .await;
     if current {
@@ -171,7 +170,7 @@ async fn run_backfill(current: bool, prune_payloads: bool) {
             &[],
             Some(first_hash),
             Default::default(),
-            Some(request_root),
+            Some(requests.clone()),
         )
         .await;
     let second_envelope = envelope(&source, &second.0, &state2, current);
@@ -182,7 +181,7 @@ async fn run_backfill(current: bool, prune_payloads: bool) {
             &[],
             Some(second_envelope.payload().block_hash),
             Default::default(),
-            Some(request_root),
+            Some(requests.clone()),
         )
         .await;
     let checkpoint = anchor.0.as_ref().clone();

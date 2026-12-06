@@ -67,7 +67,7 @@ impl<E: EthSpec, Hot: ItemStore, Cold: ItemStore>
         validators: &[usize],
         revealed_parent: Option<ExecutionBlockHash>,
         blob_kzg_commitments: ProgressiveKzgCommitments<E>,
-        execution_requests_root: Option<Hash256>,
+        execution_requests: Option<ExecutionRequests<E>>,
     ) -> (SignedBlockContentsTuple<E>, BeaconState<E>) {
         let keys = self.pq_keys.clone().expect("PQ harness keys");
         let spec = self.spec.clone();
@@ -80,7 +80,7 @@ impl<E: EthSpec, Hot: ItemStore, Cold: ItemStore>
                 &keys,
                 &spec,
                 revealed_parent,
-                (blob_kzg_commitments, execution_requests_root),
+                (blob_kzg_commitments, execution_requests),
             )
         })
         .await
@@ -179,9 +179,9 @@ fn make_pq_block<E: EthSpec>(
     keys: &[PqGenesisKeys],
     spec: &ChainSpec,
     revealed_parent: Option<ExecutionBlockHash>,
-    (blob_kzg_commitments, execution_requests_root): (
+    (blob_kzg_commitments, execution_requests): (
         ProgressiveKzgCommitments<E>,
-        Option<Hash256>,
+        Option<ExecutionRequests<E>>,
     ),
 ) -> (SignedBlockContentsTuple<E>, BeaconState<E>) {
     complete_state_advance(&mut state, None, slot, None, spec).expect("advance PQ state");
@@ -227,18 +227,43 @@ fn make_pq_block<E: EthSpec>(
             prev_randao,
             builder_index: BUILDER_INDEX_SELF_BUILD,
             slot,
-            execution_requests_root: execution_requests_root.unwrap_or_else(|| {
-                if current {
-                    types::ExecutionRequestsPqCurrent::<E>::default().tree_hash_root()
-                } else {
-                    ExecutionRequestsPq::<E>::default().tree_hash_root()
-                }
-            }),
+            execution_requests_root: execution_requests
+                .as_ref()
+                .map(TreeHash::tree_hash_root)
+                .unwrap_or_else(|| {
+                    if current {
+                        types::ExecutionRequestsPqCurrent::<E>::default().tree_hash_root()
+                    } else {
+                        ExecutionRequestsPq::<E>::default().tree_hash_root()
+                    }
+                }),
             blob_kzg_commitments,
             ..Default::default()
         },
         signature: XmssSignature::empty(),
     };
+
+    // A repeated-request fixture commits the same native requests in each bid
+    // and reveals them in the child when its parent payload is full.
+    if revealed_parent.is_some()
+        && let Some(requests) = execution_requests
+    {
+        match requests {
+            ExecutionRequests::Pq(requests) => {
+                *block
+                    .body_mut()
+                    .parent_execution_requests_pq_mut()
+                    .expect("PQ parent requests") = requests;
+            }
+            ExecutionRequests::PqCurrent(requests) => {
+                *block
+                    .body_mut()
+                    .parent_execution_requests_pq_current_mut()
+                    .expect("current PQ parent requests") = requests;
+            }
+            _ => panic!("PQ fixture request schema"),
+        }
+    }
 
     if slot.as_u64() >= MIN_ATTESTATION_INCLUSION_DELAY_PQ && !validators.is_empty() {
         let vote_slot = slot - MIN_ATTESTATION_INCLUSION_DELAY_PQ;

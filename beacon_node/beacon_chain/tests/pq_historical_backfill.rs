@@ -252,12 +252,11 @@ async fn run_backfill(current: bool, prune_payloads: bool) {
     };
     // A stale/foreign registry must never authenticate a root-chained peer batch.
     // Swap only disposable in-memory test caches, then restore before accepting history.
-    let other_key = types::test_utils::generate_deterministic_keypairs(9)
-        .pop()
-        .unwrap();
+    let mut foreign_keys = types::test_utils::generate_deterministic_keypairs(16);
+    let foreign_keys = foreign_keys.split_off(8);
     let wrong_registry = Harness::builder(E::default())
         .spec(source.spec.clone())
-        .keypairs(vec![other_key])
+        .keypairs(foreign_keys)
         .fresh_ephemeral_store()
         .mock_execution_layer()
         .mock_execution_layer_all_payloads_valid()

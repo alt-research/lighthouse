@@ -1149,6 +1149,8 @@ where
     #[cfg(any(test, feature = "arbitrary"))]
     pub fn swap_validator_pubkey_cache_for_testing(&self, other: &Self) {
         assert!(!Arc::ptr_eq(&self.chain, &other.chain));
+        // Test-only lock order: receiver cache, then the distinct foreign cache.
+        // Disposable harnesses must not invoke this concurrently in reverse order.
         std::mem::swap(
             &mut *self.chain.validator_pubkey_cache.write(),
             &mut *other.chain.validator_pubkey_cache.write(),

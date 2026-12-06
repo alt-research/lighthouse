@@ -262,12 +262,7 @@ async fn run_backfill(current: bool, prune_payloads: bool) {
         .mock_execution_layer()
         .mock_execution_layer_all_payloads_valid()
         .build();
-    let swap_registry = || {
-        std::mem::swap(
-            &mut *chain.validator_pubkey_cache.write(),
-            &mut *wrong_registry.chain.validator_pubkey_cache.write(),
-        );
-    };
+    let swap_registry = || target.swap_validator_pubkey_cache_for_testing(&wrong_registry);
     swap_registry();
     let wrong_registry_result =
         chain.import_historical_block_batch(make_batch(false, false, false));

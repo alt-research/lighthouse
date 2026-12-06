@@ -50,7 +50,7 @@ pub fn extract_versioned_hashes_from_transactions<E: EthSpec>(
     for tx in transactions.iter() {
         // PQ paired with the experimental EL can carry the latest PROOF envelope.
         // Parsing its blob commitments does not activate Frame execution in the EL.
-        if (fork.heze_enabled() || fork == ForkName::Pq)
+        if (fork.heze_enabled() || fork.pq_enabled() || fork.is_current_profile())
             && let Some(frame) = tx.strip_prefix(&[FRAME_TX_TYPE])
         {
             extract_frame_blob_hashes(frame, &mut versioned_hashes)
@@ -169,6 +169,20 @@ mod test {
         check_proof_vectors(vectors);
     }
 
+    #[test]
+    fn current_profiles_accept_the_actual_finalized_stripped_payload() {
+        // Captured from two independently verified ELs. The raw trie root is
+        // retained verbatim; changing the fork parser must not project the
+        // transaction bytes or bypass their commitment.
+        let vector: ProofVector =
+            serde_json::from_str(include_str!("../tests/testdata/pq8288-live-stripped.json"))
+                .unwrap();
+        check_proof_vectors(ProofVectors {
+            revision: "pq8288-87000095-sighash-v1".into(),
+            cases: vec![vector],
+        });
+    }
+
     fn check_proof_vectors(vectors: ProofVectors) {
         for vector in vectors.cases {
             let transaction = hex::decode(vector.raw_transaction.trim_start_matches("0x")).unwrap();
@@ -180,14 +194,27 @@ mod test {
                 ..Default::default()
             };
             let payload = ExecutionPayloadRef::Gloas(&payload);
-            for fork in [ForkName::Heze, ForkName::Pq] {
+            for fork in [
+                ForkName::Heze,
+                ForkName::Pq,
+                ForkName::HezeCurrent,
+                ForkName::Eip8483Current,
+                ForkName::PqCurrent,
+            ] {
                 verify_versioned_hashes(payload, &vector.blob_versioned_hashes, fork)
                     .unwrap_or_else(|error| panic!("{}: {error:?}", vector.name));
             }
-            assert!(matches!(
-                verify_versioned_hashes(payload, &vector.blob_versioned_hashes, ForkName::Gloas),
-                Err(Error::DecodingTransaction(_))
-            ));
+            for fork in [
+                ForkName::Deneb,
+                ForkName::Electra,
+                ForkName::Fulu,
+                ForkName::Gloas,
+            ] {
+                assert!(matches!(
+                    verify_versioned_hashes(payload, &vector.blob_versioned_hashes, fork),
+                    Err(Error::DecodingTransaction(_))
+                ));
+            }
             if let Some(first) = vector.blob_versioned_hashes.first() {
                 let mut wrong = vector.blob_versioned_hashes.clone();
                 wrong[0] = Hash256::repeat_byte(first[0] ^ 1);

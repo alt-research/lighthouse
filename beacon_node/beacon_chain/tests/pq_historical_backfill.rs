@@ -55,11 +55,19 @@ fn envelope(
         state_processing::pq::LEAF_OFFSET_PAYLOAD_ENVELOPE,
     )
     .unwrap();
+    let exit = VoluntaryExitRequest {
+        pubkey: match state.validator_entry(0).unwrap() {
+            ValidatorRegistryEntry::Pq(validator) => validator.pubkey,
+            _ => panic!("PQ fixture registry"),
+        },
+    };
     if current {
+        let mut execution_requests = ExecutionRequestsPqCurrent::<E>::default();
+        execution_requests.voluntary_exits.push(exit).unwrap();
         let message = ExecutionPayloadEnvelopePqCurrent {
             payload,
             builder_index: bid.message().builder_index(),
-            execution_requests: Default::default(),
+            execution_requests,
             beacon_block_root: block.canonical_root(),
             parent_beacon_block_root: block.parent_root(),
         };
@@ -74,10 +82,12 @@ fn envelope(
             signature,
         })
     } else {
+        let mut execution_requests = ExecutionRequestsPq::<E>::default();
+        execution_requests.voluntary_exits.push(exit).unwrap();
         let message = ExecutionPayloadEnvelopePq {
             payload,
             builder_index: bid.message().builder_index(),
-            execution_requests: Default::default(),
+            execution_requests,
             beacon_block_root: block.canonical_root(),
             parent_beacon_block_root: block.parent_root(),
         };

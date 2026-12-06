@@ -1147,7 +1147,12 @@ where
 
     /// Inject a foreign registry into a disposable harness without changing persisted state.
     #[cfg(any(test, feature = "arbitrary"))]
-    pub fn swap_validator_pubkey_cache_for_testing(&self, other: &mut ValidatorPubkeyCache<T>) {
+    pub fn swap_validator_pubkey_cache_for_testing(
+        &self,
+        other: &mut crate::validator_pubkey_cache::ValidatorPubkeyCache<
+            BaseHarnessType<E, Hot, Cold>,
+        >,
+    ) {
         std::mem::swap(&mut *self.chain.validator_pubkey_cache.write(), other);
     }
 

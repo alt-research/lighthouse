@@ -1145,6 +1145,17 @@ where
         self.chain.head_beacon_state_cloned()
     }
 
+    /// Inject a foreign registry into a disposable harness without changing persisted state.
+    #[cfg(any(test, feature = "arbitrary"))]
+    pub fn swap_validator_pubkey_cache_for_testing(
+        &self,
+        other: &mut crate::validator_pubkey_cache::ValidatorPubkeyCache<
+            BaseHarnessType<E, Hot, Cold>,
+        >,
+    ) {
+        std::mem::swap(&mut *self.chain.validator_pubkey_cache.write(), other);
+    }
+
     pub fn get_timestamp_at_slot(&self) -> u64 {
         let state = self.get_current_state();
         compute_timestamp_at_slot(&state, state.slot(), &self.spec).unwrap()

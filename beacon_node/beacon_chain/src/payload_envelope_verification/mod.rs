@@ -221,6 +221,20 @@ impl<E: EthSpec> AvailableEnvelope<E> {
         &self.envelope
     }
 
+    /// Recover the original signed message before signature verification or historical storage.
+    /// The common Gloas projection omits fork-specific requests and PQ authentication.
+    pub(crate) fn native_envelope(&self) -> SignedExecutionPayloadEnvelope<E> {
+        if let Some(envelope) = self.current_envelope() {
+            envelope
+        } else if let Some(envelope) = self.pq_envelope() {
+            SignedExecutionPayloadEnvelope::Pq(envelope)
+        } else if let Some(envelope) = self.eip8483_envelope() {
+            SignedExecutionPayloadEnvelope::Eip8483(envelope)
+        } else {
+            SignedExecutionPayloadEnvelope::Gloas(self.envelope.as_ref().clone())
+        }
+    }
+
     pub fn message(&self) -> &ExecutionPayloadEnvelopeGloas<E> {
         &self.envelope.message
     }

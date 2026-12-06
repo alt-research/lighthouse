@@ -1,9 +1,9 @@
 use crate::block_verification_types::RangeSyncBlock;
 use crate::data_availability_checker::AvailableBlockData;
-use crate::payload_envelope_verification::verify_envelope_payload_hash;
 use crate::{BeaconChain, BeaconChainTypes, WhenSlotSkipped, metrics};
 use fixed_bytes::FixedBytesExtended;
 use itertools::Itertools;
+use ssz::Encode;
 use state_processing::{
     per_block_processing::ParallelSignatureSets,
     signature_sets::{Error as SignatureSetError, block_proposal_signature_set_from_parts},
@@ -14,7 +14,10 @@ use std::time::Duration;
 use store::{AnchorInfo, DBColumn, DataInfo, Error as StoreError, KeyValueStore, KeyValueStoreOp};
 use strum::IntoStaticStr;
 use tracing::{debug, debug_span, instrument};
-use types::{EthSpec, Hash256, Slot, consts::gloas::BUILDER_INDEX_SELF_BUILD};
+use types::{
+    Domain, EthSpec, Hash256, SignedBeaconBlock, SignedExecutionPayloadEnvelope, SignedRoot, Slot,
+    consts::gloas::BUILDER_INDEX_SELF_BUILD,
+};
 
 /// Use a longer timeout on the pubkey cache.
 ///
@@ -38,8 +41,6 @@ pub enum HistoricalBlockError {
     IndexOutOfBounds,
     /// Logic error: should never occur.
     MissingOldestBlockRoot { slot: Slot },
-    /// Historical PQ block import is unavailable.
-    UnsupportedPq,
     /// A Gloas block with a revealed payload is missing its envelope. Caller should
     /// retry/penalize.
     MissingEnvelope { block_root: Hash256 },
@@ -87,12 +88,6 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
         &self,
         mut blocks: Vec<RangeSyncBlock<T::EthSpec>>,
     ) -> Result<usize, HistoricalBlockError> {
-        if blocks
-            .iter()
-            .any(|block| block.as_block().fork_name_unchecked().pq_enabled())
-        {
-            return Err(HistoricalBlockError::UnsupportedPq);
-        }
         let anchor_info = self.store.get_anchor_info();
         let data_info = self.store.get_data_info();
 
@@ -258,6 +253,7 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
                     );
                 }
                 Some(envelope) => {
+                    let native_envelope = envelope.native_envelope();
                     // Recompute the payload's execution block hash against the bid committed in
                     // the (root-chained) block: the block root has been linked to the anchor at
                     // the top of this loop, so the bid is canonical even though proposer
@@ -265,19 +261,61 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
                     // accepted from the network here, so a mismatch is attributable to the
                     // sending peer.
                     if self.config.verify_envelope_payload_hash_on_cl {
-                        verify_envelope_payload_hash(envelope.envelope(), &block).map_err(|e| {
-                            HistoricalBlockError::InvalidEnvelope {
+                        let mut request =
+                            crate::payload_envelope_verification::build_new_payload_request(
+                                envelope.envelope(),
+                                &block,
+                            )
+                            .map_err(|error| {
+                                HistoricalBlockError::InvalidEnvelope {
+                                    block_root,
+                                    reason: format!("{error:?}"),
+                                }
+                            })?;
+                        // The bid and execution block hash bind the original request schema,
+                        // not the common projection retained by the availability checker.
+                        if let execution_layer::NewPayloadRequest::Gloas(request) = &mut request {
+                            request.execution_payload = native_envelope.payload();
+                            request.parent_beacon_block_root =
+                                native_envelope.parent_beacon_block_root();
+                            request.execution_requests = native_envelope.execution_requests();
+                        }
+                        request
+                            .perform_optimistic_sync_verifications(block.fork_name_unchecked())
+                            .map_err(|e| HistoricalBlockError::InvalidEnvelope {
                                 block_root,
                                 reason: format!("{e:?}"),
-                            }
-                        })?;
+                            })?;
                     }
                     if envelope.envelope().message.builder_index == BUILDER_INDEX_SELF_BUILD {
                         envelopes_to_verify.push((
                             block_root,
-                            envelope.envelope().clone(),
+                            native_envelope,
                             block.message().proposer_index(),
                             block.slot().epoch(T::EthSpec::slots_per_epoch()),
+                        ));
+                    }
+                    if let Some(auth) = &envelope.current_auth {
+                        hot_batch.push(KeyValueStoreOp::PutKeyValue(
+                            DBColumn::CurrentPayloadAuth,
+                            block_root.as_slice().to_vec(),
+                            auth.as_ssz_bytes(),
+                        ));
+                    }
+                    if let Some(auth) = &envelope.pq_auth {
+                        hot_batch.push(KeyValueStoreOp::PutKeyValue(
+                            DBColumn::PqPayloadAuth,
+                            block_root.as_slice().to_vec(),
+                            auth.as_ssz_bytes(),
+                        ));
+                    }
+                    if let Some(native) = envelope.eip8483_envelope() {
+                        let summary =
+                            types::SignedExecutionPayloadEnvelopeSummaryEip8483::from(&native);
+                        hot_batch.push(KeyValueStoreOp::PutKeyValue(
+                            DBColumn::Eip8483PayloadSummary,
+                            block_root.as_slice().to_vec(),
+                            summary.as_ssz_bytes(),
                         ));
                     }
                     let (signed_envelope, columns) = envelope.deconstruct();
@@ -373,16 +411,79 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
         // not reconstructible without historical states); their contents are still bound to the
         // bid via the block hash recompute above.
         for (envelope_block_root, signed_envelope, proposer_index, epoch) in &envelopes_to_verify {
-            let pubkey = pubkey_cache
-                .get_bls(*proposer_index as usize)
-                .map_err(HistoricalBlockError::SignatureSet)?;
             let fork = self.spec.fork_at_epoch(*epoch);
-            if !signed_envelope.verify_signature(
-                pubkey,
-                &fork,
-                self.genesis_validators_root,
-                &self.spec,
-            ) {
+            let valid = match signed_envelope {
+                SignedExecutionPayloadEnvelope::Pq(envelope) => {
+                    let pubkey = pubkey_cache.get(*proposer_index as usize).ok_or(
+                        HistoricalBlockError::MissingProposerPubkey {
+                            block_root: *envelope_block_root,
+                            proposer_index: *proposer_index,
+                        },
+                    )?;
+                    let domain = self.spec.get_domain(
+                        *epoch,
+                        Domain::BeaconBuilder,
+                        &fork,
+                        self.genesis_validators_root,
+                    );
+                    state_processing::pq::slot_leaf_index(
+                        envelope.message.payload.slot_number,
+                        state_processing::pq::LEAF_OFFSET_PAYLOAD_ENVELOPE,
+                    )
+                    .is_ok_and(|leaf| {
+                        state_processing::pq::verify_signature(
+                            pubkey,
+                            leaf,
+                            envelope.message.signing_root(domain),
+                            &envelope.signature,
+                        )
+                    })
+                }
+                SignedExecutionPayloadEnvelope::PqCurrent(envelope) => {
+                    let pubkey = pubkey_cache.get(*proposer_index as usize).ok_or(
+                        HistoricalBlockError::MissingProposerPubkey {
+                            block_root: *envelope_block_root,
+                            proposer_index: *proposer_index,
+                        },
+                    )?;
+                    let domain = self.spec.get_domain(
+                        *epoch,
+                        Domain::BeaconBuilder,
+                        &fork,
+                        self.genesis_validators_root,
+                    );
+                    state_processing::pq::verify_current_signature(
+                        pubkey,
+                        envelope.message.signing_root(domain),
+                        &envelope.signature,
+                    )
+                }
+                _ => {
+                    let pubkey = pubkey_cache
+                        .get_bls(*proposer_index as usize)
+                        .map_err(HistoricalBlockError::SignatureSet)?;
+                    macro_rules! verify {
+                        ($envelope:expr) => {
+                            $envelope.verify_signature(
+                                pubkey,
+                                &fork,
+                                self.genesis_validators_root,
+                                &self.spec,
+                            )
+                        };
+                    }
+                    match signed_envelope {
+                        SignedExecutionPayloadEnvelope::Gloas(envelope) => verify!(envelope),
+                        SignedExecutionPayloadEnvelope::Eip8483(envelope) => verify!(envelope),
+                        SignedExecutionPayloadEnvelope::HezeCurrent(envelope) => verify!(envelope),
+                        SignedExecutionPayloadEnvelope::Eip8483Current(envelope) => {
+                            verify!(envelope)
+                        }
+                        _ => false,
+                    }
+                }
+            };
+            if !valid {
                 return Err(HistoricalBlockError::InvalidEnvelope {
                     block_root: *envelope_block_root,
                     reason: "invalid self-build envelope signature".to_string(),
@@ -395,10 +496,64 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
             .iter()
             .map(|block| block.parent_root())
             .chain(iter::once(last_block_root));
+        let mut pq_signatures_verified = false;
         let signature_set = signed_blocks
             .iter()
             .zip_eq(block_roots)
             .filter(|&(_block, block_root)| block_root != self.genesis_block_root)
+            .map(|(block, block_root)| {
+                let signature = match block.as_ref() {
+                    SignedBeaconBlock::Pq(block) => Some((&block.signature, false)),
+                    SignedBeaconBlock::PqCurrent(block) => Some((&block.signature, true)),
+                    _ => None,
+                };
+                if let Some((signature, current)) = signature {
+                    let index = block.message().proposer_index();
+                    let pubkey = pubkey_cache.get(index as usize).ok_or(
+                        HistoricalBlockError::MissingProposerPubkey {
+                            block_root,
+                            proposer_index: index,
+                        },
+                    )?;
+                    let domain = self.spec.get_domain(
+                        block.message().epoch(),
+                        Domain::BeaconProposer,
+                        &self.spec.fork_at_epoch(block.message().epoch()),
+                        self.genesis_validators_root,
+                    );
+                    let signing_root = block_root.signing_root(domain);
+                    let valid = if current {
+                        state_processing::pq::verify_current_signature(
+                            pubkey,
+                            signing_root,
+                            signature,
+                        )
+                    } else {
+                        state_processing::pq::slot_leaf_index(
+                            block.slot(),
+                            state_processing::pq::LEAF_OFFSET_BEACON_PROPOSER,
+                        )
+                        .is_ok_and(|leaf| {
+                            state_processing::pq::verify_signature(
+                                pubkey,
+                                leaf,
+                                signing_root,
+                                signature,
+                            )
+                        })
+                    };
+                    if !valid {
+                        return Err(HistoricalBlockError::InvalidSignature);
+                    }
+                    pq_signatures_verified = true;
+                    Ok(None)
+                } else {
+                    Ok(Some((block, block_root)))
+                }
+            })
+            .collect::<Result<Vec<_>, HistoricalBlockError>>()?
+            .into_iter()
+            .flatten()
             .map(|(block, block_root)| {
                 block_proposal_signature_set_from_parts(
                     block,
@@ -416,13 +571,19 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
                 )
             })
             .collect::<Result<Vec<_>, _>>()
-            .map_err(HistoricalBlockError::SignatureSet)
-            .map(ParallelSignatureSets::from)?;
+            .map_err(HistoricalBlockError::SignatureSet)?;
         drop(pubkey_cache);
         drop(setup_timer);
 
         let verify_timer = metrics::start_timer(&metrics::BACKFILL_SIGNATURE_VERIFY_TIMES);
-        if !signature_set.verify() {
+        // The BLS verifier rejects an empty batch. A PQ-only batch has already
+        // authenticated every proposer above and contains no BLS signatures.
+        let valid = if signature_set.is_empty() {
+            pq_signatures_verified
+        } else {
+            ParallelSignatureSets::from(signature_set).verify()
+        };
+        if !valid {
             return Err(HistoricalBlockError::InvalidSignature);
         }
         drop(verify_timer);

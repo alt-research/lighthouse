@@ -777,10 +777,6 @@ impl<T: BeaconChainTypes> NetworkBeaconProcessor<T> {
                         // This is an internal error, do not penalize the peer.
                         None
                     }
-                    HistoricalBlockError::UnsupportedPq => {
-                        debug!("Historical PQ block backfill is unavailable");
-                        None
-                    }
                     HistoricalBlockError::MissingEnvelope { block_root } => {
                         debug!(
                             ?block_root,

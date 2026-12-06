@@ -1,0 +1,164 @@
+{
+  "runtime_source": "20f7439f7d82811580590982000d5c9422f42d1e",
+  "base": "f2cf0a0368d19535e463a5095cc716c62bf47b23",
+  "image": {
+    "id": "sha256:6903517defebda3fb722782203d9ae1d1985bf6ddad558622ba5dd9d55761438",
+    "architecture": "arm64",
+    "source": "20f7439f7d82811580590982000d5c9422f42d1e"
+  },
+  "sdk": "17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b",
+  "specification": "Open EIP-8529 PR12792 at d8b7046df4a344907247bcc3c0c5fd82834cbf41; mandatory message rejection remains; penalties are SHOULD.",
+  "local": {
+    "cargo_check_all_network_targets": "passed",
+    "clippy_all_network_targets_deny_warnings": "passed",
+    "fmt": "passed",
+    "cargo_sort": "passed",
+    "real_crypto_transport_tests": 70,
+    "new_regressions": 3,
+    "existing_network_matrix": {
+      "forks": [
+        "phase0",
+        "fulu",
+        "gloas"
+      ],
+      "passed_executions": 735,
+      "partitions_per_fork": [
+        128,
+        114,
+        3
+      ],
+      "new_filters_skips_or_deadline_changes": false,
+      "matrix_fixture_crypto": "Existing mock fixtures use fake_crypto as required by their unchanged expected roots; production image and real-crypto acceptance use actual cryptography."
+    }
+  },
+  "local_log_sha256": {
+    "eth2030-bogota3-cl-peer-red.log": "c3e7d5e622ec7af29ab6a63f922f3a0162c16d056eab4f3f166c6c83d8302424",
+    "eth2030-bogota3-cl-network-check-final.log": "b157dfc0cb8a1a24f32a8fd32f0bf347815aa68954291a63f436f1c0ae500700",
+    "eth2030-bogota3-cl-clippy.log": "194591d2fb807c8a6540274ab14c7133f807fa7c5a68c97a8d8261a184dbf7e9",
+    "eth2030-bogota3-cl-waggle-real.log": "506683c18abfd173709cf23f5efea41113d7ca268bfc74289c52d79257e4ba11",
+    "eth2030-bogota3-cl-network-matrix.log": "4365797e7d087f82cb9d8ff0e1807fd98227a14810dd4f253220733398a1862a",
+    "eth2030-bogota3-cl-image-build-retry.log": "1cf420b25b44d9e02839c6e36d68439ba128f0ed88daea8a470209f214c69ccd"
+  },
+  "retained_network": {
+    "status": "passed actual current-image retained recovery and independent historical audit",
+    "el": {
+      "id": "sha256:e99814926dd9db5c201bb6da8da5813d95fccea067c5907eb61a8c9f2b2db24d",
+      "architecture": "arm64",
+      "source": "7417a1efccff734c74198e0cdcb824c778facf4f"
+    },
+    "cl": {
+      "id": "sha256:6903517defebda3fb722782203d9ae1d1985bf6ddad558622ba5dd9d55761438",
+      "architecture": "arm64",
+      "source": "20f7439f7d82811580590982000d5c9422f42d1e"
+    },
+    "worker_sha256": "fafdcd1ba26d345a94d5d4daf73d6d9e7ed9f8cb782c7a2ef0accb71036f230a",
+    "transport": "announce-pull",
+    "nodes": 3,
+    "signers": 2,
+    "active_unslashed_validators": 128,
+    "partition_finalized_epoch": 757,
+    "recovered_fresh_common_checkpoint": {
+      "epoch": "880",
+      "root": "0x0852737b815018ccef0c89817799026034a841e2901b108d0fa3d23d90f8c521"
+    },
+    "audit_common_finalized_epoch": 883,
+    "cl_peer_connections": [
+      2,
+      2,
+      2
+    ],
+    "nonoptimistic_and_execution_online": true,
+    "sdk_verified_historical_aggregate_blocks": 67,
+    "independent_actual_wire_trie_observations": 201,
+    "exact_success_receipts_per_peer": 144,
+    "wallet_nonces": [
+      48,
+      48,
+      48
+    ],
+    "historical_cl_state_roots": 109,
+    "historical_native_envelopes": 67,
+    "historical_native_peer_observations": 201,
+    "durable_signing_history": [
+      {
+        "vc": 1,
+        "previous_reserved_leaves": 124502,
+        "current_reserved_leaves": 125603,
+        "all_prior_leaf_root_bindings_preserved": true,
+        "same_genesis_bound_validators": 64,
+        "sqlite_integrity": "ok"
+      },
+      {
+        "vc": 2,
+        "previous_reserved_leaves": 124356,
+        "current_reserved_leaves": 125203,
+        "all_prior_leaf_root_bindings_preserved": true,
+        "same_genesis_bound_validators": 64,
+        "sqlite_integrity": "ok"
+      }
+    ],
+    "complete_signer_backup_files": [
+      197,
+      197
+    ],
+    "fresh_native_pq_finalized_block": [
+      {
+        "node": 1,
+        "slot": "7040",
+        "version": "pq",
+        "finalized": true,
+        "execution_optimistic": false,
+        "proof_bytes": 191092,
+        "proof_sha256": "bc8e8f498127dca8627820b9c6411fb8a3f723d1b8df022d9149474b4b940e6e",
+        "signature_bytes": 2404,
+        "native_attestations": 3,
+        "complete_native_signed_block_json_sha256": "22710f21dd80849a1d49987780a33e7f2358b6c1a9fd948947e547180f4b4d99",
+        "finality_delay_epochs": 2
+      },
+      {
+        "node": 2,
+        "slot": "7040",
+        "version": "pq",
+        "finalized": true,
+        "execution_optimistic": false,
+        "proof_bytes": 191092,
+        "proof_sha256": "bc8e8f498127dca8627820b9c6411fb8a3f723d1b8df022d9149474b4b940e6e",
+        "signature_bytes": 2404,
+        "native_attestations": 3,
+        "complete_native_signed_block_json_sha256": "22710f21dd80849a1d49987780a33e7f2358b6c1a9fd948947e547180f4b4d99",
+        "finality_delay_epochs": 2
+      },
+      {
+        "node": 3,
+        "slot": "7040",
+        "version": "pq",
+        "finalized": true,
+        "execution_optimistic": false,
+        "proof_bytes": 191092,
+        "proof_sha256": "bc8e8f498127dca8627820b9c6411fb8a3f723d1b8df022d9149474b4b940e6e",
+        "signature_bytes": 2404,
+        "native_attestations": 3,
+        "complete_native_signed_block_json_sha256": "22710f21dd80849a1d49987780a33e7f2358b6c1a9fd948947e547180f4b4d99",
+        "finality_delay_epochs": 2
+      }
+    ],
+    "private_accepted_report_sha256": "be64ab059e8bf378c9d94f9a11592e1b6faae0282a825251f5898155a62c6684",
+    "fresh_pq_finality_report_sha256": "a3c654cd1da285afe075f357d5b3627aa71270adf87add6b63a42a34146343fe",
+    "new_genesis_or_signing_history_initialization": false,
+    "explorer_http_and_unique_transactions": "healthy HTTP and144 unique transactions",
+    "cold_replay_scope": "Earlier empty-EL3 replay on e0004b00 reexecuted the retained144 transactions and67 aggregates. Final image7417a1ef passed retained restart/history/root/SDK re-admission on all peers. Its last types-only8250 schema guard is behaviorally identical when8250 is disabled by the private profile. Fresh proof generation and empty-observer replay on the official composition use the actual final7417 binary. No new private-wallet signing key was exported or reconstructed."
+  },
+  "failures_and_limits": {
+    "first_bogota_CI": "Missing independent trie dependency, corrected with an owned pinned manifest; clean Python3.14 normal/optimized and full process reruns passed, both Linux architectures passed.",
+    "native_CI": "The old exact package allowlist rejected the new workload. Require the new package and all19 scenarios, preserve all original requirements with130 total required names and fail-closed omission/skip/replay controls.",
+    "long_retained_EL_startup": "Original temporary180-second readiness failed; retained startup measured325.836seconds. Final coordinated retained startup:EL1 367.718s,EL2 367.759s,observer727.27s from group start. Original repository180/300-second helper deadlines remain unchanged and are not claimed to pass.",
+    "peer_partition": "Real head-dependent waggle committee penalties banned honest fork peers. CL20f fix retains mandatory rejection and all crypto/resource checks; only optional scoring is suppressed beyond configured inactivity delay. Fresh finality880 recovered; healthy delay2epochs restores normal scoring.",
+    "shared_VM_build_OOM": "Concurrent source image linking in4CPU/10GiB VM OOM-killed CL2 and Dora, not signing clients. Full incident captured before restart; Dora SQLite quick_check passed. Build completed and retained sources recovered. Build images separately from live devnet workloads.",
+    "coordinator_continuation": "Only the read-only monitor was interrupted to resume ready producers while the observer restored. Signer histories and every database were retained; original observer startup budget preserved.",
+    "earlier_invalid_setups": "Wrong host Rust fixture preset/features and default thread stack produced diagnostic failures. Exact unchanged Makefile matrix subsequently passed735 executions, including unchanged stable_arbitrary expected root. Early invalid harness gas/predeploy/snap setups and missing Docker bind are preserved and excluded from acceptance.",
+    "scope": "Local ETH2030 peers and the maintained Lighthouse fork. Official composition harness is Engine-driven. Real private PQ finality is separately demonstrated. No official multi-client interoperability, mainnet activation, production-scale throughput or zero-duty-loss claim."
+  },
+  "related_el_pr": "https://github.com/alt-research/eth2030/pull/192",
+  "related_dora_pr": "https://github.com/jiayaoqijia/dora/pull/3",
+  "hosted_checks": "Draft PR34; formal review requires every applicable final-head check passing. Existing checkpoint-sync public-network deployment job is conditionally inapplicable to an ordinary pull request; no test or workflow was disabled."
+}

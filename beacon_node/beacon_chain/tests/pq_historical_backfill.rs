@@ -250,6 +250,35 @@ async fn run_backfill(current: bool, prune_payloads: bool) {
         }
         blocks
     };
+    // A stale/foreign registry must never authenticate a root-chained peer batch.
+    // Swap only disposable in-memory test caches, then restore before accepting history.
+    let other_key = types::test_utils::generate_deterministic_keypairs(9)
+        .pop()
+        .unwrap();
+    let wrong_registry = Harness::builder(E::default())
+        .spec(source.spec.clone())
+        .keypairs(vec![other_key])
+        .fresh_ephemeral_store()
+        .mock_execution_layer()
+        .mock_execution_layer_all_payloads_valid()
+        .build();
+    let swap_registry = || {
+        std::mem::swap(
+            &mut *chain.validator_pubkey_cache.write(),
+            &mut *wrong_registry.chain.validator_pubkey_cache.write(),
+        );
+    };
+    swap_registry();
+    let wrong_registry_result =
+        chain.import_historical_block_batch(make_batch(false, false, false));
+    swap_registry();
+    assert!(matches!(
+        wrong_registry_result,
+        Err(HistoricalBlockError::MissingProposerPubkey { .. })
+            | Err(HistoricalBlockError::InvalidEnvelope { .. })
+            | Err(HistoricalBlockError::InvalidSignature)
+    ));
+    assert_eq!(chain.store.get_anchor_info(), initial_anchor);
     let invalid_proposal = chain.import_historical_block_batch(make_batch(true, false, false));
     assert!(
         matches!(

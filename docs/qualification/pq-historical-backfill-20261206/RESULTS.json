@@ -1,0 +1,160 @@
+{
+  "qualified_at": 1796561903,
+  "qualified_code_head": "9e428d7d1375fb8b272bac96e5dbe2ec688f7a04",
+  "runtime_source": "dca978c8d8c7fc1fa09cb5d674ecd05b1f659508",
+  "runtime_files_sha256": {
+    "beacon_node/beacon_chain/src/historical_blocks.rs": "4a60856cec6efe40ff6dbac53d4fbfbf2ec63fa49b93605d72943528829f5aa3",
+    "beacon_node/beacon_chain/src/payload_envelope_verification/mod.rs": "d2ecb6fa5c1f7d15d9c60c0f66634056759dfe3780c83183a6b33bf47e5474d4",
+    "beacon_node/network/src/network_beacon_processor/sync_methods.rs": "ef1df23fe34a97c188facaf5150fd226ccdab1e7e4dd1e22ec6a42aa1e625742"
+  },
+  "profile": "pq8288-87000095-sighash-v1",
+  "consensus_spec": "fe2a31bd5314a673b4fcb21ae8b6a353ca824f35",
+  "production_image": {
+    "id": "sha256:0565f80b91e197c1ec75dd5c9d7cece652244556df234406042fd23575b3027d",
+    "architecture": "arm64",
+    "source": "dca978c8d8c7fc1fa09cb5d674ecd05b1f659508"
+  },
+  "el_image": {
+    "id": "sha256:833ed3402ac45c89d23dddd3c410f07df7dfc828118ba8aaec5c97f6ccf7bd25",
+    "architecture": "arm64",
+    "source": "0c7869cfff40769bdb0db2a2d95f4bd45c505e5c"
+  },
+  "checks": {
+    "native_pq": {
+      "passed": 9,
+      "failed": 0,
+      "ignored": 0,
+      "filtered": 0
+    },
+    "native_gloas_history": {
+      "passed": 8,
+      "failed": 0,
+      "ignored": 0
+    },
+    "native_fulu_history": {
+      "passed": 8,
+      "failed": 0,
+      "ignored": 0,
+      "preexisting_gloas_only_pruning_fixture_returns_without_work": true
+    },
+    "strict_clippy": "pass",
+    "native_cargo_check": "pass",
+    "darwin_cargo_check": "pass",
+    "production_build": "pass",
+    "old_runtime_negative": {
+      "failed_as_expected": 4,
+      "reason": "UnsupportedPq",
+      "compile_or_fixture_failures_counted": false
+    }
+  },
+  "cold_observer": {
+    "anchor_slot": "2272",
+    "oldest_block_slot": "0",
+    "state_upper_limit": "0",
+    "state_lower_limit": "0",
+    "state_roots_matching_all_three_peers": 109,
+    "proof_envelopes_matching_all_three_peers": 67,
+    "empty_envelopes_matching_all_three_peers": 4,
+    "database_backup_files": 95,
+    "database_backup_bytes": 327109626,
+    "signing_nodes_restarted": false
+  },
+  "retained_full_rollout": {
+    "before_finalized_epoch": 398,
+    "new_finalized_epochs": [
+      "408",
+      "408",
+      "408"
+    ],
+    "receipts_per_peer": {
+      "1": 144,
+      "2": 144,
+      "3": 144
+    },
+    "wallet_nonces": [
+      48,
+      48,
+      48
+    ],
+    "active_unslashed_validators": 128,
+    "backup_files_verified": 397,
+    "signer_databases_verified": 2,
+    "native_envelopes_unchanged_after_restart": 71,
+    "peer_native_envelopes_verified": 213,
+    "historic_state_roots_rechecked": 109,
+    "peer_connections": [
+      2,
+      2,
+      2
+    ],
+    "independent_transaction_bodies_verified": 201,
+    "unique_explorer_transactions": 144,
+    "keys_or_databases_reinitialized": false
+  },
+  "telemetry": {
+    "wire": "eth.telemetry/0.5",
+    "registry": "0.10.0",
+    "snapshot_records": 168579,
+    "historical_invalid_records_retained": 14,
+    "new_records_validated": 2504,
+    "pq_joins": {
+      "message_keys": 0,
+      "unresolved_receipts": 0,
+      "unresolved_contexts": 0,
+      "missing_receipt_ids": 0
+    },
+    "cl_joins": {
+      "unresolved_contexts": 0,
+      "unresolved_receipts": 0,
+      "missing_receipt_ids": 0,
+      "unresolved_stage_receipts": 0,
+      "unresolved_stage_attempts": 0
+    }
+  },
+  "performance_limits": {
+    "full_restart_seconds": 317,
+    "cold_start_broadcast_delay_ms": 760,
+    "delayed_block_canonical_finalized_on_all_three_peers": true,
+    "official_scale_or_zero_duty_loss_claimed": false
+  },
+  "log_receipts": {
+    "native_full_pq": {
+      "file": "lighthouse-pq-backfill-broad639.log",
+      "bytes": 2159299,
+      "sha256": "1ccfe84d9e115bc8a9ae730271b4a921ed0b613ded00198b45016ce68079b46d"
+    },
+    "native_bls_history": {
+      "file": "lighthouse-pq-backfill-bls646.log",
+      "bytes": 7592,
+      "sha256": "e8392899dfd1fb309dea8d09435987dd30cd8c166d4c719acca6422b4ce403a6"
+    },
+    "old_runtime_negative": {
+      "file": "lighthouse-pq-backfill-negative641.log",
+      "bytes": 55963,
+      "sha256": "dc5971597aa49bcae6e6f23742387df74fd4da641f919dd67867a9f0f6e36733"
+    },
+    "production_build": {
+      "file": "lighthouse-pq-backfill-production632.log",
+      "bytes": 17968,
+      "sha256": "7c02ddf7f5ce1ef65293b02b07fb2009f7a29dffe751384ce59724b7366a1d49"
+    },
+    "darwin_check": {
+      "file": "lighthouse-pq-backfill-darwin656.log",
+      "bytes": 858,
+      "sha256": "9908a1c84aa3439c66d8ed1481abfe403bd48f15ccbb078e34fee5eb9998e40f"
+    }
+  },
+  "live_artifact_receipts": {
+    "pq-historical-backfill-rollout.json": "23e6256c01e3588e389219ca786b08b0da33e696ebf74e580e4435ae5e042946",
+    "pq-historical-backfill-accepted.json": "521b4ed29b7fde8befd1f5bec0fb017b430600e2570d70ba0001330899a4413e",
+    "pq-historical-empty-envelopes-accepted.json": "198f599c8538ee95ca0882a2f929f76bf33f8dbf21f5b0525dace5a31e69db3d",
+    "retained-full-rollout-backups-verified.json": "78013fa61a948645902184b3e24b36cfae6fa58ed95a5b5ecb67d273faab14e8",
+    "retained-full-rollout-start.json": "3468794b0790d6dbf4eb6e221b81c1e08eac1a958ac7092aa7259537b7980283",
+    "retained-full-rollout-accepted.json": "fe5e18cbec275dc5df9cc3cc2d979f9fc9070a5af073613e79e81cd2fef3bf9f",
+    "retained-rollout-native-authentication.json": "9eae27dae490039e38792a3ecd7579e2235dda7667f2f1392453449ea756350a",
+    "retained-rollout-transaction-trie-audit.json": "24c0ef7423c0a0440508355bdbcfd879606776fde18e05edd7fb501ff5788bf9",
+    "retained-rollout-telemetry-validation.json": "fd2a8868a641f08952ef0c0ca05705d17efe33bda992a6073a2ea832016a4605",
+    "retained-rollout-latency-triage.json": "471378101b25413bc474f70b997e4e054ee0d239ea9e734611b844a8cab262a1"
+  },
+  "delivery": "Hosted CI and normal merge delivery are tracked on PR33 and its resulting merge commit, separately from this source-bound qualification."
+}

@@ -490,3 +490,10 @@ starts at PQ genesis and uses a distinct private PQ fork version 0x82880001.
 - [x] Preserve the complete 4,096-column streaming case and all ten-second per-chunk production deadlines; yield the test responder after each queued frame so cooperative poll budget cannot starve transport progress.
 - [x] Wait for actual signature-publisher completion before advancing the test's virtual clock; retain exact slot/root and duplicate-post assertions. All thirteen relevant Debug controls pass.
 - [ ] Run required local cargo check, affected Debug/release controls and complete current-head hosted gates without new ignores or changed roots.
+
+### PR30 latest-genesis CI inventory
+
+- [x] Preserve the hosted failure: all four selected genesis tests pass, but the old three-case summary guard rejects the complete log.
+- [x] Require the four existing genesis test names individually and the exact four-pass, zero-failure, zero-ignore summary; retain the original test command and all root assertions.
+- [x] Admit the actual hosted log and reject all eleven missing-case/replacement/failed/ignored/stale-count controls; rerun all four unchanged release genesis tests and pass the exact workflow guard; pass required all-target lcli cargo check.
+- [ ] Require complete current-head hosted CI after the workflow-only correction.

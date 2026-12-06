@@ -1208,3 +1208,21 @@ debug EL binaries are cleaned. Large task test logs are losslessly compressed
 and checksum-verified; chain data, encrypted keys, histories and shared caches
 are retained. Verification continues with CI's `-D warnings -C debuginfo=0`
 settings. Full current-head hosted Debug/network/ordinary gates remain required.
+
+## 2026-12-06: Require the complete latest-genesis CI inventory
+
+At f0c7bc1f, hosted Debug passes all 1,578 executed cases (nine inherited
+skips), and hosted Release passes all 2,139 executed cases (six inherited
+skips). WOOF's actual four genesis tests also all pass, but its stale three-pass
+log guard fails the step and prevents the remaining native activation checks.
+The workflow now requires each of the four existing test names, including the
+private PQ/8288 genesis binding, and the exact four-pass/zero-failure/zero-ignore
+summary. The original cargo selection, consensus code, fixtures and root
+assertions are unchanged. Complete current-head hosted qualification remains
+required; the previous head's successful suites are retained as historical runs.
+
+The exact new guard admits the actual hosted four-case log and rejects all
+eleven missing-case, replacement, failed, ignored and stale-count controls.
+All four original tests pass again from the retained unchanged release lcli
+binary, and that log passes the exact workflow guard. Required all-target
+`cargo check -p lcli` passes. No Rust source or fixture is changed by this fix.

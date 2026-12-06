@@ -1133,6 +1133,10 @@ fn test_tcp_blocks_by_root_chunked_rpc() {
 }
 
 fn test_tcp_columns_by_root_chunked_rpc_for_fork(fork_name: ForkName) {
+    test_tcp_columns_by_root_chunked_rpc_with_read_delay(fork_name, Duration::ZERO);
+}
+
+fn test_tcp_columns_by_root_chunked_rpc_with_read_delay(fork_name: ForkName, read_delay: Duration) {
     // Set up the logging.
     let log_level = "debug";
     let enable_logging = false;
@@ -1254,6 +1258,9 @@ fn test_tcp_columns_by_root_chunked_rpc_for_fork(fork_name: ForkName) {
                         Response::DataColumnsByRoot(Some(sidecar)) => {
                             assert_eq!(sidecar, expected_column);
                             messages_received += 1;
+                            if !read_delay.is_zero() {
+                                sleep(read_delay).await;
+                            }
                             info!("Chunk received");
                         }
                         Response::DataColumnsByRoot(None) => {
@@ -1354,6 +1361,16 @@ fn test_tcp_columns_by_root_chunked_rpc_fulu() {
 #[allow(clippy::single_match)]
 fn test_tcp_columns_by_root_chunked_rpc_gloas() {
     test_tcp_columns_by_root_chunked_rpc_for_fork(ForkName::Gloas);
+}
+
+#[test]
+fn test_tcp_columns_by_root_chunked_rpc_fulu_with_slow_reader() {
+    test_tcp_columns_by_root_chunked_rpc_with_read_delay(ForkName::Fulu, Duration::from_millis(6));
+}
+
+#[test]
+fn test_tcp_columns_by_root_chunked_rpc_gloas_with_slow_reader() {
+    test_tcp_columns_by_root_chunked_rpc_with_read_delay(ForkName::Gloas, Duration::from_millis(6));
 }
 
 fn test_tcp_columns_by_range_chunked_rpc_for_fork(fork_name: ForkName) {

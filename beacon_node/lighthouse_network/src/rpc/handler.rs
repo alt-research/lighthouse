@@ -109,6 +109,9 @@ where
     /// Queue of events to produce in `poll()`.
     events_out: SmallVec<[HandlerEvent<Id, E>; 4]>,
 
+    /// Response notification held while the connection drives its multiplexer.
+    pending_response_event: Option<HandlerEvent<Id, E>>,
+
     /// Queue of outbound substreams to open.
     dial_queue: SmallVec<[(Id, RequestType<E>); 4]>,
 
@@ -237,6 +240,7 @@ where
             peer_id,
             listen_protocol,
             events_out: SmallVec::new(),
+            pending_response_event: None,
             dial_queue: SmallVec::new(),
             dial_negotiated: 0,
             inbound_substreams: FnvHashMap::default(),
@@ -385,6 +389,9 @@ where
             }
         } else {
             self.waker = Some(cx.waker().clone());
+        }
+        if let Some(event) = self.pending_response_event.take() {
+            return Poll::Ready(ConnectionHandlerEvent::NotifyBehaviour(event));
         }
         // return any events that need to be reported
         if !self.events_out.is_empty() {
@@ -734,7 +741,12 @@ where
                             }
                         };
 
-                        return Poll::Ready(ConnectionHandlerEvent::NotifyBehaviour(received));
+                        // libp2p polls handler events before its multiplexer. Buffered RPC
+                        // responses can otherwise prevent receive-window updates from being
+                        // flushed while the application consumes those responses slowly.
+                        self.pending_response_event = Some(received);
+                        cx.waker().wake_by_ref();
+                        return Poll::Pending;
                     }
                     Poll::Ready(None) => {
                         // stream closed

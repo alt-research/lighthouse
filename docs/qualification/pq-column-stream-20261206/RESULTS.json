@@ -1,0 +1,50 @@
+{
+  "time": 1796552720,
+  "code_source": "b2ba3f3ae6a9b1ca02e24fffa57ae3829af4976a",
+  "base_merge": "68331f395de2604118c6e0215eacc66b557d9f3a",
+  "original_failed_job": "https://github.com/jiayaoqijia/lighthouse/actions/runs/47626625774/job/146009467330",
+  "original_full_debug": {
+    "run": 1579,
+    "pass": 1578,
+    "fail": 1,
+    "pre_existing_skips": 9
+  },
+  "native_linux_arm64": {
+    "cargo_check": "pass",
+    "network_integration_pass": 30,
+    "network_integration_pre_existing_ignored": 2,
+    "network_library_pass": 150,
+    "new_full_slow_reader_regressions": 2,
+    "chunks_per_regression": 4096,
+    "read_delay_ms": 6,
+    "protocol_response_timeout_seconds_unchanged": 10
+  },
+  "old_handler_reproductions": {
+    "chunks_received": 1770,
+    "expected": 4096,
+    "busy_queued_responses": 2326,
+    "timeout_elapsed_seconds": 10.023593088
+  },
+  "logs_sha256": {
+    "original_failed_debug": "79eae9d768f4327bb30a2c5353dc922476d8f82351d88bdf474bce5dace670d7",
+    "original_fast_baseline": "64678b43dbca4c3c1496f32d793f6367066da40ad69041bd8c909f75f3e723b0",
+    "old_handler_slow_reader": "0591a53c6f93ac01a58dd6e3359f7a79623fd8679dec9947897253fc44c57315",
+    "old_handler_diagnostic": "db8e75eae71d00cef62fa6f08a67fa6db4670b6ee7c688f3ea23d0feeb747ee7",
+    "native_fixed_qualification": "a267e8459d66d804e7fbfb84a5068cbefc01261dad587a563a780525194c319d"
+  },
+  "sources_sha256": {
+    "beacon_node/lighthouse_network/src/rpc/handler.rs": "4c8f81334e23c1f67b3909e5bf88b7fe508b5fe892cd4453e4acb8a9f5b66d56",
+    "beacon_node/lighthouse_network/tests/rpc_tests.rs": "2d614cdefc4e6ee03ceefca676225dc6744b9b6a8a903c73707df9e7f657da6c"
+  },
+  "consensus_reference": "d2021d2719235f0df4726a1d330502cb15aa8ea3",
+  "libp2p_reference": "3bf763f9978627d96ef45f9902cd1fcaec103879",
+  "preserved": [
+    "all original roots and payload assertions",
+    "all 4096 response chunks",
+    "original 300-second overall test bound",
+    "10-second protocol response timeout",
+    "idle inbound stream reclamation",
+    "no new ignore/retry/filter changes",
+    "complete live signer history"
+  ]
+}

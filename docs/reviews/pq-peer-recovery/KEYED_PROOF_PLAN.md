@@ -18,12 +18,20 @@ to every existing case.
 
 - [x] Reproduce rejection of valid upstream keyed vectors under the old reader.
 - [x] Add nonce-replacement structural parsing and independent vector/control coverage.
-- [ ] Pass local builds, check/lint, affected execution-layer tests and the existing network matrix without new exclusions or root edits.
-- [ ] Preserve the completed source20f network recovery evidence before recording a new-source retained upgrade and fresh PQ finality.
-- [ ] Build with controlled observer/explorer maintenance so live producers keep their complete histories and avoid the reproduced concurrent-build memory pressure.
-- [ ] Update the existing English PR and require every applicable final-head hosted check before formal review.
+- [x] Pass local builds, check/lint, all 62 execution-layer tests, all 735 existing matrix executions and 70 real-crypto transport tests without new exclusions or root edits.
+- [x] Preserve completed source 20f recovery evidence and qualify source d89649cca through a new retained upgrade, fresh common finality 934 and full SDK/receipt/trie/history audit at epoch 940.
+- [x] Build with controlled observer/explorer maintenance: all seven producer/EL containers remain running and unchanged with no OOM; all prior signing histories survive the later CL/VC-only upgrade.
+- [x] Update the existing English draft PR with final-source evidence and require every applicable final-head hosted check before formal review.
 
-The existing official-composition EL process campaign and source20f private
+Final acceptance preserves all 265,054 pre-upgrade leaf/root reservations and
+observes 268,395 reservations, 128 active unslashed validators, two peers on
+every CL, no optimistic/offline state and unchanged SDK 17cb. The fresh signed
+PQ block has a 161,480-byte native aggregate proof and 2,404-byte proposer
+signature identically on all three peers. Complete signer backups contain 197
+files each; no used key or genesis was initialized. The earlier qualification
+is retained verbatim in `history/source-20f-accepted.json`.
+
+The existing official-composition EL process campaign and source 20f private
 network acceptance remain separate successful observations. This bridge change
 does not add official public-Gloas FRAMES_ENABLED activation or claim external
 client interoperability.

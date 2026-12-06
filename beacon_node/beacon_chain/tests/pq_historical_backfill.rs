@@ -209,26 +209,27 @@ async fn run_backfill(current: bool, prune_payloads: bool) {
                     _ => panic!("PQ fixture"),
                 }
             }
-            if wrong_leaf && block.slot() == Slot::new(1) {
-                if let SignedExecutionPayloadEnvelope::Pq(envelope) = &mut native {
-                    let domain = source.spec.get_domain(
-                        Epoch::new(0),
-                        Domain::BeaconBuilder,
-                        &source.spec.fork_at_epoch(Epoch::new(0)),
-                        source.chain.genesis_validators_root,
-                    );
-                    let leaf = state_processing::pq::slot_leaf_index(
-                        block.slot(),
-                        state_processing::pq::LEAF_OFFSET_PAYLOAD_ENVELOPE,
-                    )
-                    .unwrap()
-                        + 30_000;
-                    envelope.signature = source.sign_pq_test_message(
-                        block.message().proposer_index() as usize,
-                        leaf,
-                        envelope.message.signing_root(domain),
-                    );
-                }
+            if wrong_leaf
+                && block.slot() == Slot::new(1)
+                && let SignedExecutionPayloadEnvelope::Pq(envelope) = &mut native
+            {
+                let domain = source.spec.get_domain(
+                    Epoch::new(0),
+                    Domain::BeaconBuilder,
+                    &source.spec.fork_at_epoch(Epoch::new(0)),
+                    source.chain.genesis_validators_root,
+                );
+                let leaf = state_processing::pq::slot_leaf_index(
+                    block.slot(),
+                    state_processing::pq::LEAF_OFFSET_PAYLOAD_ENVELOPE,
+                )
+                .unwrap()
+                    + 30_000;
+                envelope.signature = source.sign_pq_test_message(
+                    block.message().proposer_index() as usize,
+                    leaf,
+                    envelope.message.signing_root(domain),
+                );
             }
             let bid = block
                 .message()

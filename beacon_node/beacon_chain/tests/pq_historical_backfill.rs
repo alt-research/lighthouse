@@ -6,6 +6,7 @@ use beacon_chain::test_utils::{BeaconChainHarness, EphemeralHarnessType};
 use slot_clock::SlotClock;
 use ssz::Encode;
 use std::sync::Arc;
+use tree_hash::TreeHash;
 use types::*;
 
 type E = MinimalEthSpec;
@@ -115,8 +116,30 @@ async fn run_backfill(current: bool, prune_payloads: bool) {
         .mock_execution_layer_all_payloads_valid()
         .build();
     let genesis = source.get_current_state();
+    let exit = VoluntaryExitRequest {
+        pubkey: match genesis.validator_entry(0).unwrap() {
+            ValidatorRegistryEntry::Pq(validator) => validator.pubkey,
+            _ => panic!("PQ fixture registry"),
+        },
+    };
+    let request_root = if current {
+        let mut requests = ExecutionRequestsPqCurrent::<E>::default();
+        requests.voluntary_exits.push(exit).unwrap();
+        requests.tree_hash_root()
+    } else {
+        let mut requests = ExecutionRequestsPq::<E>::default();
+        requests.voluntary_exits.push(exit).unwrap();
+        requests.tree_hash_root()
+    };
     let (mut first, state1) = source
-        .make_pq_block(genesis.clone(), Slot::new(1), &[])
+        .make_pq_block_with_bid_and_requests(
+            genesis.clone(),
+            Slot::new(1),
+            &[],
+            None,
+            Default::default(),
+            Some(request_root),
+        )
         .await;
     if current {
         let root = first.0.canonical_root();
@@ -142,22 +165,24 @@ async fn run_backfill(current: bool, prune_payloads: bool) {
     let first_envelope = envelope(&source, &first.0, &state1, current);
     let first_hash = first_envelope.payload().block_hash;
     let (second, state2) = source
-        .make_pq_block_with_bid(
+        .make_pq_block_with_bid_and_requests(
             state1,
             Slot::new(2),
             &[],
             Some(first_hash),
             Default::default(),
+            Some(request_root),
         )
         .await;
     let second_envelope = envelope(&source, &second.0, &state2, current);
     let (anchor, state8) = source
-        .make_pq_block_with_bid(
+        .make_pq_block_with_bid_and_requests(
             state2,
             Slot::new(8),
             &[],
             Some(second_envelope.payload().block_hash),
             Default::default(),
+            Some(request_root),
         )
         .await;
     let checkpoint = anchor.0.as_ref().clone();

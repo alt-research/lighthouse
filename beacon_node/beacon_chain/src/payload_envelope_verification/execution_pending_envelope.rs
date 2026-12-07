@@ -11,7 +11,7 @@ use crate::{
     payload_envelope_verification::{
         EnvelopeError, gossip_verified_envelope::GossipVerifiedEnvelope,
         load_snapshot_from_state_root, payload_notifier::PayloadNotifier,
-        verify_envelope_payload_hash,
+        verify_envelope_payload_hash_with_profile,
     },
 };
 
@@ -87,7 +87,11 @@ impl<T: BeaconChainTypes> GossipVerifiedEnvelope<T> {
 
         // No execution layer to check the payload hash, so check it here.
         if chain.execution_layer.is_none() {
-            verify_envelope_payload_hash(&signed_envelope, &self.block)?;
+            verify_envelope_payload_hash_with_profile(
+                &signed_envelope,
+                &self.block,
+                chain.spec.consensus_profile,
+            )?;
         }
 
         Ok(ExecutionPendingEnvelope {

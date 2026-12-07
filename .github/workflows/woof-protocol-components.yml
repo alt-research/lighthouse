@@ -120,11 +120,12 @@ jobs:
           for case in \
             latest_pq_genesis_keeps_public_keys_and_roundtrips_without_bls_migration \
             private_pq8288_genesis_binds_distinct_profile_and_real_el_hash \
+            dependency8288_genesis_binds_new_profile_and_refuses_private_fork_version \
             latest_pq_genesis_rejects_wrong_profile_duplicate_keys_and_detached_el_header \
             fresh_genesis_output_never_overwrites_an_existing_genesis; do
             rg -Fxq "test pq_genesis::tests::$case ... ok" woof-test-results/latest-genesis.log
           done
-          rg -Fq 'test result: ok. 4 passed; 0 failed; 0 ignored;' woof-test-results/latest-genesis.log
+          rg -Fq 'test result: ok. 5 passed; 0 failed; 0 ignored;' woof-test-results/latest-genesis.log
       - name: Check current Heze activation with real SDK aggregates and disk restart
         env:
           CURRENT_ACTIVATION_CAPTURE_DIR: ${{ github.workspace }}/woof-test-results/current-activation

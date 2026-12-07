@@ -25,7 +25,7 @@ use crate::{
     payload_envelope_verification::{
         AvailabilityPendingExecutedEnvelope, ExecutionPendingEnvelope,
         load_snapshot_from_state_root, payload_notifier::PayloadNotifier,
-        verify_envelope_payload_hash,
+        verify_envelope_payload_hash_with_profile,
     },
     validator_monitor::get_slot_delay_ms,
 };
@@ -599,7 +599,11 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
 
         // No execution layer to check the payload hash, so check it here.
         if self.execution_layer.is_none() {
-            verify_envelope_payload_hash(&signed_envelope, &block)?;
+            verify_envelope_payload_hash_with_profile(
+                &signed_envelope,
+                &block,
+                self.spec.consensus_profile,
+            )?;
         }
 
         // Send to EL for verification

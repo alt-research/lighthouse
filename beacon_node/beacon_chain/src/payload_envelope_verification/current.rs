@@ -163,9 +163,14 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
                         // Gossip requires the block hash, not full transaction decoding. The
                         // EL (or no-EL optimistic import below) retains execution checks.
                         let result = if source == EnvelopeSource::Gossip {
-                            request.verify_payload_block_hash()
+                            request.verify_payload_block_hash_with_profile(
+                                chain.spec.consensus_profile,
+                            )
                         } else {
-                            request.perform_optimistic_sync_verifications(fork)
+                            request.perform_optimistic_sync_verifications_with_profile(
+                                fork,
+                                chain.spec.consensus_profile,
+                            )
                         };
                         result.map_err(|error| {
                             EnvelopeError::InvalidPayloadHash(format!("{error:?}"))
@@ -276,7 +281,10 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
         let request = payload_request::<T::EthSpec>(&envelope, &bid);
         if self.execution_layer.is_none() {
             request
-                .perform_optimistic_sync_verifications(fork)
+                .perform_optimistic_sync_verifications_with_profile(
+                    fork,
+                    self.spec.consensus_profile,
+                )
                 .map_err(|error| EnvelopeError::InvalidPayloadHash(format!("{error:?}")))?;
         }
         let status = crate::execution_payload::notify_new_payload(

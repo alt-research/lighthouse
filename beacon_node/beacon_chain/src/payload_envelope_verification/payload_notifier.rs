@@ -35,7 +35,10 @@ impl<T: BeaconChainTypes> PayloadNotifier<T> {
                     let new_payload_request = Self::build_new_payload_request(&envelope, &block)?;
                     // TODO(gloas): check and test RLP block hash calculation post-Gloas
                     if let Err(e) = new_payload_request
-                        .perform_optimistic_sync_verifications(block.fork_name_unchecked())
+                        .perform_optimistic_sync_verifications_with_profile(
+                            block.fork_name_unchecked(),
+                            chain.spec.consensus_profile,
+                        )
                     {
                         warn!(
                             block_number = ?payload_message.payload.block_number,

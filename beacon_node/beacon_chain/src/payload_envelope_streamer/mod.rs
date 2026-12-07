@@ -259,6 +259,7 @@ impl<T: BeaconChainTypes> PayloadEnvelopeStreamer<T> {
                                 *summary,
                                 payload_body,
                                 authentication,
+                                self.spec.consensus_profile,
                             ),
                             None => Err(Error::PayloadMissingFromExecutionLayer(
                                 summary.block_hash(),
@@ -357,6 +358,7 @@ fn reconstruct_envelope_from_body<E: EthSpec>(
     summary: SignedExecutionPayloadEnvelopeSummary<E>,
     payload_body: ExecutionPayloadBodyV2<E>,
     authentication: EnvelopeAuthentication<E>,
+    profile: types::ConsensusProfile,
 ) -> PayloadEnvelopeResult<E> {
     let expected_payload_hash = summary.block_hash();
     let withdrawals = payload_body
@@ -386,10 +388,11 @@ fn reconstruct_envelope_from_body<E: EthSpec>(
         )
         .into());
     }
-    let (computed_payload_hash, _) = execution_layer::calculate_execution_block_hash(
+    let (computed_payload_hash, _) = execution_layer::calculate_execution_block_hash_with_profile(
         ExecutionPayloadRef::Gloas(envelope.payload()),
         Some(envelope.parent_beacon_block_root()),
         Some(envelope.execution_requests()),
+        profile,
     )
     .map_err(|error| Error::InvalidDependencyProof(format!("{error:?}")))?;
     if expected_payload_hash != computed_payload_hash {

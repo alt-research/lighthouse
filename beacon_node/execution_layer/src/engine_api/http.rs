@@ -627,6 +627,7 @@ impl<T: Clone> CachedResponse<T> {
 
 pub struct HttpJsonRpc {
     private_pq8288: bool,
+    dependency8288: bool,
     pub client: Client,
     pub url: SensitiveUrl,
     pub execution_timeout_multiplier: u32,
@@ -648,6 +649,7 @@ impl HttpJsonRpc {
             engine_version_cache: Mutex::new(None),
             auth: None,
             private_pq8288: false,
+            dependency8288: false,
         })
     }
 
@@ -664,6 +666,7 @@ impl HttpJsonRpc {
             engine_version_cache: Mutex::new(None),
             auth: Some(auth),
             private_pq8288: false,
+            dependency8288: false,
         })
     }
 
@@ -672,8 +675,13 @@ impl HttpJsonRpc {
         self.private_pq8288
     }
 
+    pub fn has_dependency_proof_transport(&self) -> bool {
+        self.private_pq8288 || self.dependency8288
+    }
+
     pub fn with_consensus_profile(mut self, profile: types::ConsensusProfile) -> Self {
         self.private_pq8288 = profile.is_private_pq8288();
+        self.dependency8288 = profile.is_dependency8288();
         self
     }
 
@@ -947,13 +955,13 @@ impl HttpJsonRpc {
             .execution_payload
             .dependency_proof
             .is_some()
-            != self.private_pq8288
+            != self.has_dependency_proof_transport()
         {
             return Err(Error::BadResponse(
                 "PQ8288 payload/profile proof mismatch".into(),
             ));
         }
-        let method = if self.private_pq8288 {
+        let method = if self.has_dependency_proof_transport() {
             ENGINE_NEW_PAYLOAD_V7_PQ8288
         } else {
             ENGINE_NEW_PAYLOAD_V5
@@ -1166,12 +1174,12 @@ impl HttpJsonRpc {
         fork_name: ForkName,
         payload_id: PayloadId,
     ) -> Result<GetPayloadResponse<E>, Error> {
-        if self.private_pq8288 && fork_name != ForkName::PqCurrent {
+        if self.has_dependency_proof_transport() && fork_name != ForkName::PqCurrent {
             return Err(Error::UnsupportedForkVariant(
                 "private PQ8288 requires PQ from genesis".into(),
             ));
         }
-        let method = if self.private_pq8288 {
+        let method = if self.has_dependency_proof_transport() {
             ENGINE_GET_PAYLOAD_V8
         } else {
             ENGINE_GET_PAYLOAD_V6
@@ -1195,7 +1203,9 @@ impl HttpJsonRpc {
                         ENGINE_GET_PAYLOAD_TIMEOUT * self.execution_timeout_multiplier,
                     )
                     .await?;
-                if response.execution_payload.dependency_proof.is_some() != self.private_pq8288 {
+                if response.execution_payload.dependency_proof.is_some()
+                    != self.has_dependency_proof_transport()
+                {
                     return Err(Error::BadResponse(
                         "built payload has wrong PQ8288 proof presence".into(),
                     ));
@@ -1410,7 +1420,7 @@ impl HttpJsonRpc {
         block_hashes: Vec<ExecutionBlockHash>,
     ) -> Result<Vec<Option<ExecutionPayloadBodyV2<E>>>, Error> {
         let params = json!([block_hashes]);
-        if self.private_pq8288 {
+        if self.has_dependency_proof_transport() {
             let response: Vec<Option<crate::json_structures::JsonExecutionPayloadBodyV3<E>>> = self
                 .rpc_request(
                     ENGINE_GET_PAYLOAD_BODIES_BY_HASH_V3,
@@ -1620,10 +1630,11 @@ impl HttpJsonRpc {
                 }
             }
             NewPayloadRequest::Gloas(new_payload_request_gloas) => {
-                if (self.private_pq8288
+                if (self.has_dependency_proof_transport()
                     && engine_capabilities.new_payload_v7_pq8288
                     && engine_capabilities.get_payload_v8)
-                    || (!self.private_pq8288 && engine_capabilities.new_payload_v5)
+                    || (!self.has_dependency_proof_transport()
+                        && engine_capabilities.new_payload_v5)
                 {
                     self.new_payload_v5_gloas(new_payload_request_gloas).await
                 } else {
@@ -1686,10 +1697,11 @@ impl HttpJsonRpc {
             | ForkName::HezeCurrent
             | ForkName::Eip8483Current
             | ForkName::PqCurrent => {
-                if (self.private_pq8288
+                if (self.has_dependency_proof_transport()
                     && engine_capabilities.get_payload_v8
                     && engine_capabilities.new_payload_v7_pq8288)
-                    || (!self.private_pq8288 && engine_capabilities.get_payload_v6)
+                    || (!self.has_dependency_proof_transport()
+                        && engine_capabilities.get_payload_v6)
                 {
                     self.get_payload_v6(fork_name, payload_id).await
                 } else {
@@ -1712,7 +1724,7 @@ impl HttpJsonRpc {
         custody_columns: Option<&[ColumnIndex]>,
     ) -> Result<ForkchoiceUpdatedResponse, Error> {
         let engine_capabilities = self.get_engine_capabilities(None).await?;
-        if self.private_pq8288 {
+        if self.has_dependency_proof_transport() {
             if maybe_payload_attributes
                 .as_ref()
                 .is_some_and(|attributes| !matches!(attributes, PayloadAttributes::V4(_)))

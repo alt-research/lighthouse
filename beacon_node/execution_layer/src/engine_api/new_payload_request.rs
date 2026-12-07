@@ -1,4 +1,4 @@
-use crate::{Error, block_hash::calculate_execution_block_hash, metrics};
+use crate::{Error, metrics};
 
 use crate::versioned_hashes::verify_versioned_hashes;
 use state_processing::per_block_processing::deneb::kzg_commitment_to_versioned_hash;
@@ -103,7 +103,18 @@ impl<'block, E: EthSpec> NewPayloadRequest<'block, E> {
         &self,
         fork: types::ForkName,
     ) -> Result<(), Error> {
-        self.verify_payload_block_hash()?;
+        self.perform_optimistic_sync_verifications_with_profile(
+            fork,
+            types::ConsensusProfile::Historical,
+        )
+    }
+
+    pub fn perform_optimistic_sync_verifications_with_profile(
+        &self,
+        fork: types::ForkName,
+        profile: types::ConsensusProfile,
+    ) -> Result<(), Error> {
+        self.verify_payload_block_hash_with_profile(profile)?;
         self.verify_versioned_hashes(fork)?;
 
         Ok(())
@@ -126,6 +137,13 @@ impl<'block, E: EthSpec> NewPayloadRequest<'block, E> {
     /// Equivalent to `is_valid_block_hash` in the spec:
     /// https://github.com/ethereum/consensus-specs/blob/v1.4.0-beta.2/specs/deneb/beacon-chain.md#is_valid_block_hash
     pub fn verify_payload_block_hash(&self) -> Result<(), Error> {
+        self.verify_payload_block_hash_with_profile(types::ConsensusProfile::Historical)
+    }
+
+    pub fn verify_payload_block_hash_with_profile(
+        &self,
+        profile: types::ConsensusProfile,
+    ) -> Result<(), Error> {
         let payload = self.execution_payload_ref();
         let parent_beacon_block_root = self.parent_beacon_block_root().ok().cloned();
 
@@ -136,11 +154,13 @@ impl<'block, E: EthSpec> NewPayloadRequest<'block, E> {
             return Err(Error::ZeroLengthTransaction);
         }
 
-        let (header_hash, rlp_transactions_root) = calculate_execution_block_hash(
-            payload,
-            parent_beacon_block_root,
-            self.execution_requests_ref(),
-        )?;
+        let (header_hash, rlp_transactions_root) =
+            crate::block_hash::calculate_execution_block_hash_with_profile(
+                payload,
+                parent_beacon_block_root,
+                self.execution_requests_ref(),
+                profile,
+            )?;
 
         if header_hash != self.block_hash() {
             return Err(Error::BlockHashMismatch {

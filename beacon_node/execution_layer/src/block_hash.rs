@@ -19,8 +19,26 @@ pub fn calculate_execution_block_hash<E: EthSpec>(
     parent_beacon_block_root: Option<Hash256>,
     execution_requests: Option<ExecutionRequestsRef<E>>,
 ) -> Result<(ExecutionBlockHash, Hash256), crate::Error> {
-    let commitments =
-        crate::pq8288::dependency_commitments(payload).map_err(crate::Error::InvalidPayloadBody)?;
+    calculate_execution_block_hash_with_profile(
+        payload,
+        parent_beacon_block_root,
+        execution_requests,
+        types::ConsensusProfile::Historical,
+    )
+}
+
+pub fn calculate_execution_block_hash_with_profile<E: EthSpec>(
+    payload: ExecutionPayloadRef<E>,
+    parent_beacon_block_root: Option<Hash256>,
+    execution_requests: Option<ExecutionRequestsRef<E>>,
+    profile: types::ConsensusProfile,
+) -> Result<(ExecutionBlockHash, Hash256), crate::Error> {
+    let commitments = if profile.is_dependency8288() {
+        crate::dependency8288::dependency_commitments(payload)
+    } else {
+        crate::pq8288::dependency_commitments(payload)
+    }
+    .map_err(crate::Error::InvalidPayloadBody)?;
     // Calculate the transactions root.
     // We're currently using a deprecated Parity library for this. We should move to a
     // better alternative when one appears, possibly following Reth.

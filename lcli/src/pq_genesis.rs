@@ -56,7 +56,9 @@ fn build<E: EthSpec>(input: Input<E>, spec: &ChainSpec) -> Result<BeaconState<E>
     spec.validate_consensus_profile()?;
     if !matches!(
         spec.consensus_profile,
-        ConsensusProfile::HezeFe2a31bd | ConsensusProfile::Pq8288Genesis
+        ConsensusProfile::HezeFe2a31bd
+            | ConsensusProfile::Pq8288Genesis
+            | ConsensusProfile::Dependency8288Genesis
     ) || spec.fork_name_at_slot::<E>(spec.genesis_slot) != ForkName::PqCurrent
     {
         return Err("pq-genesis requires explicit latest integrated Heze/PQ at genesis".into());
@@ -217,6 +219,27 @@ mod tests {
                 .as_ssz_bytes(),
             state.as_ssz_bytes()
         );
+    }
+
+    #[test]
+    fn dependency8288_genesis_binds_new_profile_and_refuses_private_fork_version() {
+        let mut spec = spec();
+        spec.consensus_profile = ConsensusProfile::Dependency8288Genesis;
+        spec.pq_fork_version = [0x82, 0x88, 0, 2];
+        let state = build(input(), &spec).unwrap();
+        assert_eq!(state.fork().current_version, [0x82, 0x88, 0, 2]);
+        assert_eq!(
+            *state.latest_block_hash().unwrap(),
+            input().execution_payload_header.block_hash
+        );
+        assert_eq!(
+            BeaconState::<E>::from_ssz_bytes(&state.as_ssz_bytes(), &spec)
+                .unwrap()
+                .as_ssz_bytes(),
+            state.as_ssz_bytes()
+        );
+        spec.pq_fork_version = [0x82, 0x88, 0, 1];
+        assert!(build(input(), &spec).is_err());
     }
 
     #[test]

@@ -786,6 +786,7 @@ fn reconstruct_pq_envelope_with_complete_execution_requests() {
         summary,
         body,
         super::EnvelopeAuthentication::Pq(Box::new(auth)),
+        types::ConsensusProfile::Historical,
     )
     .unwrap()
     .unwrap();
@@ -854,6 +855,7 @@ fn reconstruct_eip8483_envelope_uses_complete_execution_requests() {
         summary.clone(),
         body.clone(),
         super::EnvelopeAuthentication::Eip8483(Box::new(requests)),
+        types::ConsensusProfile::Historical,
     )
     .unwrap()
     .unwrap();
@@ -862,8 +864,13 @@ fn reconstruct_eip8483_envelope_uses_complete_execution_requests() {
         &SignedExecutionPayloadEnvelope::Eip8483(envelope)
     );
     assert!(
-        reconstruct_envelope_from_body(summary, body, super::EnvelopeAuthentication::Gloas)
-            .is_err()
+        reconstruct_envelope_from_body(
+            summary,
+            body,
+            super::EnvelopeAuthentication::Gloas,
+            types::ConsensusProfile::Historical
+        )
+        .is_err()
     );
 }
 

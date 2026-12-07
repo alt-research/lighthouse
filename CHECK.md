@@ -1,3 +1,11 @@
+## 2026-12-08: Independent latest8288 mode5 integration
+
+- [x] Preserve maintained eth2030 ancestry, private profile behavior and original consensus roots.
+- [x] Add independent keyed/mode5 parsing and profile-selected payload commitments/Engine transport.
+- [x] Check execution_layer/beacon_chain/lcli; replay complete types/execution_layer/lcli tests and independent vectors.
+- [ ] Complete PQ IL signing, SDK leaf/history binding and builder transport.
+- [ ] Run full beacon-chain and fresh paired devnet acceptance, then exact-head hosted CI before PR.
+
 ## 2026-12-05: Activate the current Heze/EIP-8483/PQ node profile
 
 - [x] Start from merged eth2030 0d7d77817; retain all 40 current remote heads and frozen historical profiles.

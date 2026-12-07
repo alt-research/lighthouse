@@ -10,7 +10,7 @@ use crate::json_structures::{
 use crate::payload_cache::PayloadCache;
 use arc_swap::ArcSwapOption;
 use auth::{Auth, JwtKey, strip_prefix};
-pub use block_hash::calculate_execution_block_hash;
+pub use block_hash::{calculate_execution_block_hash, calculate_execution_block_hash_with_profile};
 use bls::{PublicKeyBytes, Signature};
 use builder_client::PreGloasBuilderHttpClient;
 pub use engine_api::EngineCapabilities;
@@ -58,6 +58,7 @@ use types::{
 };
 
 mod block_hash;
+mod dependency8288;
 mod engine_api;
 pub mod engines;
 mod keccak;
@@ -1810,8 +1811,9 @@ impl<E: EthSpec> ExecutionLayer<E> {
         hashes: Vec<ExecutionBlockHash>,
     ) -> Result<Vec<Option<ExecutionPayloadBodyV2<E>>>, Error> {
         let capabilities = self.get_engine_capabilities(None).await?;
-        if (self.engine().api.is_private_pq8288() && !capabilities.get_payload_bodies_by_hash_v3)
-            || (!self.engine().api.is_private_pq8288()
+        if (self.engine().api.has_dependency_proof_transport()
+            && !capabilities.get_payload_bodies_by_hash_v3)
+            || (!self.engine().api.has_dependency_proof_transport()
                 && !capabilities.get_payload_bodies_by_hash_v2)
         {
             return Err(Error::PayloadBodiesByHashV2NotSupported);

@@ -7,13 +7,13 @@ use std::collections::BTreeSet;
 use types::{EthSpec, ExecutionPayloadRef, Hash256};
 
 #[derive(Clone, Copy)]
-struct Item<'a> {
-    raw: &'a [u8],
-    payload: &'a [u8],
-    list: bool,
+pub(super) struct Item<'a> {
+    pub(super) raw: &'a [u8],
+    pub(super) payload: &'a [u8],
+    pub(super) list: bool,
 }
 
-fn take<'a>(input: &mut &'a [u8]) -> Result<Item<'a>, String> {
+pub(super) fn take<'a>(input: &mut &'a [u8]) -> Result<Item<'a>, String> {
     let original = *input;
     let header = Header::decode(input).map_err(|e| format!("noncanonical RLP: {e}"))?;
     let prefix = original.len().saturating_sub(input.len());
@@ -30,7 +30,7 @@ fn take<'a>(input: &mut &'a [u8]) -> Result<Item<'a>, String> {
         list: header.list,
     })
 }
-fn children<'a>(item: Item<'a>, maximum: usize) -> Result<Vec<Item<'a>>, String> {
+pub(super) fn children<'a>(item: Item<'a>, maximum: usize) -> Result<Vec<Item<'a>>, String> {
     if !item.list {
         return Err("expected RLP list".into());
     }
@@ -44,19 +44,19 @@ fn children<'a>(item: Item<'a>, maximum: usize) -> Result<Vec<Item<'a>>, String>
     }
     Ok(output)
 }
-fn integer(item: Item<'_>, maximum: usize) -> Result<(), String> {
+pub(super) fn integer(item: Item<'_>, maximum: usize) -> Result<(), String> {
     if item.list || item.payload.len() > maximum || item.payload.first() == Some(&0) {
         return Err("noncanonical/bounded integer".into());
     }
     Ok(())
 }
-fn number(item: Item<'_>) -> Result<u64, String> {
+pub(super) fn number(item: Item<'_>) -> Result<u64, String> {
     integer(item, 8)?;
     Ok(item.payload.iter().fold(0u64, |value, byte| {
         value.saturating_mul(256).saturating_add(u64::from(*byte))
     }))
 }
-fn list(items: impl IntoIterator<Item = impl AsRef<[u8]>>) -> Vec<u8> {
+pub(super) fn list(items: impl IntoIterator<Item = impl AsRef<[u8]>>) -> Vec<u8> {
     let payload: Vec<u8> = items
         .into_iter()
         .flat_map(|item| item.as_ref().to_vec())
@@ -70,18 +70,18 @@ fn list(items: impl IntoIterator<Item = impl AsRef<[u8]>>) -> Vec<u8> {
     encoded.extend_from_slice(&payload);
     encoded
 }
-fn bytes(value: &[u8]) -> Vec<u8> {
+pub(super) fn bytes(value: &[u8]) -> Vec<u8> {
     let mut out = Vec::new();
     value.encode(&mut out);
     out
 }
-fn uint(value: u64) -> Vec<u8> {
+pub(super) fn uint(value: u64) -> Vec<u8> {
     let mut out = Vec::new();
     value.encode(&mut out);
     out
 }
 
-fn transaction_dependencies(raw: &[u8]) -> Result<Vec<(Hash256, Hash256)>, String> {
+pub(super) fn transaction_dependencies(raw: &[u8]) -> Result<Vec<(Hash256, Hash256)>, String> {
     if raw.first() != Some(&6) {
         return Ok(Vec::new());
     }

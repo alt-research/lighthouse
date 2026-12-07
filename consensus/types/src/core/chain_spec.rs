@@ -61,6 +61,8 @@ pub enum ConsensusProfile {
     HezeFe2a31bd,
     #[serde(rename = "pq8288-87000095-sighash-v1")]
     Pq8288Genesis,
+    #[serde(rename = "eip8288-7188434f-leanvm022-v1")]
+    Dependency8288Genesis,
 }
 
 impl ConsensusProfile {
@@ -89,11 +91,21 @@ impl ConsensusProfile {
     }
 
     pub fn is_integrated_heze(&self) -> bool {
-        matches!(self, Self::HezeFe2a31bd | Self::Pq8288Genesis)
+        matches!(
+            self,
+            Self::HezeFe2a31bd | Self::Pq8288Genesis | Self::Dependency8288Genesis
+        )
     }
 
     pub fn is_private_pq8288(&self) -> bool {
         *self == Self::Pq8288Genesis
+    }
+
+    pub fn is_dependency8288(&self) -> bool {
+        *self == Self::Dependency8288Genesis
+    }
+    pub fn has_dependency_proof_transport(&self) -> bool {
+        self.is_private_pq8288() || self.is_dependency8288()
     }
 
     /// Public version metadata only. Runtime data retains its exact native schema.
@@ -109,7 +121,7 @@ impl ConsensusProfile {
         match self {
             Self::Historical => None,
             Self::Heze2f2bf712 => Some("2f2bf7128c2431f947d4c605fbeda819b9301212"),
-            Self::HezeFe2a31bd | Self::Pq8288Genesis => {
+            Self::HezeFe2a31bd | Self::Pq8288Genesis | Self::Dependency8288Genesis => {
                 Some("fe2a31bd5314a673b4fcb21ae8b6a353ca824f35")
             }
         }
@@ -480,6 +492,15 @@ impl ChainSpec {
         {
             return Err(
                 "Private PQ8288 requires PQ/Heze genesis and private PQ version 0x82880001".into(),
+            );
+        }
+        if self.consensus_profile.is_dependency8288()
+            && (self.pq_fork_epoch != Some(Epoch::new(0))
+                || self.heze_fork_epoch != Some(Epoch::new(0))
+                || self.pq_fork_version != [0x82, 0x88, 0, 2])
+        {
+            return Err(
+                "Mode5 PQ8288 requires independent PQ/Heze genesis and version0x82880002".into(),
             );
         }
         let mut forks = vec![

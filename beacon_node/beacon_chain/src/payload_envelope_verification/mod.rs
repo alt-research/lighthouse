@@ -587,8 +587,16 @@ pub fn verify_envelope_payload_hash<E: EthSpec>(
     envelope: &SignedExecutionPayloadEnvelopeGloas<E>,
     block: &types::SignedBeaconBlock<E>,
 ) -> Result<(), EnvelopeError> {
+    verify_envelope_payload_hash_with_profile(envelope, block, types::ConsensusProfile::Historical)
+}
+
+pub fn verify_envelope_payload_hash_with_profile<E: EthSpec>(
+    envelope: &SignedExecutionPayloadEnvelopeGloas<E>,
+    block: &types::SignedBeaconBlock<E>,
+    profile: types::ConsensusProfile,
+) -> Result<(), EnvelopeError> {
     build_new_payload_request(envelope, block)?
-        .perform_optimistic_sync_verifications(block.fork_name_unchecked())
+        .perform_optimistic_sync_verifications_with_profile(block.fork_name_unchecked(), profile)
         .map_err(|e| EnvelopeError::InvalidPayloadHash(format!("{e:?}")))
 }
 

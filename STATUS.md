@@ -1235,3 +1235,15 @@ hash the new keyed mode5 payloads. Profile-selected commitment derivation,
 transport, PQ IL/builder and full paired qualification are pending. No complete
 new-profile support is claimed.
 
+2026-12-08 mode5 compatibility checkpoint: the separately named genesis
+profile selects keyed/latest-PROOF mode5 dependency parsing, native SDK-order
+header commitments and proof-carrying Engine/history transport. Existing
+private profile parsing and BLS/PQ containers retain their original behavior.
+Eight independently generated Python vectors cover zero-message resolution,
+keyed PROOF/ASSERT composition, duplicate declarations and differing EIP/SDK
+sort orders. Cargo check of execution_layer, beacon_chain and lcli passes;
+the complete types/execution_layer/lcli test selection passes without ignored
+tests. A new genesis control binds fork version82880002 and rejects the private
+82880001 version. Full beacon-chain/paired-node, PQ IL and final hosted CI
+qualification remain pending. No existing expected root was changed.
+

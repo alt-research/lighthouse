@@ -281,7 +281,10 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
                             request.execution_requests = native_envelope.execution_requests();
                         }
                         request
-                            .perform_optimistic_sync_verifications(block.fork_name_unchecked())
+                            .perform_optimistic_sync_verifications_with_profile(
+                                block.fork_name_unchecked(),
+                                self.spec.consensus_profile,
+                            )
                             .map_err(|e| HistoricalBlockError::InvalidEnvelope {
                                 block_root,
                                 reason: format!("{e:?}"),

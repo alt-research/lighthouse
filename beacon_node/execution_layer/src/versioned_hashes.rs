@@ -5,6 +5,7 @@ use typenum::Unsigned;
 use types::{EthSpec, ExecutionPayloadRef, ForkName, Hash256, VersionedHash};
 
 const FRAME_TX_TYPE: u8 = 0x06;
+const MAX_FRAME_NONCE_KEYS_8250: usize = 16;
 
 #[derive(Debug)]
 pub enum Error {
@@ -82,11 +83,40 @@ fn extract_frame_blob_hashes(
 ) -> alloy_rlp::Result<()> {
     let mut fields = Header::decode_bytes(&mut transaction, true)?;
     U256::decode(&mut fields)?; // chain_id
-    u64::decode(&mut fields)?; // nonce
+    let mut nonce_prefix = fields;
+    if Header::decode(&mut nonce_prefix)?.list {
+        // EIP-8250 replaces nonce with consecutive nonce_keys and nonce_seq.
+        // Validate their bounded canonical encoding without changing any bytes
+        // committed by the execution transaction trie.
+        let mut keys = Header::decode_bytes(&mut fields, true)?;
+        let mut previous: Option<U256> = None;
+        for _ in 0..MAX_FRAME_NONCE_KEYS_8250 {
+            if keys.is_empty() {
+                break;
+            }
+            let key = U256::decode(&mut keys)?;
+            if previous.is_some_and(|previous| key <= previous) {
+                return Err(alloy_rlp::Error::Custom("unordered frame nonce keys"));
+            }
+            previous = Some(key);
+        }
+        if !keys.is_empty() {
+            return Err(alloy_rlp::Error::Custom("too many frame nonce keys"));
+        }
+        let sequence = u64::decode(&mut fields)?;
+        if previous.is_none() && sequence == u64::MAX {
+            return Err(alloy_rlp::Error::Custom(
+                "empty single-use frame nonce keys",
+            ));
+        }
+    } else {
+        u64::decode(&mut fields)?; // historical nonce
+    }
     Address::decode(&mut fields)?; // sender
     Header::decode_bytes(&mut fields, true)?; // frames
     // The c7dc1a49 PROOF draft has six fields and no signature list. Keep the
-    // historical seven-field envelope: the EL validates its selected profile.
+    // historical signature-list envelope, including its keyed form: the EL
+    // validates the selected execution profile and authorizations.
     let first_list = Header::decode_bytes(&mut fields, true)?;
     let second_list = Header::decode_bytes(&mut fields, true)?;
     let (mut fees, mut versioned_hashes) = if fields.is_empty() {
@@ -167,6 +197,73 @@ mod test {
         assert_eq!(vectors.revision, "75fa26cc90d42dbb34e34fa69e7363ae7cc4c7e0");
         assert_eq!(vectors.cases.len(), 5);
         check_proof_vectors(vectors);
+    }
+
+    #[test]
+    fn keyed_nonce_commitments_match_all_unchanged_upstream_vectors() {
+        use sha2::{Digest, Sha256};
+
+        let original = include_bytes!("../tests/testdata/keyed-hash-vectors-75fa26cc.json");
+        assert_eq!(
+            hex::encode(Sha256::digest(original)),
+            "3c5a45d2ec9b608a89aba418d846d6775d6e5ea58a050a574826ce3a44e7955b"
+        );
+        let upstream: serde_json::Value = serde_json::from_slice(original).unwrap();
+        let document: serde_json::Value =
+            serde_json::from_str(include_str!("../tests/testdata/keyed-proof-75fa26cc.json"))
+                .unwrap();
+        let vectors: ProofVectors = serde_json::from_value(document.clone()).unwrap();
+        assert_eq!(vectors.revision, "75fa26cc90d42dbb34e34fa69e7363ae7cc4c7e0");
+        assert_eq!(vectors.cases.len(), 7);
+        for (original, vector) in upstream.as_array().unwrap().iter().zip(&vectors.cases) {
+            assert_eq!(original["name"], vector.name);
+            assert_eq!(original["rawTransaction"], vector.raw_transaction);
+        }
+        check_proof_vectors(vectors);
+        let additional: Vec<ProofVector> =
+            serde_json::from_value(document["additional_cases"].clone()).unwrap();
+        assert_eq!(additional.len(), 2);
+        check_proof_vectors(ProofVectors {
+            revision: "historical-keyed-and-key-boundary".into(),
+            cases: additional,
+        });
+    }
+
+    #[test]
+    fn keyed_nonce_commitments_reject_malformed_wire_without_relaxing_fork_gates() {
+        let document: serde_json::Value =
+            serde_json::from_str(include_str!("../tests/testdata/keyed-proof-75fa26cc.json"))
+                .unwrap();
+        let malformed = document["malformed"].as_array().unwrap();
+        assert_eq!(malformed.len(), 14);
+        for vector in malformed {
+            let transaction = hex::decode(
+                vector["raw_transaction"]
+                    .as_str()
+                    .unwrap()
+                    .strip_prefix("0x")
+                    .unwrap(),
+            )
+            .unwrap();
+            let txs =
+                types::ProgressiveTransactions::new(vec![transaction.try_into().unwrap()]).unwrap();
+            for fork in [
+                ForkName::Heze,
+                ForkName::Pq,
+                ForkName::HezeCurrent,
+                ForkName::Eip8483Current,
+                ForkName::PqCurrent,
+            ] {
+                assert!(
+                    matches!(
+                        extract_versioned_hashes_from_transactions::<E>((&txs).into(), fork),
+                        Err(Error::DecodingTransaction(_))
+                    ),
+                    "{}: {fork:?}",
+                    vector["name"]
+                );
+            }
+        }
     }
 
     #[test]

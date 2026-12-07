@@ -1226,3 +1226,12 @@ eleven missing-case, replacement, failed, ignored and stale-count controls.
 All four original tests pass again from the retained unchanged release lcli
 binary, and that log passes the exact workflow guard. Required all-target
 `cargo check -p lcli` passes. No Rust source or fixture is changed by this fix.
+2026-12-08: Started the independent EIP8288 mode5 profile from maintained
+eth2030 tip8b0baeb29 in a separate worktree. Existing private SDK protocol1,
+six-field/stripped identity, PQ schemas, signer histories and all expected roots
+remain preserved. Review found that execution_layer::pq8288 still derives only
+the old message/key digest and six-field PROOF dependency view, so it cannot
+hash the new keyed mode5 payloads. Profile-selected commitment derivation,
+transport, PQ IL/builder and full paired qualification are pending. No complete
+new-profile support is claimed.
+

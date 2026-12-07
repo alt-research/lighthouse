@@ -497,3 +497,11 @@ starts at PQ genesis and uses a distinct private PQ fork version 0x82880001.
 - [x] Require the four existing genesis test names individually and the exact four-pass, zero-failure, zero-ignore summary; retain the original test command and all root assertions.
 - [x] Admit the actual hosted log and reject all eleven missing-case/replacement/failed/ignored/stale-count controls; rerun all four unchanged release genesis tests and pass the exact workflow guard; pass required all-target lcli cargo check.
 - [ ] Require complete current-head hosted CI after the workflow-only correction.
+- [ ] 2026-12-08 mode5: retain eth2030 tip8b0baeb29 and every original PQ/root fixture.
+- [ ] Pin EIP8288 at7188434f and independently bind the explicit protocol5/VK genesis profile.
+- [ ] Add profile-selected mode5/keyed dependency and execution-header hashing; preserve old private six-field/stripped semantics.
+- [ ] Wire newPayload/getPayload/history/optimistic and gossip validation through the explicit profile.
+- [ ] Integrate PQ IL/domain/leaf reservations and proof-aware builder transport without replacing old BLS containers.
+- [ ] Pass native exact vectors, original consensus fixtures, cargo check/build and mandatory CI with no changed expected roots or skips.
+- [ ] Complete the paired independent EL/CL/prover/Dora genesis campaign before publishing review-ready PRs.
+

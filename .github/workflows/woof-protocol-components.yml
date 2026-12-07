@@ -16,6 +16,7 @@ on:
       - 'beacon_node/src/**'
       - 'validator_client/src/**'
       - 'beacon_node/pq_prover/**'
+      - 'crypto/xmss/**'
       - 'validator_client/initialized_validators/**'
       - 'validator_client/slashing_protection/**'
       - 'validator_client/validator_services/**'
@@ -24,6 +25,8 @@ on:
       - 'scripts/local_testnet/pq-devnet-2/**'
       - 'Cargo.toml'
       - 'Cargo.lock'
+      - 'leanvm-revision'
+      - 'leanvm-revision-v022'
       - '.github/workflows/woof-protocol-components.yml'
   workflow_dispatch:
 
@@ -103,6 +106,21 @@ jobs:
           rg -q 'test validator_pubkey_cache::tests::legacy_bls_database_records_preserve_exact_bytes_and_typed_lookup ... ok' woof-test-results/legacy-cache.log
           cargo test --locked --release -p pq_prover --lib 2>&1 | tee woof-test-results/sdk-contract.log
           rg -q 'test in_process::tests::real_prove_merge_verify_and_reject_wrong_claims ... ok' woof-test-results/sdk-contract.log
+      - name: Check isolated real SDK0.22 signatures in both crypto profiles
+        run: |
+          mkdir -p woof-test-results
+          for profile in real fake; do
+            features=()
+            if [ "$profile" = fake ]; then features=(--features fake_crypto); fi
+            cargo test --locked --release -p xmss "${features[@]}" v022::tests -- --test-threads=2 2>&1 | tee "woof-test-results/xmss022-$profile.log"
+            for case in \
+              official_v022_full_tree_known_answer_and_negative_mutations \
+              real_v022_pruned_cache_binds_range_seed_key_and_reserved_leaf \
+              v022_fixed_ssz_and_independent_merkle_root; do
+              rg -Fxq "test v022::tests::$case ... ok" "woof-test-results/xmss022-$profile.log"
+            done
+            rg -Fq 'test result: ok. 3 passed; 0 failed; 0 ignored;' "woof-test-results/xmss022-$profile.log"
+          done
       - name: Check durable XMSS recovery history and explicit initialization
         run: |
           cargo test --locked --release -p slashing_protection --lib 2>&1 | tee woof-test-results/history.log
@@ -116,6 +134,13 @@ jobs:
             counter_refuses_partial_history_and_legacy_allocator \
             keystore_or_legacy_history_does_not_initialize_latest_counter; do
             rg -Fxq "test xmss_counter_v022::tests::$case ... ok" woof-test-results/history.log
+          done
+          for case in \
+            real_counter_signer_commits_before_crypto_and_burns_failed_reservations \
+            real_counter_signer_block_and_attestation_slashability_and_shared_counter \
+            real_counter_signer_restore_requires_complete_history_range_and_external_fence \
+            real_counter_signer_serializes_concurrent_duties_and_refuses_exhaustion; do
+            rg -Fxq "test xmss_signer_v022::tests::$case ... ok" woof-test-results/history.log
           done
           cargo test --locked -p validator_client --lib fresh_pq_history_requires_explicit_initialization_and_defaults_off 2>&1 | tee woof-test-results/history-cli.log
           rg -q 'test result: ok. 1 passed; 0 failed; 0 ignored;' woof-test-results/history-cli.log

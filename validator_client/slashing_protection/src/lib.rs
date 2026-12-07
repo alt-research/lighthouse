@@ -10,6 +10,7 @@ mod slashing_database;
 pub mod test_utils;
 mod xmss_counter_v022;
 mod xmss_history;
+pub mod xmss_signer_v022;
 
 pub mod interchange {
     pub use eip_3076::{Interchange, InterchangeMetadata};

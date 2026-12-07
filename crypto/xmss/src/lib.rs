@@ -249,6 +249,9 @@ macro_rules! impl_bytes_traits {
     };
 }
 
+/// Latest SDK0.22 signatures and explicit-leaf signing, isolated from historical SSZ.
+pub mod v022;
+
 /// A leanXMSS public key (the spec's `XMSSPubkey`).
 ///
 /// Every 32-byte string decodes as a public key, so there is no separate "bytes" type and

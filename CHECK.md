@@ -517,3 +517,11 @@ starts at PQ genesis and uses a distinct private PQ fork version 0x82880001.
 - [ ] Pass native exact vectors, original consensus fixtures, cargo check/build and mandatory CI with no changed expected roots or skips.
 - [ ] Complete the paired independent EL/CL/prover/Dora genesis campaign before publishing review-ready PRs.
 
+
+### Latest PQ 97ce1a2d: SDK0.22 signer and unchanged old schemas
+
+- [x] Add a separate real SDK0.22 1556-byte signature type, actual-leaf verification, bounded explicit pruned-key generation and authenticated cache loading.
+- [x] Verify the unchanged official full-tree KAT, independent SSZ roots, wrong key/message/leaf/path and historical-length refusal.
+- [x] Connect committed key-global counter reservations to SDK0.22 signing; test reopen/fence/range/slashability failures without signing.
+- [ ] Introduce independent current PQ wire/state containers and PTC128/8; preserve old BLS/PQ2404 containers and every existing root.
+- [ ] Complete producer, gossip/RPC, Engine, PQ IL and builder paths before persistent devnet acceptance.

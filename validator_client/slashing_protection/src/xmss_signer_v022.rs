@@ -1,0 +1,411 @@
+//! Commit-before-sign adapter for the current PQ key-global leaf counter.
+//! Construct on a blocking worker after restoring the complete database and an
+//! independently retained high-water fence. The caller supplies the consensus
+//! signing domain. New-profile producers must use this adapter, not a slot leaf.
+
+use crate::{NotSafe, SlashingDatabase};
+use bls::PublicKeyBytes;
+use rusqlite::Transaction;
+use types::{AttestationData, BeaconBlockHeader, Hash256, SignedRoot, encode_deposit_pubkey};
+use xmss::v022::{XmssSecretKey, XmssSignature};
+
+#[derive(Debug, PartialEq)]
+pub enum Error {
+    History(NotSafe),
+    InvalidKey,
+    SigningFailed,
+}
+
+impl From<NotSafe> for Error {
+    fn from(error: NotSafe) -> Self {
+        Self::History(error)
+    }
+}
+
+/// Consensus duties with no additional BLS-style slashability record. Object
+/// IDs must identify the duty independently of its signing root (e.g. slot).
+/// A second root for the same duty is refused by the shared counter database.
+#[derive(Debug, Clone, Copy)]
+#[repr(u8)]
+pub enum Duty {
+    AggregateAndProof = 3,
+    PayloadTimeliness = 4,
+    ExecutionPayloadBid = 5,
+    ExecutionPayloadEnvelope = 6,
+    ProposerPreferences = 7,
+    InclusionList = 8,
+    ValidatorPreregistration = 9,
+    BuilderPreregistration = 10,
+    VoluntaryExit = 11,
+}
+
+pub struct XmssSigner<'a> {
+    db: &'a SlashingDatabase,
+    key: &'a XmssSecretKey,
+    identity: PublicKeyBytes,
+    genesis: Hash256,
+}
+
+fn purpose(tag: u8) -> Hash256 {
+    let mut bytes = [0u8; 32];
+    // Internal history namespace, not a consensus signing domain.
+    const LABEL: &[u8] = b"pq97ce1a2d/xmss022";
+    bytes[..LABEL.len()].copy_from_slice(LABEL);
+    bytes[31] = tag;
+    Hash256::from(bytes)
+}
+
+fn block_object(slot: u64) -> Hash256 {
+    let mut bytes = [0u8; 32];
+    bytes[..8].copy_from_slice(&slot.to_le_bytes());
+    bytes[31] = 1;
+    Hash256::from(bytes)
+}
+
+impl<'a> XmssSigner<'a> {
+    pub fn open(
+        db: &'a SlashingDatabase,
+        key: &'a XmssSecretKey,
+        genesis: Hash256,
+        minimum_next: u64,
+    ) -> Result<Self, Error> {
+        let identity = encode_deposit_pubkey(key.public_key()).map_err(|_| Error::InvalidKey)?;
+        let range = key.leaf_range();
+        db.check_xmss_counter_history_v022(
+            &identity,
+            genesis,
+            *range.start(),
+            *range.end(),
+            minimum_next,
+        )?;
+        Ok(Self {
+            db,
+            key,
+            identity,
+            genesis,
+        })
+    }
+
+    fn reserve_and_sign<F, S>(
+        &self,
+        purpose: Hash256,
+        object_id: Hash256,
+        signing_root: Hash256,
+        check: F,
+        sign: S,
+    ) -> Result<XmssSignature, Error>
+    where
+        F: FnOnce(&SlashingDatabase, &Transaction) -> Result<(), NotSafe>,
+        S: FnOnce(u32) -> Result<XmssSignature, Error>,
+    {
+        // This returns only after both duty checks and the leaf reservation
+        // commit. A crash/native failure below must never roll this back.
+        let (leaf, _) = self.db.reserve_xmss_counter_v022(
+            &self.identity,
+            self.genesis,
+            purpose,
+            object_id,
+            signing_root,
+            check,
+        )?;
+        let signature = sign(leaf)?;
+        if !xmss::v022::verify_at(&self.key.public_key(), leaf, &signing_root.0, &signature) {
+            return Err(Error::SigningFailed);
+        }
+        Ok(signature)
+    }
+
+    pub fn sign_block(
+        &self,
+        header: &BeaconBlockHeader,
+        domain: Hash256,
+    ) -> Result<XmssSignature, Error> {
+        let root = header.signing_root(domain);
+        self.reserve_and_sign(
+            purpose(1),
+            block_object(header.slot.as_u64()),
+            root,
+            |db, txn| {
+                db.check_and_insert_block_signing_root_txn(
+                    &self.identity,
+                    header.slot,
+                    root.into(),
+                    txn,
+                )?;
+                Ok(())
+            },
+            |leaf| self.sign(root, leaf),
+        )
+    }
+
+    pub fn sign_attestation(
+        &self,
+        data: &AttestationData,
+        domain: Hash256,
+    ) -> Result<XmssSignature, Error> {
+        let root = data.signing_root(domain);
+        let mut object = [0u8; 32];
+        object[..8].copy_from_slice(&data.source.epoch.as_u64().to_le_bytes());
+        object[8..16].copy_from_slice(&data.target.epoch.as_u64().to_le_bytes());
+        object[31] = 1;
+        self.reserve_and_sign(
+            purpose(2),
+            Hash256::from(object),
+            root,
+            |db, txn| {
+                db.check_and_insert_attestation_signing_root_txn(
+                    &self.identity,
+                    data.source.epoch,
+                    data.target.epoch,
+                    root.into(),
+                    txn,
+                )?;
+                Ok(())
+            },
+            |leaf| self.sign(root, leaf),
+        )
+    }
+
+    /// The producer derives `root` using its exact typed consensus container
+    /// and active domain. It must supply the same object ID when retrying.
+    pub fn sign_duty(
+        &self,
+        duty: Duty,
+        object_id: Hash256,
+        root: Hash256,
+    ) -> Result<XmssSignature, Error> {
+        self.reserve_and_sign(
+            purpose(duty as u8),
+            object_id,
+            root,
+            |_, _| Ok(()),
+            |leaf| self.sign(root, leaf),
+        )
+    }
+
+    fn sign(&self, root: Hash256, leaf: u32) -> Result<XmssSignature, Error> {
+        self.key
+            .sign(&root.0, leaf)
+            .map_err(|_| Error::SigningFailed)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use types::{Checkpoint, Epoch, Slot};
+
+    fn setup() -> (tempfile::TempDir, SlashingDatabase, XmssSecretKey) {
+        let directory = tempfile::tempdir().unwrap();
+        let db = SlashingDatabase::create(&directory.path().join("counter")).unwrap();
+        let key = XmssSecretKey::from_pruned_seed(&[0x79; 32], 42..=60).unwrap();
+        let identity = encode_deposit_pubkey(key.public_key()).unwrap();
+        db.register_validator(identity).unwrap();
+        db.initialize_unused_xmss_counter_v022(&identity, Hash256::with_last_byte(7), 42, 60)
+            .unwrap();
+        (directory, db, key)
+    }
+
+    #[test]
+    fn real_counter_signer_commits_before_crypto_and_burns_failed_reservations() {
+        let (_directory, db, key) = setup();
+        let genesis = Hash256::with_last_byte(7);
+        let signer = XmssSigner::open(&db, &key, genesis, 42).unwrap();
+        let root = Hash256::with_last_byte(9);
+        let sign = |leaf| {
+            // The exclusive pool has one connection. Starting a new history
+            // transaction proves the reservation transaction was released and
+            // committed before invoking native crypto. A second independent
+            // pool is deliberately forbidden by the existing SQLite lock.
+            assert_eq!(
+                db.check_xmss_counter_history_v022(&signer.identity, genesis, 42, 60, 43)
+                    .unwrap(),
+                43
+            );
+            assert_eq!(leaf, 42);
+            Err(Error::SigningFailed)
+        };
+        assert_eq!(
+            signer.reserve_and_sign(purpose(3), block_object(1), root, |_, _| Ok(()), sign),
+            Err(Error::SigningFailed)
+        );
+        let retried = signer
+            .sign_duty(Duty::AggregateAndProof, block_object(1), root)
+            .unwrap();
+        assert_eq!(retried.leaf_index(), 42);
+        assert!(xmss::v022::verify(&key.public_key(), &root.0, &retried));
+        let next = signer
+            .sign_duty(Duty::ExecutionPayloadBid, block_object(1), root)
+            .unwrap();
+        assert_eq!(next.leaf_index(), 43);
+        let reached_crypto = AtomicBool::new(false);
+        assert!(matches!(
+            signer.reserve_and_sign(
+                purpose(3),
+                block_object(1),
+                Hash256::with_last_byte(10),
+                |_, _| Ok(()),
+                |_| {
+                    reached_crypto.store(true, Ordering::SeqCst);
+                    Err(Error::SigningFailed)
+                }
+            ),
+            Err(Error::History(NotSafe::ConflictingXmssCounterRequest(_)))
+        ));
+        assert!(!reached_crypto.load(Ordering::SeqCst));
+    }
+
+    #[test]
+    fn real_counter_signer_block_and_attestation_slashability_and_shared_counter() {
+        let (_directory, db, key) = setup();
+        let genesis = Hash256::with_last_byte(7);
+        let signer = XmssSigner::open(&db, &key, genesis, 42).unwrap();
+        let domain = Hash256::with_last_byte(80);
+        let header = BeaconBlockHeader {
+            slot: Slot::new(4),
+            ..BeaconBlockHeader::empty()
+        };
+        let block = signer.sign_block(&header, domain).unwrap();
+        assert_eq!(block.leaf_index(), 42);
+        assert_eq!(signer.sign_block(&header, domain).unwrap(), block);
+        let changed = BeaconBlockHeader {
+            body_root: Hash256::with_last_byte(2),
+            ..header
+        };
+        assert!(matches!(
+            signer.sign_block(&changed, domain),
+            Err(Error::History(NotSafe::InvalidBlock(_)))
+        ));
+        let data = AttestationData {
+            slot: Slot::new(5),
+            index: 0,
+            beacon_block_root: Hash256::with_last_byte(3),
+            source: Checkpoint {
+                epoch: Epoch::new(1),
+                root: Hash256::with_last_byte(4),
+            },
+            target: Checkpoint {
+                epoch: Epoch::new(2),
+                root: Hash256::with_last_byte(5),
+            },
+        };
+        let attestation = signer.sign_attestation(&data, domain).unwrap();
+        assert_eq!(attestation.leaf_index(), 43);
+        assert_eq!(signer.sign_attestation(&data, domain).unwrap(), attestation);
+        let changed = AttestationData {
+            beacon_block_root: Hash256::with_last_byte(6),
+            ..data
+        };
+        assert!(matches!(
+            signer.sign_attestation(&changed, domain),
+            Err(Error::History(NotSafe::InvalidAttestation(_)))
+        ));
+        let next = signer
+            .sign_duty(
+                Duty::InclusionList,
+                block_object(8),
+                Hash256::with_last_byte(12),
+            )
+            .unwrap();
+        assert_eq!(next.leaf_index(), 44);
+        assert_eq!(
+            db.check_xmss_counter_history_v022(&signer.identity, genesis, 42, 60, 45)
+                .unwrap(),
+            45
+        );
+    }
+
+    #[test]
+    fn real_counter_signer_restore_requires_complete_history_range_and_external_fence() {
+        let (directory, db, key) = setup();
+        let genesis = Hash256::with_last_byte(7);
+        let signer = XmssSigner::open(&db, &key, genesis, 42).unwrap();
+        let signature = signer
+            .sign_duty(
+                Duty::ValidatorPreregistration,
+                block_object(0),
+                Hash256::with_last_byte(9),
+            )
+            .unwrap();
+        assert_eq!(signature.leaf_index(), 42);
+        drop(db);
+        let reopened = SlashingDatabase::open(&directory.path().join("counter")).unwrap();
+        assert!(XmssSigner::open(&reopened, &key, genesis, 44).is_err());
+        let restored = XmssSigner::open(&reopened, &key, genesis, 43).unwrap();
+        assert_eq!(
+            restored
+                .sign_duty(
+                    Duty::ValidatorPreregistration,
+                    block_object(0),
+                    Hash256::with_last_byte(9)
+                )
+                .unwrap(),
+            signature
+        );
+        assert!(XmssSigner::open(&reopened, &key, Hash256::with_last_byte(8), 43).is_err());
+        let other_key = XmssSecretKey::from_pruned_seed(&[0x79; 32], 42..=61).unwrap();
+        assert!(XmssSigner::open(&reopened, &other_key, genesis, 43).is_err());
+    }
+
+    #[test]
+    fn real_counter_signer_serializes_concurrent_duties_and_refuses_exhaustion() {
+        let (_directory, db, key) = setup();
+        let genesis = Hash256::with_last_byte(7);
+        let signer = XmssSigner::open(&db, &key, genesis, 42).unwrap();
+        let leaves = std::thread::scope(|scope| {
+            let handles: Vec<_> = (0..8)
+                .map(|index| {
+                    let signer = &signer;
+                    scope.spawn(move || {
+                        signer
+                            .sign_duty(
+                                Duty::ExecutionPayloadEnvelope,
+                                block_object(index),
+                                Hash256::with_last_byte(index as u8 + 30),
+                            )
+                            .unwrap()
+                            .leaf_index()
+                    })
+                })
+                .collect();
+            handles
+                .into_iter()
+                .map(|handle| handle.join().unwrap())
+                .collect::<Vec<_>>()
+        });
+        let mut sorted = leaves;
+        sorted.sort_unstable();
+        assert_eq!(sorted, (42..50).collect::<Vec<_>>());
+        for index in 50..=60 {
+            let signature = signer
+                .sign_duty(
+                    Duty::BuilderPreregistration,
+                    block_object(index),
+                    Hash256::with_last_byte(index as u8),
+                )
+                .unwrap();
+            assert_eq!(signature.leaf_index(), index as u32);
+        }
+        let reached_crypto = AtomicBool::new(false);
+        assert!(matches!(
+            signer.reserve_and_sign(
+                purpose(3),
+                block_object(100),
+                Hash256::with_last_byte(100),
+                |_, _| Ok(()),
+                |_| {
+                    reached_crypto.store(true, Ordering::SeqCst);
+                    Err(Error::SigningFailed)
+                }
+            ),
+            Err(Error::History(NotSafe::XmssCounterExhausted(_)))
+        ));
+        assert!(!reached_crypto.load(Ordering::SeqCst));
+        assert_eq!(
+            db.check_xmss_counter_history_v022(&signer.identity, genesis, 42, 60, 61)
+                .unwrap(),
+            61
+        );
+    }
+}

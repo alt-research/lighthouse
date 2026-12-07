@@ -241,3 +241,7 @@ mod tests {
         assert_eq!(backend.name(), "reference");
     }
 }
+
+#[cfg(test)]
+#[path = "../revision_guard.rs"]
+mod revision_guard;

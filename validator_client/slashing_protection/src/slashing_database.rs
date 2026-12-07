@@ -820,7 +820,7 @@ impl SlashingDatabase {
     }
 
     /// Transactional variant of `check_and_insert_attestation_signing_root`.
-    fn check_and_insert_attestation_signing_root_txn(
+    pub(crate) fn check_and_insert_attestation_signing_root_txn(
         &self,
         validator_pubkey: &PublicKeyBytes,
         att_source_epoch: Epoch,

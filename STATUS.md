@@ -1,3 +1,39 @@
+## 2026-12-08: Isolated SDK0.22 signing and commit-before-crypto adapter
+
+The historical SDK0.19.2/protocol1 family and every 2404-byte signature type,
+fixture and expected root remain unchanged. `xmss::v022` uses the separately
+pinned real SDK0.22, including when the old fake_crypto feature is enabled.
+The unchanged official 97ce1a2d full-tree KAT verifies at its carried leaf.
+Independent fixed SSZ/merkleization, wrong key/message/leaf/path, old-length
+refusal, explicit pruned-key range binding and authenticated cache checks pass.
+Pruned generation is explicitly private-devnet setup, not a full-tree KAT or
+an official key-generation claim. No public fixture seed is reused for signing.
+
+`xmss_signer_v022` connects real signing to committed key-global reservations.
+Blocks and attestations run existing slashability checks in that same SQLite
+transaction. Additional duties share the counter and exact-request bindings.
+Native failures retain reservations; retries return the same leaf. Four real
+crypto controls cover commit-before-sign, shared block/attestation checks,
+full DB reopen/external fences, concurrent duties and exhaustion. Genesis slot
+zero receives a nonzero internal object namespace. Database exclusive locking
+is preserved; recovery closes the old pool before opening a new one.
+
+The old single-revision build guard initially rejected the new dependency.
+It now checks explicit historical and SDK0.22 alias/package families separately,
+requires both complete lock families, and rejects missing, unknown, swapped or
+mismatched revisions. This is not an unchecked second SDK. Its mutation test
+passes. The historical prover still exports its original SDK revision.
+
+Local release evidence: 57 slashing library tests plus 2 migration/interchange
+tests, all 15 old/new XMSS tests, 3 real SDK0.22 tests under fake_crypto, and the
+revision guard pass with zero ignored. Locked release cargo check passes for
+execution_layer, beacon_chain, lcli, validator_client and slashing_protection.
+Log: `/tmp/eth2030-cl-signer022-check4.log`. CI requires every new test name;
+source changes do not disable old checks. This is still a component checkpoint:
+new 1556-byte fork/state/PTC containers, producer selection, SDK0.22 consensus
+aggregate proofs, authenticated PQ IL/builder and final devnet/CI remain open.
+Per user ordering, no new persistent devnet has been started.
+
 ## 2026-12-05: Preserve legacy YAML defaults and exhaustive RPC schedules
 
 The complete ARM64 Debug run at 4ba828391 executes all 1,512 cases: 1,507 pass

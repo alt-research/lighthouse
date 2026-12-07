@@ -4,6 +4,10 @@
 - [x] Add independent keyed/mode5 parsing and profile-selected payload commitments/Engine transport.
 - [x] Check execution_layer/beacon_chain/lcli; replay complete types/execution_layer/lcli tests and independent vectors.
 - [ ] Complete PQ IL signing, SDK leaf/history binding and builder transport.
+  SDK0.22 counter reservations now commit with duty checks, serialize concurrent
+  callers, bind genesis/profile/range and require complete recovery plus an
+  externally retained minimum high-water mark. All55 slashing-protection tests
+  pass; producer integration/new1556-byte schemas and PQ IL remain pending.
 - [ ] Run full beacon-chain and fresh paired devnet acceptance, then exact-head hosted CI before PR.
 
 ## 2026-12-05: Activate the current Heze/EIP-8483/PQ node profile

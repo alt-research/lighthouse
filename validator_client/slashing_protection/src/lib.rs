@@ -8,6 +8,7 @@ mod signed_attestation;
 mod signed_block;
 mod slashing_database;
 pub mod test_utils;
+mod xmss_counter_v022;
 mod xmss_history;
 
 pub mod interchange {
@@ -41,6 +42,11 @@ pub enum NotSafe {
     ConflictingXmssLeaf(u32),
     MissingXmssSigningHistory(PublicKeyBytes),
     XmssSigningHistoryNetworkMismatch(PublicKeyBytes),
+    XmssCounterProfileMismatch(PublicKeyBytes),
+    MissingXmssCounterHistory(PublicKeyBytes),
+    XmssCounterHistoryRollback(PublicKeyBytes),
+    XmssCounterExhausted(PublicKeyBytes),
+    ConflictingXmssCounterRequest(PublicKeyBytes),
     PermissionsError,
     IOError(ErrorKind),
     SQLError(String),

@@ -1247,3 +1247,18 @@ tests. A new genesis control binds fork version82880002 and rejects the private
 82880001 version. Full beacon-chain/paired-node, PQ IL and final hosted CI
 qualification remain pending. No existing expected root was changed.
 
+2026-12-08 latest PQ counter foundation: added independent SDK0.22 history
+tables and process-local readiness, without converting historical fixed-leaf
+keys or changing consensus containers. Reservations and caller duty/slashability
+checks commit atomically before the leaf is returned. All duties share one
+per-key stream; retries bind purpose/object/root and conflicting requests fail.
+Concurrent callers, native-failure reservation retention, uint32 exhaustion,
+partial/complete rollback, range/network mismatches and complete disk recovery
+are tested. Recovery requires an externally retained high-water fence; a fully
+rolled-back DB alone cannot prove that no later signature existed. BLS
+interchange cannot transfer readiness and existing used-leaf export refusals
+remain intact. All53 library plus2 integration tests pass with zero ignored;
+execution_layer/beacon_chain/lcli/validator_client/slashing_protection cargo
+check passes. New counters are not yet connected to a1556-byte new consensus
+schema/producer or PQ IL: those and full paired devnet/CI remain required.
+

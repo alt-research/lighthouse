@@ -29,7 +29,8 @@ impl SlashingDatabase {
                 let used: bool = txn.query_row(
                     "SELECT EXISTS(SELECT 1 FROM signed_leaves WHERE validator_id = ?1)
                      OR EXISTS(SELECT 1 FROM signed_blocks WHERE validator_id = ?1)
-                     OR EXISTS(SELECT 1 FROM signed_attestations WHERE validator_id = ?1)",
+                     OR EXISTS(SELECT 1 FROM signed_attestations WHERE validator_id = ?1)
+                     OR EXISTS(SELECT 1 FROM xmss_leaf_counters_v022 WHERE validator_id = ?1)",
                     [validator_id],
                     |row| row.get(0),
                 )?;

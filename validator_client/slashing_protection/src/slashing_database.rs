@@ -36,6 +36,11 @@ pub const VALIDATORS_ENABLED_CID: i64 = 2;
 #[derive(Debug, Clone)]
 pub struct SlashingDatabase {
     conn_pool: Pool,
+    pub(crate) xmss_counter_ready: std::sync::Arc<
+        std::sync::Mutex<
+            std::collections::HashMap<PublicKeyBytes, crate::xmss_counter_v022::CounterReady>,
+        >,
+    >,
 }
 
 /// Whether to check slashability of a message.
@@ -110,7 +115,10 @@ impl SlashingDatabase {
         Self::apply_schema_migrations(&txn)?;
         txn.commit()?;
 
-        Ok(Self { conn_pool })
+        Ok(Self {
+            conn_pool,
+            xmss_counter_ready: Default::default(),
+        })
     }
 
     /// Open an existing `SlashingDatabase` from disk.
@@ -118,7 +126,10 @@ impl SlashingDatabase {
     /// This will automatically check for and apply the latest schema migrations.
     pub fn open(path: &Path) -> Result<Self, NotSafe> {
         let conn_pool = Self::open_conn_pool(path)?;
-        let db = Self { conn_pool };
+        let db = Self {
+            conn_pool,
+            xmss_counter_ready: Default::default(),
+        };
         db.with_transaction(Self::apply_schema_migrations)?;
         Ok(db)
     }
@@ -168,6 +179,26 @@ impl SlashingDatabase {
                 genesis_validators_root BLOB NOT NULL CHECK(length(genesis_validators_root) = 32)
             )",
             [],
+        )?;
+
+        txn.execute_batch(
+            "CREATE TABLE IF NOT EXISTS xmss_leaf_counters_v022 (
+                validator_id INTEGER PRIMARY KEY REFERENCES validators(id),
+                genesis_validators_root BLOB NOT NULL CHECK(length(genesis_validators_root) = 32),
+                profile TEXT NOT NULL,
+                first_leaf INTEGER NOT NULL CHECK(first_leaf BETWEEN 0 AND 4294967295),
+                last_leaf INTEGER NOT NULL CHECK(last_leaf BETWEEN first_leaf AND 4294967295),
+                next_leaf INTEGER NOT NULL CHECK(next_leaf BETWEEN first_leaf AND last_leaf + 1)
+            );
+            CREATE TABLE IF NOT EXISTS xmss_counter_reservations_v022 (
+                validator_id INTEGER NOT NULL REFERENCES xmss_leaf_counters_v022(validator_id),
+                leaf_index INTEGER NOT NULL CHECK(leaf_index BETWEEN 0 AND 4294967295),
+                purpose BLOB NOT NULL CHECK(length(purpose) = 32),
+                object_id BLOB NOT NULL CHECK(length(object_id) = 32),
+                signing_root BLOB NOT NULL CHECK(length(signing_root) = 32),
+                PRIMARY KEY (validator_id, leaf_index),
+                UNIQUE (validator_id, purpose, object_id)
+            );",
         )?;
 
         Ok(())
@@ -365,6 +396,14 @@ impl SlashingDatabase {
         signing_root: Hash256,
     ) -> Result<Safe, NotSafe> {
         let validator_id = self.get_validator_id_in_txn(txn, validator_pubkey)?;
+        let uses_counter: bool = txn.query_row(
+            "SELECT EXISTS(SELECT 1 FROM xmss_leaf_counters_v022 WHERE validator_id = ?1)",
+            [validator_id],
+            |row| row.get(0),
+        )?;
+        if uses_counter {
+            return Err(NotSafe::XmssCounterProfileMismatch(*validator_pubkey));
+        }
         let signing_root = signing_root.as_slice();
         let inserted = txn.execute(
             "INSERT INTO signed_leaves (validator_id, leaf_index, signing_root)

@@ -108,6 +108,15 @@ jobs:
           cargo test --locked --release -p slashing_protection --lib 2>&1 | tee woof-test-results/history.log
           rg -q 'test xmss_history::tests::keystore_only_or_bls_interchange_cannot_grant_xmss_history ... ok' woof-test-results/history.log
           rg -q 'test xmss_history::tests::full_offline_database_restore_preserves_network_and_leaf_protection ... ok' woof-test-results/history.log
+          for case in \
+            counter_commits_before_signing_and_retries_exact_request_only \
+            counter_sdk_u32_boundary_exhaustion_and_retry \
+            concurrent_counter_reservations_never_reuse_a_leaf \
+            complete_counter_restore_requires_readiness_and_external_high_water \
+            counter_refuses_partial_history_and_legacy_allocator \
+            keystore_or_legacy_history_does_not_initialize_latest_counter; do
+            rg -Fxq "test xmss_counter_v022::tests::$case ... ok" woof-test-results/history.log
+          done
           cargo test --locked -p validator_client --lib fresh_pq_history_requires_explicit_initialization_and_defaults_off 2>&1 | tee woof-test-results/history-cli.log
           rg -q 'test result: ok. 1 passed; 0 failed; 0 ignored;' woof-test-results/history-cli.log
       - name: Check pre-genesis payload scheduler does not spin

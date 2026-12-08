@@ -17,3 +17,6 @@ serde_json = { workspace = true }
 tokio = { workspace = true }
 types = { workspace = true }
 warp = { workspace = true }
+
+[dev-dependencies]
+warp = { workspace = true, features = ["test"] }

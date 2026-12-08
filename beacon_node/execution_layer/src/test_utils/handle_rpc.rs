@@ -299,7 +299,14 @@ pub async fn handle_rpc<E: EthSpec>(
         | ENGINE_GET_PAYLOAD_V3
         | ENGINE_GET_PAYLOAD_V4
         | ENGINE_GET_PAYLOAD_V5
-        | ENGINE_GET_PAYLOAD_V6 => {
+        | ENGINE_GET_PAYLOAD_V6
+        | ENGINE_GET_PAYLOAD_V8 => {
+            if method == ENGINE_GET_PAYLOAD_V8 && !ctx.engine_capabilities.read().get_payload_v8 {
+                return Err((
+                    "native payload transport not enabled in mock".into(),
+                    -32601,
+                ));
+            }
             let request: JsonPayloadIdRequest =
                 get_param(params, 0).map_err(|s| (s, BAD_PARAMS_ERROR_CODE))?;
             let id = request.into();
@@ -417,6 +424,44 @@ pub async fn handle_rpc<E: EthSpec>(
             }
 
             match method {
+                // Transport-only native fixture: use the same FCU-generated
+                // timestamp/randao/withdrawals, but never manufacture a proof
+                // for transactions. Genuine dependency crypto is tested with EL.
+                ENGINE_GET_PAYLOAD_V8 => {
+                    let bad_response = |error| {
+                        (
+                            format!("invalid native mock payload: {error}"),
+                            GENERIC_ERROR_CODE,
+                        )
+                    };
+                    let json = serde_json::to_value(
+                        JsonExecutionPayload::try_from(response)
+                            .map_err(|error| bad_response(format!("{error:?}")))?,
+                    )
+                    .map_err(|error| bad_response(error.to_string()))?;
+                    let mut execution_payload: JsonExecutionPayloadGloas<E> =
+                        serde_json::from_value(json)
+                            .map_err(|error| bad_response(error.to_string()))?;
+                    if !execution_payload.transactions.is_empty() {
+                        return Err((
+                            "native mock cannot prove transaction dependencies".into(),
+                            GENERIC_ERROR_CODE,
+                        ));
+                    }
+                    execution_payload.dependency_proof = Some(Default::default());
+                    serde_json::to_value(JsonGetPayloadResponseGloas {
+                        execution_payload,
+                        block_value: Uint256::from(DEFAULT_MOCK_EL_PAYLOAD_VALUE_WEI),
+                        blobs_bundle: maybe_blobs
+                            .ok_or(("no native mock blobs bundle".into(), GENERIC_ERROR_CODE))?
+                            .into(),
+                        should_override_builder: false,
+                        execution_requests: maybe_execution_requests
+                            .unwrap_or_else(|| types::ExecutionRequests::Pq022(Default::default()))
+                            .into(),
+                    })
+                    .map_err(|error| bad_response(error.to_string()))
+                }
                 ENGINE_GET_PAYLOAD_V1 => Ok(serde_json::to_value(
                     JsonExecutionPayload::try_from(response).unwrap(),
                 )

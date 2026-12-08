@@ -80,6 +80,12 @@ async fn native_builder_inputs_http_uses_real_preferences_and_reports_inactive_r
         )
         .await;
     tester.client = tester.client.with_consensus_profile(spec.consensus_profile);
+    // This test qualifies CL HTTP/VRF production over an explicit empty-payload
+    // transport fixture. It does not claim genuine EL dependency proving.
+    tester
+        .harness
+        .execution_block_generator()
+        .set_generate_blobs(false);
     tester.harness.set_current_slot(Slot::new(1));
     let chain = &tester.harness.chain;
     // The exact fresh native genesis used by the devnet has no BLS registry.

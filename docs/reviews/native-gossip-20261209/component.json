@@ -1,0 +1,70 @@
+{
+  "source": {
+    "revision": "076805e437a728b9c2fb2f238b879c9e6b8a1bdb",
+    "context": "/Users/fy/Projects/.eth2030-mode5-sdk-build/native-gossip-076805e437a7",
+    "dockerfile": "/Users/fy/Projects/.eth2030-mode5-sdk-build/CL.native-gossip-first.Dockerfile",
+    "archive_sha256": "6770a1cbe140e3ffb18a18241cff5b0f2223828915e58014880323739fdc6519"
+  },
+  "spec_commit": "780d3d1f6f2d70e54adf277ae124a53b95011bc2",
+  "sdk_revision": "9d84a9bf3f07f812c6ad7b7126787defa8db61f4",
+  "eip8288_commit": "7188434ff8a816c192663fb8b150ae344ad52fa3",
+  "test_counts": {
+    "http": 45,
+    "legacy-pq": 9,
+    "legacy-current": 2
+  },
+  "unique_tests": 56,
+  "targeted_rechecks_not_double_counted": 1,
+  "checks": {
+    "shipping_targets_and_tests": "passed",
+    "strict_api_clippy": "passed"
+  },
+  "code_sha256": {
+    "beacon_node/beacon_chain/src/block_verification.rs": "b8a1b8e1767e148fe7d44803f1fd2dc96e4fdb18f4968ef2e7f03021b9fa1a23",
+    "beacon_node/http_api/tests/native_il_tests.rs": "f9d4419774e5271e464ad3f3ab178823355f070a55247a475a33dd95d134542b"
+  },
+  "logs": {
+    "check.log": {
+      "sha256": "9a102ba4317e1a87ba93b0c965e495c3843e101bf2e0c9c978e3cfeeb0fcaa9d",
+      "bytes": 11171
+    },
+    "clippy.log": {
+      "sha256": "24e78d817fde3251b9a65e29f9a0dd4f1cd6b665de2607bc53880db11bc827f7",
+      "bytes": 3535
+    },
+    "http.log": {
+      "sha256": "dbd397a5b4e8e2129f2a060e3415c1a806ef8f9bfcffd66c4d7abad25d8b635c",
+      "bytes": 5031479
+    },
+    "legacy-current.log": {
+      "sha256": "dfdb33fde4bdb8f9ffc4af9bab5c3f5c579f0f96a96b9919a3054b78d8dbc82f",
+      "bytes": 503
+    },
+    "legacy-pq.log": {
+      "sha256": "b841dcc0988a80ca169a3492ae1b81554bcf001be09b03185df3615c0e09a3ee",
+      "bytes": 10202
+    },
+    "targeted-third.log": {
+      "sha256": "fbe198499147bbf37d41aeccf1ad7f10c7671cefa19cd684517a872a32d34369",
+      "bytes": 74026
+    },
+    "qualification-build.log": {
+      "sha256": "5fd1a4313f6eca838ccc41e9cae25ceaa72c1afbd11997c2cdd4bf16dd8daa82",
+      "bytes": 3118
+    },
+    "compile-first.log": {
+      "sha256": "33c1b60aafee8ca1c7c77910d84095f8e426fc9bcdf465a8b8e85dd478106376",
+      "bytes": 46073
+    },
+    "import-second.log": {
+      "sha256": "e792f8ea355c0f982e9873d1daaaa740bd06d28dcc2d7c1438f4c568868fc563",
+      "bytes": 91553
+    }
+  },
+  "shipping_image_pending": true,
+  "whole_devnet_accepted": false,
+  "controlled_empty_mock_el_is_not_genuine_dependency_proving": true,
+  "prover_optimization_deferred": true,
+  "expected_roots_changed": false,
+  "scope": "Actual SDK022 signed v2 gossip publication and full import, invalid signature/unknown proposer negatives, complete native/legacy API and historical activation regressions. Production native VRF and SDK proof/state-root checks remain unchanged."
+}

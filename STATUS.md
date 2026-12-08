@@ -2023,3 +2023,14 @@ state root must still match. No expected root or frozen vector changes. The same
 positive publication/head assertion remains the gate; rebuilding and whole live
 network acceptance are still pending. The used network remains stopped with a new
 complete backup containing its latest histories and independent fences.
+
+The final code076805e437a7 passes shipping-target/test cargo check, strict API
+Clippy, all45 minimal HTTP cases,9 historical PQ/BLS/backfill cases and both
+real SDK019 activation/restart cases:56 unique executed tests, zero ignored.
+The unchanged signed-publication head assertion now passes, together with invalid
+signature/unknown proposer rejection. Full logs (including the earlier failures),
+exact source archive/hash and commands are retained in
+`docs/reviews/native-gossip-20261209/component.json`. No expected roots, frozen
+oracles, prover/SDK settings or old profiles changed. Actual newly linked shipping
+image and same-genesis whole-network acceptance remain pending; an inherited
+component-image executable is not deployed.

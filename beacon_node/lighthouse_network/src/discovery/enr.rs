@@ -161,6 +161,7 @@ pub fn build_or_load_enr<E: EthSpec>(
     custody_group_count: u64,
     next_fork_digest: [u8; 4],
     spec: &ChainSpec,
+    native_pq: bool,
 ) -> Result<Enr, String> {
     // Build the local ENR.
     // Note: Discovery should update the ENR record's IP to the external IP as seen by the
@@ -173,6 +174,7 @@ pub fn build_or_load_enr<E: EthSpec>(
         custody_group_count,
         next_fork_digest,
         spec,
+        native_pq,
     )?;
 
     use_or_load_enr(&enr_key, &mut local_enr, config)?;
@@ -187,6 +189,7 @@ pub fn build_enr<E: EthSpec>(
     custody_group_count: u64,
     next_fork_digest: [u8; 4],
     spec: &ChainSpec,
+    native_pq: bool,
 ) -> Result<Enr, String> {
     let mut builder = enr::Enr::builder();
     let (maybe_ipv4_address, maybe_ipv6_address) = &config.enr_address;
@@ -276,13 +279,16 @@ pub fn build_enr<E: EthSpec>(
         &bitfield.as_ssz_bytes().into(),
     );
 
-    // set the "syncnets" field on our ENR
-    let bitfield = BitVector::<E::SyncCommitteeSubnetCount>::new();
+    // Native PQ has no sync committees; the field must be absent, not zero.
+    if !native_pq {
+        // set the "syncnets" field on our ENR
+        let bitfield = BitVector::<E::SyncCommitteeSubnetCount>::new();
 
-    builder.add_value::<Bytes>(
-        SYNC_COMMITTEE_BITFIELD_ENR_KEY,
-        &bitfield.as_ssz_bytes().into(),
-    );
+        builder.add_value::<Bytes>(
+            SYNC_COMMITTEE_BITFIELD_ENR_KEY,
+            &bitfield.as_ssz_bytes().into(),
+        );
+    }
 
     // only set `cgc` and `nfd` if PeerDAS fork (Fulu) epoch has been scheduled
     if spec.is_peer_das_scheduled() {
@@ -377,8 +383,63 @@ mod test {
         let keypair = libp2p::identity::secp256k1::Keypair::generate();
         let enr_key = CombinedKey::from_secp256k1(&keypair);
         let enr_fork_id = EnrForkId::default();
-        let enr = build_enr::<E>(&enr_key, &config, &enr_fork_id, cgc, TEST_NFD, spec).unwrap();
+        let enr =
+            build_enr::<E>(&enr_key, &config, &enr_fork_id, cgc, TEST_NFD, spec, false).unwrap();
         (enr, enr_key)
+    }
+
+    #[test]
+    fn native_pq_metadata_enr_removes_syncnets_and_keeps_retained_identity_sequence() {
+        let spec = make_fulu_spec();
+        let directory = tempfile::tempdir().unwrap();
+        let config = NetworkConfig {
+            network_dir: directory.path().to_path_buf(),
+            ..Default::default()
+        };
+        let (legacy, key) = build_enr_with_config(config.clone(), spec.custody_requirement, &spec);
+        save_enr_to_disk(directory.path(), &legacy);
+        let mut native = build_enr::<E>(
+            &key,
+            &config,
+            &EnrForkId::default(),
+            spec.custody_requirement,
+            TEST_NFD,
+            &spec,
+            true,
+        )
+        .unwrap();
+        assert!(
+            native
+                .get_decodable::<Bytes>(SYNC_COMMITTEE_BITFIELD_ENR_KEY)
+                .is_none()
+        );
+        assert!(
+            legacy
+                .get_decodable::<Bytes>(SYNC_COMMITTEE_BITFIELD_ENR_KEY)
+                .is_some()
+        );
+        assert!(!compare_enr(&native, &legacy));
+        use_or_load_enr(&key, &mut native, &config).unwrap();
+        assert_eq!(native.node_id(), legacy.node_id());
+        assert_eq!(native.seq(), legacy.seq() + 1);
+        assert!(
+            native
+                .get_decodable::<Bytes>(SYNC_COMMITTEE_BITFIELD_ENR_KEY)
+                .is_none()
+        );
+        save_enr_to_disk(directory.path(), &native);
+        let mut repeated = build_enr::<E>(
+            &key,
+            &config,
+            &EnrForkId::default(),
+            spec.custody_requirement,
+            TEST_NFD,
+            &spec,
+            true,
+        )
+        .unwrap();
+        use_or_load_enr(&key, &mut repeated, &config).unwrap();
+        assert_eq!(repeated, native);
     }
 
     #[test]

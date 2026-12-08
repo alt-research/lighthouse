@@ -38,6 +38,7 @@ pub fn spec_with_all_forks_enabled() -> ChainSpec {
             || current_profile_spec(&chain_spec)
                 .fork_epoch(*fork)
                 .is_some()
+            || native_profile_spec(&chain_spec).fork_epoch(*fork).is_some()
     }));
     chain_spec
 }
@@ -52,9 +53,20 @@ pub fn current_profile_spec(spec: &ChainSpec) -> ChainSpec {
     spec
 }
 
+/// The native SDK022 fork is a third retained lineage, not an alias for
+/// the historical/current-profile forks in the same test inventory.
+pub fn native_profile_spec(spec: &ChainSpec) -> ChainSpec {
+    let mut spec = current_profile_spec(spec);
+    spec.consensus_profile = types::ConsensusProfile::Dependency8288Pq022;
+    spec.pq_fork_version = [0x82, 0x88, 0, 3];
+    spec
+}
+
 /// Returns a dummy fork context
 pub fn fork_context(fork_name: ForkName, spec: &ChainSpec) -> ForkContext {
-    let spec = if fork_name.is_current_profile() && spec.consensus_profile.is_historical() {
+    let spec = if fork_name == ForkName::Pq022 && !spec.consensus_profile.is_pq022() {
+        native_profile_spec(spec)
+    } else if fork_name.is_current_profile() && spec.consensus_profile.is_historical() {
         current_profile_spec(spec)
     } else {
         spec.clone()

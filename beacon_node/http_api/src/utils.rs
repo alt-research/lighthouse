@@ -42,7 +42,13 @@ pub fn from_meta_data<E: EthSpec>(
             .into_bytes(),
     );
 
-    if spec.is_peer_das_scheduled() {
+    if matches!(&*meta_data, MetaData::V4(_)) {
+        eth2::types::MetaData::V4(eth2::types::MetaDataV4 {
+            seq_number,
+            attnets,
+            custody_group_count: meta_data.custody_group_count().copied().unwrap_or_default(),
+        })
+    } else if spec.is_peer_das_scheduled() {
         eth2::types::MetaData::V3(eth2::types::MetaDataV3 {
             seq_number,
             attnets,
@@ -92,4 +98,43 @@ pub fn publish_network_message<E: EthSpec>(
                 e
             ))
         })
+}
+
+#[cfg(test)]
+mod native_metadata_tests {
+    use super::*;
+    use lighthouse_network::rpc::methods::{MetaDataV3, MetaDataV4};
+    use types::Spec;
+
+    #[test]
+    fn native_pq_metadata_identity_json_omits_removed_syncnets() {
+        let spec = Spec::default_spec();
+        let native = RwLock::new(MetaData::V4(MetaDataV4::<Spec> {
+            seq_number: 19,
+            attnets: Default::default(),
+            custody_group_count: 8,
+        }));
+        let output = from_meta_data(&native, &spec);
+        let json = serde_json::to_value(&output).unwrap();
+        assert_eq!(
+            json,
+            serde_json::json!({"seq_number":"19", "attnets":"0x0000000000000000", "custody_group_count":"8"})
+        );
+        assert!(matches!(
+            serde_json::from_value::<eth2::types::MetaData>(json).unwrap(),
+            eth2::types::MetaData::V4(_)
+        ));
+        let old = RwLock::new(MetaData::V3(MetaDataV3::<Spec> {
+            seq_number: 18,
+            attnets: Default::default(),
+            syncnets: Default::default(),
+            custody_group_count: 8,
+        }));
+        assert!(
+            serde_json::to_value(from_meta_data(&old, &spec))
+                .unwrap()
+                .get("syncnets")
+                .is_some()
+        );
+    }
 }

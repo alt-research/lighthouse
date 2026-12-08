@@ -1,0 +1,145 @@
+#0 building with "default" instance using docker driver
+
+#1 [internal] load build definition from CL.pq022-native-metadata.Dockerfile
+#1 transferring dockerfile: 3.24kB 0.0s done
+#1 DONE 0.0s
+
+#2 resolve image config for docker-image://docker.io/docker/dockerfile:1@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183
+#2 DONE 0.0s
+
+#3 docker-image://docker.io/docker/dockerfile:1@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183
+#3 resolve docker.io/docker/dockerfile:1@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183 done
+#3 CACHED
+
+#4 [internal] load metadata for docker.io/library/lighthouse:pq022-native-il-cold
+#4 DONE 3.2s
+
+#5 [internal] load .dockerignore
+#5 transferring context: 157B done
+#5 DONE 0.0s
+
+#6 [stage-0 1/9] FROM docker.io/library/lighthouse:pq022-native-il-cold@sha256:4233c67f26524e17467322eb9d091138e25c5e829917ab76b4bfcad70a955f2c
+#6 resolve docker.io/library/lighthouse:pq022-native-il-cold@sha256:4233c67f26524e17467322eb9d091138e25c5e829917ab76b4bfcad70a955f2c 0.0s done
+#6 DONE 0.0s
+
+#7 [internal] load build context
+#7 transferring context: 437.71kB 0.1s done
+#7 DONE 0.1s
+
+#8 [stage-0 2/9] WORKDIR /lighthouse
+#8 CACHED
+
+#9 [stage-0 3/9] COPY --exclude=.git . .
+#9 DONE 0.9s
+
+#10 [stage-0 4/9] RUN printf '%s\n' 'e05ad834bad28085100bc33ac2b014c426afc953757bc822454edd0d19753190  beacon_node/http_api/src/utils.rs' '9a6fea21e1e38d22797bb90e924ed8ea14c2ef7e224b4d0bf1b7095323b80905  beacon_node/lighthouse_network/src/discovery/enr.rs' 'ab130061d14fdf8b2f96770a909ba05084388e47fa69bf6842c551111ce3aa47  beacon_node/lighthouse_network/src/discovery/mod.rs' '12449b34e268127604256f2883a0761cef6dafe538173d1c696b20ebaa60c731  beacon_node/lighthouse_network/src/peer_manager/mod.rs' '4c6529a9ee152637620ae86e6950b68e76795db2355ab67d693f7347ca7b2305  beacon_node/lighthouse_network/src/rpc/bandwidth_tests.rs' 'c88e7cd3010ec2e1c4bdd38d726e57fb1e5342534891afa7f3568b6c15858858  beacon_node/lighthouse_network/src/rpc/codec.rs' '4d765f54f50c78f053646cece4a4a54b975ca17e277db1717fc6db1cec7d0864  beacon_node/lighthouse_network/src/rpc/methods.rs' 'fd61f2b0eb9a00d12fcbccabc2bd344caf88755de04f864c02536bacfa8a04f9  beacon_node/lighthouse_network/src/rpc/mod.rs' '0e0fffcd9e73601d94bcc22008bb15f9eb69ab65854ffe4c9cf80898a712c4ce  beacon_node/lighthouse_network/src/rpc/protocol.rs' '8372674cb2dc6ec11fec620bcad49a1379884d332c7dca79af1affab8f80b190  beacon_node/lighthouse_network/src/service/mod.rs' 'b8866661830bc5539dd8e3b559bc5d0c7eb75f8599119f93c969a80055047e43  beacon_node/lighthouse_network/src/service/utils.rs' '7aec27f91b6ec730b6365483433b832c8daa676140afcee35e224416bcecb1a8  beacon_node/lighthouse_network/tests/common.rs' '931f7f50ab8cbe9f77c8251396d01bf4d63cfcbb7462206fae8e5de71fc1a29f  beacon_node/lighthouse_network/tests/subnet_advertisement.rs' 'e4f986bda8b7a6427cb811149eeae157de93ff5f9dc953fc044d105504951cdf  common/eth2/src/types.rs' | sha256sum --check
+#10 0.125 beacon_node/http_api/src/utils.rs: OK
+#10 0.125 beacon_node/lighthouse_network/src/discovery/enr.rs: OK
+#10 0.125 beacon_node/lighthouse_network/src/discovery/mod.rs: OK
+#10 0.125 beacon_node/lighthouse_network/src/peer_manager/mod.rs: OK
+#10 0.125 beacon_node/lighthouse_network/src/rpc/bandwidth_tests.rs: OK
+#10 0.126 beacon_node/lighthouse_network/src/rpc/codec.rs: OK
+#10 0.126 beacon_node/lighthouse_network/src/rpc/methods.rs: OK
+#10 0.126 beacon_node/lighthouse_network/src/rpc/mod.rs: OK
+#10 0.126 beacon_node/lighthouse_network/src/rpc/protocol.rs: OK
+#10 0.126 beacon_node/lighthouse_network/src/service/mod.rs: OK
+#10 0.126 beacon_node/lighthouse_network/src/service/utils.rs: OK
+#10 0.126 beacon_node/lighthouse_network/tests/common.rs: OK
+#10 0.127 beacon_node/lighthouse_network/tests/subnet_advertisement.rs: OK
+#10 0.127 common/eth2/src/types.rs: OK
+#10 DONE 0.1s
+
+#11 [stage-0 5/9] RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,id=lighthouse-target-cgu1,target=/lighthouse/target,sharing=locked cargo check --locked --release -p lighthouse --features portable,spec-minimal --message-format=short
+#11 0.789     Checking lighthouse_network v0.2.0 (/lighthouse/beacon_node/lighthouse_network)
+#11 1.623     Checking system_health v0.1.0 (/lighthouse/common/system_health)
+#11 1.623     Checking beacon_processor v0.1.0 (/lighthouse/beacon_node/beacon_processor)
+#11 1.700     Checking http_metrics v0.1.0 (/lighthouse/beacon_node/http_metrics)
+#11 1.786     Checking network v0.2.0 (/lighthouse/beacon_node/network)
+#11 1.850     Checking validator_http_api v0.1.0 (/lighthouse/validator_client/http_api)
+#11 3.166     Checking http_api v0.1.0 (/lighthouse/beacon_node/http_api)
+#11 3.662     Checking slasher_service v0.1.0 (/lighthouse/slasher/service)
+#11 3.731     Checking client v0.2.0 (/lighthouse/beacon_node/client)
+#11 3.986     Checking beacon_node v8.4.0-rc.0 (/lighthouse/beacon_node)
+#11 4.146     Checking boot_node v8.4.0-rc.0 (/lighthouse/boot_node)
+#11 4.201     Checking validator_client v8.4.0-rc.0 (/lighthouse/validator_client)
+#11 4.278     Checking database_manager v0.1.0 (/lighthouse/database_manager)
+#11 4.416     Checking lighthouse v8.4.0-rc.0 (/lighthouse/lighthouse)
+#11 4.524     Finished `release` profile [optimized] target(s) in 4.42s
+#11 DONE 4.7s
+
+#12 [stage-0 6/9] RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,id=lighthouse-target-cgu1,target=/lighthouse/target,sharing=locked cargo check --locked --release -p lighthouse_network --tests --features types/portable --message-format=short
+#12 0.391     Checking lighthouse_network v0.2.0 (/lighthouse/beacon_node/lighthouse_network)
+#12 1.790     Finished `release` profile [optimized] target(s) in 1.64s
+#12 DONE 1.9s
+
+#13 [stage-0 7/9] RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,id=lighthouse-target-cgu1,target=/lighthouse/target,sharing=locked cargo test --locked --release -p lighthouse_network --features types/portable --lib native_pq_metadata --message-format=short
+#13 0.385    Compiling lighthouse_network v0.2.0 (/lighthouse/beacon_node/lighthouse_network)
+#13 14.85     Finished `release` profile [optimized] target(s) in 14.77s
+#13 14.87      Running unittests src/lib.rs (target/release/deps/lighthouse_network-a5bf8c8c989b9652)
+#13 14.87 
+#13 14.87 running 6 tests
+#13 14.87 test rpc::codec::tests::native_pq_metadata_v4_rejects_wrong_width_and_inactive_attnets ... ok
+#13 14.87 test rpc::protocol::tests::native_pq_metadata_v4_negotiation_and_light_client_removal_are_fork_scoped ... ok
+#13 14.87 test rpc::codec::tests::native_pq_metadata_v4_fixed_wire_and_legacy_projections ... ok
+#13 14.88 test service::utils::native_metadata_tests::native_pq_metadata_refuses_sequence_exhaustion_and_preserves_legacy_disk_bytes ... ok
+#13 14.88 test discovery::enr::test::native_pq_metadata_enr_removes_syncnets_and_keeps_retained_identity_sequence ... ok
+#13 14.88 test service::utils::native_metadata_tests::native_pq_metadata_restores_all_retained_sequences_without_resetting ... ok
+#13 14.88 
+#13 14.88 test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 156 filtered out; finished in 0.01s
+#13 14.88 
+#13 DONE 15.0s
+
+#14 [stage-0 8/9] RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,id=lighthouse-target-cgu1,target=/lighthouse/target,sharing=locked cargo test --locked --release -p lighthouse_network --features types/portable --test lighthouse_network_tests subnet_advertisement --message-format=short
+#14 0.370    Compiling lighthouse_network v0.2.0 (/lighthouse/beacon_node/lighthouse_network)
+#14 11.75     Finished `release` profile [optimized] target(s) in 11.65s
+#14 11.78      Running tests/main.rs (target/release/deps/lighthouse_network_tests-021408df0faa8fc0)
+#14 11.78 
+#14 11.78 running 7 tests
+#14 11.78 test subnet_advertisement::current_pq_at_genesis_advertises_only_the_active_subnets ... ok
+#14 11.78 test subnet_advertisement::native_pq_metadata_activation_preserves_legacy_then_removes_syncnets ... FAILED
+#14 11.78 test subnet_advertisement::native_pq_metadata_genesis_restart_and_removed_fields ... ok
+#14 11.79 test subnet_advertisement::current_pq_transition_clears_legacy_subnet_advertisements ... ok
+#14 11.79 test subnet_advertisement::pq_at_genesis_advertises_only_the_active_subnets ... ok
+#14 11.79 test subnet_advertisement::pq_transition_clears_legacy_subnet_advertisements ... ok
+#14 11.81 test subnet_advertisement::native_pq_metadata_v4_is_negotiated_over_tcp_and_quic ... ok
+#14 11.81 
+#14 11.81 failures:
+#14 11.81 
+#14 11.81 ---- subnet_advertisement::native_pq_metadata_activation_preserves_legacy_then_removes_syncnets stdout ----
+#14 11.81 
+#14 11.81 thread 'subnet_advertisement::native_pq_metadata_activation_preserves_legacy_then_removes_syncnets' (574) panicked at beacon_node/lighthouse_network/tests/subnet_advertisement.rs:191:9:
+#14 11.81 assertion `left == right` failed
+#14 11.81   left: [2, 0, 0, 0, 0, 0, 0, 0]
+#14 11.81  right: [255, 255, 0, 0, 0, 0, 0, 0]
+#14 11.81 note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+#14 11.81 
+#14 11.81 
+#14 11.81 failures:
+#14 11.81     subnet_advertisement::native_pq_metadata_activation_preserves_legacy_then_removes_syncnets
+#14 11.81 
+#14 11.81 test result: FAILED. 6 passed; 1 failed; 0 ignored; 0 measured; 29 filtered out; finished in 0.04s
+#14 11.81 
+#14 11.82 error: test failed, to rerun pass `-p lighthouse_network --test lighthouse_network_tests`
+#14 ERROR: process "/bin/sh -c cargo test --locked --release -p lighthouse_network --features types/portable --test lighthouse_network_tests subnet_advertisement --message-format=short" did not complete successfully: exit code: 101
+------
+ > [stage-0 8/9] RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,id=lighthouse-target-cgu1,target=/lighthouse/target,sharing=locked cargo test --locked --release -p lighthouse_network --features types/portable --test lighthouse_network_tests subnet_advertisement --message-format=short:
+11.81  right: [255, 255, 0, 0, 0, 0, 0, 0]
+11.81 note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+11.81 
+11.81 
+11.81 failures:
+11.81     subnet_advertisement::native_pq_metadata_activation_preserves_legacy_then_removes_syncnets
+11.81 
+11.81 test result: FAILED. 6 passed; 1 failed; 0 ignored; 0 measured; 29 filtered out; finished in 0.04s
+11.81 
+11.82 error: test failed, to rerun pass `-p lighthouse_network --test lighthouse_network_tests`
+------
+CL.pq022-native-metadata.Dockerfile:9
+--------------------
+   7 |     RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,id=lighthouse-target-cgu1,target=/lighthouse/target,sharing=locked cargo check --locked --release -p lighthouse_network --tests --features types/portable --message-format=short
+   8 |     RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,id=lighthouse-target-cgu1,target=/lighthouse/target,sharing=locked cargo test --locked --release -p lighthouse_network --features types/portable --lib native_pq_metadata --message-format=short
+   9 | >>> RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,id=lighthouse-target-cgu1,target=/lighthouse/target,sharing=locked cargo test --locked --release -p lighthouse_network --features types/portable --test lighthouse_network_tests subnet_advertisement --message-format=short
+  10 |     RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,id=lighthouse-target-cgu1,target=/lighthouse/target,sharing=locked cargo test --locked --release -p http_api --features portable,spec-minimal --lib native_pq_metadata --message-format=short
+  11 |     
+--------------------
+ERROR: failed to build: failed to solve: process "/bin/sh -c cargo test --locked --release -p lighthouse_network --features types/portable --test lighthouse_network_tests subnet_advertisement --message-format=short" did not complete successfully: exit code: 101

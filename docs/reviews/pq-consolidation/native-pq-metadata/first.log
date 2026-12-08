@@ -1,0 +1,85 @@
+#0 building with "default" instance using docker driver
+
+#1 [internal] load build definition from CL.pq022-native-metadata.Dockerfile
+#1 transferring dockerfile: 1.92kB 0.0s done
+#1 DONE 0.0s
+
+#2 resolve image config for docker-image://docker.io/docker/dockerfile:1@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183
+#2 DONE 2.2s
+
+#3 docker-image://docker.io/docker/dockerfile:1@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183
+#3 resolve docker.io/docker/dockerfile:1@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183 0.0s done
+#3 CACHED
+
+#4 [internal] load metadata for docker.io/library/lighthouse:pq022-native-il-cold
+#4 DONE 2.9s
+
+#5 [internal] load .dockerignore
+#5 transferring context: 157B done
+#5 DONE 0.0s
+
+#6 [stage-0 1/5] FROM docker.io/library/lighthouse:pq022-native-il-cold@sha256:4233c67f26524e17467322eb9d091138e25c5e829917ab76b4bfcad70a955f2c
+#6 resolve docker.io/library/lighthouse:pq022-native-il-cold@sha256:4233c67f26524e17467322eb9d091138e25c5e829917ab76b4bfcad70a955f2c 0.0s done
+#6 ...
+
+#7 [internal] load build context
+#7 transferring context: 1.21MB 0.1s done
+#7 DONE 0.1s
+
+#6 [stage-0 1/5] FROM docker.io/library/lighthouse:pq022-native-il-cold@sha256:4233c67f26524e17467322eb9d091138e25c5e829917ab76b4bfcad70a955f2c
+#6 DONE 3.7s
+
+#8 [stage-0 2/5] WORKDIR /lighthouse
+#8 DONE 0.0s
+
+#9 [stage-0 3/5] COPY --exclude=.git . .
+#9 DONE 0.8s
+
+#10 [stage-0 4/5] RUN printf '%s\n' 'd0346e61074a07d341c2ad097fc388852ebf06d1119c2607bcc23e6be88173c0  beacon_node/http_api/src/utils.rs' '773f2b2e2ee428df4049b3caf87a83a9419a87dcb6f3d55433991c8d8a43ce00  beacon_node/lighthouse_network/src/discovery/enr.rs' 'ab130061d14fdf8b2f96770a909ba05084388e47fa69bf6842c551111ce3aa47  beacon_node/lighthouse_network/src/discovery/mod.rs' '12449b34e268127604256f2883a0761cef6dafe538173d1c696b20ebaa60c731  beacon_node/lighthouse_network/src/peer_manager/mod.rs' '4c6529a9ee152637620ae86e6950b68e76795db2355ab67d693f7347ca7b2305  beacon_node/lighthouse_network/src/rpc/bandwidth_tests.rs' '4a7cd2450b7bb6055f8f69a33def8a810f096eabd78d677c511fa2d14e383760  beacon_node/lighthouse_network/src/rpc/codec.rs' '4d765f54f50c78f053646cece4a4a54b975ca17e277db1717fc6db1cec7d0864  beacon_node/lighthouse_network/src/rpc/methods.rs' 'fd61f2b0eb9a00d12fcbccabc2bd344caf88755de04f864c02536bacfa8a04f9  beacon_node/lighthouse_network/src/rpc/mod.rs' 'c9b2f48f09a83f504f7ba4cf5bb95ae2ffdde6ec3bc6fe4819e105e48079574c  beacon_node/lighthouse_network/src/rpc/protocol.rs' '254fbdf40f7b7acd0545de214c3d6984eb6068aae5da47a328dc5f8e2f64946d  beacon_node/lighthouse_network/src/service/mod.rs' 'dfa5039a30db2a60f4c6579ac5bd4e80f72a7b100c7b7dd71c0fa432b8204a6b  beacon_node/lighthouse_network/src/service/utils.rs' 'e4f986bda8b7a6427cb811149eeae157de93ff5f9dc953fc044d105504951cdf  common/eth2/src/types.rs' | sha256sum --check
+#10 0.121 beacon_node/http_api/src/utils.rs: OK
+#10 0.121 beacon_node/lighthouse_network/src/discovery/enr.rs: OK
+#10 0.122 beacon_node/lighthouse_network/src/discovery/mod.rs: OK
+#10 0.122 beacon_node/lighthouse_network/src/peer_manager/mod.rs: OK
+#10 0.122 beacon_node/lighthouse_network/src/rpc/bandwidth_tests.rs: OK
+#10 0.122 beacon_node/lighthouse_network/src/rpc/codec.rs: OK
+#10 0.122 beacon_node/lighthouse_network/src/rpc/methods.rs: OK
+#10 0.122 beacon_node/lighthouse_network/src/rpc/mod.rs: OK
+#10 0.122 beacon_node/lighthouse_network/src/rpc/protocol.rs: OK
+#10 0.123 beacon_node/lighthouse_network/src/service/mod.rs: OK
+#10 0.123 beacon_node/lighthouse_network/src/service/utils.rs: OK
+#10 0.123 common/eth2/src/types.rs: OK
+#10 DONE 0.1s
+
+#11 [stage-0 5/5] RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,id=lighthouse-target-cgu1,target=/lighthouse/target,sharing=locked cargo check --locked --release -p lighthouse --features portable,spec-minimal --message-format=short
+#11 0.692     Checking eth2 v0.1.0 (/lighthouse/common/eth2)
+#11 2.919     Checking lighthouse_network v0.2.0 (/lighthouse/beacon_node/lighthouse_network)
+#11 2.919     Checking builder_client v0.1.0 (/lighthouse/beacon_node/builder_client)
+#11 3.216 beacon_node/lighthouse_network/src/service/mod.rs:1628:58: error[E0433]: cannot find type `MetaData` in this scope: use of undeclared type `MetaData`
+#11 3.217 beacon_node/lighthouse_network/src/rpc/codec.rs:102:33: error[E0425]: cannot find value `decoded_buffer` in this scope: not found in this scope
+#11 3.225     Checking execution_layer v0.1.0 (/lighthouse/beacon_node/execution_layer)
+#11 3.986 beacon_node/lighthouse_network/src/rpc/codec.rs:125:26: error[E0308]: mismatched types: expected type parameter `E`, found `usize`
+#11 4.431 beacon_node/lighthouse_network/src/rpc/codec.rs:581:11: error[E0004]: non-exhaustive patterns: `SupportedProtocol::MetaDataV4` not covered: pattern `SupportedProtocol::MetaDataV4` not covered
+#11 4.681 error: could not compile `lighthouse_network` (lib) due to 4 previous errors
+#11 4.681 warning: build failed, waiting for other jobs to finish...
+#11 ERROR: process "/bin/sh -c cargo check --locked --release -p lighthouse --features portable,spec-minimal --message-format=short" did not complete successfully: exit code: 101
+------
+ > [stage-0 5/5] RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,id=lighthouse-target-cgu1,target=/lighthouse/target,sharing=locked cargo check --locked --release -p lighthouse --features portable,spec-minimal --message-format=short:
+0.692     Checking eth2 v0.1.0 (/lighthouse/common/eth2)
+2.919     Checking lighthouse_network v0.2.0 (/lighthouse/beacon_node/lighthouse_network)
+2.919     Checking builder_client v0.1.0 (/lighthouse/beacon_node/builder_client)
+3.216 beacon_node/lighthouse_network/src/service/mod.rs:1628:58: error[E0433]: cannot find type `MetaData` in this scope: use of undeclared type `MetaData`
+3.217 beacon_node/lighthouse_network/src/rpc/codec.rs:102:33: error[E0425]: cannot find value `decoded_buffer` in this scope: not found in this scope
+3.225     Checking execution_layer v0.1.0 (/lighthouse/beacon_node/execution_layer)
+3.986 beacon_node/lighthouse_network/src/rpc/codec.rs:125:26: error[E0308]: mismatched types: expected type parameter `E`, found `usize`
+4.431 beacon_node/lighthouse_network/src/rpc/codec.rs:581:11: error[E0004]: non-exhaustive patterns: `SupportedProtocol::MetaDataV4` not covered: pattern `SupportedProtocol::MetaDataV4` not covered
+4.681 error: could not compile `lighthouse_network` (lib) due to 4 previous errors
+4.681 warning: build failed, waiting for other jobs to finish...
+------
+CL.pq022-native-metadata.Dockerfile:6
+--------------------
+   4 |     COPY --exclude=.git . .
+   5 |     RUN printf '%s\n' 'd0346e61074a07d341c2ad097fc388852ebf06d1119c2607bcc23e6be88173c0  beacon_node/http_api/src/utils.rs' '773f2b2e2ee428df4049b3caf87a83a9419a87dcb6f3d55433991c8d8a43ce00  beacon_node/lighthouse_network/src/discovery/enr.rs' 'ab130061d14fdf8b2f96770a909ba05084388e47fa69bf6842c551111ce3aa47  beacon_node/lighthouse_network/src/discovery/mod.rs' '12449b34e268127604256f2883a0761cef6dafe538173d1c696b20ebaa60c731  beacon_node/lighthouse_network/src/peer_manager/mod.rs' '4c6529a9ee152637620ae86e6950b68e76795db2355ab67d693f7347ca7b2305  beacon_node/lighthouse_network/src/rpc/bandwidth_tests.rs' '4a7cd2450b7bb6055f8f69a33def8a810f096eabd78d677c511fa2d14e383760  beacon_node/lighthouse_network/src/rpc/codec.rs' '4d765f54f50c78f053646cece4a4a54b975ca17e277db1717fc6db1cec7d0864  beacon_node/lighthouse_network/src/rpc/methods.rs' 'fd61f2b0eb9a00d12fcbccabc2bd344caf88755de04f864c02536bacfa8a04f9  beacon_node/lighthouse_network/src/rpc/mod.rs' 'c9b2f48f09a83f504f7ba4cf5bb95ae2ffdde6ec3bc6fe4819e105e48079574c  beacon_node/lighthouse_network/src/rpc/protocol.rs' '254fbdf40f7b7acd0545de214c3d6984eb6068aae5da47a328dc5f8e2f64946d  beacon_node/lighthouse_network/src/service/mod.rs' 'dfa5039a30db2a60f4c6579ac5bd4e80f72a7b100c7b7dd71c0fa432b8204a6b  beacon_node/lighthouse_network/src/service/utils.rs' 'e4f986bda8b7a6427cb811149eeae157de93ff5f9dc953fc044d105504951cdf  common/eth2/src/types.rs' | sha256sum --check
+   6 | >>> RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,id=lighthouse-target-cgu1,target=/lighthouse/target,sharing=locked cargo check --locked --release -p lighthouse --features portable,spec-minimal --message-format=short
+   7 |     
+--------------------
+ERROR: failed to build: failed to solve: process "/bin/sh -c cargo check --locked --release -p lighthouse --features portable,spec-minimal --message-format=short" did not complete successfully: exit code: 101

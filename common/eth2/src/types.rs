@@ -739,7 +739,7 @@ pub struct IdentityData {
 }
 
 #[superstruct(
-    variants(V2, V3),
+    variants(V2, V3, V4),
     variant_attributes(derive(Clone, Debug, PartialEq, Serialize, Deserialize))
 )]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -748,8 +748,9 @@ pub struct MetaData {
     #[serde(with = "serde_utils::quoted_u64")]
     pub seq_number: u64,
     pub attnets: String,
+    #[superstruct(only(V2, V3))]
     pub syncnets: String,
-    #[superstruct(only(V3))]
+    #[superstruct(only(V3, V4))]
     #[serde(with = "serde_utils::quoted_u64")]
     pub custody_group_count: u64,
 }

@@ -95,6 +95,9 @@ impl<E: EthSpec> SSZSnappyInboundCodec<E> {
                     match self.protocol.versioned_protocol {
                         SupportedProtocol::MetaDataV1 => res.metadata_v1().as_ssz_bytes(),
                         SupportedProtocol::MetaDataV2 => res.metadata_v2().as_ssz_bytes(),
+                        SupportedProtocol::MetaDataV4 => {
+                            res.metadata_v4(&self.fork_context.spec).as_ssz_bytes()
+                        }
                         SupportedProtocol::MetaDataV3 => {
                             res.metadata_v3(&self.fork_context.spec).as_ssz_bytes()
                         }
@@ -163,6 +166,9 @@ impl<E: EthSpec> Decoder for SSZSnappyInboundCodec<E> {
         }
         if self.protocol.versioned_protocol == SupportedProtocol::MetaDataV2 {
             return Ok(Some(RequestType::MetaData(MetadataRequest::new_v2())));
+        }
+        if self.protocol.versioned_protocol == SupportedProtocol::MetaDataV4 {
+            return Ok(Some(RequestType::MetaData(MetadataRequest::new_v4())));
         }
         if self.protocol.versioned_protocol == SupportedProtocol::MetaDataV3 {
             return Ok(Some(RequestType::MetaData(MetadataRequest::new_v3())));
@@ -300,6 +306,7 @@ impl<E: EthSpec> SSZSnappyOutboundCodec<E> {
                     self.protocol.versioned_protocol,
                     &decoded_buffer,
                     fork_name,
+                    &self.fork_context.spec,
                 )?;
                 if let Some(RpcSuccessResponse::NativeInclusionPackagesByRoot(package)) = &response
                     && (!self
@@ -668,6 +675,15 @@ fn handle_rpc_request<E: EthSpec>(
         }
         // MetaData requests return early from InboundUpgrade and do not reach the decoder.
         // Handle this case just for completeness.
+        SupportedProtocol::MetaDataV4 => {
+            if !decoded_buffer.is_empty() {
+                Err(RPCError::InternalError(
+                    "Metadata requests shouldn't reach decoder",
+                ))
+            } else {
+                Ok(Some(RequestType::MetaData(MetadataRequest::new_v4())))
+            }
+        }
         SupportedProtocol::MetaDataV3 => {
             if !decoded_buffer.is_empty() {
                 Err(RPCError::InternalError(
@@ -706,6 +722,7 @@ fn handle_rpc_response<E: EthSpec>(
     versioned_protocol: SupportedProtocol,
     decoded_buffer: &[u8],
     fork_name: Option<ForkName>,
+    spec: &ChainSpec,
 ) -> Result<Option<RpcSuccessResponse<E>>, RPCError> {
     match versioned_protocol {
         SupportedProtocol::StatusV1 => Ok(Some(RpcSuccessResponse::Status(StatusMessage::V1(
@@ -915,6 +932,22 @@ fn handle_rpc_response<E: EthSpec>(
             )),
         },
         // MetaData V2/V3 responses have no context bytes, so behave similarly to V1 responses
+        SupportedProtocol::MetaDataV4 => {
+            let metadata = MetaDataV4::<E>::from_ssz_bytes(decoded_buffer)?;
+            if metadata
+                .attnets
+                .iter()
+                .enumerate()
+                .any(|(index, bit)| bit && index as u64 >= spec.attestation_subnet_count_pq)
+            {
+                return Err(RPCError::InvalidData(
+                    "PQ metadata advertises inactive attestation subnets".into(),
+                ));
+            }
+            Ok(Some(RpcSuccessResponse::MetaData(Arc::new(MetaData::V4(
+                metadata,
+            )))))
+        }
         SupportedProtocol::MetaDataV3 => Ok(Some(RpcSuccessResponse::MetaData(Arc::new(
             MetaData::V3(MetaDataV3::from_ssz_bytes(decoded_buffer)?),
         )))),
@@ -1219,6 +1252,95 @@ mod tests {
 
     fn ping_message() -> Ping {
         Ping { data: 1 }
+    }
+
+    #[test]
+    fn native_pq_metadata_v4_fixed_wire_and_legacy_projections() {
+        let spec = sdk022_profile_spec(&Spec::default_spec());
+        let mut attnets = EnrAttestationBitfield::<Spec>::default();
+        attnets.set(0, true).unwrap();
+        attnets.set(15, true).unwrap();
+        let native = MetaData::V4(MetaDataV4::<Spec> {
+            seq_number: 0x0102,
+            attnets,
+            custody_group_count: 0xaabb,
+        });
+        // Independent field concatenation from the pinned 780d3d1f container.
+        let expected = [
+            2, 1, 0, 0, 0, 0, 0, 0, 1, 128, 0, 0, 0, 0, 0, 0, 187, 170, 0, 0, 0, 0, 0, 0,
+        ];
+        assert_eq!(native.as_ssz_bytes(), expected);
+        assert_eq!(<MetaDataV4<Spec> as Encode>::ssz_fixed_len(), 24);
+        assert_eq!(
+            MetaDataV4::<Spec>::from_ssz_bytes(&expected).unwrap(),
+            *native.as_v4().unwrap()
+        );
+        for protocol in [
+            SupportedProtocol::MetaDataV1,
+            SupportedProtocol::MetaDataV2,
+            SupportedProtocol::MetaDataV3,
+            SupportedProtocol::MetaDataV4,
+        ] {
+            let projected = match protocol {
+                SupportedProtocol::MetaDataV1 => native.metadata_v1(),
+                SupportedProtocol::MetaDataV2 => native.metadata_v2(),
+                SupportedProtocol::MetaDataV3 => native.metadata_v3(&spec),
+                _ => native.clone(),
+            };
+            assert_eq!(
+                encode_then_decode_response(
+                    protocol,
+                    RpcResponse::Success(RpcSuccessResponse::MetaData(Arc::new(native.clone()))),
+                    ForkName::Pq022,
+                    &spec
+                )
+                .unwrap(),
+                Some(RpcSuccessResponse::MetaData(Arc::new(projected)))
+            );
+        }
+        encode_then_decode_request(
+            RequestType::MetaData(MetadataRequest::new_v4()),
+            ForkName::Pq022,
+            &spec,
+        );
+        let protocol = ProtocolId::new(SupportedProtocol::MetaDataV4, Encoding::SSZSnappy);
+        assert!(!protocol.has_context_bytes());
+        assert_eq!(
+            protocol.as_ref(),
+            "/eth2/beacon_chain/req/metadata/4/ssz_snappy"
+        );
+    }
+
+    #[test]
+    fn native_pq_metadata_v4_rejects_wrong_width_and_inactive_attnets() {
+        let spec = sdk022_profile_spec(&Spec::default_spec());
+        let protocol = SupportedProtocol::MetaDataV4;
+        for count in [0, 16, 17, 23, 25, 32] {
+            assert!(handle_rpc_response::<Spec>(protocol, &vec![0; count], None, &spec).is_err());
+        }
+        for index in [16, 31, 63] {
+            let mut bytes = vec![0; 24];
+            bytes[8 + index / 8] = 1 << (index % 8);
+            assert!(matches!(
+                handle_rpc_response::<Spec>(protocol, &bytes, None, &spec),
+                Err(RPCError::InvalidData(_))
+            ));
+        }
+        let mut old = (*metadata_v3()).clone();
+        old.attnets_mut().set(63, true).unwrap();
+        let native = old.metadata_v4(&spec);
+        assert!(!native.attnets().get(63).unwrap());
+        assert!(old.attnets().get(63).unwrap());
+        let context = Arc::new(fork_context(ForkName::Pq022, &spec));
+        let mut codec = SSZSnappyInboundCodec::<Spec>::new(
+            ProtocolId::new(protocol, Encoding::SSZSnappy),
+            1024,
+            context,
+        );
+        assert_eq!(
+            codec.decode(&mut BytesMut::new()).unwrap(),
+            Some(RequestType::MetaData(MetadataRequest::new_v4()))
+        );
     }
 
     fn metadata() -> Arc<MetaData<Spec>> {
@@ -1549,10 +1671,17 @@ mod tests {
             types::NativeInclusionPackage8288::from_ssz_bytes(&wrong_scope.as_ssz_bytes()).is_err()
         );
         assert!(
-            handle_rpc_response::<Spec>(protocol, &package.as_ssz_bytes(), Some(ForkName::Heze))
-                .is_err()
+            handle_rpc_response::<Spec>(
+                protocol,
+                &package.as_ssz_bytes(),
+                Some(ForkName::Heze),
+                &spec
+            )
+            .is_err()
         );
-        assert!(handle_rpc_response::<Spec>(protocol, &package.as_ssz_bytes(), None).is_err());
+        assert!(
+            handle_rpc_response::<Spec>(protocol, &package.as_ssz_bytes(), None, &spec).is_err()
+        );
     }
 
     #[test]

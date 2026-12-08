@@ -1,5 +1,5 @@
 use crate::multiaddr::Protocol;
-use crate::rpc::{MetaData, MetaDataV2, MetaDataV3};
+use crate::rpc::{MetaData, MetaDataV2, MetaDataV3, MetaDataV4};
 use crate::types::{EnrAttestationBitfield, EnrSyncCommitteeBitfield, GossipEncoding, GossipKind};
 use crate::{GossipTopic, NetworkConfig};
 use futures::future::Either;
@@ -218,64 +218,50 @@ pub fn strip_peer_id(addr: &mut Multiaddr) {
     }
 }
 
-/// Load metadata from persisted file. Return default metadata if loading fails.
+/// Restore the sequence across every retained format, resetting transient subnet
+/// advertisements. Native PQ upgrades only at activation, not when scheduled.
 pub fn load_or_build_metadata<E: EthSpec>(
     network_dir: &Path,
     custody_group_count: u64,
-) -> MetaData<E> {
-    // We load a V3 metadata version by default (regardless of current fork)
-    // since a V3 metadata can be converted to V1 or V2. The RPC encoder is responsible
-    // for sending the correct metadata version based on the negotiated protocol version.
-    let mut meta_data = MetaDataV3 {
+    fork_context: &ForkContext,
+) -> Result<MetaData<E>, String> {
+    let native = fork_context.current_fork_name() == types::ForkName::Pq022;
+    let mut current = MetaData::V3(MetaDataV3 {
         seq_number: 0,
         attnets: EnrAttestationBitfield::<E>::default(),
         syncnets: EnrSyncCommitteeBitfield::<E>::default(),
         custody_group_count,
-    };
-
-    // Read metadata from persisted file if available
-    let metadata_path = network_dir.join(METADATA_FILENAME);
-    if let Ok(mut metadata_file) = File::open(metadata_path) {
-        let mut metadata_ssz = Vec::new();
-        if metadata_file.read_to_end(&mut metadata_ssz).is_ok() {
-            // Attempt to read a MetaDataV3 version from the persisted file,
-            // if that fails, read MetaDataV2
-            match MetaDataV3::<E>::from_ssz_bytes(&metadata_ssz) {
-                Ok(persisted_metadata) => {
-                    meta_data.seq_number = persisted_metadata.seq_number;
-                    // Increment seq number if persisted attnet is not default
-                    if persisted_metadata.attnets != meta_data.attnets
-                        || persisted_metadata.syncnets != meta_data.syncnets
-                        || persisted_metadata.custody_group_count != meta_data.custody_group_count
-                    {
-                        meta_data.seq_number += 1;
-                    }
-                    debug!("Loaded metadata from disk");
-                }
-                Err(_) => {
-                    match MetaDataV2::<E>::from_ssz_bytes(&metadata_ssz) {
-                        Ok(persisted_metadata) => {
-                            let persisted_metadata = MetaData::V2(persisted_metadata);
-                            // Increment seq number as the persisted metadata version is updated
-                            meta_data.seq_number = *persisted_metadata.seq_number() + 1;
-                            debug!("Loaded metadata from disk");
-                        }
-                        Err(e) => {
-                            debug!(
-                                error = ?e,
-                                "Metadata from file could not be decoded"
-                            );
-                        }
+    });
+    if native {
+        current = current.metadata_v4(&fork_context.spec);
+    }
+    if let Ok(metadata_file) = File::open(network_dir.join(METADATA_FILENAME)) {
+        // The largest historical format is 25 bytes; avoid unbounded disk input.
+        let mut bytes = Vec::new();
+        if metadata_file.take(26).read_to_end(&mut bytes).is_ok() {
+            let persisted = MetaDataV4::<E>::from_ssz_bytes(&bytes)
+                .map(MetaData::V4)
+                .or_else(|_| MetaDataV3::<E>::from_ssz_bytes(&bytes).map(MetaData::V3))
+                .or_else(|_| MetaDataV2::<E>::from_ssz_bytes(&bytes).map(MetaData::V2))
+                .or_else(|_| {
+                    crate::rpc::methods::MetaDataV1::<E>::from_ssz_bytes(&bytes).map(MetaData::V1)
+                });
+            match persisted {
+                Ok(persisted) => {
+                    *current.seq_number_mut() = *persisted.seq_number();
+                    if current != persisted {
+                        *current.seq_number_mut() = current
+                            .seq_number()
+                            .checked_add(1)
+                            .ok_or("Persisted metadata sequence exhausted")?;
                     }
                 }
+                Err(error) => warn!(?error, "Persisted metadata could not be decoded"),
             }
         }
-    };
-
-    debug!(seq_num = meta_data.seq_number, "Metadata sequence number");
-    let meta_data = MetaData::V3(meta_data);
-    save_metadata_to_disk(network_dir, meta_data.clone());
-    meta_data
+    }
+    save_metadata_to_disk(network_dir, current.clone());
+    Ok(current)
 }
 
 /// Creates a whitelist topic filter that covers all possible topics using the given set of
@@ -341,11 +327,13 @@ pub(crate) fn create_whitelist_filter(
 /// Persist metadata to disk
 pub(crate) fn save_metadata_to_disk<E: EthSpec>(dir: &Path, metadata: MetaData<E>) {
     let _ = std::fs::create_dir_all(dir);
-    // We always store the metadata v2 to disk because
-    // custody_group_count parameter doesn't need to be persisted across runs.
-    // custody_group_count is what the user sets it for the current run.
-    // This is to prevent ugly branching logic when reading the metadata from disk.
-    let metadata_bytes = metadata.metadata_v2().as_ssz_bytes();
+    // Preserve the historical on-disk encoding. Native v4 is persisted directly
+    // so a clean restart does not fabricate another schema upgrade.
+    let metadata_bytes = if matches!(&metadata, MetaData::V4(_)) {
+        metadata.as_ssz_bytes()
+    } else {
+        metadata.metadata_v2().as_ssz_bytes()
+    };
     match File::create(dir.join(METADATA_FILENAME)).and_then(|mut f| f.write_all(&metadata_bytes)) {
         Ok(_) => {
             debug!("Metadata written to disk");
@@ -357,5 +345,93 @@ pub(crate) fn save_metadata_to_disk<E: EthSpec>(dir: &Path, metadata: MetaData<E
                 "Could not write metadata to disk"
             );
         }
+    }
+}
+
+#[cfg(test)]
+mod native_metadata_tests {
+    use super::*;
+    use ssz::Encode;
+    use types::{ForkName, Hash256, Slot, Spec};
+
+    fn context(native: bool) -> ForkContext {
+        let spec = if native {
+            ForkName::Pq022.make_genesis_spec(Spec::default_spec())
+        } else {
+            ForkName::Fulu.make_genesis_spec(Spec::default_spec())
+        };
+        ForkContext::new::<Spec>(Slot::new(0), Hash256::ZERO, &spec)
+    }
+
+    #[test]
+    fn native_pq_metadata_restores_all_retained_sequences_without_resetting() {
+        let ctx = context(true);
+        for version in 1..=4 {
+            let dir = tempfile::tempdir().unwrap();
+            let v3 = MetaData::V3(MetaDataV3::<Spec> {
+                seq_number: 45,
+                attnets: Default::default(),
+                syncnets: Default::default(),
+                custody_group_count: ctx.spec.custody_requirement,
+            });
+            let retained = match version {
+                1 => v3.metadata_v1(),
+                2 => v3.metadata_v2(),
+                3 => v3.clone(),
+                4 => v3.metadata_v4(&ctx.spec),
+                _ => unreachable!(),
+            };
+            std::fs::write(dir.path().join(METADATA_FILENAME), retained.as_ssz_bytes()).unwrap();
+            let restored =
+                load_or_build_metadata::<Spec>(dir.path(), ctx.spec.custody_requirement, &ctx)
+                    .unwrap();
+            assert!(matches!(restored, MetaData::V4(_)));
+            assert_eq!(*restored.seq_number(), if version == 4 { 45 } else { 46 });
+            let repeated =
+                load_or_build_metadata::<Spec>(dir.path(), ctx.spec.custody_requirement, &ctx)
+                    .unwrap();
+            assert_eq!(repeated, restored);
+            let changed =
+                load_or_build_metadata::<Spec>(dir.path(), ctx.spec.custody_requirement + 1, &ctx)
+                    .unwrap();
+            assert_eq!(*changed.seq_number(), *restored.seq_number() + 1);
+            assert_eq!(
+                changed.custody_group_count().copied().unwrap(),
+                ctx.spec.custody_requirement + 1
+            );
+        }
+    }
+
+    #[test]
+    fn native_pq_metadata_refuses_sequence_exhaustion_and_preserves_legacy_disk_bytes() {
+        let ctx = context(false);
+        let dir = tempfile::tempdir().unwrap();
+        let restored =
+            load_or_build_metadata::<Spec>(dir.path(), ctx.spec.custody_requirement, &ctx).unwrap();
+        assert!(matches!(&restored, MetaData::V3(_)));
+        assert_eq!(
+            std::fs::read(dir.path().join(METADATA_FILENAME)).unwrap(),
+            restored.metadata_v2().as_ssz_bytes()
+        );
+        let exhausted = MetaDataV3::<Spec> {
+            seq_number: u64::MAX,
+            attnets: Default::default(),
+            syncnets: Default::default(),
+            custody_group_count: ctx.spec.custody_requirement,
+        };
+        let bytes = exhausted.as_ssz_bytes();
+        std::fs::write(dir.path().join(METADATA_FILENAME), &bytes).unwrap();
+        assert!(
+            load_or_build_metadata::<Spec>(
+                dir.path(),
+                ctx.spec.custody_requirement,
+                &context(true)
+            )
+            .is_err()
+        );
+        assert_eq!(
+            std::fs::read(dir.path().join(METADATA_FILENAME)).unwrap(),
+            bytes
+        );
     }
 }

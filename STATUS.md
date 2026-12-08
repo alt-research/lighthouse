@@ -1,3 +1,33 @@
+## 2026-12-08: Native PQ networking metadata and discovery qualification
+
+Latest upstream pins were rechecked: consensus-specs pq780d3d1f, EIP8288
+7188434f and EIP8141 d44d2fd4 remain current. The Pq022 profile now negotiates
+metadata/4 with the exact24-byte seq_number/attnets/custody_group_count layout.
+The attnets bitfield remains64 bits, with only the first16 usable. Inactive
+bits are rejected on receipt and cleared on projection. Empty requests and
+per-version response bounds are enforced; native outbound requests do not
+silently fall back to old metadata protocols.
+
+Local metadata switches at native fork activation, not mere scheduling. All
+retained formats preserve sequence history; native v4 persists its actual
+schema and clean restarts do not invent another upgrade. Existing v2 disk
+encoding and v1-v3 protocol encodings remain available for old profiles.
+Native ENRs omit syncnets at startup and remove the field at activation;
+the same signed ENR is shared with discovery, NetworkGlobals and disk. Late
+removed-subnet events cannot recreate it. Identity JSON omits syncnets too,
+while custody-group peer accounting continues for v4. Light-client RPCs are
+removed from native protocol advertisement, preserving pre-native behavior.
+
+Locked shipping cargo check and415 unique executed cases pass:162 complete
+real network-library,245 canonical fake-BLS network-library,7 subnet cases
+including actual encrypted TCP/QUIC negotiation and1 identity JSON case.
+Activation/restart, all52 native schema vectors across both presets and the
+original frozen roots pass unchanged. NATIVE-PQ-METADATA-20261208.json retains
+source hashes and all five attempts, including failures. No new test skips.
+The component image has not relinked a new shipping release executable. This does not close the external-builder/coverage,
+producer, whole-network performance, paired lifecycle, Dora or hosted-CI gates.
+No fresh full devnet has been started; it follows completion of implementation.
+
 ## 2026-12-08: Authenticated full-material native IL store and Engine activation
 
 The distinct persisted private profile eip8288-7188434f-pq780d3d1f-il-v1 uses

@@ -1,0 +1,269 @@
+#0 building with "default" instance using docker driver
+
+#1 [internal] load build definition from CL.pq022-native-metadata.Dockerfile
+#1 transferring dockerfile: 3.59kB done
+#1 DONE 0.0s
+
+#2 resolve image config for docker-image://docker.io/docker/dockerfile:1@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183
+#2 DONE 0.0s
+
+#3 docker-image://docker.io/docker/dockerfile:1@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183
+#3 resolve docker.io/docker/dockerfile:1@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183 done
+#3 CACHED
+
+#4 [internal] load metadata for docker.io/library/lighthouse:pq022-native-il-cold
+#4 DONE 3.2s
+
+#5 [internal] load .dockerignore
+#5 transferring context: 157B done
+#5 DONE 0.0s
+
+#6 [stage-0  1/10] FROM docker.io/library/lighthouse:pq022-native-il-cold@sha256:4233c67f26524e17467322eb9d091138e25c5e829917ab76b4bfcad70a955f2c
+#6 resolve docker.io/library/lighthouse:pq022-native-il-cold@sha256:4233c67f26524e17467322eb9d091138e25c5e829917ab76b4bfcad70a955f2c 0.0s done
+#6 DONE 0.0s
+
+#7 [internal] load build context
+#7 transferring context: 261.03kB 0.1s done
+#7 DONE 0.1s
+
+#8 [stage-0  2/10] WORKDIR /lighthouse
+#8 CACHED
+
+#9 [stage-0  3/10] COPY --exclude=.git . .
+#9 DONE 0.5s
+
+#10 [stage-0  4/10] RUN printf '%s\n' 'bfbbbb88fee2789268a7d5c24e605d1fc8c0ac9500f35231917c6ef1b307989b  .github/workflows/woof-protocol-components.yml' 'e05ad834bad28085100bc33ac2b014c426afc953757bc822454edd0d19753190  beacon_node/http_api/src/utils.rs' '9a6fea21e1e38d22797bb90e924ed8ea14c2ef7e224b4d0bf1b7095323b80905  beacon_node/lighthouse_network/src/discovery/enr.rs' 'ab130061d14fdf8b2f96770a909ba05084388e47fa69bf6842c551111ce3aa47  beacon_node/lighthouse_network/src/discovery/mod.rs' '12449b34e268127604256f2883a0761cef6dafe538173d1c696b20ebaa60c731  beacon_node/lighthouse_network/src/peer_manager/mod.rs' '4c6529a9ee152637620ae86e6950b68e76795db2355ab67d693f7347ca7b2305  beacon_node/lighthouse_network/src/rpc/bandwidth_tests.rs' 'c88e7cd3010ec2e1c4bdd38d726e57fb1e5342534891afa7f3568b6c15858858  beacon_node/lighthouse_network/src/rpc/codec.rs' '4d765f54f50c78f053646cece4a4a54b975ca17e277db1717fc6db1cec7d0864  beacon_node/lighthouse_network/src/rpc/methods.rs' 'fd61f2b0eb9a00d12fcbccabc2bd344caf88755de04f864c02536bacfa8a04f9  beacon_node/lighthouse_network/src/rpc/mod.rs' '0e0fffcd9e73601d94bcc22008bb15f9eb69ab65854ffe4c9cf80898a712c4ce  beacon_node/lighthouse_network/src/rpc/protocol.rs' '8372674cb2dc6ec11fec620bcad49a1379884d332c7dca79af1affab8f80b190  beacon_node/lighthouse_network/src/service/mod.rs' 'b8866661830bc5539dd8e3b559bc5d0c7eb75f8599119f93c969a80055047e43  beacon_node/lighthouse_network/src/service/utils.rs' '7aec27f91b6ec730b6365483433b832c8daa676140afcee35e224416bcecb1a8  beacon_node/lighthouse_network/tests/common.rs' '91eab7389313b195baf444f87350a27355d5c8655a2a9d247b79d11dd5db36bf  beacon_node/lighthouse_network/tests/subnet_advertisement.rs' 'e4f986bda8b7a6427cb811149eeae157de93ff5f9dc953fc044d105504951cdf  common/eth2/src/types.rs' | sha256sum --check
+#10 0.104 .github/workflows/woof-protocol-components.yml: OK
+#10 0.104 beacon_node/http_api/src/utils.rs: OK
+#10 0.104 beacon_node/lighthouse_network/src/discovery/enr.rs: OK
+#10 0.104 beacon_node/lighthouse_network/src/discovery/mod.rs: OK
+#10 0.105 beacon_node/lighthouse_network/src/peer_manager/mod.rs: OK
+#10 0.105 beacon_node/lighthouse_network/src/rpc/bandwidth_tests.rs: OK
+#10 0.105 beacon_node/lighthouse_network/src/rpc/codec.rs: OK
+#10 0.105 beacon_node/lighthouse_network/src/rpc/methods.rs: OK
+#10 0.105 beacon_node/lighthouse_network/src/rpc/mod.rs: OK
+#10 0.105 beacon_node/lighthouse_network/src/rpc/protocol.rs: OK
+#10 0.106 beacon_node/lighthouse_network/src/service/mod.rs: OK
+#10 0.106 beacon_node/lighthouse_network/src/service/utils.rs: OK
+#10 0.106 beacon_node/lighthouse_network/tests/common.rs: OK
+#10 0.106 beacon_node/lighthouse_network/tests/subnet_advertisement.rs: OK
+#10 0.106 common/eth2/src/types.rs: OK
+#10 DONE 0.1s
+
+#11 [stage-0  5/10] RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,id=lighthouse-target-cgu1,target=/lighthouse/target,sharing=locked cargo check --locked --release -p lighthouse --features portable,spec-minimal --message-format=short
+#11 0.607     Finished `release` profile [optimized] target(s) in 0.50s
+#11 DONE 0.6s
+
+#12 [stage-0  6/10] RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,id=lighthouse-target-cgu1,target=/lighthouse/target,sharing=locked cargo check --locked --release -p lighthouse_network --tests --features types/portable --message-format=short
+#12 0.350     Checking lighthouse_network v0.2.0 (/lighthouse/beacon_node/lighthouse_network)
+#12 0.601     Finished `release` profile [optimized] target(s) in 0.50s
+#12 DONE 0.6s
+
+#13 [stage-0  7/10] RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,id=lighthouse-target-cgu1,target=/lighthouse/target,sharing=locked cargo test --locked --release -p lighthouse_network --features types/portable --lib --message-format=short
+#13 0.359     Finished `release` profile [optimized] target(s) in 0.29s
+#13 0.370      Running unittests src/lib.rs (target/release/deps/lighthouse_network-a5bf8c8c989b9652)
+#13 0.376 
+#13 0.376 running 162 tests
+#13 0.379 test discovery::enr::test::test_eth2_enr_encodings ... ok
+#13 0.379 test discovery::enr::test::custody_group_value ... ok
+#13 0.379 test discovery::enr::test::test_nfd_enr_encoding ... ok
+#13 0.380 test discovery::enr::test::test_encode_decode_eth2_enr ... ok
+#13 0.380 test peer_manager::peerdb::peer_info::tests::test_has_long_lived_subnet_empty_custody_subnets ... ok
+#13 0.380 test peer_manager::peerdb::peer_info::tests::test_has_long_lived_subnet_empty_subnets_with_custody_subnets ... ok
+#13 0.380 test peer_manager::peerdb::peer_info::tests::test_has_long_lived_subnet_subscribed_to_custody_subnets ... ok
+#13 0.380 test discovery::enr::test::native_pq_metadata_enr_removes_syncnets_and_keeps_retained_identity_sequence ... ok
+#13 0.380 test peer_manager::peerdb::score::tests::test_ban_time ... ok
+#13 0.380 test peer_manager::peerdb::score::tests::test_ignored_gossipsub_score ... ok
+#13 0.381 test peer_manager::peerdb::score::tests::test_reputation_change ... ok
+#13 0.381 test peer_manager::peerdb::score::tests::test_very_negative_gossipsub_score ... ok
+#13 0.384 test peer_manager::peerdb::tests::test_ban_address ... ok
+#13 0.384 test discovery::tests::test_add_subnet_query ... ok
+#13 0.384 test discovery::tests::test_completed_subnet_queries ... ok
+#13 0.384 test peer_manager::peerdb::tests::test_banned_ip_consistent_after_changing_ips ... ok
+#13 0.384 test peer_manager::peerdb::tests::test_disable_peer_scoring ... ok
+#13 0.384 test peer_manager::peerdb::tests::new_connection_should_remain ... ok
+#13 0.385 test peer_manager::peerdb::tests::test_disconnected_ban_consistency ... ok
+#13 0.385 test peer_manager::peerdb::tests::test_best_peers ... ok
+#13 0.386 test peer_manager::peerdb::tests::test_disconnected_consistency ... ok
+#13 0.386 test peer_manager::peerdb::tests::test_disconnected_are_bounded ... ok
+#13 0.386 test peer_manager::peerdb::tests::test_banned_are_bounded ... ok
+#13 0.386 test peer_manager::peerdb::tests::test_ipv6_ban_grouping ... ok
+#13 0.386 test peer_manager::peerdb::tests::test_good_custody_subnet_peer_respects_earliest_available_slot ... ok
+#13 0.386 test peer_manager::peerdb::tests::test_ipv6_partial_segment_masking ... ok
+#13 0.386 test peer_manager::peerdb::tests::test_disconnected_removed_in_correct_order ... ok
+#13 0.386 test peer_manager::peerdb::tests::test_ipv6_subnet_banning_with_different_addresses ... ok
+#13 0.386 test peer_manager::peerdb::tests::test_ipv6_subnet_unban_clears_all_in_subnet ... ok
+#13 0.386 test peer_manager::peerdb::tests::test_ipv6_vs_ipv4_banning_independence ... ok
+#13 0.386 test peer_manager::peerdb::tests::test_normalize_ipv4_unchanged ... ok
+#13 0.386 test peer_manager::peerdb::tests::test_normalize_ipv6_different_subnet ... ok
+#13 0.386 test peer_manager::peerdb::tests::test_normalize_ipv6_masks_correctly ... ok
+#13 0.386 test peer_manager::peerdb::tests::test_normalize_ipv6_same_subnet ... ok
+#13 0.386 test peer_manager::peerdb::tests::test_outbound_only_peers_counted_correctly ... ok
+#13 0.386 test peer_manager::peerdb::tests::test_peer_connected_successfully ... ok
+#13 0.386 test peer_manager::peerdb::tests::test_the_best_peer ... ok
+#13 0.386 test peer_manager::peerdb::tests::test_trusted_peers_score ... ok
+#13 0.387 test peer_manager::tests::test_inbound_light_client_rate_limit_penalizes_peer ... ok
+#13 0.387 test peer_manager::tests::test_dial_peer_skips_zero_port ... ok
+#13 0.387 test peer_manager::tests::test_peer_manager_disconnects_correctly_during_heartbeat ... ok
+#13 0.387 test peer_manager::tests::test_peer_manager_not_enough_outbound_peers_no_panic_during_heartbeat ... ok
+#13 0.388 test peer_manager::tests::test_peer_manager_protect_sampling_subnet_peers_below_threshold ... ok
+#13 0.388 test peer_manager::tests::test_peer_manager_not_prune_sparsest_attestation_subnet ... ok
+#13 0.388 test peer_manager::tests::test_custody_peer_logic_only_runs_when_peerdas_enabled ... ok
+#13 0.390 test peer_manager::tests::test_peer_manager_prune_data_column_subnet_peers_most_subscribed ... ok
+#13 0.391 test peer_manager::tests::test_peer_manager_prune_mixed_custody_subnet_protection ... ok
+#13 0.391 test peer_manager::tests::test_peer_manager_prune_grouped_data_column_subnet_peers ... ok
+#13 0.391 test peer_manager::tests::test_peer_manager_prune_should_prioritize_synced_advanced_peers ... ok
+#13 0.391 test peer_manager::tests::test_peer_manager_prune_subnet_peers_sync_committee ... ok
+#13 0.392 test peer_manager::tests::test_peer_manager_remove_unhealthy_peers_brings_peers_below_target ... ok
+#13 0.392 test peer_manager::tests::test_peer_manager_remove_non_subnet_peers_when_all_healthy ... ok
+#13 0.392 test peer_manager::tests::test_peer_manager_removes_enough_peers_when_one_is_unhealthy ... ok
+#13 0.392 test peer_manager::tests::test_peer_manager_update_custody_subnets ... ok
+#13 0.399 test peer_manager::tests::test_peer_manager_prune_based_on_subnet_count_repeat ... ok
+#13 0.400 test rpc::bandwidth::tests::counts_actual_tcp_yamux_bytes ... ok
+#13 0.400 test rpc::bandwidth::tests::counts_actual_tcp_mplex_bytes ... ok
+#13 0.400 test rpc::bandwidth::tests::method_keys_are_the_closed_registry_and_versions_share_a_counter ... ok
+#13 0.400 test rpc::bandwidth::tests::short_io_survives_later_errors_and_close ... ok
+#13 0.400 test rpc::bandwidth::tests::upgrades_keep_a_transferred_prefix_when_rpc_fails ... ok
+#13 0.400 test rpc::codec::tests::heze_inclusion_list_request_and_response_roundtrip ... ok
+#13 0.401 test rpc::codec::tests::integrated_heze_contexts_preserve_registered_bls_and_pq_blocks ... ok
+#13 0.402 test rpc::codec::tests::native_payload_envelope_rpc_round_trips_and_rejects_bad_fork_context ... ok
+#13 0.404 test rpc::codec::tests::native_pq_metadata_v4_fixed_wire_and_legacy_projections ... ok
+#13 0.404 test rpc::codec::tests::native_pq_metadata_v4_rejects_wrong_width_and_inactive_attnets ... ok
+#13 0.407 test rpc::codec::tests::sdk022_inclusion_list_rpc_keeps_native_auth_and_rejects_bls_contexts ... ok
+#13 0.409 test rpc::codec::tests::test_block_responses_decode_all_forks ... ok
+#13 0.409 test rpc::codec::tests::test_context_bytes_v2 ... ok
+#13 0.411 test rpc::codec::tests::test_decode_invalid_length ... ok
+#13 0.412 test rpc::codec::tests::native_complete_il_cold_codec_scope_bounds_and_profile ... ok
+#13 0.412 test rpc::codec::tests::test_decode_malicious_v1_message ... ok
+#13 0.412 test rpc::codec::tests::test_decode_status_message ... ok
+#13 0.412 test rpc::codec::tests::test_decode_malicious_v2_message ... ok
+#13 0.413 test rpc::codec::tests::test_encode_then_decode_request ... ok
+#13 0.414 test rpc::codec::tests::test_encode_then_decode_v1 ... ok
+#13 0.430 test rpc::bandwidth::tests::counts_actual_quic_bytes ... ok
+#13 0.430 test rpc::codec::tests::test_invalid_length_prefix ... ok
+#13 0.430 test rpc::codec::tests::test_invalid_snappy_response ... ok
+#13 0.431 test rpc::codec::tests::test_length_limits ... ok
+#13 0.431 test rpc::config::tests::inbound_and_outbound_defaults_are_independent ... ok
+#13 0.431 test rpc::config::tests::partial_configs_use_direction_specific_defaults ... ok
+#13 0.431 test rpc::config::tests::test_quota_inverse ... ok
+#13 0.431 test rpc::inbound_limiter::tests::test_concurrent_request_limit ... ok
+#13 0.432 test rpc::inbound_limiter::tests::test_connection_closed ... ok
+#13 0.432 test rpc::codec::tests::test_encode_block_exceeding_packet_limit ... ok
+#13 0.433 test rpc::inbound_limiter::tests::test_goodbye_always_executed ... ok
+#13 0.467 test rpc::codec::tests::test_encode_then_decode_v2 ... ok
+#13 0.583 test rpc::inbound_limiter::tests::test_expired_request_rejected_after_quota_replenishes ... ok
+#13 0.583 test rpc::inbound_limiter::tests::test_request_rejected_when_too_large ... ok
+#13 0.583 test rpc::inbound_limiter::tests::test_request_rejected_when_wait_too_long ... ok
+#13 0.583 test rpc::protocol::tests::all_protocols_registered ... ok
+#13 0.583 test rpc::protocol::tests::native_pq_metadata_v4_negotiation_and_light_client_removal_are_fork_scoped ... ok
+#13 0.583 test rpc::rate_limiter::tests::it_works_a ... ok
+#13 0.583 test rpc::rate_limiter::tests::it_works_b ... ok
+#13 0.584 test rpc::rate_limiter::tests::large_tokens ... ok
+#13 0.585 test rpc::inbound_limiter::tests::test_rate_limited_request_delayed ... ok
+#13 0.585 test rpc::self_limiter::tests::test_next_peer_request_ready_concurrent_requests ... ok
+#13 0.585 test peer_manager::tests::property_based_tests::prune_excess_peers ... ok
+#13 0.585 test rpc::self_limiter::tests::test_peer_disconnected ... ok
+#13 0.629 test rpc::inbound_limiter::tests::test_request_ended ... ok
+#13 0.648 test rpc::self_limiter::tests::test_peer_disconnected_returns_failed_requests ... ok
+#13 0.743 test rpc::tests::test_delayed_requests_dropped_on_connection_close ... ok
+#13 0.743 test rpc::tests::test_inbound_handler_error_keeps_request_active_until_stream_closed ... ok
+#13 0.743 test rpc::tests::test_inbound_stream_close_ends_active_request ... ok
+#13 0.783 test rpc::tests::test_delayed_requests_dropped_on_disconnect ... ok
+#13 0.783 test rpc::tests::test_rate_limited_request_rejected ... ok
+#13 0.784 test rpc::tests::test_responded_request_active_until_stream_closed ... ok
+#13 0.784 test service::api_types::tests::display_id_data_columns_by_range ... ok
+#13 0.784 test service::api_types::tests::display_id_data_columns_by_root_custody ... ok
+#13 0.801 test rpc::tests::test_inbound_handler_error_drops_delayed_request ... ok
+#13 0.801 test service::gossipsub_scoring_parameters::tests::non_pq_scoring_keeps_existing_committee_calculation ... ok
+#13 0.801 test service::gossipsub_scoring_parameters::tests::pq_scoring_follows_requested_epoch_geometry ... ok
+#13 0.801 test service::gossipsub_scoring_parameters::tests::pq_scoring_respects_static_cap_when_rotation_disabled ... ok
+#13 0.802 test service::gossipsub_scoring_parameters::tests::scoring_changes_to_pq_geometry_at_the_scheduled_current_activation ... ok
+#13 0.802 test service::pq_metadata::tests::bounds_bitlist_export_instead_of_serializing_an_oversized_list ... ok
+#13 0.802 test service::pq_metadata::tests::invalid_committee_selection_is_not_the_first_set_bit ... ok
+#13 0.802 test service::pq_metadata::tests::preserves_original_payload_vote_and_canonical_signer_bits ... ok
+#13 0.802 test service::pq_traffic::tests::aggregate_traffic_allowlist_uses_configured_pq_digest_only ... ok
+#13 0.805 test service::pq_traffic::tests::bandwidth_allowlist_maps_configured_subnets_without_dynamic_series ... ok
+#13 0.805 test service::publication_outcome_uses_typed_gossipsub_results ... ok
+#13 0.806 test service::utils::native_metadata_tests::native_pq_metadata_refuses_sequence_exhaustion_and_preserves_legacy_disk_bytes ... ok
+#13 0.811 test service::utils::native_metadata_tests::native_pq_metadata_restores_all_retained_sequences_without_resetting ... ok
+#13 0.811 test service::waggle_frame_tests::mainnet_frame_limit_includes_the_prefix ... ok
+#13 0.811 test service::waggle_frame_tests::minimal_frame_limit_includes_the_prefix ... ok
+#13 0.811 test types::globals::test::test_sampling_subnets ... ok
+#13 0.812 test types::partial::tests::gloas_no_metadata_does_not_send ... ok
+#13 0.812 test types::partial::tests::metadata_filters_cells_to_send ... ok
+#13 0.812 test types::partial::tests::metadata_sets_need_when_peer_has_unknown_cells ... ok
+#13 0.812 test types::partial::tests::no_metadata_sends_header_once ... ok
+#13 0.812 test types::partial::tests::update_from_unknown_initializes ... ok
+#13 0.812 test types::partial::tests::update_rejects_mismatched_lengths ... ok
+#13 0.812 test types::partial::tests::update_returns_false_when_no_change ... ok
+#13 0.812 test types::partial::tests::update_unions_bitmaps ... ok
+#13 0.813 test types::pubsub::eip8483_tests::native_envelope_gossip_round_trip_requires_the_eip8483_digest ... ok
+#13 0.813 test types::pubsub::pq022_wire_tests::native_complete_il_topic_preserves_original_scope_and_refuses_other_profiles ... ok
+#13 0.814 test types::pubsub::pq022_wire_tests::native_il_wire_bound_includes_only_bounded_transaction_bytes_and_signature ... ok
+#13 0.814 test types::pubsub::pq022_wire_tests::sdk022_native_gossip_roundtrips_and_refuses_historical_signature_families ... ok
+#13 0.815 test types::pubsub::tests::beacon_blocks_decode_all_forks ... ok
+#13 0.815 test types::pubsub::tests::current_pq_gossip_preserves_the_native_indexed_attestation_root ... ok
+#13 0.815 test types::pubsub::tests::gloas_aggregate_and_proof_size_bound ... ok
+#13 0.815 test types::pubsub::tests::gloas_attester_slashing_size_bound ... ok
+#13 0.815 test types::pubsub::tests::gloas_data_column_sidecar_size_bound ... ok
+#13 0.815 test types::pubsub::tests::gloas_execution_payload_bid_size_bound ... ok
+#13 0.815 test types::pubsub::tests::gloas_group_id_round_trips_through_decode_partial ... ok
+#13 0.816 test types::pubsub::tests::gloas_partial_data_column_sidecar_size_bound ... ok
+#13 0.816 test types::pubsub::tests::heze_execution_payload_bid_size_bound ... ok
+#13 0.816 test types::pubsub::tests::heze_inclusion_list_size_bound ... ok
+#13 0.816 test types::topics::complete_il_topic_tests::native_complete_il_subscription_preserves_bare_native_and_bls_profiles ... ok
+#13 0.816 test types::topics::tests::aggregates_are_on_gossipsub_or_on_waggle ... ok
+#13 0.816 test types::topics::tests::base_topics_are_always_active ... ok
+#13 0.816 test types::topics::tests::columns_are_subscribed_in_peerdas ... ok
+#13 0.817 test types::topics::tests::each_pq_profile_subscribes_to_exactly_one_aggregate_transport ... ok
+#13 0.817 test types::topics::tests::test_as_str_ref ... ok
+#13 0.817 test types::topics::tests::test_core_topics_to_subscribe ... ok
+#13 0.817 test types::topics::tests::test_decode ... ok
+#13 0.817 test types::topics::tests::test_decode_malicious ... ok
+#13 0.817 test types::topics::tests::test_subnet_from_topic_hash ... ok
+#13 0.817 test types::topics::tests::test_waggle_topic_decode_malicious ... ok
+#13 0.817 test types::topics::tests::test_waggle_topic_roundtrip ... ok
+#13 0.895 test rpc::tests::test_rate_limited_request_delayed ... ok
+#13 1.088 test service::gossip_cache::tests::test_stream ... ok
+#13 3.596 test rpc::self_limiter::tests::test_next_peer_request_ready ... ok
+#13 3.596 
+#13 3.596 test result: ok. 162 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.22s
+#13 3.596 
+#13 DONE 3.6s
+
+#14 [stage-0  8/10] RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,id=lighthouse-target-cgu1,target=/lighthouse/target,sharing=locked cargo test --locked --release -p lighthouse_network --features types/portable --test lighthouse_network_tests subnet_advertisement --message-format=short
+#14 0.308    Compiling lighthouse_network v0.2.0 (/lighthouse/beacon_node/lighthouse_network)
+#14 5.942     Finished `release` profile [optimized] target(s) in 5.84s
+#14 5.960      Running tests/main.rs (target/release/deps/lighthouse_network_tests-021408df0faa8fc0)
+#14 5.961 
+#14 5.961 running 7 tests
+#14 5.966 test subnet_advertisement::current_pq_at_genesis_advertises_only_the_active_subnets ... ok
+#14 5.968 test subnet_advertisement::native_pq_metadata_genesis_restart_and_removed_fields ... ok
+#14 5.970 test subnet_advertisement::pq_at_genesis_advertises_only_the_active_subnets ... ok
+#14 5.974 test subnet_advertisement::native_pq_metadata_activation_preserves_legacy_then_removes_syncnets ... ok
+#14 5.974 test subnet_advertisement::current_pq_transition_clears_legacy_subnet_advertisements ... ok
+#14 5.975 test subnet_advertisement::pq_transition_clears_legacy_subnet_advertisements ... ok
+#14 5.997 test subnet_advertisement::native_pq_metadata_v4_is_negotiated_over_tcp_and_quic ... ok
+#14 5.997 
+#14 5.997 test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 29 filtered out; finished in 0.04s
+#14 5.997 
+#14 DONE 6.1s
+
+#15 [stage-0  9/10] RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,id=lighthouse-target-cgu1,target=/lighthouse/target,sharing=locked cargo test --locked --release -p http_api --features portable,spec-minimal --lib native_pq_metadata --message-format=short
+#15 0.098 error: the package 'http_api' does not contain this feature: portable
+#15 0.098 help: packages with the missing feature: types, beacon_chain, fork_choice, state_processing, operation_pool, slasher, slashing_protection, network, lcli, lighthouse, ef_tests, execution_engine_integration, state_transition_vectors
+#15 ERROR: process "/bin/sh -c cargo test --locked --release -p http_api --features portable,spec-minimal --lib native_pq_metadata --message-format=short" did not complete successfully: exit code: 101
+------
+ > [stage-0  9/10] RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,id=lighthouse-target-cgu1,target=/lighthouse/target,sharing=locked cargo test --locked --release -p http_api --features portable,spec-minimal --lib native_pq_metadata --message-format=short:
+0.098 error: the package 'http_api' does not contain this feature: portable
+0.098 help: packages with the missing feature: types, beacon_chain, fork_choice, state_processing, operation_pool, slasher, slashing_protection, network, lcli, lighthouse, ef_tests, execution_engine_integration, state_transition_vectors
+------
+CL.pq022-native-metadata.Dockerfile:10
+--------------------
+   8 |     RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,id=lighthouse-target-cgu1,target=/lighthouse/target,sharing=locked cargo test --locked --release -p lighthouse_network --features types/portable --lib --message-format=short
+   9 |     RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,id=lighthouse-target-cgu1,target=/lighthouse/target,sharing=locked cargo test --locked --release -p lighthouse_network --features types/portable --test lighthouse_network_tests subnet_advertisement --message-format=short
+  10 | >>> RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,id=lighthouse-target-cgu1,target=/lighthouse/target,sharing=locked cargo test --locked --release -p http_api --features portable,spec-minimal --lib native_pq_metadata --message-format=short
+  11 |     RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,id=lighthouse-target-cgu1,target=/lighthouse/target,sharing=locked cargo test --locked --release -p network --features portable,spec-minimal,fake_crypto --lib --message-format=short
+  12 |     
+--------------------
+ERROR: failed to build: failed to solve: process "/bin/sh -c cargo test --locked --release -p http_api --features portable,spec-minimal --lib native_pq_metadata --message-format=short" did not complete successfully: exit code: 101

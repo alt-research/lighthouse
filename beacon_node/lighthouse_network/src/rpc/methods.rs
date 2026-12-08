@@ -167,7 +167,7 @@ pub struct Ping {
 
 /// The METADATA request structure.
 #[superstruct(
-    variants(V1, V2, V3),
+    variants(V1, V2, V3, V4),
     variant_attributes(derive(Clone, Debug, PartialEq, Serialize),)
 )]
 #[derive(Clone, Debug, PartialEq)]
@@ -188,6 +188,12 @@ impl<E: EthSpec> MetadataRequest<E> {
         })
     }
 
+    pub fn new_v4() -> Self {
+        Self::V4(MetadataRequestV4 {
+            _phantom_data: PhantomData,
+        })
+    }
+
     pub fn new_v3() -> Self {
         Self::V3(MetadataRequestV3 {
             _phantom_data: PhantomData,
@@ -197,7 +203,7 @@ impl<E: EthSpec> MetadataRequest<E> {
 
 /// The METADATA response structure.
 #[superstruct(
-    variants(V1, V2, V3),
+    variants(V1, V2, V3, V4),
     variant_attributes(
         derive(Encode, Decode, Clone, Debug, PartialEq, Serialize),
         serde(bound = "E: EthSpec", deny_unknown_fields),
@@ -213,7 +219,7 @@ pub struct MetaData<E: EthSpec> {
     /// The persistent sync committee bitfield.
     #[superstruct(only(V2, V3))]
     pub syncnets: EnrSyncCommitteeBitfield<E>,
-    #[superstruct(only(V3))]
+    #[superstruct(only(V3, V4))]
     pub custody_group_count: u64,
 }
 
@@ -221,6 +227,10 @@ impl<E: EthSpec> MetaData<E> {
     /// Returns a V1 MetaData response from self.
     pub fn metadata_v1(&self) -> Self {
         match self {
+            MetaData::V4(metadata) => MetaData::V1(MetaDataV1 {
+                seq_number: metadata.seq_number,
+                attnets: metadata.attnets.clone(),
+            }),
             md @ MetaData::V1(_) => md.clone(),
             MetaData::V2(metadata) => MetaData::V1(MetaDataV1 {
                 seq_number: metadata.seq_number,
@@ -237,6 +247,11 @@ impl<E: EthSpec> MetaData<E> {
     pub fn metadata_v2(&self) -> Self {
         match self {
             MetaData::V1(metadata) => MetaData::V2(MetaDataV2 {
+                seq_number: metadata.seq_number,
+                attnets: metadata.attnets.clone(),
+                syncnets: Default::default(),
+            }),
+            MetaData::V4(metadata) => MetaData::V2(MetaDataV2 {
                 seq_number: metadata.seq_number,
                 attnets: metadata.attnets.clone(),
                 syncnets: Default::default(),
@@ -265,8 +280,32 @@ impl<E: EthSpec> MetaData<E> {
                 syncnets: metadata.syncnets.clone(),
                 custody_group_count: spec.custody_requirement,
             }),
+            MetaData::V4(metadata) => MetaData::V3(MetaDataV3 {
+                seq_number: metadata.seq_number,
+                attnets: metadata.attnets.clone(),
+                syncnets: Default::default(),
+                custody_group_count: metadata.custody_group_count,
+            }),
             md @ MetaData::V3(_) => md.clone(),
         }
+    }
+
+    /// Native PQ keeps the attnets SSZ width but advertises only active subnets.
+    pub fn metadata_v4(&self, spec: &ChainSpec) -> Self {
+        let mut attnets = self.attnets().clone();
+        for index in 0..attnets.len() {
+            if index as u64 >= spec.attestation_subnet_count_pq {
+                let _ = attnets.set(index, false);
+            }
+        }
+        Self::V4(MetaDataV4 {
+            seq_number: *self.seq_number(),
+            attnets,
+            custody_group_count: self
+                .custody_group_count()
+                .copied()
+                .unwrap_or(spec.custody_requirement),
+        })
     }
 
     pub fn as_ssz_bytes(&self) -> Vec<u8> {
@@ -274,6 +313,7 @@ impl<E: EthSpec> MetaData<E> {
             MetaData::V1(md) => md.as_ssz_bytes(),
             MetaData::V2(md) => md.as_ssz_bytes(),
             MetaData::V3(md) => md.as_ssz_bytes(),
+            MetaData::V4(md) => md.as_ssz_bytes(),
         }
     }
 }

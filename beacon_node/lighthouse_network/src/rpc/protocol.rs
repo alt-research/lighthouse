@@ -456,6 +456,7 @@ pub enum SupportedProtocol {
     MetaDataV1,
     MetaDataV2,
     MetaDataV3,
+    MetaDataV4,
     LightClientBootstrapV1,
     LightClientOptimisticUpdateV1,
     LightClientFinalityUpdateV1,
@@ -485,6 +486,7 @@ impl SupportedProtocol {
             SupportedProtocol::MetaDataV1 => "1",
             SupportedProtocol::MetaDataV2 => "2",
             SupportedProtocol::MetaDataV3 => "3",
+            SupportedProtocol::MetaDataV4 => "4",
             SupportedProtocol::LightClientBootstrapV1 => "1",
             SupportedProtocol::LightClientOptimisticUpdateV1 => "1",
             SupportedProtocol::LightClientFinalityUpdateV1 => "1",
@@ -516,6 +518,7 @@ impl SupportedProtocol {
             SupportedProtocol::MetaDataV1 => Protocol::MetaData,
             SupportedProtocol::MetaDataV2 => Protocol::MetaData,
             SupportedProtocol::MetaDataV3 => Protocol::MetaData,
+            SupportedProtocol::MetaDataV4 => Protocol::MetaData,
             SupportedProtocol::LightClientBootstrapV1 => Protocol::LightClientBootstrap,
             SupportedProtocol::LightClientOptimisticUpdateV1 => {
                 Protocol::LightClientOptimisticUpdate
@@ -537,6 +540,9 @@ impl SupportedProtocol {
             ProtocolId::new(Self::BlocksByRootV1, Encoding::SSZSnappy),
             ProtocolId::new(Self::PingV1, Encoding::SSZSnappy),
         ];
+        if fork_context.fork_exists(ForkName::Pq022) {
+            supported.push(ProtocolId::new(Self::MetaDataV4, Encoding::SSZSnappy));
+        }
         if fork_context.spec.is_peer_das_scheduled() {
             supported.extend_from_slice(&[
                 // V3 variants have higher preference for protocol negotation
@@ -627,7 +633,9 @@ impl<E: EthSpec> UpgradeInfo for RPCProtocol<E> {
     /// The list of supported RPC protocols for Lighthouse.
     fn protocol_info(&self) -> Self::InfoIter {
         let mut supported_protocols = SupportedProtocol::currently_supported(&self.fork_context);
-        if self.enable_light_client_server {
+        if self.enable_light_client_server
+            && self.fork_context.current_fork_name() != ForkName::Pq022
+        {
             supported_protocols.push(ProtocolId::new(
                 SupportedProtocol::LightClientBootstrapV1,
                 Encoding::SSZSnappy,
@@ -789,10 +797,17 @@ impl ProtocolId {
                 <Ping as Encode>::ssz_fixed_len(),
                 <Ping as Encode>::ssz_fixed_len(),
             ),
-            Protocol::MetaData => RpcLimits::new(
-                <MetaDataV1<E> as Encode>::ssz_fixed_len(),
-                <MetaDataV3<E> as Encode>::ssz_fixed_len(),
-            ),
+            Protocol::MetaData => {
+                if self.versioned_protocol == SupportedProtocol::MetaDataV4 {
+                    let size = <MetaDataV4<E> as Encode>::ssz_fixed_len();
+                    RpcLimits::new(size, size)
+                } else {
+                    RpcLimits::new(
+                        <MetaDataV1<E> as Encode>::ssz_fixed_len(),
+                        <MetaDataV3<E> as Encode>::ssz_fixed_len(),
+                    )
+                }
+            }
             Protocol::LightClientBootstrap => {
                 rpc_light_client_bootstrap_limits_by_fork(fork_context.current_fork_name())
             }
@@ -834,6 +849,7 @@ impl ProtocolId {
             | SupportedProtocol::PingV1
             | SupportedProtocol::MetaDataV1
             | SupportedProtocol::MetaDataV2
+            | SupportedProtocol::MetaDataV4
             | SupportedProtocol::MetaDataV3
             | SupportedProtocol::GoodbyeV1 => false,
         }
@@ -945,6 +961,9 @@ where
                 }
                 SupportedProtocol::MetaDataV2 => {
                     Ok((RequestType::MetaData(MetadataRequest::new_v2()), socket))
+                }
+                SupportedProtocol::MetaDataV4 => {
+                    Ok((RequestType::MetaData(MetadataRequest::new_v4()), socket))
                 }
                 SupportedProtocol::MetaDataV3 => {
                     Ok((RequestType::MetaData(MetadataRequest::new_v3()), socket))
@@ -1060,6 +1079,7 @@ impl<E: EthSpec> RequestType<E> {
                 MetadataRequest::V1(_) => SupportedProtocol::MetaDataV1,
                 MetadataRequest::V2(_) => SupportedProtocol::MetaDataV2,
                 MetadataRequest::V3(_) => SupportedProtocol::MetaDataV3,
+                MetadataRequest::V4(_) => SupportedProtocol::MetaDataV4,
             },
             RequestType::LightClientBootstrap(_) => SupportedProtocol::LightClientBootstrapV1,
             RequestType::LightClientOptimisticUpdate => {
@@ -1163,6 +1183,10 @@ impl<E: EthSpec> RequestType<E> {
             )],
             RequestType::Ping(_) => vec![ProtocolId::new(
                 SupportedProtocol::PingV1,
+                Encoding::SSZSnappy,
+            )],
+            RequestType::MetaData(MetadataRequest::V4(_)) => vec![ProtocolId::new(
+                SupportedProtocol::MetaDataV4,
                 Encoding::SSZSnappy,
             )],
             RequestType::MetaData(_) => vec![
@@ -1382,6 +1406,8 @@ mod tests {
             StatusV1 | StatusV2 | GoodbyeV1 | PingV1 | BlocksByRangeV1 | BlocksByRangeV2
             | BlocksByRootV1 | BlocksByRootV2 | MetaDataV1 | MetaDataV2 => true,
 
+            MetaDataV4 => fork_context.fork_exists(ForkName::Pq022),
+
             BlobsByRangeV1 | BlobsByRootV1 => fork_context.fork_exists(ForkName::Deneb),
 
             DataColumnsByRootV1 | DataColumnsByRangeV1 | MetaDataV3 => {
@@ -1424,10 +1450,74 @@ mod tests {
             LightClientBootstrapV1
             | LightClientOptimisticUpdateV1
             | LightClientFinalityUpdateV1
-            | LightClientUpdatesByRangeV1 => true,
+            | LightClientUpdatesByRangeV1 => fork_context.current_fork_name() != ForkName::Pq022,
 
             _ => expected_in_currently_supported(protocol, fork_context),
         }
+    }
+
+    #[test]
+    fn native_pq_metadata_v4_negotiation_and_light_client_removal_are_fork_scoped() {
+        let spec = ForkName::Pq022.make_genesis_spec(E::default_spec());
+        let context = Arc::new(ForkContext::new::<E>(Slot::new(0), Hash256::ZERO, &spec));
+        let protocol = RPCProtocol::<E> {
+            fork_context: context.clone(),
+            max_rpc_size: 1024,
+            enable_light_client_server: true,
+            bandwidth: None,
+            phantom: PhantomData,
+        };
+        let ids = protocol.protocol_info();
+        let metadata = ids
+            .iter()
+            .filter(|id| id.versioned_protocol.protocol() == Protocol::MetaData)
+            .collect::<Vec<_>>();
+        assert_eq!(
+            metadata.first().unwrap().versioned_protocol,
+            SupportedProtocol::MetaDataV4
+        );
+        assert_eq!(
+            metadata
+                .first()
+                .unwrap()
+                .rpc_response_limits::<E>(&context, None),
+            RpcLimits::new(24, 24)
+        );
+        assert!(!ids.iter().any(|id| matches!(
+            id.versioned_protocol,
+            SupportedProtocol::LightClientBootstrapV1
+                | SupportedProtocol::LightClientFinalityUpdateV1
+                | SupportedProtocol::LightClientOptimisticUpdateV1
+                | SupportedProtocol::LightClientUpdatesByRangeV1
+        )));
+        let request = RequestType::<E>::MetaData(MetadataRequest::new_v4());
+        let outbound: Vec<_> = request
+            .supported_protocols()
+            .into_iter()
+            .map(|id| id.versioned_protocol)
+            .collect();
+        assert_eq!(outbound, vec![SupportedProtocol::MetaDataV4]);
+        let legacy_spec = ForkName::Fulu.make_genesis_spec(E::default_spec());
+        let legacy = Arc::new(ForkContext::new::<E>(
+            Slot::new(0),
+            Hash256::ZERO,
+            &legacy_spec,
+        ));
+        let legacy_ids = RPCProtocol::<E> {
+            fork_context: legacy,
+            ..protocol
+        }
+        .protocol_info();
+        assert!(
+            !legacy_ids
+                .iter()
+                .any(|id| id.versioned_protocol == SupportedProtocol::MetaDataV4)
+        );
+        assert!(
+            legacy_ids
+                .iter()
+                .any(|id| id.versioned_protocol == SupportedProtocol::LightClientBootstrapV1)
+        );
     }
 
     #[test]

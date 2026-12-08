@@ -169,6 +169,8 @@ pub struct Discovery<E: EthSpec> {
     /// This is behind a Reference counter to allow for futures to be spawned and polled with a
     /// static lifetime.
     discv5: Discv5,
+    /// Identity key for removing fork-obsolete fields (discv5 exposes insertion only).
+    enr_key: CombinedKey,
 
     /// A collection of network constants that can be read from other threads.
     network_globals: Arc<NetworkGlobals<E>>,
@@ -220,7 +222,8 @@ impl<E: EthSpec> Discovery<E> {
         );
 
         // convert the keypair into an ENR key
-        let enr_key: CombinedKey = CombinedKey::from_libp2p(local_key)?;
+        let enr_key: CombinedKey = CombinedKey::from_libp2p(local_key.clone())?;
+        let retained_enr_key = CombinedKey::from_libp2p(local_key)?;
 
         let mut discv5 = Discv5::new(local_enr, enr_key, config.discv5_config.clone())
             .map_err(|e| format!("Discv5 service failed. Error: {:?}", e))?;
@@ -337,6 +340,7 @@ impl<E: EthSpec> Discovery<E> {
             queued_queries: VecDeque::with_capacity(10),
             active_queries: FuturesUnordered::new(),
             discv5,
+            enr_key: retained_enr_key,
             event_stream,
             started: !config.disable_discovery,
             update_ports,
@@ -588,7 +592,7 @@ impl<E: EthSpec> Discovery<E> {
     pub(crate) fn update_enr_subnet_bitfields(
         &mut self,
         attnets: EnrAttestationBitfield<E>,
-        syncnets: EnrSyncCommitteeBitfield<E>,
+        syncnets: Option<EnrSyncCommitteeBitfield<E>>,
     ) -> Result<(), String> {
         let local_enr = self.local_enr();
         let result = (|| {
@@ -600,12 +604,25 @@ impl<E: EthSpec> Discovery<E> {
                     )
                     .map_err(|error| format!("{error:?}"))?;
             }
-            if syncnets != local_enr.sync_committee_bitfield::<E>()? {
+            if let Some(syncnets) = syncnets {
+                if syncnets != local_enr.sync_committee_bitfield::<E>()? {
+                    self.discv5
+                        .enr_insert::<Bytes>(
+                            SYNC_COMMITTEE_BITFIELD_ENR_KEY,
+                            &syncnets.as_ssz_bytes().into(),
+                        )
+                        .map_err(|error| format!("{error:?}"))?;
+                }
+            } else if local_enr
+                .get_decodable::<Bytes>(SYNC_COMMITTEE_BITFIELD_ENR_KEY)
+                .is_some()
+            {
+                // Mutate the same record used by discv5; release its lock before
+                // acquiring NetworkGlobals or touching the persistence file.
                 self.discv5
-                    .enr_insert::<Bytes>(
-                        SYNC_COMMITTEE_BITFIELD_ENR_KEY,
-                        &syncnets.as_ssz_bytes().into(),
-                    )
+                    .external_enr()
+                    .write()
+                    .remove_key(SYNC_COMMITTEE_BITFIELD_ENR_KEY, &self.enr_key)
                     .map_err(|error| format!("{error:?}"))?;
             }
             Ok(())
@@ -1302,6 +1319,7 @@ mod tests {
             custody_group_count,
             next_fork_digest,
             &spec,
+            false,
         )
         .unwrap();
         let globals = NetworkGlobals::new(

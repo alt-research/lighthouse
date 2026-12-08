@@ -1,0 +1,120 @@
+{
+  "date": "2026-12-08",
+  "parent": "979258814",
+  "scope": "Source-pinned native PQ metadata v4, discovery removal of syncnets, fork activation, persistence, identity API and peer custody accounting. No consensus bid/block schema changes.",
+  "upstream": {
+    "consensus-specs": "780d3d1f6f2d70e54adf277ae124a53b95011bc2",
+    "eip8288": "7188434ff8a816c192663fb8b150ae344ad52fa3",
+    "eip8141": "d44d2fd4d748a6b5620529e377349d865e9fc7f0",
+    "network_source": "https://github.com/ethereum/consensus-specs/blob/780d3d1f6f2d70e54adf277ae124a53b95011bc2/specs/_features/pq/p2p-interface.md"
+  },
+  "source_sha256": {
+    ".github/workflows/woof-protocol-components.yml": "bfbbbb88fee2789268a7d5c24e605d1fc8c0ac9500f35231917c6ef1b307989b",
+    "beacon_node/http_api/src/utils.rs": "e05ad834bad28085100bc33ac2b014c426afc953757bc822454edd0d19753190",
+    "beacon_node/lighthouse_network/src/discovery/enr.rs": "9a6fea21e1e38d22797bb90e924ed8ea14c2ef7e224b4d0bf1b7095323b80905",
+    "beacon_node/lighthouse_network/src/discovery/mod.rs": "ab130061d14fdf8b2f96770a909ba05084388e47fa69bf6842c551111ce3aa47",
+    "beacon_node/lighthouse_network/src/peer_manager/mod.rs": "12449b34e268127604256f2883a0761cef6dafe538173d1c696b20ebaa60c731",
+    "beacon_node/lighthouse_network/src/rpc/bandwidth_tests.rs": "4c6529a9ee152637620ae86e6950b68e76795db2355ab67d693f7347ca7b2305",
+    "beacon_node/lighthouse_network/src/rpc/codec.rs": "c88e7cd3010ec2e1c4bdd38d726e57fb1e5342534891afa7f3568b6c15858858",
+    "beacon_node/lighthouse_network/src/rpc/methods.rs": "4d765f54f50c78f053646cece4a4a54b975ca17e277db1717fc6db1cec7d0864",
+    "beacon_node/lighthouse_network/src/rpc/mod.rs": "fd61f2b0eb9a00d12fcbccabc2bd344caf88755de04f864c02536bacfa8a04f9",
+    "beacon_node/lighthouse_network/src/rpc/protocol.rs": "0e0fffcd9e73601d94bcc22008bb15f9eb69ab65854ffe4c9cf80898a712c4ce",
+    "beacon_node/lighthouse_network/src/service/mod.rs": "8372674cb2dc6ec11fec620bcad49a1379884d332c7dca79af1affab8f80b190",
+    "beacon_node/lighthouse_network/src/service/utils.rs": "b8866661830bc5539dd8e3b559bc5d0c7eb75f8599119f93c969a80055047e43",
+    "beacon_node/lighthouse_network/tests/common.rs": "7aec27f91b6ec730b6365483433b832c8daa676140afcee35e224416bcecb1a8",
+    "beacon_node/lighthouse_network/tests/subnet_advertisement.rs": "91eab7389313b195baf444f87350a27355d5c8655a2a9d247b79d11dd5db36bf",
+    "common/eth2/src/types.rs": "e4f986bda8b7a6427cb811149eeae157de93ff5f9dc953fc044d105504951cdf"
+  },
+  "checks": {
+    "locked_shipping_release_check": true,
+    "network_test_targets_checked": true,
+    "complete_real_network_library_cases": 162,
+    "subnet_advertisement_cases": 7,
+    "actual_encrypted_transports": [
+      "TCP",
+      "QUIC"
+    ],
+    "identity_json_cases": 1,
+    "canonical_fake_bls_network_library": 245,
+    "independent_native_vectors": 52,
+    "presets": 2,
+    "frozen_roots": "unchanged",
+    "new_skips": 0,
+    "unique_executed_cases": 415,
+    "failed": 0,
+    "existing_ignored_cases_in_selected_suites": 0
+  },
+  "history": {
+    "historical_wire_schemas": "v1-v3 retained byte layout",
+    "historical_persistence": "v2 retained",
+    "native_persistence": "v4 with bounded restore of v1-v4 and checked sequence increment",
+    "fork_scope": "Pq022 activation only; scheduling does not convert local metadata",
+    "enr": "field absent at native startup and removed on activation, same identity and monotonic sequence; legacy profiles retain syncnets"
+  },
+  "attempts": [
+    {
+      "attempt": "first",
+      "outcome": "failed",
+      "reason": "Four compiler diagnostics in new v4 import/match wiring; corrected without weakening any checks."
+    },
+    {
+      "attempt": "second",
+      "outcome": "failed",
+      "reason": "Three new integration cases exposed the pre-existing all-fork helper missing the third native lineage. Extended the inventory while preserving its all-forks assertion and old scheduling."
+    },
+    {
+      "attempt": "third",
+      "outcome": "failed",
+      "reason": "One new subscribe-all activation fixture had not applied its initial core advertisement. Added the actual startup operation; retained every expected bit and assertion."
+    },
+    {
+      "attempt": "fourth",
+      "outcome": "failed",
+      "reason": "All162 real network library and7 subnet cases passed. Local HTTP command used an unavailable portable feature; corrected it to types/portable. CI already used the valid feature."
+    },
+    {
+      "attempt": "fifth",
+      "outcome": "passed"
+    }
+  ],
+  "image": {
+    "tag": "lighthouse:pq022-native-metadata",
+    "deployment_qualified": false,
+    "note": "Component image. Existing ancestor release executable is not a newly linked deployment binary.",
+    "component_manifest": "sha256:a6fc6c2650d9cfae77b70aef6c96ab18b25593b6542ea1fac68af636476020f6"
+  },
+  "remaining": [
+    "External native builder and authenticated coverage transport/selection",
+    "Complete standalone builder signer and envelope lifecycle",
+    "Latest8141 public-pool and PROOF static-rule audit",
+    "Aggregation scheduling and measured proof performance",
+    "Paired preregistration/deposit/exit/restart and full VRF window lifecycle",
+    "Own full devnet, all Dora pages, release images and exact-head hosted CI"
+  ],
+  "retained_bases": {
+    "alt-research/eth2030/master": "1bb1315c36c4275282e65b741f07792846476065",
+    "jiayaoqijia/lighthouse/eth2030": "8b0baeb2973b24eed11e7ee5fcbe2a6ee19d302b"
+  },
+  "logs": {
+    "docs/reviews/pq-consolidation/native-pq-metadata/first.log": {
+      "sha256": "00145c32ac92fb290eac7e327629d5c9de4481f8be88137004df9df0197b0d49",
+      "bytes": 8620
+    },
+    "docs/reviews/pq-consolidation/native-pq-metadata/second.log": {
+      "sha256": "960f8a145942cca3fbced7dc8dc6458ab7bf1abeb2ac0a196c831a73c5d729c4",
+      "bytes": 24062
+    },
+    "docs/reviews/pq-consolidation/native-pq-metadata/third.log": {
+      "sha256": "2c82040edae529a22f01d5a67a4c99b28383e8bc2ce450d59a090ea3a3773a23",
+      "bytes": 12001
+    },
+    "docs/reviews/pq-consolidation/native-pq-metadata/fourth.log": {
+      "sha256": "3e796b4aec1ea88080bec69b1e8f6c90ed4973b58ac23b1234d19fc67ccee7de",
+      "bytes": 24002
+    },
+    "docs/reviews/pq-consolidation/native-pq-metadata/fifth.log": {
+      "sha256": "34d188dcd70eb9bcd1fd0790fc5ad56fd428daa93ff01dcf8363466b0cafbcdc",
+      "bytes": 32062
+    }
+  }
+}

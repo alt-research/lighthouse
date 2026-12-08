@@ -1,3 +1,22 @@
+## 2026-12-08: Source-pinned native PQ network metadata
+
+- [x] Add metadata v4 with exact 24-byte layout, empty request, fork-gated negotiation and strict inactive-attnet rejection.
+- [x] Preserve v1-v3 encodings and retained sequence numbers; upgrade local metadata only at the native fork.
+- [x] Remove syncnets from native ENRs at startup and activation without weakening legacy discovery.
+- [x] Expose native metadata in the public identity API and preserve custody peer accounting.
+- [x] Run actual codec/peer, persistence/activation, network and shipping checks, retain evidence and commit.
+
+## 2026-12-08: Native external builder coverage and selection
+
+- [ ] Pin the unchanged native bid/block rules and define a separately named private coverage sidecar/domain with exact unsigned IL roots.
+- [ ] Verify carried-leaf SDK signatures, real parent/proposer/builder state and branch/slot/root bindings before bounded coverage storage.
+- [ ] Preserve lower authenticated covered candidates when a higher uncovered bid arrives; keep normative bid gossip verification unchanged.
+- [ ] Recover unknown complete IL roots through the bounded private cold protocol and re-evaluate current coverage/branch after completion.
+- [ ] Connect proposer external-bid construction, bare-block HTTP/VC publication and actual builder envelope production without requiring local self-build success.
+- [ ] Share durable builder bid/envelope/coverage counter/fence and complete recovery history, including explicit role/chain/preregistration bindings.
+- [ ] Add genuine SDK, out-of-order, shadowing, cold, wrong-key/branch/slot, reorg and deadline tests; preserve old schemas, roots and profiles.
+- [ ] Build/test locally, retain exact evidence and commit before full own-network acceptance.
+
 ## 2026-12-08: Complete native IL cold retrieval
 
 - [x] Add a distinct private bounded by-unsigned-root Req/Resp protocol under profile4 only; preserve every old protocol.

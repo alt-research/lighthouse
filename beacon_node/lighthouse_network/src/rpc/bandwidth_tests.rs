@@ -85,6 +85,7 @@ fn method_keys_are_the_closed_registry_and_versions_share_a_counter() {
             SupportedProtocol::MetaDataV1,
             SupportedProtocol::MetaDataV2,
             SupportedProtocol::MetaDataV3,
+            SupportedProtocol::MetaDataV4,
         ],
     ] {
         let first = CountingStream::new((), Some(&counters), versions[0].protocol());

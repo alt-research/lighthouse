@@ -347,11 +347,13 @@ impl<E: EthSpec> Network<E> {
             advertised_cgc,
             next_fork_digest,
             &ctx.chain_spec,
+            ctx.fork_context.current_fork_name() == ForkName::Pq022,
         )?;
 
         // Construct the metadata
 
-        let meta_data = utils::load_or_build_metadata(&config.network_dir, advertised_cgc);
+        let meta_data =
+            utils::load_or_build_metadata(&config.network_dir, advertised_cgc, &ctx.fork_context)?;
         let seq_number = *meta_data.seq_number();
         let globals = NetworkGlobals::new(
             enr,
@@ -1454,7 +1456,8 @@ impl<E: EthSpec> Network<E> {
     /// The `value` is `true` if a subnet is being added and false otherwise.
     pub fn update_enr_subnet(&mut self, subnet_id: Subnet, value: bool) {
         // An event queued before the fork may refer to a subnet PQ has removed.
-        if value && !self.subnet_is_active_at_fork(subnet_id, self.fork_context.current_fork_name())
+        if (value || self.fork_context.current_fork_name() == ForkName::Pq022)
+            && !self.subnet_is_active_at_fork(subnet_id, self.fork_context.current_fork_name())
         {
             return;
         }
@@ -1482,6 +1485,7 @@ impl<E: EthSpec> Network<E> {
     }
 
     fn update_subnet_advertisement(&mut self, subscribe_all: bool) {
+        let is_native = self.fork_context.current_fork_name() == ForkName::Pq022;
         let is_pq = self.fork_context.current_fork_name().pq_enabled();
         if !is_pq && !subscribe_all {
             return;
@@ -1511,7 +1515,7 @@ impl<E: EthSpec> Network<E> {
                 }
             }
             self.discovery_mut()
-                .update_enr_subnet_bitfields(attnets, syncnets)
+                .update_enr_subnet_bitfields(attnets, (!is_native).then_some(syncnets))
         })();
         if let Err(error) = result {
             crit!(error, "Could not update subnet advertisement");
@@ -1604,22 +1608,27 @@ impl<E: EthSpec> Network<E> {
 
     /// Updates the current meta data of the node to match the local ENR.
     fn update_metadata_bitfields(&mut self) {
-        let local_attnets = self
-            .discovery_mut()
-            .local_enr()
-            .attestation_bitfield::<E>()
-            .expect("Local discovery must have attestation bitfield");
+        let native = self.fork_context.current_fork_name() == ForkName::Pq022;
+        let local_enr = self.discovery().local_enr();
+        let Ok(local_attnets) = local_enr.attestation_bitfield::<E>() else {
+            crit!("Local ENR has invalid attnets");
+            return;
+        };
+        let local_syncnets = if native {
+            EnrSyncCommitteeBitfield::<E>::default()
+        } else {
+            let Ok(bits) = local_enr.sync_committee_bitfield::<E>() else {
+                crit!("Local ENR has invalid syncnets");
+                return;
+            };
+            bits
+        };
 
-        let local_syncnets = self
-            .discovery_mut()
-            .local_enr()
-            .sync_committee_bitfield::<E>()
-            .expect("Local discovery must have sync committee bitfield");
-
-        // write lock scope
+        // No discovery lock is held while updating local metadata.
         let mut meta_data_w = self.network_globals.local_metadata.write();
-
-        if meta_data_w.attnets() == &local_attnets
+        let upgrade = native && !matches!(&*meta_data_w, crate::rpc::MetaData::V4(_));
+        if !upgrade
+            && meta_data_w.attnets() == &local_attnets
             && meta_data_w
                 .syncnets()
                 .ok()
@@ -1628,7 +1637,14 @@ impl<E: EthSpec> Network<E> {
             return;
         }
 
-        *meta_data_w.seq_number_mut() += 1;
+        let Some(next_sequence) = meta_data_w.seq_number().checked_add(1) else {
+            crit!("Local metadata sequence exhausted");
+            return;
+        };
+        if upgrade {
+            *meta_data_w = meta_data_w.metadata_v4(&self.fork_context.spec);
+        }
+        *meta_data_w.seq_number_mut() = next_sequence;
         *meta_data_w.attnets_mut() = local_attnets;
         if let Ok(syncnets) = meta_data_w.syncnets_mut() {
             *syncnets = local_syncnets;
@@ -1665,7 +1681,9 @@ impl<E: EthSpec> Network<E> {
 
     /// Sends a METADATA request to a peer.
     fn send_meta_data_request(&mut self, peer_id: PeerId) {
-        let event = if self.fork_context.spec.is_peer_das_scheduled() {
+        let event = if self.fork_context.current_fork_name() == ForkName::Pq022 {
+            RequestType::MetaData(MetadataRequest::new_v4())
+        } else if self.fork_context.spec.is_peer_das_scheduled() {
             // Nodes with higher custody will probably start advertising it
             // before peerdas is activated
             RequestType::MetaData(MetadataRequest::new_v3())

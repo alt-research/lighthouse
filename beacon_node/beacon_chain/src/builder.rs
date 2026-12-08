@@ -1178,6 +1178,11 @@ where
                 .map(Arc::new),
             rng: Arc::new(Mutex::new(rng)),
             gossip_verified_payload_bid_cache: <_>::default(),
+            native_il_coverage_cache:
+                crate::payload_bid_verification::native_coverage::NativeCoverageCache::new(
+                    genesis_validators_root,
+                    self.spec.pq_fork_version,
+                ),
             circuit_breaker,
             gossip_verified_proposer_preferences_cache: <_>::default(),
             observed_payload_envelopes: <_>::default(),

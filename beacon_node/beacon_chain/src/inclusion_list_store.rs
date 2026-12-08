@@ -64,6 +64,29 @@ pub struct NativeILMaterialSnapshot {
     pub materials: Vec<types::NativeInclusionMaterial8288>,
 }
 
+/// One immutable proposer view: unsigned roots and exact original materials
+/// are read under the same store lock. All observed lists are included; the
+/// timely-only fork-choice policy is independent of private builder selection.
+#[derive(Debug, Clone)]
+pub struct NativeILBuilderView {
+    pub inclusion_list_slot: Slot,
+    pub dependent_root: Hash256,
+    pub committee_bits: BitVector<typenum::U16>,
+    pub inclusion_list_roots: ssz_types::FixedVector<Hash256, typenum::U16>,
+    pub material: NativeILMaterialSnapshot,
+}
+impl NativeILBuilderView {
+    /// Structural comparison only. The caller must authenticate the coverage
+    /// and bind its bid, proposer and actual parent independently.
+    pub fn matches_claim(&self, claim: &types::NativeILCoverage8288) -> bool {
+        claim.validate_shape().is_ok()
+            && claim.inclusion_list_slot == self.inclusion_list_slot
+            && claim.dependent_root == self.dependent_root
+            && claim.committee_bits == self.committee_bits
+            && claim.inclusion_list_roots == self.inclusion_list_roots
+    }
+}
+
 /// The result of inserting a `SignedInclusionList`. Drives the gossip accept/ignore verdict.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum InsertOutcome {
@@ -97,6 +120,7 @@ pub enum Error {
         validator_index: u64,
     },
     NativeMaterialProfileRequired,
+    NativeCoverageScope(&'static str),
 }
 
 impl From<ssz::BitfieldError> for Error {
@@ -289,6 +313,55 @@ impl<E: EthSpec> InclusionListStore<E> {
             }
         }
         Ok(snapshot)
+    }
+
+    /// Exact builder-side coverage view, with no unsigned/empty fallback when
+    /// an authenticated original is unavailable. Duplicate committee positions
+    /// share one unsigned root and one retained original material.
+    pub fn native_builder_view(
+        &self,
+        slot: Slot,
+        dependent_root: Hash256,
+        committee: &InclusionListCommittee<E>,
+    ) -> Result<NativeILBuilderView, Error> {
+        if slot < self.lowest_permissible_slot {
+            return Err(Error::NativeCoverageScope(
+                "native IL builder view was pruned",
+            ));
+        }
+        if committee.len() != 16 {
+            return Err(Error::NativeCoverageScope(
+                "native IL builder committee width",
+            ));
+        }
+        let material = self.native_material_snapshot(slot, dependent_root, false)?;
+        let lists = self.get_native_signed_inclusion_lists(slot, dependent_root, committee);
+        // Do not silently project away a retained statement outside this view.
+        let covered_materials = lists.len();
+        if covered_materials != material.materials.len() {
+            return Err(Error::NativeCoverageScope(
+                "native IL builder view has unrepresented originals",
+            ));
+        }
+        let mut view = NativeILBuilderView {
+            inclusion_list_slot: slot,
+            dependent_root,
+            committee_bits: Default::default(),
+            inclusion_list_roots: Default::default(),
+            material,
+        };
+        for (position, validator) in committee.iter().enumerate() {
+            if let Some(list) = lists
+                .iter()
+                .find(|list| list.message.validator_index == *validator)
+            {
+                view.committee_bits.set(position, true)?;
+                *view.inclusion_list_roots.get_mut(position).ok_or(
+                    Error::NativeCoverageScope("native IL builder root position"),
+                )? = list.message.tree_hash_root();
+            }
+        }
+        Ok(view)
     }
 
     fn process_authenticated(
@@ -1072,6 +1145,114 @@ mod native_complete_storage_tests {
         spec.consensus_profile = types::ConsensusProfile::Dependency8288Pq022Material;
         InclusionListStore::new(&spec)
     }
+    #[test]
+    fn native_il_coverage_builder_view_is_atomic_unsigned_and_complete() {
+        use ssz::{Decode, Encode};
+        let mut store = store();
+        let slot = Slot::new(1);
+        let root = Hash256::repeat_byte(7);
+        let first = material(1, vec![2]);
+        let second = material(2, vec![3]);
+        let a = auth(slot, root, 0, &first);
+        let unsigned = a.signed_inclusion_list.message.tree_hash_root();
+        assert_eq!(
+            store.process_native_package(VerifiedNativeILPackage::store_test_double(
+                auth(slot, root, 0, &first),
+                first.clone()
+            )),
+            InsertOutcome::New
+        );
+        let mut late = auth(slot, root, 1, &second);
+        late.is_timely = false;
+        assert_eq!(
+            store.process_native_package(VerifiedNativeILPackage::store_test_double(
+                late,
+                second.clone()
+            )),
+            InsertOutcome::New
+        );
+        let committee: InclusionListCommittee<types::MinimalEthSpec> =
+            vec![0, 1, 0, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]
+                .try_into()
+                .unwrap();
+        let view = store.native_builder_view(slot, root, &committee).unwrap();
+        assert_eq!(view.inclusion_list_roots[0], unsigned);
+        assert_eq!(view.inclusion_list_roots[2], unsigned);
+        assert_eq!(view.committee_bits.as_ssz_bytes(), vec![7, 0]);
+        assert_eq!(view.material.materials, vec![first.clone(), second]);
+        assert_eq!(view.material.transactions.len(), 2);
+        // A second authenticated wire with a different carried leaf leaves the
+        // unsigned root and exact original material unchanged (store-only double).
+        let mut alternate = a;
+        let mut bytes = alternate.signed_inclusion_list.signature.as_ssz_bytes();
+        bytes[0] = 1;
+        alternate.signed_inclusion_list.signature =
+            types::XmssSignatureV022::from_ssz_bytes(&bytes).unwrap();
+        store.process_native_package(VerifiedNativeILPackage::store_test_double(alternate, first));
+        let repeated = store.native_builder_view(slot, root, &committee).unwrap();
+        assert_eq!(repeated.inclusion_list_roots, view.inclusion_list_roots);
+        assert_eq!(repeated.material.materials, view.material.materials);
+        let mut claim = types::NativeILCoverage8288 {
+            slot: Slot::new(2),
+            proposer_index: 0,
+            builder_index: 0,
+            parent_block_root: Hash256::repeat_byte(8),
+            bid_root: Hash256::repeat_byte(9),
+            inclusion_list_slot: slot,
+            dependent_root: root,
+            committee_bits: view.committee_bits.clone(),
+            inclusion_list_roots: view.inclusion_list_roots.clone(),
+        };
+        assert!(view.matches_claim(&claim));
+        claim.inclusion_list_roots[2] = Hash256::repeat_byte(6);
+        assert!(!view.matches_claim(&claim));
+        store.slots.get_mut(&slot).unwrap().native_materials.clear();
+        assert!(matches!(
+            store.native_builder_view(slot, root, &committee),
+            Err(Error::NativeMaterialUnavailable { .. })
+        ));
+    }
+
+    #[test]
+    fn native_il_coverage_builder_view_excludes_equivocation_and_refuses_pruned_or_wrong_committee()
+    {
+        let mut store = store();
+        let slot = Slot::new(1);
+        let root = Hash256::repeat_byte(7);
+        let first = material(1, vec![2]);
+        let changed = material(3, vec![4]);
+        for item in [first, changed] {
+            store.process_native_package(VerifiedNativeILPackage::store_test_double(
+                auth(slot, root, 0, &item),
+                item,
+            ));
+        }
+        let committee: InclusionListCommittee<types::MinimalEthSpec> =
+            vec![0; 16].try_into().unwrap();
+        let view = store.native_builder_view(slot, root, &committee).unwrap();
+        assert!(view.material.materials.is_empty());
+        assert!(
+            view.inclusion_list_roots
+                .iter()
+                .all(|root| *root == Hash256::ZERO)
+        );
+        assert_eq!(view.committee_bits.num_set_bits(), 0);
+        let material = material(5, vec![6]);
+        store.process_native_package(VerifiedNativeILPackage::store_test_double(
+            auth(slot, root, 1, &material),
+            material,
+        ));
+        assert!(matches!(
+            store.native_builder_view(slot, root, &committee),
+            Err(Error::NativeCoverageScope(_))
+        ));
+        store.prune(Slot::new(10));
+        assert!(matches!(
+            store.native_builder_view(slot, root, &committee),
+            Err(Error::NativeCoverageScope(_))
+        ));
+    }
+
     #[test]
     fn native_complete_store_requires_both_authorities_and_keeps_original_material() {
         let mut store = store();

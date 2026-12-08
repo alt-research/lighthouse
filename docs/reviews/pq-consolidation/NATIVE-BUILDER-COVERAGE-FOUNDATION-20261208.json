@@ -1,0 +1,122 @@
+{
+  "date": "2026-12-08",
+  "parent": "f81fefc41c03e8193595c40b712c72b146e548d5",
+  "scope": "Private native coverage wire/domain, prepared-parent-state authority, bounded claim retention, one-lock unsigned-root/material proposer view, real SDK022 direct bid signature dispatch and shared durable signer duty. Runtime ingress and external selection remain open.",
+  "upstream": {
+    "consensus_spec": "780d3d1f6f2d70e54adf277ae124a53b95011bc2",
+    "eip8288": "7188434ff8a816c192663fb8b150ae344ad52fa3",
+    "native_bid": "unchanged12 fields, no native inclusion bits",
+    "native_block": "unchanged, no added PTC/coverage fields",
+    "ptc": "32 mainnet / 8 minimal; historical presets retained"
+  },
+  "private_wire": {
+    "message_bytes": 642,
+    "signed_bytes": 2198,
+    "domain_prefix": "0x82880c01",
+    "upstream_assignment": false,
+    "roots": "unsigned IL messages in16 committee positions; zero exactly where bits are unset; duplicate-validator positions must agree",
+    "authority": "A structurally valid sidecar is not builder, IL or execution authority. Unknown roots remain untrusted until complete-package authentication."
+  },
+  "checks": {
+    "locked_shipping_release_check": true,
+    "complete_types_library": 453,
+    "complete_slashing_protection_library": 70,
+    "complete_beacon_chain_library_real_crypto": 466,
+    "original_isolated_cases_executed_explicitly": 2,
+    "unique_executed_cases": 991,
+    "new_native_focus_cases": 10,
+    "new_skips": 0,
+    "unexecuted_existing_ignored_cases": 0,
+    "failed": 0,
+    "independent_private_wire_domain_signing_oracle": true,
+    "independent_source_pinned_native_vectors": 52,
+    "presets": 2,
+    "frozen_expected_roots": "unchanged"
+  },
+  "authority_boundaries": {
+    "coverage_authentication": "Receives an independently resolved parent/dependent-root/committee and advanced native state. Checks proposer, active payload-builder role, profile/fork/genesis and actual carried-leaf SDK signature. This is not yet a network gateway resolving these inputs.",
+    "bid_binding": "Rechecks coverage scope and active authority, exact complete unsigned bid root, native bid signature and current collateral. Standard bid validation must additionally establish the actual chosen execution parent, preferences, gas limit and other consensus conditions.",
+    "direct_bid_bug": "The original direct path always called the BLS signature set. Native SDK022 now follows the genuine native builder-domain verifier; original BLS checks remain.",
+    "store_view": "Includes all observed non-equivocating original packages, not just timely lists. Duplicate committee positions use the same unsigned root. Missing material, pruned view or unrepresented originals fail explicitly.",
+    "cache": "256 authenticated sidecars maximum, chain/fork-bound, monotonic retention floor, immutable first claim per full bid; it is not a cache of selected valid bids.",
+    "history": "Duty12 appends to the existing key-global counter namespace. Preregistration, bid, coverage and envelope reservations/retries survive full database+fence recovery. The counter fixture does not qualify ERC8519 wallet provisioning or actual on-chain registration."
+  },
+  "source_sha256": {
+    ".github/workflows/woof-protocol-components.yml": "2cd544a661a0e2aee21b4050c1e50c045e9d7307a6273e4f42bbdd0ab449e8e5",
+    "beacon_node/beacon_chain/src/beacon_chain.rs": "8031731182430b0adbf81a3dcbf9f07403228e0fc81f4be0326dbc8866d2d464",
+    "beacon_node/beacon_chain/src/builder.rs": "50a7b3531e1623d9c42993c76e416516ef72da069aeee809090864abd81cb014",
+    "beacon_node/beacon_chain/src/inclusion_list_store.rs": "871d6f238c3351e37bc6df2835ab9349732f6c898dbde2ebf9c2edc290b86961",
+    "beacon_node/beacon_chain/src/payload_bid_verification/direct_verified_bid.rs": "6f959877fc4f2c0b9e91f6c498a0909284eee54beb901587e4b60875b5ea8035",
+    "beacon_node/beacon_chain/src/payload_bid_verification/mod.rs": "935265f083804cd7eef28a3bd20f74b5f864529d362ab41f7bf392790ee66822",
+    "consensus/types/src/execution/mod.rs": "dfc945b9cd0655c6383736833c6e601f7a5ed55daf5b4ccd0b204521057077cd",
+    "validator_client/slashing_protection/src/xmss_signer_v022.rs": "4a897e13322e9564f5017ff3a373dd586561c5b33dc7084ea86c41fb1f08fabb",
+    "beacon_node/beacon_chain/src/payload_bid_verification/native_coverage.rs": "0948e745872833015625c7fb1b62d946a423427a4bd92bfc54302035ddde1c70",
+    "beacon_node/beacon_chain/src/payload_bid_verification/native_coverage/tests.rs": "625314f4a32738df88879d05a14de763da8bda002058d7ec9c0b16ad3195cb39",
+    "consensus/types/src/execution/native_il_coverage_8288.rs": "d72e4b24001b5317e66d46c4d5babcfc4c637924908bf93cf6860bc2767e32b6",
+    "testing/private-native-coverage/generate_vector.py": "b84d538edcc99374bcdc1e7a72e2e0acb7562d009fd8e9f246e0c9a6ed8cd2b8",
+    "testing/private-native-coverage/vector.json": "be8489d5a6e1cb730d71b809051e815609480b7f7354e97114f7f92c59170aa2"
+  },
+  "image": {
+    "tag": "lighthouse:pq022-native-coverage",
+    "component_manifest": "sha256:173bda59b05a51df3f4d523a69c38659b6394879606ca19e6d0436d75a62a95d",
+    "deployment_qualified": false,
+    "note": "Component image inherits an ancestor release executable; a new exact-source shipping release must still be linked."
+  },
+  "attempts": [
+    {
+      "attempt": "first",
+      "outcome": "failed",
+      "reason": "New test vectors used From<Vec> where FixedVector requires TryFrom; shipping check passed. Corrected construction without changing any expected roots."
+    },
+    {
+      "attempt": "second",
+      "outcome": "failed",
+      "reason": "The new store test attempted to clone a deliberately non-Clone authority wrapper. Reconstructed the explicitly labeled test double instead of widening the production authority type."
+    },
+    {
+      "attempt": "third",
+      "outcome": "failed",
+      "reason": "The first textual correction missed the multiline store expression; the same compiler diagnostic repeated. The exact expression was then corrected."
+    },
+    {
+      "attempt": "fourth",
+      "outcome": "passed",
+      "cases": "2 wire,1 shared history,6 genuine authority/view/direct cases; source check passed."
+    },
+    {
+      "attempt": "fifth",
+      "outcome": "passed",
+      "cases": "Added independent private oracle, then passed all selected complete libraries and both original isolated cases."
+    }
+  ],
+  "remaining": [
+    "Resolve actual parent/committee/state on bounded network/HTTP ingress and revalidate after asynchronous work",
+    "Connect signed coverage transport, out-of-order bids and complete cold IL retrieval",
+    "Retain and select highest actually covered valid native bid without changing highest-only base gossip",
+    "External bare-block production/publication without local self-build dependency",
+    "Real role-bound external builder process, envelope publication and complete request/key/VRF lifecycle",
+    "All EL8288 scheduling/performance/latest8141 audits; own full devnet, Dora, shipping images and hosted CI"
+  ],
+  "logs": {
+    "docs/reviews/pq-consolidation/native-builder-coverage-foundation/first.log": {
+      "sha256": "782f09ab99bec92166f3f461d20ade07fbdf80aab907ff05cef645aab89b0924",
+      "bytes": 84945
+    },
+    "docs/reviews/pq-consolidation/native-builder-coverage-foundation/second.log": {
+      "sha256": "b296d5d4917195070b6bab77aa4710b6c6c1c817ebfc9d505097590b0caa5af8",
+      "bytes": 29072
+    },
+    "docs/reviews/pq-consolidation/native-builder-coverage-foundation/third.log": {
+      "sha256": "0656a666ba255546ba9cb1e16616f9aa0c8f5669917768cec6a822bbfbabdf7a",
+      "bytes": 9437
+    },
+    "docs/reviews/pq-consolidation/native-builder-coverage-foundation/fourth.log": {
+      "sha256": "ef9876e4953dc835e46e6a24dfe5ad2f2a0b2abb1012604d23c9764464cb7068",
+      "bytes": 8755
+    },
+    "docs/reviews/pq-consolidation/native-builder-coverage-foundation/fifth.log": {
+      "sha256": "66c93743906503c73a835eb8aaeadf17bce247c81e54926ec778f1f7c5588293",
+      "bytes": 113566
+    }
+  }
+}

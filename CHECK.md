@@ -8,7 +8,9 @@
 
 ## 2026-12-08: Native external builder coverage and selection
 
-- [ ] Pin the unchanged native bid/block rules and define a separately named private coverage sidecar/domain with exact unsigned IL roots.
+- [x] Pin the unchanged native bid/block rules and define a separately named private coverage sidecar/domain with exact unsigned IL roots.
+- [x] Qualify prepared-state coverage authority, bounded chain-bound cache, atomic unsigned-root/material builder view, native direct bid SDK dispatch and durable coverage duty12.
+- [ ] Connect actual parent/committee/state resolution and bounded asynchronous HTTP/gossip admission; the prepared-state verifier is not a network gateway.
 - [ ] Verify carried-leaf SDK signatures, real parent/proposer/builder state and branch/slot/root bindings before bounded coverage storage.
 - [ ] Preserve lower authenticated covered candidates when a higher uncovered bid arrives; keep normative bid gossip verification unchanged.
 - [ ] Recover unknown complete IL roots through the bounded private cold protocol and re-evaluate current coverage/branch after completion.

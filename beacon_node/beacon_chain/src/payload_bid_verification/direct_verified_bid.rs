@@ -7,8 +7,8 @@ use state_processing::signature_sets::{
     execution_payload_bid_signature_set, get_bls_builder_pubkey_from_state,
 };
 use types::{
-    BeaconState, ChainSpec, EthSpec, ExecutionBlockHash, Hash256, SignedExecutionPayloadBid,
-    SignedProposerPreferencesGloas, Slot,
+    BeaconState, ChainSpec, Domain, EthSpec, ExecutionBlockHash, ForkName, Hash256,
+    SignedExecutionPayloadBid, SignedProposerPreferencesGloas, SignedRoot, Slot,
 };
 
 /// Fully validate a bid fetched directly from a builder, for inclusion in a block being produced.
@@ -111,18 +111,62 @@ pub fn verify_direct_bid<E: EthSpec>(
         }
     }
 
-    // Verify the builder's signature.
-    execution_payload_bid_signature_set(
-        state,
-        |i| get_bls_builder_pubkey_from_state(state, i),
-        signed_bid.to_ref(),
-        spec,
-    )
-    .map_err(|_| PayloadBidError::BadSignature)?
-    .ok_or(PayloadBidError::BadSignature)?
-    .verify()
-    .then_some(())
-    .ok_or(PayloadBidError::BadSignature)?;
+    // Native builders do not have BLS keys. Use the same fork/domain/carried-
+    // leaf rules as native bid gossip, preserving the historical signature path.
+    if let SignedExecutionPayloadBid::Pq022(signed) = signed_bid {
+        let builder = state.get_builder(bid.builder_index())?;
+        let domain = spec.get_domain(
+            state.current_epoch(),
+            Domain::BeaconBuilder,
+            &state.fork(),
+            state.genesis_validators_root(),
+        );
+        if state.fork_name_unchecked() != ForkName::Pq022
+            || !state_processing::pq::verify_signature_v022(
+                &builder.pubkey,
+                bid.signing_root(domain),
+                &signed.signature,
+            )
+        {
+            return Err(PayloadBidError::BadSignature);
+        }
+    } else if let SignedExecutionPayloadBid::Pq(signed) = signed_bid {
+        let builder = state.get_builder(bid.builder_index())?;
+        let domain = spec.get_domain(
+            state.current_epoch(),
+            Domain::BeaconBuilder,
+            &state.fork(),
+            state.genesis_validators_root(),
+        );
+        let leaf = u64::from(signed.signature.leaf_index());
+        if !matches!(
+            state.fork_name_unchecked(),
+            ForkName::Pq | ForkName::PqCurrent
+        ) || (state.fork_name_unchecked() != ForkName::PqCurrent
+            && !state_processing::pq::is_builder_bid_leaf_index(leaf))
+            || !state_processing::pq::verify_state_signature(
+                state,
+                &builder.pubkey,
+                leaf,
+                bid.signing_root(domain),
+                &signed.signature,
+            )
+        {
+            return Err(PayloadBidError::BadSignature);
+        }
+    } else {
+        execution_payload_bid_signature_set(
+            state,
+            |i| get_bls_builder_pubkey_from_state(state, i),
+            signed_bid.to_ref(),
+            spec,
+        )
+        .map_err(|_| PayloadBidError::BadSignature)?
+        .ok_or(PayloadBidError::BadSignature)?
+        .verify()
+        .then_some(())
+        .ok_or(PayloadBidError::BadSignature)?;
+    }
 
     Ok(())
 }

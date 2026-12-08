@@ -41,6 +41,8 @@ pub enum Duty {
     ValidatorPreregistration = 9,
     BuilderPreregistration = 10,
     VoluntaryExit = 11,
+    /// Private independent-genesis builder-selection sidecar, not a consensus domain.
+    NativeILCoverage8288 = 12,
 }
 
 pub struct XmssSigner<'a> {
@@ -318,6 +320,83 @@ mod tests {
         db.initialize_unused_xmss_counter_v022(&identity, Hash256::with_last_byte(7), 42, 60)
             .unwrap();
         (directory, db, key)
+    }
+
+    #[test]
+    fn native_il_coverage_shares_builder_counter_and_complete_recovery() {
+        use crate::xmss_fence_v022::{CounterFence, FileCounterFence};
+        let (directory, db, key) = setup();
+        let genesis = Hash256::with_last_byte(7);
+        let binding = Binding {
+            genesis_validators_root: genesis,
+            public_key: key.public_key(),
+            first_leaf: 42,
+            last_leaf: 60,
+        };
+        let path = directory.path().join("builder-fence");
+        std::fs::create_dir(&path).unwrap();
+        let fence = FileCounterFence::create_unused(&path, binding.clone(), &db).unwrap();
+        let session = FencedXmssSigner::open(db, key, genesis, fence).unwrap();
+        // Counter/history qualification with a real SDK key. ERC8519 wallet
+        // provisioning and on-chain builder activation are separate gates.
+        let bid_root = Hash256::repeat_byte(11);
+        let roots = [
+            Hash256::repeat_byte(20),
+            Hash256::repeat_byte(21),
+            Hash256::repeat_byte(22),
+            Hash256::repeat_byte(23),
+        ];
+        let duties = [
+            Duty::BuilderPreregistration,
+            Duty::ExecutionPayloadBid,
+            Duty::NativeILCoverage8288,
+            Duty::ExecutionPayloadEnvelope,
+        ];
+        let signatures = duties
+            .iter()
+            .zip(roots)
+            .enumerate()
+            .map(|(index, (duty, root))| {
+                let signature = session.sign_duty(*duty, bid_root, root).unwrap();
+                assert_eq!(signature.leaf_index(), 42 + index as u32);
+                assert!(xmss::v022::verify(&binding.public_key, &root.0, &signature));
+                signature
+            })
+            .collect::<Vec<_>>();
+        assert_eq!(session.fence.minimum_next(&binding).unwrap(), 46);
+        assert!(
+            session
+                .sign_duty(
+                    Duty::NativeILCoverage8288,
+                    bid_root,
+                    Hash256::repeat_byte(99)
+                )
+                .is_err()
+        );
+        assert_eq!(session.fence.minimum_next(&binding).unwrap(), 46);
+        drop(session);
+        let db = SlashingDatabase::open(&directory.path().join("counter")).unwrap();
+        let fence = FileCounterFence::open(&path, binding.clone()).unwrap();
+        let key = XmssSecretKey::from_pruned_seed(&[0x79; 32], 42..=60).unwrap();
+        let restored = FencedXmssSigner::open(db, key, genesis, fence).unwrap();
+        for ((duty, root), signature) in duties.iter().zip(roots).zip(signatures) {
+            assert_eq!(
+                restored.sign_duty(*duty, bid_root, root).unwrap(),
+                signature
+            );
+        }
+        assert_eq!(restored.fence.minimum_next(&binding).unwrap(), 46);
+        assert_eq!(
+            restored
+                .sign_duty(
+                    Duty::NativeILCoverage8288,
+                    Hash256::repeat_byte(12),
+                    Hash256::repeat_byte(24)
+                )
+                .unwrap()
+                .leaf_index(),
+            46
+        );
     }
 
     #[test]

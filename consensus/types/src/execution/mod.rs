@@ -93,3 +93,9 @@ pub use native_inclusion_package::{
     MAX_NATIVE_IL_PACKAGE_BYTES, MAX_NATIVE_IL_PACKAGE_JSON_BYTES, MAX_NATIVE_SIGNED_IL_BYTES,
     NativeInclusionCandidate8288, NativeInclusionPackage8288,
 };
+
+mod native_il_coverage_8288;
+pub use native_il_coverage_8288::{
+    MAX_NATIVE_IL_COVERAGE_BYTES, NATIVE_IL_COVERAGE_DOMAIN_8288, NativeILCoverage8288,
+    SignedNativeILCoverage8288,
+};

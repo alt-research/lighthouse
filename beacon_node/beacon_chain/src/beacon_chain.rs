@@ -539,6 +539,9 @@ pub struct BeaconChain<T: BeaconChainTypes> {
     pub pre_finalization_block_cache: PreFinalizationBlockCache,
     /// A cache used to store gossip verified payload bids.
     pub gossip_verified_payload_bid_cache: GossipVerifiedPayloadBidCache<T::EthSpec>,
+    /// Private authenticated builder-selection assertions, separate from consensus/gossip bids.
+    pub native_il_coverage_cache:
+        crate::payload_bid_verification::native_coverage::NativeCoverageCache,
     /// The post-Gloas builder circuit breaker: skip rules over missed payloads plus builder bans.
     pub circuit_breaker: CircuitBreaker,
     /// A cache used to store gossip verified proposer preferences.
@@ -8016,6 +8019,8 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
                 &self.slot_clock,
                 &self.spec,
             );
+            self.native_il_coverage_cache
+                .prune(slot.saturating_sub(1u64));
             self.pending_payload_envelopes.write().prune(slot);
             self.inclusion_list_store.write().prune(slot);
             self.circuit_breaker.prune(slot);
@@ -8233,6 +8238,25 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
         self.inclusion_list_store
             .read()
             .native_material_snapshot(slot, root, only_timely)
+            .map_err(Into::into)
+    }
+
+    pub fn native_builder_inclusion_view(
+        &self,
+        parent_root: Hash256,
+        proposal_slot: Slot,
+    ) -> Result<crate::inclusion_list_store::NativeILBuilderView, Error> {
+        if proposal_slot == Slot::new(0) {
+            return Err(crate::inclusion_list_store::Error::NativeCoverageScope(
+                "genesis has no prior-slot builder view",
+            )
+            .into());
+        }
+        let il_slot = proposal_slot.saturating_sub(1u64);
+        let (committee, root) = self.inclusion_list_committee(parent_root, il_slot)?;
+        self.inclusion_list_store
+            .read()
+            .native_builder_view(il_slot, root, &committee)
             .map_err(Into::into)
     }
 

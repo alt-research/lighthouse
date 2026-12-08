@@ -26,6 +26,7 @@ on:
       - 'validator_client/slashing_protection/**'
       - 'validator_client/validator_services/**'
       - 'consensus/types/**'
+      - 'testing/private-native-coverage/**'
       - 'validator_client/lighthouse_validator_store/**'
       - 'scripts/local_testnet/pq-devnet-2/**'
       - 'Cargo.toml'
@@ -187,13 +188,26 @@ jobs:
       - name: Check complete-material IL authentication and bounded storage
         run: |
           FORK_NAME=heze cargo test --locked --release -p beacon_chain --features spec-minimal --lib native_complete_storage_tests 2>&1 | tee woof-test-results/native-il-complete-store.log
-          rg -Fq 'test result: ok. 3 passed; 0 failed; 0 ignored;' woof-test-results/native-il-complete-store.log
+          rg -Fq 'test result: ok. 5 passed; 0 failed; 0 ignored;' woof-test-results/native-il-complete-store.log
           FORK_NAME=heze cargo test --locked --release -p beacon_chain --features spec-minimal --lib native_package::tests 2>&1 | tee woof-test-results/native-il-complete-auth.log
           rg -Fq 'native_complete_gateway_real_signature_el_verdict_controls_seen_and_snapshots ... ok' woof-test-results/native-il-complete-auth.log
           rg -Fq 'native_complete_gateway_bounds_pending_work_and_cancellation_without_seen_mutation ... ok' woof-test-results/native-il-complete-auth.log
           rg -Fq 'native_complete_existing_arrival_keeps_extra_retained_slot_without_widening_fresh_rpc ... ok' woof-test-results/native-il-complete-auth.log
           rg -Fq 'native_complete_producer_binds_next_slot_execution_head_scope_and_deadline ... ok' woof-test-results/native-il-complete-auth.log
           rg -Fq 'test result: ok. 4 passed; 0 failed; 0 ignored;' woof-test-results/native-il-complete-auth.log
+      - name: Check native builder coverage authority and shared signer history
+        run: |
+          python3 testing/private-native-coverage/generate_vector.py --check
+          cargo test --locked --release -p types --features spec-minimal --lib native_il_coverage 2>&1 | tee woof-test-results/native-builder-coverage-types.log
+          rg -Fq 'test result: ok. 3 passed; 0 failed; 0 ignored;' woof-test-results/native-builder-coverage-types.log
+          cargo test --locked --release -p slashing_protection --lib native_il_coverage 2>&1 | tee woof-test-results/native-builder-coverage-history.log
+          rg -Fq 'native_il_coverage_shares_builder_counter_and_complete_recovery ... ok' woof-test-results/native-builder-coverage-history.log
+          rg -Fq 'test result: ok. 1 passed; 0 failed; 0 ignored;' woof-test-results/native-builder-coverage-history.log
+          FORK_NAME=heze cargo test --locked --release -p beacon_chain --features spec-minimal --lib native_il_coverage 2>&1 | tee woof-test-results/native-builder-coverage-auth.log
+          for case in native_il_coverage_real_carried_leaf_roles_scope_and_chain native_il_coverage_bid_binding_rechecks_real_signature_balance_and_branch native_il_coverage_cache_bounds_authentic_claims_without_overwrite_or_replay native_il_coverage_direct_builder_path_uses_real_native_signature native_il_coverage_builder_view_is_atomic_unsigned_and_complete native_il_coverage_builder_view_excludes_equivocation_and_refuses_pruned_or_wrong_committee; do
+            rg -Fq "$case ... ok" woof-test-results/native-builder-coverage-auth.log
+          done
+          rg -Fq 'test result: ok. 6 passed; 0 failed; 0 ignored;' woof-test-results/native-builder-coverage-auth.log
       - name: Check native PQ metadata persistence and encrypted peer negotiation
         run: |
           cargo test --locked --release -p lighthouse_network --lib native_pq_metadata 2>&1 | tee woof-test-results/native-pq-metadata.log

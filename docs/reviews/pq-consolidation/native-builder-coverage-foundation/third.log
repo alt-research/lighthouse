@@ -1,0 +1,107 @@
+#0 building with "default" instance using docker driver
+
+#1 [internal] load build definition from CL.pq022-native-coverage.Dockerfile
+#1 transferring dockerfile: 2.71kB done
+#1 DONE 0.0s
+
+#2 resolve image config for docker-image://docker.io/docker/dockerfile:1@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183
+#2 DONE 2.2s
+
+#3 docker-image://docker.io/docker/dockerfile:1@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183
+#3 resolve docker.io/docker/dockerfile:1@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183 0.0s done
+#3 CACHED
+
+#4 [internal] load metadata for docker.io/library/lighthouse:pq022-native-metadata
+#4 DONE 2.9s
+
+#5 [internal] load .dockerignore
+#5 transferring context: 157B done
+#5 DONE 0.0s
+
+#6 [stage-0 1/8] FROM docker.io/library/lighthouse:pq022-native-metadata@sha256:a6fc6c2650d9cfae77b70aef6c96ab18b25593b6542ea1fac68af636476020f6
+#6 resolve docker.io/library/lighthouse:pq022-native-metadata@sha256:a6fc6c2650d9cfae77b70aef6c96ab18b25593b6542ea1fac68af636476020f6 0.0s done
+#6 DONE 0.0s
+
+#7 [internal] load build context
+#7 transferring context: 345.99kB 0.1s done
+#7 DONE 0.1s
+
+#8 [stage-0 2/8] WORKDIR /lighthouse
+#8 CACHED
+
+#9 [stage-0 3/8] COPY --exclude=.git . .
+#9 DONE 0.6s
+
+#10 [stage-0 4/8] RUN printf '%s\n' '1a79fcb990b8ce748e0b224ceb627842220115ee27e77d8a7f98311185d3a7cf  .github/workflows/woof-protocol-components.yml' '8031731182430b0adbf81a3dcbf9f07403228e0fc81f4be0326dbc8866d2d464  beacon_node/beacon_chain/src/beacon_chain.rs' '50a7b3531e1623d9c42993c76e416516ef72da069aeee809090864abd81cb014  beacon_node/beacon_chain/src/builder.rs' 'ac4e695877229e5db8d30f4527d6c7542cea0ed61463b411987cef79a1189339  beacon_node/beacon_chain/src/inclusion_list_store.rs' '6f959877fc4f2c0b9e91f6c498a0909284eee54beb901587e4b60875b5ea8035  beacon_node/beacon_chain/src/payload_bid_verification/direct_verified_bid.rs' '935265f083804cd7eef28a3bd20f74b5f864529d362ab41f7bf392790ee66822  beacon_node/beacon_chain/src/payload_bid_verification/mod.rs' 'dfc945b9cd0655c6383736833c6e601f7a5ed55daf5b4ccd0b204521057077cd  consensus/types/src/execution/mod.rs' '4a897e13322e9564f5017ff3a373dd586561c5b33dc7084ea86c41fb1f08fabb  validator_client/slashing_protection/src/xmss_signer_v022.rs' '0948e745872833015625c7fb1b62d946a423427a4bd92bfc54302035ddde1c70  beacon_node/beacon_chain/src/payload_bid_verification/native_coverage.rs' '625314f4a32738df88879d05a14de763da8bda002058d7ec9c0b16ad3195cb39  beacon_node/beacon_chain/src/payload_bid_verification/native_coverage/tests.rs' 'a3c9ae5491f29360e92068f80c3a2ffaf98ac027b50afeff54237ab180f2201a  consensus/types/src/execution/native_il_coverage_8288.rs' | sha256sum --check
+#10 0.069 .github/workflows/woof-protocol-components.yml: OK
+#10 0.070 beacon_node/beacon_chain/src/beacon_chain.rs: OK
+#10 0.070 beacon_node/beacon_chain/src/builder.rs: OK
+#10 0.071 beacon_node/beacon_chain/src/inclusion_list_store.rs: OK
+#10 0.071 beacon_node/beacon_chain/src/payload_bid_verification/direct_verified_bid.rs: OK
+#10 0.071 beacon_node/beacon_chain/src/payload_bid_verification/mod.rs: OK
+#10 0.071 consensus/types/src/execution/mod.rs: OK
+#10 0.071 validator_client/slashing_protection/src/xmss_signer_v022.rs: OK
+#10 0.071 beacon_node/beacon_chain/src/payload_bid_verification/native_coverage.rs: OK
+#10 0.071 beacon_node/beacon_chain/src/payload_bid_verification/native_coverage/tests.rs: OK
+#10 0.071 consensus/types/src/execution/native_il_coverage_8288.rs: OK
+#10 DONE 0.1s
+
+#11 [stage-0 5/8] RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,id=lighthouse-target-cgu1,target=/lighthouse/target,sharing=locked cargo check --locked --release -p lighthouse --features portable,spec-minimal --message-format=short
+#11 0.700     Checking beacon_chain v0.2.0 (/lighthouse/beacon_node/beacon_chain)
+#11 1.926     Checking network v0.2.0 (/lighthouse/beacon_node/network)
+#11 1.926     Checking timer v0.2.0 (/lighthouse/beacon_node/timer)
+#11 1.995     Checking http_metrics v0.1.0 (/lighthouse/beacon_node/http_metrics)
+#11 2.816     Checking slasher_service v0.1.0 (/lighthouse/slasher/service)
+#11 2.816     Checking http_api v0.1.0 (/lighthouse/beacon_node/http_api)
+#11 3.335     Checking client v0.2.0 (/lighthouse/beacon_node/client)
+#11 3.576     Checking beacon_node v8.4.0-rc.0 (/lighthouse/beacon_node)
+#11 3.722     Checking database_manager v0.1.0 (/lighthouse/database_manager)
+#11 3.722     Checking boot_node v8.4.0-rc.0 (/lighthouse/boot_node)
+#11 3.854     Checking lighthouse v8.4.0-rc.0 (/lighthouse/lighthouse)
+#11 3.969     Finished `release` profile [optimized] target(s) in 3.88s
+#11 DONE 4.1s
+
+#12 [stage-0 6/8] RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,id=lighthouse-target-cgu1,target=/lighthouse/target,sharing=locked cargo test --locked --release -p types --features portable,spec-minimal --lib native_il_coverage --message-format=short
+#12 0.394    Compiling beacon_chain v0.2.0 (/lighthouse/beacon_node/beacon_chain)
+#12 1.931    Compiling types v0.2.1 (/lighthouse/consensus/types)
+#12 7.627     Finished `release` profile [optimized] target(s) in 7.52s
+#12 7.649      Running unittests src/lib.rs (target/release/deps/types-30ff11ffaaa88f1b)
+#12 7.650 
+#12 7.650 running 2 tests
+#12 7.650 test execution::native_il_coverage_8288::tests::native_il_coverage_scope_duplicate_positions_and_unsigned_roots ... ok
+#12 7.650 test execution::native_il_coverage_8288::tests::native_il_coverage_fixed_private_wire_and_bid_binding ... ok
+#12 7.650 
+#12 7.650 test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 450 filtered out; finished in 0.00s
+#12 7.650 
+#12 DONE 7.7s
+
+#13 [stage-0 7/8] RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,id=lighthouse-target-cgu1,target=/lighthouse/target,sharing=locked cargo test --locked --release -p slashing_protection --features portable --lib native_il_coverage --message-format=short
+#13 0.523     Finished `release` profile [optimized] target(s) in 0.44s
+#13 0.528      Running unittests src/lib.rs (target/release/deps/slashing_protection-1b64d7712417bf01)
+#13 0.531 
+#13 0.531 running 1 test
+#13 0.738 test xmss_signer_v022::tests::native_il_coverage_shares_builder_counter_and_complete_recovery ... ok
+#13 0.738 
+#13 0.738 test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 69 filtered out; finished in 0.21s
+#13 0.738 
+#13 DONE 0.8s
+
+#14 [stage-0 8/8] RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,id=lighthouse-target-cgu1,target=/lighthouse/target,sharing=locked FORK_NAME=heze cargo test --locked --release -p beacon_chain --features portable,spec-minimal --lib native_il_coverage --message-format=short
+#14 0.518    Compiling beacon_chain v0.2.0 (/lighthouse/beacon_node/beacon_chain)
+#14 5.975 beacon_node/beacon_chain/src/inclusion_list_store.rs:1160:19: error[E0599]: no method named `clone` found for struct `gossip_verified_inclusion_list::GossipVerifiedInclusionList<S>` in the current scope: method not found in `gossip_verified_inclusion_list::GossipVerifiedInclusionList<types::SignedInclusionListPq022>`
+#14 9.282 error: could not compile `beacon_chain` (lib test) due to 1 previous error
+#14 ERROR: process "/bin/sh -c FORK_NAME=heze cargo test --locked --release -p beacon_chain --features portable,spec-minimal --lib native_il_coverage --message-format=short" did not complete successfully: exit code: 101
+------
+ > [stage-0 8/8] RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,id=lighthouse-target-cgu1,target=/lighthouse/target,sharing=locked FORK_NAME=heze cargo test --locked --release -p beacon_chain --features portable,spec-minimal --lib native_il_coverage --message-format=short:
+0.518    Compiling beacon_chain v0.2.0 (/lighthouse/beacon_node/beacon_chain)
+5.975 beacon_node/beacon_chain/src/inclusion_list_store.rs:1160:19: error[E0599]: no method named `clone` found for struct `gossip_verified_inclusion_list::GossipVerifiedInclusionList<S>` in the current scope: method not found in `gossip_verified_inclusion_list::GossipVerifiedInclusionList<types::SignedInclusionListPq022>`
+9.282 error: could not compile `beacon_chain` (lib test) due to 1 previous error
+------
+CL.pq022-native-coverage.Dockerfile:9
+--------------------
+   7 |     RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,id=lighthouse-target-cgu1,target=/lighthouse/target,sharing=locked cargo test --locked --release -p types --features portable,spec-minimal --lib native_il_coverage --message-format=short
+   8 |     RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,id=lighthouse-target-cgu1,target=/lighthouse/target,sharing=locked cargo test --locked --release -p slashing_protection --features portable --lib native_il_coverage --message-format=short
+   9 | >>> RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,id=lighthouse-target-cgu1,target=/lighthouse/target,sharing=locked FORK_NAME=heze cargo test --locked --release -p beacon_chain --features portable,spec-minimal --lib native_il_coverage --message-format=short
+  10 |     
+--------------------
+ERROR: failed to build: failed to solve: process "/bin/sh -c FORK_NAME=heze cargo test --locked --release -p beacon_chain --features portable,spec-minimal --lib native_il_coverage --message-format=short" did not complete successfully: exit code: 101

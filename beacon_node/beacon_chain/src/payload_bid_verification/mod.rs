@@ -14,6 +14,7 @@ use types::{BeaconStateError, ExecutionBlockHash, Hash256, InconsistentFork, Slo
 
 pub mod direct_verified_bid;
 pub mod gossip_verified_bid;
+pub mod native_coverage;
 pub mod payload_bid_cache;
 
 /// Prune both caches from the same timer observation. Their eligibility windows

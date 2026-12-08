@@ -1,3 +1,37 @@
+## 2026-12-08: Native builder coverage authority foundation
+
+A private642-byte coverage message and2198-byte signed sidecar bind the complete
+unsigned bid root, actual parent, proposer/builder identity and previous-slot
+unsigned IL roots. Domain0x82880c01 is explicitly private and genesis/fork-bound;
+no native consensus bid/block fields or frozen roots changed. An independent
+Python SSZ/Merkle/signing oracle agrees with the actual Rust wire and roots.
+
+A blocking prepared-state verifier requires independently resolved parent,
+committee and dependency inputs, actual proposer/active payload-builder state,
+and real carried-leaf SDK022 signatures. A separate sealed assertion is retained
+in a chain-bound256-entry cache with monotonic pruning and immutable claims.
+It does not create a valid bid or grant IL/EL authority. One-lock proposer views
+bind unsigned committee roots to all original materials, include late observed
+lists, and fail explicitly on missing/pruned/unrepresented originals.
+
+The direct-builder verifier previously unconditionally called BLS. It now uses
+the native builder signature path; genuine SDK bids, bad signatures and parent
+mismatches are exercised. Coverage duty12 shares the durable key-global counter
+with preregistration, bid and envelope duties, including exact retries and full
+DB/fence recovery. Role provisioning and actual registration remain separate.
+
+Locked shipping cargo check and991 unique cases pass:453 types,70 slashing
+protection,466 real beacon-chain and both original isolated cases explicitly.
+All52 source-pinned native vectors across both presets and old expected roots
+remain unchanged. NATIVE-BUILDER-COVERAGE-FOUNDATION-20261208.json retains all
+source hashes and five attempts. No new skips. The component image has not
+relinked a new shipping release executable.
+
+Actual parent resolution/admission, HTTP/gossip coverage transport, cold-root
+consumer, covered-candidate selection and external bare-block/builder process
+are still open. These prepared-state components do not qualify a complete
+external-builder path or an own full devnet. No new full network has started.
+
 ## 2026-12-08: Native PQ networking metadata and discovery qualification
 
 Latest upstream pins were rechecked: consensus-specs pq780d3d1f, EIP8288

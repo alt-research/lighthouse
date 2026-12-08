@@ -21,7 +21,9 @@ pub use self::verify_attester_slashing::{
     get_slashable_indices, get_slashable_indices_modular, verify_attester_slashing,
     verify_attester_slashing_with_backend,
 };
-pub use self::verify_proposer_slashing::{verify_proposer_slashing, verify_proposer_slashing_pq};
+pub use self::verify_proposer_slashing::{
+    verify_proposer_slashing, verify_proposer_slashing_pq, verify_proposer_slashing_pq022,
+};
 pub use altair::sync_committee::process_sync_aggregate;
 pub use block_signature_verifier::{BlockSignatureVerifier, ParallelSignatureSets};
 pub use is_valid_indexed_attestation::is_valid_indexed_attestation;

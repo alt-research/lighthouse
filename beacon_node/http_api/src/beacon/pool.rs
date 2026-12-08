@@ -266,13 +266,17 @@ pub fn get_beacon_pool_proposer_slashings<T: BeaconChainTypes>(
         .then(
             |task_spawner: TaskSpawner<T::EthSpec>, chain: Arc<BeaconChain<T>>| {
                 task_spawner.blocking_json_task(Priority::P1, move || {
-                    let slashings = if chain
-                        .spec
-                        .fork_name_at_slot::<T::EthSpec>(
-                            chain.canonical_head.cached_head().head_slot(),
-                        )
-                        .pq_enabled()
-                    {
+                    let fork = chain.spec.fork_name_at_slot::<T::EthSpec>(
+                        chain.canonical_head.cached_head().head_slot(),
+                    );
+                    let slashings = if fork == ForkName::Pq022 {
+                        chain
+                            .op_pool
+                            .get_all_pq022_proposer_slashings()
+                            .into_iter()
+                            .map(ProposerSlashing::Pq022)
+                            .collect()
+                    } else if fork.pq_enabled() {
                         chain
                             .op_pool
                             .get_all_pq_proposer_slashings()
@@ -331,7 +335,7 @@ pub fn post_beacon_pool_proposer_slashings<T: BeaconChainTypes>(
                         }
                         ProposerSlashing::Pq022(slashing) => {
                             if chain
-                                .verify_and_import_pq_proposer_slashing(slashing.clone())
+                                .verify_and_import_pq022_proposer_slashing(slashing.clone())
                                 .map_err(|e| {
                                     warp_utils::reject::object_invalid(format!(
                                         "gossip verification failed: {e:?}"
@@ -408,7 +412,13 @@ pub fn get_beacon_pool_attester_slashings<T: BeaconChainTypes>(
                     let slashings = slashings
                         .into_iter()
                         .filter(|slashing| {
-                            if fork_name.gloas_enabled() {
+                            if fork_name == ForkName::Pq022 {
+                                matches!(slashing, AttesterSlashing::Pq022(_))
+                            } else if fork_name == ForkName::PqCurrent {
+                                matches!(slashing, AttesterSlashing::PqCurrent(_))
+                            } else if fork_name == ForkName::Pq {
+                                matches!(slashing, AttesterSlashing::Pq(_))
+                            } else if fork_name.gloas_enabled() {
                                 matches!(slashing, AttesterSlashing::Gloas(_))
                             } else if fork_name.electra_enabled() {
                                 matches!(slashing, AttesterSlashing::Electra(_))
@@ -463,7 +473,7 @@ pub fn post_beacon_pool_attester_slashings<T: BeaconChainTypes>(
              network_tx: UnboundedSender<NetworkMessage<T::EthSpec>>| {
                 task_spawner.blocking_json_task(Priority::P0, move || {
                     let fork_name = match consensus_version {
-                        Some(fork_name) => fork_name,
+                        Some(fork_name) => chain.spec.resolve_wire_fork(fork_name),
                         None => chain
                             .slot_clock
                             .now()
@@ -703,12 +713,31 @@ pub fn post_beacon_pool_payload_attestations<T: BeaconChainTypes>(
              fork_name: Option<ForkName>,
              network_tx: UnboundedSender<NetworkMessage<T::EthSpec>>| {
                 task_spawner.blocking_json_task(Priority::P0, move || {
-                    if fork_name.is_some_and(|fork| fork.pq_enabled()) {
+                    let fork_name = fork_name
+                        .map(|fork| chain.spec.resolve_wire_fork(fork))
+                        .or_else(|| {
+                            chain
+                                .spec
+                                .consensus_profile
+                                .is_pq022()
+                                .then_some(ForkName::Pq022)
+                        });
+                    if fork_name == Some(ForkName::Pq022) {
+                        let messages = messages
+                            .into_iter()
+                            .map(|message| match message {
+                                PayloadAttestationMessage::Pq022(message) => Ok(message),
+                                _ => Err(warp_utils::reject::custom_bad_request(
+                                    "expected SDK0.22 payload attestation".into(),
+                                )),
+                            })
+                            .collect::<Result<Vec<_>, _>>()?;
+                        publish_pq022_payload_messages(&chain, &network_tx, messages)
+                    } else if fork_name.is_some_and(|fork| fork.pq_enabled()) {
                         let messages = messages
                             .into_iter()
                             .map(|message| match message {
                                 PayloadAttestationMessage::Pq(message) => Ok(message),
-                                PayloadAttestationMessage::Pq022(message) => Ok(message),
                                 _ => Err(warp_utils::reject::custom_bad_request(
                                     "expected PQ payload attestation".into(),
                                 )),
@@ -756,7 +785,17 @@ pub fn post_beacon_pool_payload_attestations_ssz<T: BeaconChainTypes>(
              chain: Arc<BeaconChain<T>>,
              network_tx: UnboundedSender<NetworkMessage<T::EthSpec>>| {
                 task_spawner.blocking_json_task(Priority::P0, move || {
-                    if fork_name.is_some_and(|fork| fork.pq_enabled()) {
+                    let fork_name = fork_name.map(|fork| chain.spec.resolve_wire_fork(fork))
+                        .or_else(|| chain.spec.consensus_profile.is_pq022().then_some(ForkName::Pq022));
+                    if fork_name == Some(ForkName::Pq022) {
+                        let item_len = <types::PayloadAttestationMessagePq022 as Encode>::ssz_fixed_len();
+                        if !body_bytes.len().is_multiple_of(item_len) {
+                            return Err(warp_utils::reject::custom_bad_request("invalid SDK0.22 payload attestation list length".into()));
+                        }
+                        let messages = body_bytes.chunks_exact(item_len).map(types::PayloadAttestationMessagePq022::from_ssz_bytes)
+                            .collect::<Result<Vec<_>, _>>().map_err(|error| warp_utils::reject::custom_bad_request(format!("invalid SSZ: {error:?}")))?;
+                        return publish_pq022_payload_messages(&chain, &network_tx, messages);
+                    } else if fork_name.is_some_and(|fork| fork.pq_enabled()) {
                         let item_len = <PayloadAttestationMessagePq as Encode>::ssz_fixed_len();
                         if !body_bytes.len().is_multiple_of(item_len) {
                             return Err(warp_utils::reject::custom_bad_request("invalid PQ payload attestation list length".into()));
@@ -803,6 +842,40 @@ fn publish_pq_payload_messages<T: BeaconChainTypes>(
                 utils::publish_pubsub_message(
                     network_tx,
                     PubsubMessage::PayloadAttestationPq(Box::new(message)),
+                )?;
+                if let Err(error) = chain.apply_payload_attestation_to_fork_choice(&indexed, &ptc) {
+                    debug!(
+                        ?error,
+                        "Unable to apply PQ payload attestation to fork choice"
+                    );
+                }
+            }
+            Err(PayloadAttestationError::PriorPayloadAttestationMessageKnown { .. }) => {}
+            Err(error) => failures.push(Failure::new(index, format!("{error:?}"))),
+        }
+    }
+    if failures.is_empty() {
+        Ok(())
+    } else {
+        Err(warp_utils::reject::indexed_bad_request(
+            "Some PQ payload attestations failed verification".into(),
+            failures,
+        ))
+    }
+}
+
+fn publish_pq022_payload_messages<T: BeaconChainTypes>(
+    chain: &BeaconChain<T>,
+    network_tx: &UnboundedSender<NetworkMessage<T::EthSpec>>,
+    messages: Vec<types::PayloadAttestationMessagePq022>,
+) -> Result<(), warp::Rejection> {
+    let mut failures = Vec::new();
+    for (index, message) in messages.into_iter().enumerate() {
+        match chain.verify_pq022_payload_attestation(&message) {
+            Ok((indexed, ptc)) => {
+                utils::publish_pubsub_message(
+                    network_tx,
+                    PubsubMessage::PayloadAttestationPq022(Box::new(message)),
                 )?;
                 if let Err(error) = chain.apply_payload_attestation_to_fork_choice(&indexed, &ptc) {
                     debug!(

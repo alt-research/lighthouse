@@ -548,6 +548,21 @@ impl<T: BeaconChainTypes> NetworkBeaconProcessor<T> {
         })
     }
 
+    pub fn send_gossip_pq022_proposer_slashing(
+        self: &Arc<Self>,
+        message_id: MessageId,
+        peer_id: PeerId,
+        slashing: Box<types::ProposerSlashingPq022>,
+    ) -> Result<(), Error<T::EthSpec>> {
+        let processor = Arc::clone(self);
+        self.try_send(BeaconWorkEvent {
+            drop_during_sync: false,
+            work: Work::GossipProposerSlashing(Box::new(move || {
+                processor.process_gossip_pq022_proposer_slashing(message_id, peer_id, *slashing);
+            })),
+        })
+    }
+
     /// Create a new `Work` event for some light client finality update.
     pub fn send_gossip_light_client_finality_update(
         self: &Arc<Self>,
@@ -777,6 +792,21 @@ impl<T: BeaconChainTypes> NetworkBeaconProcessor<T> {
         })
     }
 
+    pub fn send_gossip_payload_attestation_pq022(
+        self: &Arc<Self>,
+        message_id: MessageId,
+        peer_id: PeerId,
+        message: Box<types::PayloadAttestationMessagePq022>,
+    ) -> Result<(), Error<T::EthSpec>> {
+        let processor = Arc::clone(self);
+        self.try_send(BeaconWorkEvent {
+            drop_during_sync: false,
+            work: Work::GossipPayloadAttestation(Box::new(move || {
+                processor.process_gossip_payload_attestation_pq022(message_id, peer_id, &message);
+            })),
+        })
+    }
+
     /// Create a new `Work` event for some execution proof.
     pub fn send_gossip_execution_proof(
         self: &Arc<Self>,
@@ -871,6 +901,25 @@ impl<T: BeaconChainTypes> NetworkBeaconProcessor<T> {
             drop_during_sync: true,
             work: Work::GossipProposerPreferences(Box::new(move || {
                 processor.process_gossip_proposer_preferences_pq(message_id, peer_id, preferences);
+            })),
+        })
+    }
+
+    pub fn send_gossip_proposer_preferences_pq022(
+        self: &Arc<Self>,
+        message_id: MessageId,
+        peer_id: PeerId,
+        preferences: Arc<types::SignedProposerPreferencesPq022>,
+    ) -> Result<(), Error<T::EthSpec>> {
+        let processor = Arc::clone(self);
+        self.try_send(BeaconWorkEvent {
+            drop_during_sync: true,
+            work: Work::GossipProposerPreferences(Box::new(move || {
+                processor.process_gossip_proposer_preferences_pq022(
+                    message_id,
+                    peer_id,
+                    preferences,
+                );
             })),
         })
     }

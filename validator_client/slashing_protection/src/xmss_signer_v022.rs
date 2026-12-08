@@ -3,7 +3,10 @@
 //! independently retained high-water fence. The caller supplies the consensus
 //! signing domain. New-profile producers must use this adapter, not a slot leaf.
 
-use crate::{NotSafe, SlashingDatabase};
+use crate::{
+    NotSafe, SlashingDatabase,
+    xmss_fence_v022::{Binding, CounterFence},
+};
 use bls::PublicKeyBytes;
 use rusqlite::Transaction;
 use types::{AttestationData, BeaconBlockHeader, Hash256, SignedRoot, encode_deposit_pubkey};
@@ -14,6 +17,7 @@ pub enum Error {
     History(NotSafe),
     InvalidKey,
     SigningFailed,
+    Fence(String),
 }
 
 impl From<NotSafe> for Error {
@@ -44,6 +48,7 @@ pub struct XmssSigner<'a> {
     key: &'a XmssSecretKey,
     identity: PublicKeyBytes,
     genesis: Hash256,
+    fence: Option<&'a dyn CounterFence>,
 }
 
 fn purpose(tag: u8) -> Hash256 {
@@ -83,7 +88,29 @@ impl<'a> XmssSigner<'a> {
             key,
             identity,
             genesis,
+            fence: None,
         })
+    }
+
+    /// Shipping producers use this constructor. The independent signing-session
+    /// lock must be held by `fence` until this signer and all concurrent duties stop.
+    pub fn open_fenced(
+        db: &'a SlashingDatabase,
+        key: &'a XmssSecretKey,
+        genesis: Hash256,
+        fence: &'a dyn CounterFence,
+    ) -> Result<Self, Error> {
+        let range = key.leaf_range();
+        let binding = Binding {
+            genesis_validators_root: genesis,
+            public_key: key.public_key(),
+            first_leaf: *range.start(),
+            last_leaf: *range.end(),
+        };
+        let minimum = fence.minimum_next(&binding).map_err(Error::Fence)?;
+        let mut signer = Self::open(db, key, genesis, minimum)?;
+        signer.fence = Some(fence);
+        Ok(signer)
     }
 
     fn reserve_and_sign<F, S>(
@@ -108,6 +135,20 @@ impl<'a> XmssSigner<'a> {
             signing_root,
             check,
         )?;
+        if let Some(fence) = self.fence {
+            let range = self.key.leaf_range();
+            let binding = Binding {
+                genesis_validators_root: self.genesis,
+                public_key: self.key.public_key(),
+                first_leaf: *range.start(),
+                last_leaf: *range.end(),
+            };
+            // SQL has committed. Failure here burns the reservation and forbids
+            // reaching the SDK. Persist even reservations whose signing will fail.
+            fence
+                .advance(&binding, u64::from(leaf) + 1)
+                .map_err(Error::Fence)?;
+        }
         let signature = sign(leaf)?;
         if !xmss::v022::verify_at(&self.key.public_key(), leaf, &signing_root.0, &signature) {
             return Err(Error::SigningFailed);
@@ -205,6 +246,83 @@ mod tests {
         db.initialize_unused_xmss_counter_v022(&identity, Hash256::with_last_byte(7), 42, 60)
             .unwrap();
         (directory, db, key)
+    }
+
+    #[test]
+    fn independent_fence_commits_after_sql_and_before_any_sdk_call() {
+        use crate::xmss_fence_v022::{CounterFence, FileCounterFence};
+        let (directory, db, key) = setup();
+        let genesis = Hash256::with_last_byte(7);
+        let binding = Binding {
+            genesis_validators_root: genesis,
+            public_key: key.public_key(),
+            first_leaf: 42,
+            last_leaf: 60,
+        };
+        let path = directory.path().join("independent");
+        std::fs::create_dir(&path).unwrap();
+        let fence = FileCounterFence::create_unused(&path, binding.clone(), &db).unwrap();
+        let signer = XmssSigner::open_fenced(&db, &key, genesis, &fence).unwrap();
+        let result = signer.reserve_and_sign(
+            purpose(3),
+            block_object(1),
+            Hash256::with_last_byte(9),
+            |_, _| Ok(()),
+            |leaf| {
+                assert_eq!(leaf, 42);
+                assert_eq!(fence.minimum_next(&binding).unwrap(), 43);
+                assert_eq!(
+                    db.check_xmss_counter_history_v022(&signer.identity, genesis, 42, 60, 43)
+                        .unwrap(),
+                    43
+                );
+                Err(Error::SigningFailed)
+            },
+        );
+        assert_eq!(result, Err(Error::SigningFailed));
+        let signature = signer
+            .sign_duty(
+                Duty::ExecutionPayloadEnvelope,
+                block_object(2),
+                Hash256::with_last_byte(10),
+            )
+            .unwrap();
+        assert_eq!(signature.leaf_index(), 43);
+        assert_eq!(fence.minimum_next(&binding).unwrap(), 44);
+    }
+
+    #[test]
+    fn fence_write_failure_burns_reservation_without_reaching_crypto() {
+        struct FailedFence;
+        impl CounterFence for FailedFence {
+            fn minimum_next(&self, _: &Binding) -> Result<u64, String> {
+                Ok(42)
+            }
+            fn advance(&self, _: &Binding, _: u64) -> Result<(), String> {
+                Err("disk failure".into())
+            }
+        }
+        let (_directory, db, key) = setup();
+        let genesis = Hash256::with_last_byte(7);
+        let signer = XmssSigner::open_fenced(&db, &key, genesis, &FailedFence).unwrap();
+        let called = AtomicBool::new(false);
+        let result = signer.reserve_and_sign(
+            purpose(3),
+            block_object(1),
+            Hash256::with_last_byte(9),
+            |_, _| Ok(()),
+            |_| {
+                called.store(true, Ordering::SeqCst);
+                Err(Error::SigningFailed)
+            },
+        );
+        assert!(matches!(result, Err(Error::Fence(_))));
+        assert!(!called.load(Ordering::SeqCst));
+        assert_eq!(
+            db.check_xmss_counter_history_v022(&signer.identity, genesis, 42, 60, 43)
+                .unwrap(),
+            43
+        );
     }
 
     #[test]

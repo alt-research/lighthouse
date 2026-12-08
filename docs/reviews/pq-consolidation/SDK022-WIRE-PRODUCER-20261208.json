@@ -1,0 +1,220 @@
+{
+  "date": "2026-12-08",
+  "scope": "SDK0.22 native wire, full proof-backed block-construction and independent-fence component checkpoint; production VC/IL/builder and full network remain open",
+  "base_commit": "0292745558bfbf36d24b3890d70198c9f70c47b8",
+  "references": {
+    "eip8288": "7188434ff8a816c192663fb8b150ae344ad52fa3",
+    "pq": "780d3d1f6f2d70e54adf277ae124a53b95011bc2",
+    "sdk022": "9d84a9bf3f07f812c6ad7b7126787defa8db61f4",
+    "eip7805": "fa75b0dd6ddc156bc9dddccd1ff21d2cbb703fac"
+  },
+  "profile": "eip8288-7188434f-pq780d3d1f-v1",
+  "fork_version": "0x82880003",
+  "fresh_genesis_only": true,
+  "qualified_components": [
+    {
+      "suite": "slashing_protection library",
+      "passed": 62,
+      "ignored": 0,
+      "filtered": 0
+    },
+    {
+      "suite": "slashing_protection integration",
+      "passed": 2,
+      "ignored": 0,
+      "filtered": 0
+    },
+    {
+      "suite": "beacon_chain library",
+      "passed": 450,
+      "default_ignored": 2,
+      "filtered": 0,
+      "all_default_ignored_explicitly_executed": true
+    },
+    {
+      "suite": "independent_delivered_columns_reach_real_kzg_consumer, isolated",
+      "passed": 1,
+      "ignored": 0
+    },
+    {
+      "suite": "cl_native_readiness_resolver_orders_and_cached_replay, isolated",
+      "passed": 1,
+      "ignored": 0
+    },
+    {
+      "suite": "lighthouse_network library",
+      "passed": 151,
+      "ignored": 0,
+      "filtered": 0
+    },
+    {
+      "suite": "state_processing library",
+      "passed": 101,
+      "ignored": 0,
+      "filtered": 0
+    },
+    {
+      "suite": "operation_pool library, CI Mainnet preset",
+      "passed": 44,
+      "ignored": 0,
+      "filtered": 0
+    }
+  ],
+  "release_check": "complete lighthouse executable passed",
+  "component_release_link": {
+    "result": "passed",
+    "image": "lighthouse:pq022-wire-qualified",
+    "sha256": "62116ca4fa474fc541df7632bb8b69d53253abf2b785a7cb0d81f2510082cb5d",
+    "version_smoke": "Lighthouse v8.4.0-rc.0-b2ba3f3",
+    "metadata_issue": "The build base retains historical .git metadata. This artifact is link/startup evidence only, not an accepted live-network image; a clean-metadata image is required before devnet."
+  },
+  "native_flow": [
+    "typed single-attestation batch verifies a real carried-leaf1234 signature",
+    "real protocol5 aggregate verifies and reaches the packing pool",
+    "native block/envelope construction carries a nonempty proof",
+    "full-signature block state reprocessing matches the produced state root",
+    "corrupted proof, empty attesters and too-early inclusion reject; native16-item runtime bound passes"
+  ],
+  "fence_scope": "independent file fence and lower-level commit-before-SDK adapter qualified; production VC/builder callers remain open",
+  "historical_fixtures_changed": false,
+  "independent_oracles": {
+    "fixed": "unchanged",
+    "full_native_vectors": 52,
+    "presets": 2
+  },
+  "retained_peer_bytes": {
+    "js-to-rust.ssz": "c34ce9f4d18b2d95ffc3a6ab1a8347f078591f85febdfb52780ed6b3488c6444",
+    "rust-to-js.ssz": "c34ce9f4d18b2d95ffc3a6ab1a8347f078591f85febdfb52780ed6b3488c6444"
+  },
+  "failures_retained_and_superseded": {
+    "wire-tests-third": "13 codec failures fixed by adding separate native schedule without removing all-fork assertions",
+    "block-focus-third": "real full-signature processing exposed an erroneous per-attestation proof requirement; fixed while preserving structural checks and collective block proof validation",
+    "wire-qualified-first": "operation_pool was incorrectly invoked with the Minimal preset; repeated the complete unchanged44-test library under the repository CI Mainnet preset"
+  },
+  "source_manifest_scope": "Owned Rust/Cargo source snapshot used by component qualification. The link/startup artifact has stale base Git version metadata, separately recorded above.",
+  "source_sha256": {
+    "Cargo.lock": "37537bc8782e588cd72ff9c85665915a756af98aa0546930a81ade1776b638c0",
+    "beacon_node/beacon_chain/src/attestation_verification.rs": "ddd6dfe7307d079ddb1dddc7a9f4ddc96c95f37155953f55b0af4a0d80b099be",
+    "beacon_node/beacon_chain/src/attestation_verification/batch.rs": "0f6159ec44c10db26f5ac9a8a774fbfb19c1554a7ee07c8276133cb064fb9946",
+    "beacon_node/beacon_chain/src/attestation_verification/pq.rs": "5178608b399e5020cb1a40007b87d79ae4f3d153be2c8ad041d4ac55afe1ea8b",
+    "beacon_node/beacon_chain/src/beacon_chain.rs": "ec41692d5cbe1057194fd7ae39a740aae99568341e635c76ea441ef559f43a37",
+    "beacon_node/beacon_chain/src/block_production/pq.rs": "8017cad677bc8a2484e8b147f3ce52dab5d278ab33449084dceb584b3db2113f",
+    "beacon_node/beacon_chain/src/builder.rs": "470faca498ae1456c045f53fffd6aa158c728a8faa384022217ee07b80629cd2",
+    "beacon_node/beacon_chain/src/payload_attestation_verification/gossip_verified_payload_attestation.rs": "09bfc0d3ea399b6c1e1c7f35b79e20839b152bb5c200cf9ad4820cdc74edbb19",
+    "beacon_node/beacon_chain/src/payload_bid_verification/gossip_verified_bid.rs": "3864e07f6b274c6b7831e2c73466f9a49c9087d98d58a6208cb41c29a9c6928c",
+    "beacon_node/beacon_chain/src/payload_bid_verification/tests.rs": "618a8165e054cb62f2fdb54619158cc0dc28af2bea9880264823f57b920fae07",
+    "beacon_node/beacon_chain/src/pq/attestation_preparation.rs": "fea384a20876ff363e8d96581578cc141fad8c43e7f13ab3eaaf382b9e5b90ad",
+    "beacon_node/beacon_chain/src/pq/signature_pool.rs": "b6289edf8fcbd8992a79d6ef7e7c917929bf709c04e67cdc13678590312a4b9f",
+    "beacon_node/beacon_chain/src/proposer_preferences_verification/gossip_verified_proposer_preferences.rs": "c4ad8d53d8fc1889b2ba6829b0201435f58a63a5993c5f4fa3665d9d52384d84",
+    "beacon_node/beacon_chain/src/single_attestation.rs": "17b4c5919231df2f252d23c5ea2d72af47d11d979c336d89d8910c7a3d2cfaab",
+    "beacon_node/http_api/src/beacon/pool.rs": "161856bb77c51a2a45a1ffd9592462b1c72de09299fdd1a80c3db3d289f7281d",
+    "beacon_node/http_api/src/produce_block.rs": "63645f6e9232b1ee2023edf11580ed46f60b83916a11d388f83045d5c4406b33",
+    "beacon_node/http_api/src/validator/mod.rs": "15c5aa1d98a1204d32b9de3fc28f67e8e8ccd307c9a867fdae063b3a04226e44",
+    "beacon_node/lighthouse_network/src/rpc/codec.rs": "d08b7caed8b3aa38143fa11ec75d5ca74e24419339bb2c889b086b4829b66a5c",
+    "beacon_node/lighthouse_network/src/types/pubsub.rs": "b3be30ea48bd54342864cd53133f08cb72d5505ed3f79032fcf1a902f9ac8dfd",
+    "beacon_node/network/src/network_beacon_processor/gossip_methods.rs": "df1685f73ec6673b018408392c0bc87f6060c6c2c715b77e46612dd56df82025",
+    "beacon_node/network/src/network_beacon_processor/mod.rs": "8fb4ee3d1d24a646aa7c0f18dee2ba4d6edf389b48c15cbd31a118c7ab82a3ad",
+    "beacon_node/network/src/network_beacon_processor/sync_methods.rs": "84a6f44229e72e00956f72004dcfeed1a553c02a799ba889d3437d8d352f9a4d",
+    "beacon_node/network/src/service.rs": "d3ae4ae57fe6ddcbaeed927bc928b767883ca96d15db3dfb2bea30c6f2065012",
+    "beacon_node/network/src/sync/network_context.rs": "f0d6d1bad7f7d05ddb62d461738e412476155c302e73b5496de854a4248d45e6",
+    "beacon_node/operation_pool/src/lib.rs": "3385c50d36042a94c41f20d3a875b90aaa0ebedb6cb0fce9c224af7bb6aa5220",
+    "beacon_node/operation_pool/src/persistence.rs": "530a4905144c6f34ec19d6e171def333e66e714abbcf798952b539d70e71cce0",
+    "common/eth2/src/types.rs": "8f5514ca8ee7fb1e299082b6b42e76afc4971b93b068f5a0629fb897e4ad41b8",
+    "consensus/state_processing/src/per_block_processing.rs": "d5bee73a03a6871707b0ed2327dd8fe59abea974c0726415c1eabb40d2059ac3",
+    "consensus/state_processing/src/per_block_processing/process_operations.rs": "688bc0b502a0a73a9fb6173d76db82c9b7b874c009ad4d4947dcded6d7d41448",
+    "consensus/state_processing/src/per_block_processing/verify_attestation.rs": "14534146af7648288dbd122fdef37faa807e7d47dd4ec3c0fbf2d302c6bb9a59",
+    "validator_client/slashing_protection/Cargo.toml": "ffe6915955847ed8e406e3d3587d28606db1b26bad80f275a7b58b98edb42f7f",
+    "validator_client/slashing_protection/src/lib.rs": "6afbac468fe142522cdb3a61203d2226f8b774ea3eddbf676f3d89d3ebf23143",
+    "validator_client/slashing_protection/src/xmss_fence_v022.rs": "45d227599879030457e2f8a0c50a60e0f5cdb24c4a68894db448fce715a6063c",
+    "validator_client/slashing_protection/src/xmss_signer_v022.rs": "307f57afc9ded6762c45e3bdc75949734938d18cabdc711bffdef8f9da0864ca"
+  },
+  "logs": {
+    "wire-shipping-first": {
+      "file": "docs/reviews/pq-consolidation/sdk022-wire-producer-20261208/wire-shipping-first.log.gz",
+      "sha256": "df571689c49972eab5654052925c9ddfe8a9126068125b2358d6edfcf3639c9a",
+      "uncompressed_sha256": "a34b00abfbaf953a4e29fd58d4652b11c1bddc79c6cc394453eb0cab2f7cb8a5"
+    },
+    "wire-shipping-second": {
+      "file": "docs/reviews/pq-consolidation/sdk022-wire-producer-20261208/wire-shipping-second.log.gz",
+      "sha256": "2b3c02e677894891b8dc34c96b1d96717bef55e62d6e993afd36337a327a45a3",
+      "uncompressed_sha256": "6c38468385782e8fc0f3c597c395aff0c325b380e5d8c5091cbd5814dc924403"
+    },
+    "native-gossip-shipping": {
+      "file": "docs/reviews/pq-consolidation/sdk022-wire-producer-20261208/native-gossip-shipping.log.gz",
+      "sha256": "150fa84db3822dcf944ec5e94429eceed78a2cc8f589c2142c84ae9969abe018",
+      "uncompressed_sha256": "d2afbe73e7ab64b89f53287941f7c237c4d171be74d697f71e480a1c2ad5b19a"
+    },
+    "proposal-shipping": {
+      "file": "docs/reviews/pq-consolidation/sdk022-wire-producer-20261208/proposal-shipping.log.gz",
+      "sha256": "90f099a7ac929016757869c0bd81ad8d427ad5fea2680c24143650a68536b561",
+      "uncompressed_sha256": "2a4356e2cdf175cb353fdd13499c75e6c640b903c1c8807b8782a4c47c504ee9"
+    },
+    "fence-shipping": {
+      "file": "docs/reviews/pq-consolidation/sdk022-wire-producer-20261208/fence-shipping.log.gz",
+      "sha256": "21688ed09fa113b7335feb860cf0cdd00e9be9f1fd819b52c6c194776eae6e73",
+      "uncompressed_sha256": "e6b6bd53d81e349ab3e9cbeb354bee036f67ea13a93ced8f29dca5dcbd2b3921"
+    },
+    "wire-tests-first": {
+      "file": "docs/reviews/pq-consolidation/sdk022-wire-producer-20261208/wire-tests-first.log.gz",
+      "sha256": "d23e07273c2d50be73842a5fe3d9fb650be2934de76918425828140cf5e6a658",
+      "uncompressed_sha256": "8c03ae94554a2e6075ed37ccb78b1d21edbf0ab0c112c663bc279355febc9e4b"
+    },
+    "wire-tests-second": {
+      "file": "docs/reviews/pq-consolidation/sdk022-wire-producer-20261208/wire-tests-second.log.gz",
+      "sha256": "5c9907c8186ed8c9afdfb61634fb19442a9b87a10dd63575cdacd3ff2189841d",
+      "uncompressed_sha256": "467b2af96dc0b022d46c9da367c0954e62026bf93476fe307bd29b5bcf4df8a0"
+    },
+    "wire-tests-third": {
+      "file": "docs/reviews/pq-consolidation/sdk022-wire-producer-20261208/wire-tests-third.log.gz",
+      "sha256": "e4907870fb55689367f0ed6204852f72a67c0eb8193da2ac34c4e76e215d976e",
+      "uncompressed_sha256": "11210e270dc58c996e51288cb1c9983113ace2c5cfeb951a43ed2ec01650d02b"
+    },
+    "block-focus-first": {
+      "file": "docs/reviews/pq-consolidation/sdk022-wire-producer-20261208/block-focus-first.log.gz",
+      "sha256": "0e645856c900a671d103400ef956c84a253239043c1312a715e38f6e29c06f0d",
+      "uncompressed_sha256": "2547a7f10b17fcf6994499ee8719371fbedf5a697b5d6d249d5087e726786a9c"
+    },
+    "block-focus-second": {
+      "file": "docs/reviews/pq-consolidation/sdk022-wire-producer-20261208/block-focus-second.log.gz",
+      "sha256": "26f227d42933af96c5031bc5d0333a6245d0fff38188e3939fe609d870061213",
+      "uncompressed_sha256": "ea0a40121de2a238f8992555a05dd6ad0ec3daa6c0c8b3e1b4795a61ee7c9dce"
+    },
+    "block-focus-third": {
+      "file": "docs/reviews/pq-consolidation/sdk022-wire-producer-20261208/block-focus-third.log.gz",
+      "sha256": "e67093495f2234c4c44e20f2fcbf1bf917272a3f3d7e4b873252bd26e3711d01",
+      "uncompressed_sha256": "4856d61732611d9df12a5612c86f174e7aab53c94b48820a10d883fed88504b8"
+    },
+    "block-focus-fourth": {
+      "file": "docs/reviews/pq-consolidation/sdk022-wire-producer-20261208/block-focus-fourth.log.gz",
+      "sha256": "548568f0fae3f038fbf7c652a8adb160637601566b90fa381d30b0d4150ccd80",
+      "uncompressed_sha256": "34400f532c16a0bdd3ffa0cbcf2c0423a45164ab218db9f1911ab15d92be850b"
+    },
+    "network-focus-first": {
+      "file": "docs/reviews/pq-consolidation/sdk022-wire-producer-20261208/network-focus-first.log.gz",
+      "sha256": "077172126f49de8638d5f3c483e1c0860a3805f538e18c406018ced251fa8416",
+      "uncompressed_sha256": "5eae70547f1479a968f850fca7f72da5d14b122456bde09b4b53d623a93ba78e"
+    },
+    "wire-qualified-first": {
+      "file": "docs/reviews/pq-consolidation/sdk022-wire-producer-20261208/wire-qualified-first.log.gz",
+      "sha256": "c2a8e916b13cd26d30c2a01a057d6b320956f9449706f8db17f4d67e49280bf6",
+      "uncompressed_sha256": "70e3242e94ec62bab68f09628c6f86ff9225d85a42755d2f1f490a3a42718dfb"
+    },
+    "wire-qualified-second": {
+      "file": "docs/reviews/pq-consolidation/sdk022-wire-producer-20261208/wire-qualified-second.log.gz",
+      "sha256": "715b07daf545f67af19224b78031e8d5ce7fce5733d7f1a17b42d91ab8c25a07",
+      "uncompressed_sha256": "3a251310c3cca8c5c75b66ae15fcba200b1df8ed0669f63bef8f4500d282b832"
+    }
+  },
+  "final_acceptance": false,
+  "persistent_devnet_started": false,
+  "hosted_ci_complete": false,
+  "review_ready_pr_created": false,
+  "remaining": [
+    "clean build provenance for the live-network image",
+    "SDK0.22 authenticated material, real VC startup/history/fence and every typed duty",
+    "PQ IL, auxiliary builder coverage and Engine/attester paths",
+    "SDK0.22 EL registration/preregistration/exit PoP and VM bridge",
+    "scheduler/reorg/performance, Dora and own-network runbook",
+    "full fresh private devnet and exact-head hosted CI"
+  ]
+}

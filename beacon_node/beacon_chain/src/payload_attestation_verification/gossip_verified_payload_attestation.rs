@@ -288,6 +288,103 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
         ))
     }
 
+    pub fn verify_pq022_payload_attestation(
+        &self,
+        message: &types::PayloadAttestationMessagePq022,
+    ) -> Result<PqPayloadVote<T::EthSpec>, Error> {
+        let slot = message.data.slot;
+        let validator_index = message.validator_index;
+        if self.spec.fork_name_at_slot::<T::EthSpec>(slot) != types::ForkName::Pq022 {
+            return Err(Error::PreGloasSlot { slot });
+        }
+        verify_propagation_slot_range(&self.slot_clock, slot, &self.spec)?;
+        let root = message.data.beacon_block_root;
+        if self.canonical_head.block_failed_consensus(&root) {
+            return Err(Error::BlockFailedConsensus {
+                beacon_block_root: root,
+            });
+        }
+        let block = self
+            .canonical_head
+            .fork_choice_read_lock()
+            .get_block(&root)
+            .ok_or(Error::UnknownHeadBlock {
+                beacon_block_root: root,
+            })?;
+        if block.slot != slot {
+            return Err(Error::BlockNotAtSlot {
+                beacon_block_root: root,
+                block_slot: block.slot,
+                data_slot: slot,
+            });
+        }
+        let state = self
+            .store
+            .get_state(&block.state_root, None, true)
+            .map_err(BeaconChainError::from)?
+            .ok_or(BeaconChainError::MissingBeaconState(block.state_root))?;
+        let validator = state
+            .get_validator(validator_index as usize)
+            .map_err(|_| Error::UnknownValidatorIndex(validator_index))?;
+        if self
+            .observed_payload_attesters
+            .read()
+            .validator_has_been_observed(slot, validator_index as usize)
+            .map_err(BeaconChainError::from)?
+        {
+            return Err(Error::PriorPayloadAttestationMessageKnown {
+                validator_index,
+                slot,
+            });
+        }
+        let ptc = state
+            .get_ptc(slot, &self.spec)
+            .map_err(BeaconChainError::from)?;
+        if !ptc.0.contains(&(validator_index as usize)) {
+            return Err(Error::NotInPTC {
+                validator_index,
+                slot,
+            });
+        }
+        let domain = self.spec.get_domain(
+            slot.epoch(T::EthSpec::slots_per_epoch()),
+            Domain::PTCAttester,
+            &state.fork(),
+            state.genesis_validators_root(),
+        );
+        let _timer = metrics::start_timer(&metrics::PQ_XMSS_VERIFY_SECONDS);
+        if state.fork_name_unchecked() != types::ForkName::Pq022
+            || !state_processing::pq::verify_signature_v022(
+                &validator.pubkey,
+                message.data.signing_root(domain),
+                &message.signature,
+            )
+        {
+            return Err(Error::InvalidSignature);
+        }
+        if self
+            .observed_payload_attesters
+            .write()
+            .observe_validator(slot, validator_index as usize, ())
+            .map_err(BeaconChainError::from)?
+        {
+            return Err(Error::PriorPayloadAttestationMessageKnown {
+                validator_index,
+                slot,
+            });
+        }
+        Ok((
+            IndexedPayloadAttestation {
+                attesting_indices: vec![validator_index]
+                    .try_into()
+                    .map_err(|_| Error::UnknownValidatorIndex(validator_index))?,
+                data: message.data.clone(),
+                signature: AggregateSignature::empty(),
+            },
+            ptc,
+        ))
+    }
+
     pub fn payload_attestation_gossip_context(&self) -> GossipVerificationContext<'_, T> {
         GossipVerificationContext {
             slot_clock: &self.slot_clock,

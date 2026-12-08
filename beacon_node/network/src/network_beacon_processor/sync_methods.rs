@@ -386,7 +386,7 @@ impl<T: BeaconChainTypes> NetworkBeaconProcessor<T> {
                     Err(error) => Err(error.into()),
                 }
             }
-            envelope @ (types::SignedExecutionPayloadEnvelope::Pq022(_)) => {
+            envelope @ types::SignedExecutionPayloadEnvelope::Pq022(_) => {
                 match self
                     .chain
                     .verify_current_envelope_for_rpc(Arc::new(envelope))

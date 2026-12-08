@@ -971,6 +971,7 @@ mod tests {
                 || current_profile_spec(&chain_spec)
                     .fork_epoch(*fork)
                     .is_some()
+                || sdk022_profile_spec(&chain_spec).fork_epoch(*fork).is_some()
         }));
         chain_spec
     }
@@ -984,8 +985,22 @@ mod tests {
         spec
     }
 
+    fn sdk022_profile_spec(spec: &ChainSpec) -> ChainSpec {
+        // Synthetic schedule for codec boundary coverage only. Production SDK0.22
+        // state construction remains restricted to its explicit fresh genesis.
+        let mut spec = spec.clone();
+        spec.consensus_profile = types::ConsensusProfile::Dependency8288Pq022;
+        spec.heze_fork_epoch = Some(Epoch::new(8));
+        spec.eip8483_fork_epoch = None;
+        spec.pq_fork_epoch = Some(Epoch::new(11));
+        spec.pq_fork_version = [0x82, 0x88, 0, 3];
+        spec
+    }
+
     fn fork_context(fork_name: ForkName, spec: &ChainSpec) -> ForkContext {
-        let spec = if fork_name.is_current_profile() && spec.consensus_profile.is_historical() {
+        let spec = if fork_name == ForkName::Pq022 && !spec.consensus_profile.is_pq022() {
+            sdk022_profile_spec(spec)
+        } else if fork_name.is_current_profile() && spec.consensus_profile.is_historical() {
             current_profile_spec(spec)
         } else {
             spec.clone()

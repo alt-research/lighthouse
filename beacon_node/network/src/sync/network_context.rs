@@ -730,7 +730,7 @@ impl<T: BeaconChainTypes> SyncNetworkContext<T> {
                     "PQ block already imported",
                     Arc::new(block),
                 )),
-                Ok(Some(DatabaseBlock::Full(block @ (SignedBeaconBlock::Pq022(_))))) => {
+                Ok(Some(DatabaseBlock::Full(block @ SignedBeaconBlock::Pq022(_)))) => {
                     Ok(LookupRequestResult::NoRequestNeeded(
                         "PQ block already imported",
                         Arc::new(block),

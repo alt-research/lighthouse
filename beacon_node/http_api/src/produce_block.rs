@@ -150,7 +150,7 @@ pub async fn produce_block_v4<T: BeaconChainTypes>(
             (BeaconBlock::Pq022(block), types::ExecutionPayloadEnvelope::Pq022(envelope)) => {
                 if include_payload {
                     pq_block_reply(
-                        api_types::PqCurrentBlockAndEnvelope {
+                        api_types::Pq022BlockAndEnvelope {
                             block,
                             execution_payload_envelope: envelope,
                             kzg_proofs,

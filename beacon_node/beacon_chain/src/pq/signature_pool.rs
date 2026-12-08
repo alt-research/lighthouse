@@ -22,11 +22,55 @@ use types::{
 
 const RETAIN_SLOTS: u64 = 3;
 
+/// A witness stays in its original SDK family throughout collection and proving.
+/// Unsigned committee metadata has the same schema in both PQ profiles.
+#[derive(Clone)]
+enum SignatureWitness {
+    Historical(XmssSignature),
+    Sdk022(types::XmssSignatureV022),
+}
+
+impl SignatureWitness {
+    fn is_sdk022(&self) -> bool {
+        matches!(self, Self::Sdk022(_))
+    }
+}
+
+fn prove_witnesses(
+    backend: &dyn pq_prover::ProverBackend,
+    statement: &pq_prover::Statement,
+    signatures: Vec<SignatureWitness>,
+) -> Result<pq_prover::Proof, pq_prover::Error> {
+    if backend.uses_sdk022() {
+        let witnesses = signatures
+            .into_iter()
+            .map(|signature| match signature {
+                SignatureWitness::Sdk022(signature) => Ok(signature),
+                _ => Err(pq_prover::Error::InvalidInput(
+                    "historical witness in SDK0.22 job".into(),
+                )),
+            })
+            .collect::<Result<Vec<_>, _>>()?;
+        backend.prove_v022(std::slice::from_ref(statement), &[witnesses])
+    } else {
+        let witnesses = signatures
+            .into_iter()
+            .map(|signature| match signature {
+                SignatureWitness::Historical(signature) => Ok(signature),
+                _ => Err(pq_prover::Error::InvalidInput(
+                    "SDK0.22 witness in historical job".into(),
+                )),
+            })
+            .collect::<Result<Vec<_>, _>>()?;
+        backend.prove(std::slice::from_ref(statement), &[witnesses])
+    }
+}
+
 type PreparedCommittee<E> = (
     AttestationPq<E>,
     Vec<u64>,
     pq_prover::Statement,
-    Vec<XmssSignature>,
+    Vec<SignatureWitness>,
 );
 
 type Key = (Slot, Hash256, u64);
@@ -36,7 +80,7 @@ pub(super) struct CommitteeInputs {
     data: AttestationData,
     committee_index: u64,
     committee_len: usize,
-    signatures: BTreeMap<usize, (u64, XmssSignature, Duration)>,
+    signatures: BTreeMap<usize, (u64, SignatureWitness, Duration)>,
 }
 
 #[derive(Default)]
@@ -61,14 +105,52 @@ impl<E: EthSpec> SignaturePool<E> {
         attestation: &SingleAttestationPq,
         bits: &ProgressiveBitList,
     ) -> Option<usize> {
+        self.insert_witness(
+            now,
+            received_at,
+            &attestation.data,
+            attestation.committee_index,
+            attestation.attester_index,
+            SignatureWitness::Historical(attestation.signature.clone()),
+            bits,
+        )
+    }
+
+    pub(super) fn insert_v022(
+        &mut self,
+        now: Slot,
+        received_at: Duration,
+        attestation: &types::SingleAttestationPq022,
+        bits: &ProgressiveBitList,
+    ) -> Option<usize> {
+        self.insert_witness(
+            now,
+            received_at,
+            &attestation.data,
+            attestation.committee_index,
+            attestation.attester_index,
+            SignatureWitness::Sdk022(attestation.signature.clone()),
+            bits,
+        )
+    }
+
+    fn insert_witness(
+        &mut self,
+        now: Slot,
+        received_at: Duration,
+        data: &AttestationData,
+        committee: u64,
+        attester_index: u64,
+        signature: SignatureWitness,
+        bits: &ProgressiveBitList,
+    ) -> Option<usize> {
         self.prune(now);
-        let slot = attestation.data.slot;
-        let committee = attestation.committee_index;
+        let slot = data.slot;
         if slot < now || committee as usize >= E::max_committees_per_slot_pq() {
             return None;
         }
         let position = bits.iter().position(|bit| bit)?;
-        let key = (slot, attestation.data.tree_hash_root(), committee);
+        let key = (slot, data.tree_hash_root(), committee);
         if !self.raw.contains_key(&key) {
             if self.seen.contains(&key) {
                 return None;
@@ -90,23 +172,24 @@ impl<E: EthSpec> SignaturePool<E> {
         self.seen.insert(key);
         let inputs = self.raw.entry(key).or_insert_with(|| {
             Arc::new(CommitteeInputs {
-                data: attestation.data.clone(),
+                data: data.clone(),
                 committee_index: committee,
                 committee_len: bits.len(),
                 signatures: BTreeMap::new(),
             })
         });
-        if inputs.committee_len != bits.len() || inputs.signatures.contains_key(&position) {
+        if inputs.committee_len != bits.len()
+            || inputs.signatures.contains_key(&position)
+            || inputs
+                .signatures
+                .values()
+                .any(|(_, witness, _)| witness.is_sdk022() != signature.is_sdk022())
+        {
             return None;
         }
-        Arc::make_mut(inputs).signatures.insert(
-            position,
-            (
-                attestation.attester_index,
-                attestation.signature.clone(),
-                received_at,
-            ),
-        );
+        Arc::make_mut(inputs)
+            .signatures
+            .insert(position, (attester_index, signature, received_at));
         self.best(slot, committee)
             .map(|(_, inputs)| inputs.signatures.len())
     }
@@ -188,6 +271,54 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
             .pq_signatures
             .lock()
             .insert(slot, now, attestation, bits)
+        {
+            provers
+                .scheduler
+                .committee_changed(now, vote_slot, committee, priority);
+        }
+    }
+
+    pub(crate) fn insert_pq022_signature(
+        &self,
+        attestation: &types::SingleAttestationPq022,
+        bits: &ProgressiveBitList,
+    ) {
+        let Some(provers) = &self.pq_provers else {
+            return;
+        };
+        let Some(now) = self.slot_clock.now_duration() else {
+            return;
+        };
+        let Some(slot) = self.slot_clock.slot_of(now) else {
+            return;
+        };
+        let vote_slot = attestation.data.slot;
+        let committee = attestation.committee_index;
+        let debug_window = self
+            .config
+            .pq_aggregate_all
+            .then(|| self.pq_committee_window(vote_slot))
+            .flatten();
+        // Retain bounded current-slot inputs even before a local duty is discovered. A reorg
+        // or delayed subscription can then use the correct pre-cutoff snapshot instead of
+        // collecting after its cutoff. Only subscribed/verified gossip reaches this pool.
+        // Raw inputs expire on the next slot; verified near-future gossip can also be
+        // retained within the gossip clock disparity. Each committee has at most four
+        // vote-data groups and one signature per validated position per group.
+        let last_position = types::consts::pq::AGGREGATORS_PER_COMMITTEE.saturating_sub(1);
+        let Some(last_window) = self.pq_committee_window_at(vote_slot, last_position) else {
+            return;
+        };
+        if now >= last_window.start {
+            return;
+        }
+        provers
+            .scheduler
+            .accept_committee_input(now, vote_slot, committee, debug_window);
+        if let Some(priority) = self
+            .pq_signatures
+            .lock()
+            .insert_v022(slot, now, attestation, bits)
         {
             provers
                 .scheduler
@@ -340,11 +471,7 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
                 trace,
                 job.experiment(),
                 || self.slot_clock.now_duration(),
-                || {
-                    provers
-                        .aggregate
-                        .prove(std::slice::from_ref(&statement), &[signatures])
-                },
+                || prove_witnesses(provers.aggregate.as_ref(), &statement, signatures),
             )
             .map_err(BeaconChainError::PqProverError)?;
         metrics::observe(&metrics::PQ_PROOF_BYTES, proof.len() as f64);
@@ -493,6 +620,13 @@ impl CommitteeInputs {
         if signatures.is_empty() {
             return Err(types::BeaconStateError::EmptyCommittee.into());
         }
+        let native = state.fork_name_unchecked() == types::ForkName::Pq022;
+        if signatures
+            .iter()
+            .any(|witness| witness.is_sdk022() != native)
+        {
+            return Err(types::BeaconStateError::IncorrectStateVariant.into());
+        }
         let statement = pq::attestation_statement(state, &self.data, &indices, spec)?;
         Ok((
             AttestationPq {
@@ -525,6 +659,106 @@ mod tests {
             },
             signature: XmssSignature::empty(),
         }
+    }
+
+    #[test]
+    fn native_pool_rejects_mixed_witnesses_and_preserves_cutoff_snapshots() {
+        let mut pool = SignaturePool::<Spec>::default();
+        let slot = Slot::new(3);
+        let mut bits = ProgressiveBitList::with_capacity(2);
+        bits.set(0, true).unwrap();
+        let native = types::SingleAttestationPq022 {
+            committee_index: 0,
+            attester_index: 123,
+            data: attestation(slot, 123, Hash256::ZERO).data,
+            signature: types::XmssSignatureV022::empty(),
+        };
+        assert_eq!(
+            pool.insert_v022(slot, Duration::from_secs(4), &native, &bits),
+            Some(1)
+        );
+        let early = pool.best_at(slot, 0, Duration::from_secs(5)).unwrap().1;
+        bits.set(0, false).unwrap();
+        bits.set(1, true).unwrap();
+        assert_eq!(
+            pool.insert(
+                slot,
+                Duration::from_secs(5),
+                &attestation(slot, 124, Hash256::ZERO),
+                &bits
+            ),
+            None
+        );
+        let second = types::SingleAttestationPq022 {
+            attester_index: 124,
+            ..native.clone()
+        };
+        assert_eq!(
+            pool.insert_v022(slot, Duration::from_secs(6), &second, &bits),
+            Some(2)
+        );
+        assert_eq!(early.signatures.len(), 1);
+        assert_eq!(
+            pool.best_at(slot, 0, Duration::from_secs(5))
+                .unwrap()
+                .1
+                .signatures
+                .len(),
+            1
+        );
+        assert_eq!(
+            pool.best_at(slot, 0, Duration::from_secs(6))
+                .unwrap()
+                .1
+                .signatures
+                .len(),
+            2
+        );
+        pool.prune(slot + 1);
+        assert!(pool.best_at(slot, 0, Duration::from_secs(7)).is_none());
+    }
+
+    #[test]
+    fn native_collected_witnesses_use_real_protocol5_and_reject_old_backends() {
+        use pq_prover::ProverBackend;
+        let key = xmss::v022::XmssSecretKey::from_pruned_seed(&[0x62; 32], 1234..=1235).unwrap();
+        let statement = pq_prover::Statement {
+            pubkeys: vec![key.public_key()],
+            leaf_index: 0,
+            message: [0x63; 32],
+        };
+        let witness = key.sign(&statement.message, 1234).unwrap();
+        let backend = pq_prover::Sdk022Backend::new(2, 2).unwrap();
+        let proof = prove_witnesses(
+            &backend,
+            &statement,
+            vec![SignatureWitness::Sdk022(witness.clone())],
+        )
+        .unwrap();
+        assert!(
+            backend
+                .verify(std::slice::from_ref(&statement), &proof)
+                .unwrap()
+        );
+        assert!(
+            prove_witnesses(
+                &pq_prover::CurrentReferenceBackend,
+                &statement,
+                vec![SignatureWitness::Sdk022(witness)]
+            )
+            .is_err()
+        );
+        assert!(
+            prove_witnesses(
+                &backend,
+                &statement,
+                vec![SignatureWitness::Historical(XmssSignature::empty())]
+            )
+            .is_err()
+        );
+        let mut wrong = statement.clone();
+        wrong.message[0] ^= 1;
+        assert!(!backend.verify(&[wrong], &proof).unwrap());
     }
 
     #[test]

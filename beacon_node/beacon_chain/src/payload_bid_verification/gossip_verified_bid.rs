@@ -318,6 +318,8 @@ pub(crate) fn is_bid_compatible_with_head<T: BeaconChainTypes>(
 }
 
 pub type PqPreferenceCache = Mutex<HashMap<(Slot, Hash256), Arc<SignedProposerPreferencesPq>>>;
+pub type Pq022PreferenceCache =
+    Mutex<HashMap<(Slot, Hash256), Arc<types::SignedProposerPreferencesPq022>>>;
 
 type InclusionListBitsCheck<'a, E> =
     dyn Fn(&ExecutionPayloadBidHeze<E>) -> Result<bool, PayloadBidError> + 'a;
@@ -328,6 +330,7 @@ pub struct GossipVerificationContext<'a, T: BeaconChainTypes> {
     pub gossip_verified_payload_bid_cache: &'a GossipVerifiedPayloadBidCache<T::EthSpec>,
     pub gossip_verified_proposer_preferences_cache: &'a GossipVerifiedProposerPreferenceCache,
     pub pq_proposer_preferences: Option<&'a PqPreferenceCache>,
+    pub pq022_proposer_preferences: Option<&'a Pq022PreferenceCache>,
     pub slot_clock: &'a T::SlotClock,
     pub spec: &'a ChainSpec,
     pub store: &'a BeaconStore<T>,
@@ -466,7 +469,14 @@ impl<E: EthSpec> GossipVerifiedPayloadBid<E> {
             ctx.spec,
         )?;
 
-        let preferences = if matches!(signed_bid.as_ref(), SignedExecutionPayloadBid::Pq(_)) {
+        let preferences = if matches!(signed_bid.as_ref(), SignedExecutionPayloadBid::Pq022(_)) {
+            ctx.pq022_proposer_preferences.and_then(|cache| {
+                cache
+                    .lock()
+                    .get(&(bid_slot, dependent_root))
+                    .map(|signed| signed.message.clone())
+            })
+        } else if matches!(signed_bid.as_ref(), SignedExecutionPayloadBid::Pq(_)) {
             ctx.pq_proposer_preferences.and_then(|cache| {
                 cache
                     .lock()
@@ -627,6 +637,7 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
             gossip_verified_proposer_preferences_cache: &self
                 .gossip_verified_proposer_preferences_cache,
             pq_proposer_preferences: Some(&self.pq_proposer_preferences),
+            pq022_proposer_preferences: Some(&self.pq022_proposer_preferences),
             slot_clock: &self.slot_clock,
             spec: &self.spec,
             store: &self.store,

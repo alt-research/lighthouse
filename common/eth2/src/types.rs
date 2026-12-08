@@ -1115,6 +1115,30 @@ impl<'de, E: EthSpec> ContextDeserialize<'de, ForkName> for PqCurrentBlockAndEnv
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Encode, Decode)]
 #[serde(bound = "E: EthSpec")]
+pub struct Pq022BlockAndEnvelope<E: EthSpec> {
+    pub block: types::BeaconBlockPq022<E>,
+    pub execution_payload_envelope: types::ExecutionPayloadEnvelopePq022<E>,
+    pub kzg_proofs: KzgProofs<E>,
+    #[serde(with = "ssz_types::serde_utils::list_of_hex_fixed_vec")]
+    pub blobs: BlobsList<E>,
+}
+
+impl<'de, E: EthSpec> ContextDeserialize<'de, ForkName> for Pq022BlockAndEnvelope<E> {
+    fn context_deserialize<D: serde::Deserializer<'de>>(
+        deserializer: D,
+        fork: ForkName,
+    ) -> Result<Self, D::Error> {
+        if fork != ForkName::Pq022 {
+            return Err(serde::de::Error::custom(
+                "PQ block response must specify the PQ fork",
+            ));
+        }
+        Self::deserialize(deserializer)
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Encode, Decode)]
+#[serde(bound = "E: EthSpec")]
 pub struct PqBlockAndEnvelope<E: EthSpec> {
     pub block: BeaconBlockPq<E>,
     pub execution_payload_envelope: ExecutionPayloadEnvelopePq<E>,

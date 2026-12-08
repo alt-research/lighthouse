@@ -350,6 +350,94 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
         }
     }
 
+    pub fn verify_pq022_proposer_preferences_for_gossip(
+        &self,
+        signed: Arc<types::SignedProposerPreferencesPq022>,
+    ) -> Result<(), ProposerPreferencesError> {
+        let message = &signed.message;
+        let slot = message.proposal_slot;
+        let epoch = slot.epoch(T::EthSpec::slots_per_epoch());
+        let index = message.validator_index;
+        let key = (slot, message.dependent_root);
+        let current_slot = self.slot()?;
+        if self.spec.fork_name_at_epoch(epoch) != types::ForkName::Pq022 {
+            return Err(ProposerPreferencesError::InvalidProposalEpoch {
+                proposal_epoch: epoch,
+            });
+        }
+        verify_preferences_consistency::<T::EthSpec>(message, &self.slot_clock, &self.spec)?;
+        if self.pq022_proposer_preferences.lock().contains_key(&key) {
+            return Err(ProposerPreferencesError::AlreadySeen {
+                validator_index: index,
+                proposal_slot: slot,
+            });
+        }
+        let dependent_root = message.dependent_root;
+        let ctx = self.proposer_preferences_gossip_verification_context();
+        let (dependent_block_slot, dependent_state_root) =
+            preference_dependency(epoch, dependent_root, &ctx)?;
+        let target_slot = epoch
+            .saturating_sub(self.spec.min_seed_lookahead)
+            .start_slot(T::EthSpec::slots_per_epoch());
+        let (state_root, dependent_state) = match self
+            .store
+            .get_advanced_hot_state(dependent_root, target_slot, dependent_state_root)
+            .map_err(BeaconChainError::DBError)?
+        {
+            Some(state) => state,
+            None => (
+                dependent_state_root,
+                self.store
+                    .get_state(&dependent_state_root, Some(dependent_block_slot), true)
+                    .map_err(BeaconChainError::DBError)?
+                    .ok_or(ProposerPreferencesError::DependentRootUnknown { dependent_root })?,
+            ),
+        };
+        let proposer = self.with_proposer_cache(
+            dependent_root,
+            epoch,
+            |proposers| proposers.get_slot::<T::EthSpec>(slot),
+            || Ok::<_, ProposerPreferencesError>((state_root, dependent_state.clone())),
+        )?;
+        if proposer.index as u64 != index {
+            return Err(ProposerPreferencesError::InvalidProposalSlot {
+                validator_index: index,
+                proposal_slot: slot,
+            });
+        }
+        let pubkey = dependent_state.get_validator(index as usize)?.pubkey;
+        let domain = self.spec.get_domain(
+            epoch,
+            Domain::ProposerPreferences,
+            &proposer.fork,
+            self.genesis_validators_root,
+        );
+        let _timer = crate::metrics::start_timer(&crate::metrics::PQ_XMSS_VERIFY_SECONDS);
+        if dependent_state.fork_name_unchecked() != types::ForkName::Pq022
+            || !state_processing::pq::verify_signature_v022(
+                &pubkey,
+                message.signing_root(domain),
+                &signed.signature,
+            )
+        {
+            return Err(ProposerPreferencesError::BadSignature);
+        }
+        let mut preferences = self.pq022_proposer_preferences.lock();
+        preferences.retain(|(proposal_slot, _), _| *proposal_slot >= current_slot);
+        match preferences.entry(key) {
+            std::collections::hash_map::Entry::Vacant(entry) => {
+                entry.insert(signed);
+                Ok(())
+            }
+            std::collections::hash_map::Entry::Occupied(_) => {
+                Err(ProposerPreferencesError::AlreadySeen {
+                    validator_index: index,
+                    proposal_slot: slot,
+                })
+            }
+        }
+    }
+
     pub fn proposer_preferences_gossip_verification_context(
         &self,
     ) -> GossipVerificationContext<'_, T> {

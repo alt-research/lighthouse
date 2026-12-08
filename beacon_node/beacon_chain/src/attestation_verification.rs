@@ -910,6 +910,9 @@ impl<'a, T: BeaconChainTypes> VerifiedAggregatedAttestation<'a, T> {
         if let SignedAggregateAndProof::Pq(aggregate) = signed_aggregate {
             return Self::verify_pq(signed_aggregate, aggregate, chain);
         }
+        if let SignedAggregateAndProof::Pq022(aggregate) = signed_aggregate {
+            return Self::verify_pq022(signed_aggregate, aggregate, chain);
+        }
         let indexed = IndexedAggregatedAttestation::verify(signed_aggregate, chain)?;
         Self::from_indexed(indexed, chain, CheckAttestationSignature::Yes)
     }
@@ -1078,9 +1081,16 @@ impl<'a, T: BeaconChainTypes> IndexedUnaggregatedAttestation<'a, T> {
         let validator_index = attestation.attester_index();
 
         // If the attester_index at or above the pubkey cache length, reject it
-        if !matches!(attestation, SingleAttestation::Pq(_))
-            && validator_index as usize >= chain.validator_pubkey_cache.read().len()
-        {
+        let pq = matches!(
+            attestation,
+            SingleAttestation::Pq(_) | SingleAttestation::Pq022(_)
+        );
+        let validator_bound = if pq {
+            chain.head_snapshot().beacon_state.validators().len()
+        } else {
+            chain.validator_pubkey_cache.read().len()
+        };
+        if validator_index as usize >= validator_bound {
             return Err(Error::ValidatorIndexTooHigh(validator_index as usize));
         }
 
@@ -1247,6 +1257,9 @@ impl<'a, T: BeaconChainTypes> VerifiedUnaggregatedAttestation<'a, T> {
     ) -> Result<Self, Error> {
         if let SingleAttestation::Pq(attestation) = unaggregated_attestation {
             return Self::verify_pq(unaggregated_attestation, attestation, subnet_id, chain);
+        }
+        if let SingleAttestation::Pq022(attestation) = unaggregated_attestation {
+            return Self::verify_pq022(unaggregated_attestation, attestation, subnet_id, chain);
         }
         let indexed =
             IndexedUnaggregatedAttestation::verify(unaggregated_attestation, subnet_id, chain)?;
@@ -1633,12 +1646,19 @@ pub fn verify_committee_index<E: EthSpec>(
     attestation: AttestationRef<E>,
     fork_name: ForkName,
 ) -> Result<(), Error> {
-    if let AttestationRef::Pq(attestation) = attestation {
-        let count = attestation.committee_bits.iter().filter(|bit| *bit).count();
+    if matches!(
+        attestation,
+        AttestationRef::Pq(_) | AttestationRef::Pq022(_)
+    ) {
+        let count = attestation
+            .committee_bits_pq()?
+            .iter()
+            .filter(|bit| *bit)
+            .count();
         if count != 1 {
             return Err(Error::NotExactlyOneCommitteeBitSet(count));
         }
-        if attestation.data.index > 1 {
+        if attestation.data().index > 1 {
             return Err(Error::CommitteeIndexInvalid);
         }
         return Ok(());

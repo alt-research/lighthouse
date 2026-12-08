@@ -24,7 +24,10 @@ pub fn verify_attestation_for_block_inclusion<'ctxt, E: EthSpec>(
 ) -> Result<IndexedAttestationRef<'ctxt, E>> {
     let data = attestation.data();
 
-    let min_inclusion_delay = if matches!(attestation, AttestationRef::Pq(_)) {
+    let min_inclusion_delay = if matches!(
+        attestation,
+        AttestationRef::Pq(_) | AttestationRef::Pq022(_)
+    ) {
         crate::pq::MIN_ATTESTATION_INCLUSION_DELAY_PQ
     } else {
         spec.min_attestation_inclusion_delay
@@ -99,8 +102,12 @@ pub fn verify_attestation_for_state<'ctxt, E: EthSpec>(
 
     // Check signature and bitfields
     let indexed_attestation = ctxt.get_indexed_attestation(state, attestation)?;
-    // The PQ block carries a single proof for all its attestations.
-    if !matches!(attestation, AttestationRef::Pq(_)) {
+    // PQ780d3d1f authenticates signatures collectively in process_stark_v022.
+    // Preserve all indexed shape/bounds checks here, without demanding a second
+    // per-attestation proof which the native block does not carry.
+    if matches!(attestation, AttestationRef::Pq022(_)) {
+        is_valid_indexed_attestation(state, indexed_attestation, VerifySignatures::False, spec)?;
+    } else if !matches!(attestation, AttestationRef::Pq(_)) {
         is_valid_indexed_attestation(state, indexed_attestation, verify_signatures, spec)?;
     }
 

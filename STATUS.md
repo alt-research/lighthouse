@@ -1328,3 +1328,43 @@ pass. The full Lighthouse shipping check was also executed and found seven
 remaining HTTP integration type errors (produce_block, beacon/pool and
 validator/mod). They are retained in the evidence and are the next build gate;
 the five-package check is not presented as a successful shipping binary build.
+
+
+## 2026-12-08: SDK0.22 wire and proof-backed block construction
+
+The complete Lighthouse executable now passes locked release cargo check. Native
+block/envelope responses and1556-byte proposer slashings, PTC messages and
+preferences have independent typed ingress/egress paths. Latest batch gossip
+uses the real SDK0.22 verifier and protocol5 witness pool. A fresh native
+component test follows verified single attestations through a real aggregate,
+packing, nonempty proof-backed block construction and full-signature state
+reprocessing; the resulting state root matches, and corrupted proof rejects.
+The latest profile signs the full AggregateAndProof over gossipsub as specified
+by PQ780d3d1f. Historical header-signing Waggle/announce-pull remains intact and
+is refused for this new profile.
+
+This uncovered and repaired a native transition bug: block processing demanded
+a second per-index proof even though the block carries its collective proof.
+Native indexed bounds/nonempty/sorted checks remain enforced, followed by the
+block STARK check. The2-slot inclusion delay and16-attestation runtime limit
+are now applied to the native lineage. The13 codec failures are fixed by adding
+a separate latest-profile test schedule, preserving every old-fork assertion.
+
+Current component results: beacon-chain450 ordinary tests plus both separately
+executed original isolated tests, network151, state-processing101 and
+slashing-protection62+2 pass. The independently retained file fence is monotone,
+key/genesis/range bound, exclusively locked across signing sessions and fsynced
+after SQL reservation but before SDK signing. Failure prevents native signing
+and does not reclaim the reservation. The complete CI-preset operation-pool44 suite and release binary link/startup
+checks also pass. The build base retains a historical Git version stamp, so
+this component artifact is not accepted for live-network deployment; a clean
+provenance build is required. Existing52 pinned native vectors remain
+unchanged. No pre-existing root, expected fixture or test exclusion was changed.
+
+Shipping VC key/cache/fence startup and all typed duties, authenticated PQ IL,
+external builders and SDK0.22 EL registration/PoP remain open. No full fresh
+private devnet, hosted-CI acceptance or review-ready PR is claimed by these
+component results.
+
+See SDK022-WIRE-PRODUCER-20261208.json for the owned source hashes, retained
+failed attempts, final component logs and explicit remaining production gates.

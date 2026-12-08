@@ -227,6 +227,9 @@ where
     /// which the producer could no longer reconfigure later in this process.
     fn initialize_configured_pq022_prover(&self) -> Result<(), String> {
         if self.spec.consensus_profile.is_pq022() {
+            if self.chain_config.pq_aggregate_transport != types::PqAggregateTransport::Gossipsub {
+                return Err("PQ780d3d1f signs the full AggregateAndProof and requires gossipsub; legacy header-signing transports require their historical profile".into());
+            }
             let Some(crate::chain_config::PqProverConfig::InProcess { threads, .. }) =
                 &self.chain_config.pq_prover
             else {
@@ -1075,6 +1078,7 @@ where
             pq_measurement,
             pq_signatures: <_>::default(),
             pq_proposer_preferences: <_>::default(),
+            pq022_proposer_preferences: <_>::default(),
             store: store.clone(),
             task_executor: self
                 .task_executor

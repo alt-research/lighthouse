@@ -425,6 +425,8 @@ pub struct BeaconChain<T: BeaconChainTypes> {
     pub(crate) pq_signatures: Mutex<crate::pq::signature_pool::SignaturePool<T::EthSpec>>,
     pub(crate) pq_proposer_preferences:
         Mutex<HashMap<(Slot, Hash256), Arc<SignedProposerPreferencesPq>>>,
+    pub(crate) pq022_proposer_preferences:
+        Mutex<HashMap<(Slot, Hash256), Arc<types::SignedProposerPreferencesPq022>>>,
     /// Persistent storage for blocks, states, etc. Typically an on-disk store, such as LevelDB.
     pub store: BeaconStore<T>,
     /// Used for spawning async and blocking tasks.
@@ -2790,7 +2792,10 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
         let _timer = metrics::start_timer(&metrics::ATTESTATION_PROCESSING_APPLY_TO_AGG_POOL);
 
         let attestation = unaggregated_attestation.attestation();
-        if matches!(attestation, AttestationRef::Pq(_)) {
+        if matches!(
+            attestation,
+            AttestationRef::Pq(_) | AttestationRef::Pq022(_)
+        ) {
             return Ok(());
         }
 
@@ -2935,9 +2940,18 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
             )),
             _ => None,
         };
-        if let (AttestationRef::Pq(attestation), Some((attesting_indices, proof))) =
-            (verified_attestation.attestation(), indexed)
-        {
+        // These unsigned schemas are byte/root-identical. Signature and proof
+        // families were authenticated before this in-memory packing projection.
+        let unsigned = match verified_attestation.attestation() {
+            AttestationRef::Pq(attestation) => Some(attestation.clone()),
+            AttestationRef::Pq022(attestation) => Some(types::AttestationPq {
+                aggregation_bits: attestation.aggregation_bits.clone(),
+                data: attestation.data.clone(),
+                committee_bits: attestation.committee_bits.clone(),
+            }),
+            _ => None,
+        };
+        if let (Some(attestation), Some((attesting_indices, proof))) = (unsigned, indexed) {
             if let Some(statement) = verified_attestation.pq_statement() {
                 let epoch = self.epoch()?;
                 let entry = Arc::new(operation_pool::CompactIndexedAttestationPq {
@@ -3211,6 +3225,29 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
             &self.spec,
         )?;
         Ok(self.op_pool.insert_pq_proposer_slashing(slashing))
+    }
+
+    pub fn verify_and_import_pq022_proposer_slashing(
+        &self,
+        slashing: types::ProposerSlashingPq022,
+    ) -> Result<bool, Error> {
+        let header = &slashing.signed_header_1.message;
+        if self.spec.fork_name_at_slot::<T::EthSpec>(header.slot) != types::ForkName::Pq022 {
+            return Err(BeaconStateError::IncorrectStateVariant.into());
+        }
+        if self
+            .op_pool
+            .contains_pq022_proposer_slashing(header.proposer_index)
+        {
+            return Ok(false);
+        }
+        let head = self.head_snapshot();
+        state_processing::per_block_processing::verify_proposer_slashing_pq022(
+            &slashing,
+            &head.beacon_state,
+            &self.spec,
+        )?;
+        Ok(self.op_pool.insert_pq022_proposer_slashing(slashing))
     }
 
     /// Accept some proposer slashing and queue it for inclusion in an appropriate block.

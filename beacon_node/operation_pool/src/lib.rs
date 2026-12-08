@@ -64,6 +64,7 @@ pub struct OperationPool<E: EthSpec + Default> {
     /// Map from proposer index to slashing.
     proposer_slashings: RwLock<HashMap<u64, SigVerifiedOp<ProposerSlashingBase, E>>>,
     pq_proposer_slashings: RwLock<HashMap<u64, ProposerSlashingPq>>,
+    pq022_proposer_slashings: RwLock<HashMap<u64, types::ProposerSlashingPq022>>,
     /// Map from exiting validator to their exit data.
     voluntary_exits: RwLock<HashMap<u64, SigVerifiedOp<SignedVoluntaryExit, E>>>,
     /// Map from credential changing validator to their position in the queue.
@@ -534,6 +535,17 @@ impl<E: EthSpec> OperationPool<E> {
         }
     }
 
+    pub fn insert_pq022_proposer_slashing(&self, slashing: types::ProposerSlashingPq022) -> bool {
+        let index = slashing.signed_header_1.message.proposer_index;
+        match self.pq022_proposer_slashings.write().entry(index) {
+            Entry::Occupied(_) => false,
+            Entry::Vacant(entry) => {
+                entry.insert(slashing);
+                true
+            }
+        }
+    }
+
     pub fn get_pq_proposer_slashings(
         &self,
         state: &BeaconState<E>,
@@ -550,6 +562,30 @@ impl<E: EthSpec> OperationPool<E> {
             .into_iter()
             .filter(|slashing| {
                 state_processing::per_block_processing::verify_proposer_slashing_pq(
+                    slashing, state, spec,
+                )
+                .is_ok()
+            })
+            .take(E::MaxProposerSlashings::to_usize())
+            .collect()
+    }
+
+    pub fn get_pq022_proposer_slashings(
+        &self,
+        state: &BeaconState<E>,
+        spec: &ChainSpec,
+    ) -> Vec<types::ProposerSlashingPq022> {
+        let mut slashings = self
+            .pq022_proposer_slashings
+            .read()
+            .values()
+            .cloned()
+            .collect::<Vec<_>>();
+        slashings.sort_by_key(|slashing| slashing.signed_header_1.message.proposer_index);
+        slashings
+            .into_iter()
+            .filter(|slashing| {
+                state_processing::per_block_processing::verify_proposer_slashing_pq022(
                     slashing, state, spec,
                 )
                 .is_ok()
@@ -659,6 +695,12 @@ impl<E: EthSpec> OperationPool<E> {
             finalized_state,
         );
         self.pq_proposer_slashings.write().retain(|&index, _| {
+            finalized_state
+                .validators()
+                .get(index as usize)
+                .is_none_or(|validator| validator.is_slashable_at(finalized_state.current_epoch()))
+        });
+        self.pq022_proposer_slashings.write().retain(|&index, _| {
             finalized_state
                 .validators()
                 .get(index as usize)
@@ -911,8 +953,22 @@ impl<E: EthSpec> OperationPool<E> {
             .collect()
     }
 
+    pub fn get_all_pq022_proposer_slashings(&self) -> Vec<types::ProposerSlashingPq022> {
+        self.pq022_proposer_slashings
+            .read()
+            .values()
+            .cloned()
+            .collect()
+    }
+
     pub fn contains_pq_proposer_slashing(&self, validator_index: u64) -> bool {
         self.pq_proposer_slashings
+            .read()
+            .contains_key(&validator_index)
+    }
+
+    pub fn contains_pq022_proposer_slashing(&self, validator_index: u64) -> bool {
+        self.pq022_proposer_slashings
             .read()
             .contains_key(&validator_index)
     }

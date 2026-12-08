@@ -10299,6 +10299,7 @@ dependencies = [
  "ethereum_serde_utils",
  "filesystem",
  "fixed_bytes",
+ "fs2",
  "r2d2",
  "r2d2_sqlite",
  "rayon",

@@ -195,7 +195,9 @@ pub fn verify_operation_list_lengths<E: EthSpec, Payload: AbstractExecPayload<E>
             // [Modified in Pq]
             if matches!(
                 block_body,
-                BeaconBlockBodyRef::Pq(_) | BeaconBlockBodyRef::PqCurrent(_)
+                BeaconBlockBodyRef::Pq(_)
+                    | BeaconBlockBodyRef::PqCurrent(_)
+                    | BeaconBlockBodyRef::Pq022(_)
             ) {
                 E::MaxAttestationsPq::to_usize()
             } else {

@@ -1831,6 +1831,11 @@ impl<T: BeaconChainTypes> NetworkService<T> {
                     self.network_beacon_processor
                         .send_gossip_pq_proposer_slashing(message_id, peer_id, slashing),
                 ),
+            PubsubMessage::ProposerSlashingPq022(slashing) => self
+                .handle_beacon_processor_send_result(
+                    self.network_beacon_processor
+                        .send_gossip_pq022_proposer_slashing(message_id, peer_id, slashing),
+                ),
             PubsubMessage::AttesterSlashing(attester_slashing) => {
                 debug!(
                     %peer_id,
@@ -1965,6 +1970,11 @@ impl<T: BeaconChainTypes> NetworkService<T> {
                     self.network_beacon_processor
                         .send_gossip_payload_attestation_pq(message_id, peer_id, message),
                 ),
+            PubsubMessage::PayloadAttestationPq022(message) => self
+                .handle_beacon_processor_send_result(
+                    self.network_beacon_processor
+                        .send_gossip_payload_attestation_pq022(message_id, peer_id, message),
+                ),
             PubsubMessage::ExecutionPayloadBid(execution_payload_bid) => {
                 trace!(%peer_id, "Received a signed execution payload bid");
                 self.handle_beacon_processor_send_result(
@@ -1991,6 +2001,11 @@ impl<T: BeaconChainTypes> NetworkService<T> {
                 .handle_beacon_processor_send_result(
                     self.network_beacon_processor
                         .send_gossip_proposer_preferences_pq(message_id, peer_id, preferences),
+                ),
+            PubsubMessage::ProposerPreferencesPq022(preferences) => self
+                .handle_beacon_processor_send_result(
+                    self.network_beacon_processor
+                        .send_gossip_proposer_preferences_pq022(message_id, peer_id, preferences),
                 ),
             PubsubMessage::InclusionList(inclusion_list) => {
                 trace!(%peer_id, "Received a signed inclusion list");

@@ -46,10 +46,12 @@ where
     I: Iterator<Item = &'a SignedAggregateAndProof<T::EthSpec>> + ExactSizeIterator,
 {
     let aggregates = aggregates.collect::<Vec<_>>();
-    if aggregates
-        .iter()
-        .any(|aggregate| matches!(aggregate, SignedAggregateAndProof::Pq(_)))
-    {
+    if aggregates.iter().any(|aggregate| {
+        matches!(
+            aggregate,
+            SignedAggregateAndProof::Pq(_) | SignedAggregateAndProof::Pq022(_)
+        )
+    }) {
         return Ok(aggregates
             .into_iter()
             .enumerate()
@@ -180,10 +182,12 @@ where
     I: Iterator<Item = (&'a SingleAttestation, Option<SubnetId>)> + ExactSizeIterator,
 {
     let attestations = attestations.collect::<Vec<_>>();
-    if attestations
-        .iter()
-        .any(|(attestation, _)| matches!(attestation, SingleAttestation::Pq(_)))
-    {
+    if attestations.iter().any(|(attestation, _)| {
+        matches!(
+            attestation,
+            SingleAttestation::Pq(_) | SingleAttestation::Pq022(_)
+        )
+    }) {
         return Ok(attestations
             .into_iter()
             .enumerate()

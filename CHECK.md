@@ -534,7 +534,7 @@ starts at PQ genesis and uses a distinct private PQ fork version 0x82880001.
 - [x] Match52 full container/state/block vectors from unmodified latest pyspec, independent stdlib fixed vectors, cached/uncached roots and storage/proof restoration.
 - [x] Add the independent real SDK0.22/protocol5 backend, strict two-family lock guard, native recursion and cross-family rejection; refuse reference encoding for the new production profile and configure the requested pool before replay; retain the old SDK backend.
 - [x] Pass five-package release cargo check, types442+21, proto_array43, focused genesis6, prover15, focused transition guards3 and both independent oracle checks; no ignored tests or changed expected roots.
-- [ ] Close the full Lighthouse shipping check: seven remaining HTTP integration type errors in produce_block, beacon/pool and validator/mod; add native response/message consumers without weakening validation.
+- [x] Close the seven full Lighthouse cargo-check errors with native response/message consumers; the complete executable now type-checks. Release linking is tracked separately below.
 - [ ] Complete remaining p2p/8453 review and every latest-profile ingress/egress consumer; component type checking alone does not qualify live protocol behavior.
 - [ ] Wire real SDK0.22 commit-before-sign producers across blocks, attestations, PTC, preferences, bids/envelopes, registration and IL.
 - [ ] Persist and advance an independent per-key recovery fence after reservation and before SDK signing; test concurrency, fsync failure, rollback and key/genesis/range mismatches.
@@ -542,3 +542,24 @@ starts at PQ genesis and uses a distinct private PQ fork version 0x82880001.
 - [ ] Complete authenticated proof-aware PQ IL gossip/RPC/Engine/attester/builder and registration/PoP; retain old BLS IL and private aggregation.
 - [ ] Qualify complete current-profile state transitions and original full regressions without changing existing fixtures or roots.
 - [ ] Finish scheduler/reorg/performance, Dora and the private-network runbook, then run full independent devnet and final hosted CI before review-ready PRs.
+
+### PQ780d3d1f complete shipping/producer integration
+
+- [x] Read the complete pinned PQ p2p/validator responsibilities and PQ builder rules; review the private IL composition before implementing its remaining authenticated path.
+- [x] Add native block/envelope API responses and1556-byte slashing/PTC/preferences gossip messages with explicit fork decoding and bounds.
+- [x] Connect native verification, operation pools, fork choice, baseline full-aggregate gossip and HTTP publication; preserve historical Waggle signing and reject its use by the latest profile.
+- [x] Connect SDK0.22 witness pools/proof preparation and typed block/envelope construction. Real SDK batch gossip, nonempty proof-backed production, full-signature reprocessing and corrupt-proof rejection pass.
+- [ ] Connect new keystore/cache/genesis tooling and shipping VC/builder duties to the fenced SDK0.22 signer.
+  The independent file fence and commit-before-sign adapter pass rollback, range/identity, concurrent monotonicity, exclusive-session, failed-write and failed-signing controls; production callers remain a separate gate.
+- [ ] Complete authenticated PQ IL/builder/attester/Engine/EL registration paths, then original and new full regression/build checks.
+- [ ] Run the full fresh private devnet with the separate8288 aggregation service only after every implementation gate closes; final CI before PR.
+
+### SDK0.22 wire/consensus qualification checkpoint
+
+- [x] Keep all historical root/SSZ fixtures unchanged; both source-pinned independent oracle checks still match52 native vectors.
+- [x] Fix the13 network codec failures by adding an independent latest-profile codec schedule while retaining the complete old-profile union and all-fork assertions; all151 native network library tests pass.
+- [x] Require the latest2-slot attestation delay, preserve all native indexed shape checks and verify signatures through the single block-level proof; accept the native16-attestation runtime bound.
+- [x] Pass450 beacon-chain ordinary tests plus both explicitly executed isolated tests,101 state-processing tests, and62+2 slashing-protection tests.
+- [x] Pass operation-pool44 under the repository CI Mainnet preset and link/start the complete release executable; record SDK022-WIRE-PRODUCER-20261208.json.
+- [ ] Rebuild the live-network image without inherited base-image Git metadata; the component binary is not accepted as a correctly stamped deployment artifact.
+- [ ] Finish authenticated SDK0.22 key material/fence startup, typed VC duties and SDK0.22 registration/PoP plus PQ IL/builder before any fresh full private devnet.

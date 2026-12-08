@@ -211,6 +211,7 @@ impl<E: EthSpec> PersistedOperationPool<E> {
             attester_slashings,
             proposer_slashings,
             pq_proposer_slashings: Default::default(),
+            pq022_proposer_slashings: Default::default(),
             voluntary_exits,
             bls_to_execution_changes: RwLock::new(bls_to_execution_changes),
             payload_attestations: Default::default(),

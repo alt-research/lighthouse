@@ -102,13 +102,21 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
                 return Ok(None);
             };
             Some(
-                if self.spec.fork_name_at_slot::<T::EthSpec>(slot) == types::ForkName::PqCurrent {
-                    self.load_current_parent_requests(parent, envelope, types::ForkName::PqCurrent)
-                        .map_err(|error| {
-                            BeaconChainError::DBInconsistent(format!(
-                                "Current parent authentication: {error:?}"
-                            ))
-                        })?
+                if self
+                    .spec
+                    .fork_name_at_slot::<T::EthSpec>(slot)
+                    .is_current_profile()
+                {
+                    self.load_current_parent_requests(
+                        parent,
+                        envelope,
+                        self.spec.fork_name_at_slot::<T::EthSpec>(slot),
+                    )
+                    .map_err(|error| {
+                        BeaconChainError::DBInconsistent(format!(
+                            "Current parent authentication: {error:?}"
+                        ))
+                    })?
                 } else {
                     types::ExecutionRequests::Pq((&envelope.execution_requests).into())
                 },

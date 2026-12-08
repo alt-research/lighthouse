@@ -30,8 +30,25 @@ pub fn single_attestation_to_attestation<E: EthSpec>(
             slot,
         })?;
 
+    if let SingleAttestation::Pq022(attestation) = single_attestation
+        && fork_name == ForkName::Pq022
+    {
+        let mut committee_bits = BitVector::default();
+        committee_bits
+            .set(committee_index as usize, true)
+            .map_err(|e| Error::Invalid(e.into()))?;
+        let mut aggregation_bits = ProgressiveBitList::with_capacity(committee.len());
+        aggregation_bits
+            .set(aggregation_bit, true)
+            .map_err(|e| Error::Invalid(e.into()))?;
+        return Ok(Attestation::Pq022(types::AttestationPq022 {
+            aggregation_bits,
+            committee_bits,
+            data: attestation.data.clone(),
+        }));
+    }
     if let SingleAttestation::Pq(attestation) = single_attestation
-        && fork_name.pq_enabled()
+        && matches!(fork_name, ForkName::Pq | ForkName::PqCurrent)
     {
         let mut committee_bits = BitVector::default();
         committee_bits

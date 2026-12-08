@@ -9,6 +9,7 @@ mod signed_block;
 mod slashing_database;
 pub mod test_utils;
 mod xmss_counter_v022;
+pub mod xmss_fence_v022;
 mod xmss_history;
 pub mod xmss_signer_v022;
 

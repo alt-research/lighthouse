@@ -2608,6 +2608,35 @@ impl<T: BeaconChainTypes> NetworkBeaconProcessor<T> {
         self.propagate_validation_result(message_id, peer_id, verdict);
     }
 
+    pub fn process_gossip_pq022_proposer_slashing(
+        &self,
+        message_id: MessageId,
+        peer_id: PeerId,
+        slashing: types::ProposerSlashingPq022,
+    ) {
+        let verdict = match self
+            .chain
+            .verify_and_import_pq022_proposer_slashing(slashing)
+        {
+            Ok(true) => {
+                metrics::inc_counter(&metrics::BEACON_PROCESSOR_PROPOSER_SLASHING_VERIFIED_TOTAL);
+                metrics::inc_counter(&metrics::BEACON_PROCESSOR_PROPOSER_SLASHING_IMPORTED_TOTAL);
+                MessageAcceptance::Accept
+            }
+            Ok(false) => MessageAcceptance::Ignore,
+            Err(error) => {
+                debug!(?error, %peer_id, "PQ proposer slashing failed gossip validation");
+                match error {
+                    BeaconChainError::ProposerSlashingValidationError(_) => {
+                        MessageAcceptance::Reject
+                    }
+                    _ => MessageAcceptance::Ignore,
+                }
+            }
+        };
+        self.propagate_validation_result(message_id, peer_id, verdict);
+    }
+
     pub fn process_gossip_proposer_slashing(
         self: &Arc<Self>,
         message_id: MessageId,
@@ -4615,6 +4644,36 @@ impl<T: BeaconChainTypes> NetworkBeaconProcessor<T> {
         self.propagate_validation_result(message_id, peer_id, verdict);
     }
 
+    pub fn process_gossip_payload_attestation_pq022(
+        &self,
+        message_id: MessageId,
+        peer_id: PeerId,
+        message: &types::PayloadAttestationMessagePq022,
+    ) {
+        let verdict = match self.chain.verify_pq022_payload_attestation(message) {
+            Ok((indexed, ptc)) => {
+                if let Err(error) = self
+                    .chain
+                    .apply_payload_attestation_to_fork_choice(&indexed, &ptc)
+                {
+                    debug!(
+                        ?error,
+                        "Unable to apply PQ payload attestation to fork choice"
+                    );
+                }
+                MessageAcceptance::Accept
+            }
+            Err(
+                PayloadAttestationError::BlockFailedConsensus { .. }
+                | PayloadAttestationError::InvalidSignature
+                | PayloadAttestationError::NotInPTC { .. }
+                | PayloadAttestationError::UnknownValidatorIndex(_),
+            ) => MessageAcceptance::Reject,
+            Err(_) => MessageAcceptance::Ignore,
+        };
+        self.propagate_validation_result(message_id, peer_id, verdict);
+    }
+
     pub fn process_gossip_proposer_preferences_pq(
         &self,
         message_id: MessageId,
@@ -4624,6 +4683,27 @@ impl<T: BeaconChainTypes> NetworkBeaconProcessor<T> {
         let verdict = match self
             .chain
             .verify_pq_proposer_preferences_for_gossip(preferences)
+        {
+            Ok(()) => MessageAcceptance::Accept,
+            Err(
+                ProposerPreferencesError::BadSignature
+                | ProposerPreferencesError::InvalidProposalSlot { .. }
+                | ProposerPreferencesError::DependentRootTooRecent { .. },
+            ) => MessageAcceptance::Reject,
+            Err(_) => MessageAcceptance::Ignore,
+        };
+        self.propagate_validation_result(message_id, peer_id, verdict);
+    }
+
+    pub fn process_gossip_proposer_preferences_pq022(
+        &self,
+        message_id: MessageId,
+        peer_id: PeerId,
+        preferences: Arc<types::SignedProposerPreferencesPq022>,
+    ) {
+        let verdict = match self
+            .chain
+            .verify_pq022_proposer_preferences_for_gossip(preferences)
         {
             Ok(()) => MessageAcceptance::Accept,
             Err(

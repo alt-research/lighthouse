@@ -1426,7 +1426,7 @@ pub fn post_validator_aggregate_and_proofs<T: BeaconChainTypes>(
                 task_spawner.blocking_json_task(Priority::P0, move || {
                     not_synced_filter?;
                     let fork_name = match consensus_version {
-                        Some(fork_name) => fork_name,
+                        Some(fork_name) => chain.spec.resolve_wire_fork(fork_name),
                         None => chain
                             .slot_clock
                             .now()
@@ -1468,25 +1468,6 @@ pub fn post_validator_aggregate_and_proofs<T: BeaconChainTypes>(
                                     // their proof. The signature that was just verified is over
                                     // that header.
                                     SignedAggregateAndProof::Pq(aggregate)
-                                        if aggregate_dissemination.has_topic(aggregate.message.aggregate.data.target.epoch) => {
-                                        match NewAggregate::new(aggregate) {
-                                            Ok(new_aggregate) => {
-                                                new_aggregates.push((index, new_aggregate))
-                                            }
-                                            Err(e) => {
-                                                error!(
-                                                    error = ?e,
-                                                    request_index = index,
-                                                    "Failure splitting the proof of an aggregate into chunks"
-                                                );
-                                                failures.push(Failure::new(
-                                                    index,
-                                                    format!("Chunking: {:?}", e),
-                                                ));
-                                            }
-                                        }
-                                    },
-            SignedAggregateAndProof::Pq022(aggregate)
                                         if aggregate_dissemination.has_topic(aggregate.message.aggregate.data.target.epoch) => {
                                         match NewAggregate::new(aggregate) {
                                             Ok(new_aggregate) => {
@@ -1680,12 +1661,22 @@ pub fn post_validator_proposer_preferences<T: BeaconChainTypes>(
              chain: Arc<BeaconChain<T>>,
              network_tx: UnboundedSender<NetworkMessage<T::EthSpec>>| {
                 task_spawner.blocking_response_task(Priority::P0, move || {
-                    if chain.spec.resolve_wire_fork(fork_name).pq_enabled() {
+                    if chain.spec.resolve_wire_fork(fork_name) == ForkName::Pq022 {
+                        let preferences = preferences
+                            .into_iter()
+                            .map(|item| match item {
+                                SignedProposerPreferences::Pq022(item) => Ok(item),
+                                _ => Err(warp_utils::reject::custom_bad_request(
+                                    "expected SDK0.22 proposer preferences".into(),
+                                )),
+                            })
+                            .collect::<Result<Vec<_>, _>>()?;
+                        publish_pq022_proposer_preferences(&chain, &network_tx, preferences)?;
+                    } else if chain.spec.resolve_wire_fork(fork_name).pq_enabled() {
                         let preferences = preferences
                             .into_iter()
                             .map(|item| match item {
                                 SignedProposerPreferences::Pq(item) => Ok(item),
-                                SignedProposerPreferences::Pq022(item) => Ok(item),
                                 _ => Err(warp_utils::reject::custom_bad_request(
                                     "expected PQ proposer preferences".into(),
                                 )),
@@ -1734,6 +1725,19 @@ pub fn post_validator_proposer_preferences_ssz<T: BeaconChainTypes>(
              chain: Arc<BeaconChain<T>>,
              network_tx: UnboundedSender<NetworkMessage<T::EthSpec>>| {
                 task_spawner.blocking_response_task(Priority::P0, move || {
+                    if chain.spec.resolve_wire_fork(fork_name) == ForkName::Pq022 {
+                        let preferences =
+                            Vec::<types::SignedProposerPreferencesPq022>::from_ssz_bytes(
+                                &body_bytes,
+                            )
+                            .map_err(|error| {
+                                warp_utils::reject::custom_bad_request(format!(
+                                    "invalid SDK0.22 proposer preferences: {error:?}"
+                                ))
+                            })?;
+                        publish_pq022_proposer_preferences(&chain, &network_tx, preferences)?;
+                        return Ok(warp::reply());
+                    }
                     if chain.spec.resolve_wire_fork(fork_name).pq_enabled() {
                         let preferences =
                             Vec::<SignedProposerPreferencesPq>::from_ssz_bytes(&body_bytes)
@@ -1772,6 +1776,33 @@ fn publish_pq_proposer_preferences<T: BeaconChainTypes>(
             Ok(()) => crate::utils::publish_pubsub_message(
                 network_tx,
                 PubsubMessage::ProposerPreferencesPq(preferences),
+            )?,
+            Err(ProposerPreferencesError::AlreadySeen { .. }) => {}
+            Err(error) => failures.push(Failure::new(index, format!("{error:?}"))),
+        }
+    }
+    if failures.is_empty() {
+        Ok(())
+    } else {
+        Err(warp_utils::reject::indexed_bad_request(
+            "error processing PQ proposer preferences".into(),
+            failures,
+        ))
+    }
+}
+
+fn publish_pq022_proposer_preferences<T: BeaconChainTypes>(
+    chain: &BeaconChain<T>,
+    network_tx: &UnboundedSender<NetworkMessage<T::EthSpec>>,
+    preferences: Vec<types::SignedProposerPreferencesPq022>,
+) -> Result<(), warp::Rejection> {
+    let mut failures = Vec::new();
+    for (index, preferences) in preferences.into_iter().enumerate() {
+        let preferences = Arc::new(preferences);
+        match chain.verify_pq022_proposer_preferences_for_gossip(preferences.clone()) {
+            Ok(()) => crate::utils::publish_pubsub_message(
+                network_tx,
+                PubsubMessage::ProposerPreferencesPq022(preferences),
             )?,
             Err(ProposerPreferencesError::AlreadySeen { .. }) => {}
             Err(error) => failures.push(Failure::new(index, format!("{error:?}"))),

@@ -234,9 +234,10 @@ pub(crate) fn parent_payload_exits_builder<T: BeaconChainTypes>(
             parent_block_hash: bid.parent_block_hash(),
         })?;
 
-    Ok(builder_exit_requested(
+    Ok(builder_exit_requested_for_fork(
         builder,
         &parent_summary.execution_requests,
+        head_state.fork_name_unchecked(),
     ))
 }
 
@@ -246,6 +247,27 @@ pub(crate) fn builder_exit_requested<E: EthSpec>(
 ) -> bool {
     execution_requests.builder_exits.iter().any(|request| {
         types::compute_deposit_pubkey(&request.pubkey) == builder.pubkey
+            && request.source_address == builder.execution_address
+    })
+}
+
+/// Native request processing and PQ gossip identify a builder by the final
+///32 bytes, irrespective of the legacy48-byte request prefix. Preserve the old
+/// BLS mapping for non-PQ forks.
+pub(crate) fn builder_exit_requested_for_fork<E: EthSpec>(
+    builder: &Builder,
+    execution_requests: &ExecutionRequestsGloas<E>,
+    fork: ForkName,
+) -> bool {
+    if !fork.pq_enabled() {
+        return builder_exit_requested(builder, execution_requests);
+    }
+    execution_requests.builder_exits.iter().any(|request| {
+        request
+            .pubkey
+            .as_serialized()
+            .split_last_chunk::<32>()
+            .is_some_and(|(_, key)| types::XmssPublicKey::from(*key) == builder.pubkey)
             && request.source_address == builder.execution_address
     })
 }

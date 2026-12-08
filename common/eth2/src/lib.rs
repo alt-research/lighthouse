@@ -3402,12 +3402,33 @@ impl BeaconNodeHttpClient {
         .await
     }
 
+    /// Compatibility helper for callers which explicitly require a local envelope.
     pub async fn post_validator_blocks_pq022<E: EthSpec>(
         &self,
         slot: Slot,
         randao_reveal: &VrfProof,
         graffiti: Option<&Graffiti>,
     ) -> Result<Pq022BlockAndEnvelope<E>, Error> {
+        match self
+            .post_validator_blocks_pq022_proposal(slot, randao_reveal, graffiti)
+            .await?
+        {
+            Pq022BlockProposal::WithEnvelope(contents) => Ok(*contents),
+            Pq022BlockProposal::Block(_) => Err(Error::InvalidJson(serde_json::Error::io(
+                std::io::Error::new(
+                    std::io::ErrorKind::InvalidData,
+                    "external native bid has no local envelope",
+                ),
+            ))),
+        }
+    }
+
+    pub async fn post_validator_blocks_pq022_proposal<E: EthSpec>(
+        &self,
+        slot: Slot,
+        randao_reveal: &VrfProof,
+        graffiti: Option<&Graffiti>,
+    ) -> Result<Pq022BlockProposal<E>, Error> {
         let mut path = self.eth_path(V4)?;
         path.path_segments_mut()
             .map_err(|()| Error::InvalidUrl(self.server.clone()))?
@@ -3433,9 +3454,19 @@ impl BeaconNodeHttpClient {
                 |request| request.json(&BuilderConfig::empty()),
                 |response, _| async move {
                     let response: ForkVersionedResponse<
-                        Pq022BlockAndEnvelope<E>,
+                        Pq022BlockProposal<E>,
                         ProduceBlockV4Metadata,
                     > = self.json_response(response).await?;
+                    if response.metadata.execution_payload_included
+                        != matches!(&response.data, Pq022BlockProposal::WithEnvelope(_))
+                    {
+                        return Err(Error::InvalidJson(serde_json::Error::io(
+                            std::io::Error::new(
+                                std::io::ErrorKind::InvalidData,
+                                "native proposal payload metadata differs from response data",
+                            ),
+                        )));
+                    }
                     Ok(response.data)
                 },
             )

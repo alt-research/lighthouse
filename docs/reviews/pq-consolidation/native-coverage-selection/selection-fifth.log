@@ -1,0 +1,1862 @@
+#0 building with "default" instance using docker driver
+
+#1 [internal] load build definition from CL.pq022-native-coverage-selection.Dockerfile
+#1 transferring dockerfile: 3.56kB done
+#1 DONE 0.0s
+
+#2 resolve image config for docker-image://docker.io/docker/dockerfile:1@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183
+#2 DONE 2.5s
+
+#3 docker-image://docker.io/docker/dockerfile:1@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183
+#3 resolve docker.io/docker/dockerfile:1@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183 0.0s done
+#3 CACHED
+
+#4 [internal] load metadata for docker.io/library/lighthouse:pq022-native-coverage-cold
+#4 DONE 3.1s
+
+#5 [internal] load .dockerignore
+#5 transferring context: 157B done
+#5 DONE 0.0s
+
+#6 [stage-0 1/8] FROM docker.io/library/lighthouse:pq022-native-coverage-cold@sha256:dd3461814506a9765854e442ed3b1017a0bb1cb2d31c39ba023127c560def2f2
+#6 resolve docker.io/library/lighthouse:pq022-native-coverage-cold@sha256:dd3461814506a9765854e442ed3b1017a0bb1cb2d31c39ba023127c560def2f2 0.0s done
+#6 DONE 0.0s
+
+#7 [internal] load build context
+#7 transferring context: 144.89MB 1.3s done
+#7 DONE 1.3s
+
+#8 [stage-0 2/8] WORKDIR /lighthouse
+#8 CACHED
+
+#9 [stage-0 3/8] COPY --exclude=.git . .
+#9 DONE 0.6s
+
+#10 [stage-0 4/8] RUN printf '%s\n' 'c0e99a70cf5a693a7d11cd7f8f16e72079349c22407f888732c40e5f9e7282b1  beacon_node/beacon_chain/src/attestation_verification/pq.rs' '4d02e918855f758409cab7d41f4f5b0e17e3a0df784e13a6d25553d31e7b6da7  beacon_node/beacon_chain/src/block_production/pq.rs' 'b4b7be8263ec71f1630e1046efcca5b3dcdf5748bb82017c8956fe728180c701  beacon_node/beacon_chain/src/inclusion_list_store.rs' '47dd57ffe8ac48887e341c9c9f908da37bde3791c57c8d7038d19dbb3c55e9ec  beacon_node/beacon_chain/src/payload_bid_verification/native_coverage.rs' '16d83a2dd815237111ec575c467ec19f0bc70a87e23c4df3b182c4e390087e89  beacon_node/beacon_chain/src/payload_bid_verification/native_coverage/ingress.rs' '726d73e4b52376474ce71b449a197d3e9b56cf0a9f90dfffddb7ead53987c3b7  beacon_node/beacon_chain/src/payload_bid_verification/native_coverage/tests.rs' '3df14d6c92ebb6a795bf5eb07121db91a3db196231a874582f20cdecbc21fd2a  beacon_node/http_api/src/produce_block.rs' '9f2c6e833bb6fd6f0e29514bd2512897bba235f515cbae98b301ae940f95987f  beacon_node/network/src/network_beacon_processor/mod.rs' '37644dbe509a26e8d803d5beb8288438920bfbcedb59acbc32c72db13ce2bb2c  beacon_node/network/src/service/native_il_cold_tests.rs' '05c811d845b54033929f3f9e9d8ae06b4603388306617d1213553b1264456d26  common/eth2/src/lib.rs' '1e8f49fb9d5d024fbf71a5e9f80e546a733001312d22d24c7aa165c9feea50ae  common/eth2/src/types.rs' 'e5a27a4282d30573c5968181a80f4990f9e0a4439fdab7503bdd475a3490687f  testing/validator_test_rig/src/mock_beacon_node.rs' '561df8c9198bf2006b61ee4888f1c2c1fbb971c38bcb31f9e5e2015a304ef9bc  testing/validator_test_rig/src/mock_validator_store.rs' '73a90fa3f12a205185cc2a519c72353b2cee7f1dce197d6a521db471b3a29b0e  validator_client/validator_services/src/block_service.rs' '6818fe113176a340222627f17dbcd8e19529e1632c14dd7778a60e2fe4df2ae5  beacon_node/beacon_chain/src/payload_bid_verification/native_coverage/selection.rs' '9146bb69935808eab1531db8f3f6adfc1542a8102f09751dd6153d781c79f12b  beacon_node/network/src/network_beacon_processor/native_coverage_cold.rs' '9e03a7da6020cc4799ea362a1f514711ee2d5f7fb825a4c513877a7c01d87f32  common/eth2/Cargo.toml' 'e28a57bc51bd9521199764453a03928d46515a13dd8b9add3279239f611d4fc9  .github/workflows/woof-protocol-components.yml' | sha256sum --check
+#10 0.108 beacon_node/beacon_chain/src/attestation_verification/pq.rs: OK
+#10 0.108 beacon_node/beacon_chain/src/block_production/pq.rs: OK
+#10 0.109 beacon_node/beacon_chain/src/inclusion_list_store.rs: OK
+#10 0.109 beacon_node/beacon_chain/src/payload_bid_verification/native_coverage.rs: OK
+#10 0.109 beacon_node/beacon_chain/src/payload_bid_verification/native_coverage/ingress.rs: OK
+#10 0.109 beacon_node/beacon_chain/src/payload_bid_verification/native_coverage/tests.rs: OK
+#10 0.110 beacon_node/http_api/src/produce_block.rs: OK
+#10 0.110 beacon_node/network/src/network_beacon_processor/mod.rs: OK
+#10 0.110 beacon_node/network/src/service/native_il_cold_tests.rs: OK
+#10 0.111 common/eth2/src/lib.rs: OK
+#10 0.113 common/eth2/src/types.rs: OK
+#10 0.113 testing/validator_test_rig/src/mock_beacon_node.rs: OK
+#10 0.113 testing/validator_test_rig/src/mock_validator_store.rs: OK
+#10 0.113 validator_client/validator_services/src/block_service.rs: OK
+#10 0.113 beacon_node/beacon_chain/src/payload_bid_verification/native_coverage/selection.rs: OK
+#10 0.113 beacon_node/network/src/network_beacon_processor/native_coverage_cold.rs: OK
+#10 0.113 common/eth2/Cargo.toml: OK
+#10 0.113 .github/workflows/woof-protocol-components.yml: OK
+#10 DONE 0.1s
+
+#11 [stage-0 5/8] RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,id=lighthouse-target-cgu1,target=/lighthouse/target,sharing=locked cargo check --locked --release -p lighthouse --features portable,spec-minimal --message-format=short
+#11 0.527    Compiling proc-macro2 v1.0.107
+#11 0.527    Compiling unicode-ident v1.0.26
+#11 0.552    Compiling quote v1.0.47
+#11 0.619    Compiling serde_core v1.0.229
+#11 0.681    Compiling serde v1.0.229
+#11 0.786    Compiling syn v3.0.6
+#11 0.798    Compiling syn v2.0.119
+#11 2.033    Compiling serde_derive v1.0.229
+#11 2.403    Compiling libc v0.2.190
+#11 2.836     Checking cfg-if v1.0.5
+#11 2.889    Compiling zeroize_derive v1.5.0
+#11 3.066    Compiling shlex v2.0.1
+#11 3.101    Compiling find-msvc-tools v0.1.14
+#11 3.147     Checking zeroize v1.9.1
+#11 3.175    Compiling jobserver v0.1.35
+#11 3.249    Compiling cc v1.6.0
+#11 3.671     Checking subtle v2.6.1
+#11 3.685     Checking typenum v1.20.1
+#11 3.700     Checking pin-project-lite v0.2.17
+#11 3.714     Checking memchr v2.8.3
+#11 3.801     Checking bytes v1.12.1
+#11 3.884    Compiling portable-atomic v1.15.0
+#11 3.917     Checking critical-section v1.2.0
+#11 3.933     Checking log v0.4.34
+#11 3.965     Checking rand_core v0.10.1
+#11 3.992    Compiling tracing-attributes v0.1.31
+#11 4.089     Checking once_cell v1.21.4
+#11 4.122    Compiling getrandom v0.4.3
+#11 4.201     Checking tracing-core v0.1.36
+#11 4.283     Checking smallvec v1.16.2
+#11 4.324     Checking hybrid-array v0.4.15
+#11 4.328     Checking tracing v0.1.44
+#11 4.454     Checking itoa v1.0.18
+#11 4.485     Checking crypto-common v0.2.2
+#11 4.494     Checking cmov v0.5.4
+#11 4.530     Checking ctutils v0.4.8
+#11 4.572     Checking foldhash v0.2.0
+#11 4.599     Checking block-buffer v0.12.1
+#11 4.626     Checking const-oid v0.10.2
+#11 4.635    Compiling thiserror v2.0.21
+#11 4.662    Compiling thiserror-impl v2.0.21
+#11 4.703     Checking digest v0.11.3
+#11 4.740    Compiling ring v0.17.14
+#11 4.874    Compiling zmij v1.0.23
+#11 4.930    Compiling autocfg v1.5.1
+#11 5.015     Checking hashbrown v0.17.1
+#11 5.020    Compiling either v1.19.0
+#11 5.063    Compiling paste v1.0.15
+#11 5.143     Checking cpufeatures v0.3.1
+#11 5.156     Checking futures-core v0.3.34
+#11 5.178     Checking getrandom v0.2.17
+#11 5.223    Compiling synstructure v0.14.0
+#11 5.245    Compiling itertools v0.14.0
+#11 5.354    Compiling zerofrom-derive v0.1.8
+#11 5.595    Compiling version_check v0.9.5
+#11 5.659    Compiling generic-array v0.14.7
+#11 5.688     Checking futures-io v0.3.34
+#11 5.703     Checking slab v0.4.12
+#11 5.709     Checking futures-sink v0.3.34
+#11 5.723    Compiling yoke-derive v0.8.4
+#11 5.732    Compiling alloy-rlp-derive v0.3.16
+#11 5.911     Checking futures-channel v0.3.34
+#11 5.952    Compiling futures-macro v0.3.34
+#11 6.021    Compiling displaydoc v0.2.7
+#11 6.165     Checking futures-task v0.3.34
+#11 6.190    Compiling pkg-config v0.3.34
+#11 6.231     Checking futures-util v0.3.34
+#11 6.304    Compiling num-traits v0.2.19
+#11 6.374    Compiling zerovec-derive v0.11.6
+#11 6.668    Compiling unicode-segmentation v1.13.3
+#11 6.767    Compiling convert_case v0.10.0
+#11 6.829    Compiling ruint-macro v1.2.1
+#11 6.899    Compiling unicode-xid v0.2.6
+#11 6.904     Checking socket2 v0.6.5
+#11 6.920    Compiling derive_more-impl v2.1.1
+#11 6.981     Checking errno v0.3.14
+#11 6.999     Checking stable_deref_trait v1.2.1
+#11 7.009    Compiling zerocopy v0.8.61
+#11 7.088     Checking signal-hook-registry v1.4.8
+#11 7.166     Checking mio v1.2.4
+#11 7.241    Compiling tokio-macros v2.7.2
+#11 7.429     Checking tokio v1.53.2
+#11 7.919    Compiling parking_lot_core v0.9.12
+#11 8.451    Compiling serde_json v1.0.151
+#11 8.553     Checking untrusted v0.9.0
+#11 8.571    Compiling icu_properties_data v2.3.0
+#11 8.613    Compiling icu_normalizer_data v2.3.0
+#11 8.962     Checking percent-encoding v2.3.2
+#11 8.995    Compiling blst v0.3.17
+#11 9.090     Checking arrayvec v0.7.8
+#11 9.129     Checking scopeguard v1.2.0
+#11 9.142     Checking hex v0.4.3
+#11 9.182    Compiling radium v0.7.0
+#11 9.233     Checking lock_api v0.4.14
+#11 9.274     Checking alloy-rlp v0.3.16
+#11 9.353     Checking zerofrom v0.1.8
+#11 9.373     Checking keccak v0.2.2
+#11 9.401     Checking yoke v0.8.3
+#11 9.435     Checking parking_lot v0.12.5
+#11 9.475     Checking crypto-common v0.1.7
+#11 9.493     Checking tokio-util v0.7.19
+#11 9.667    Compiling getrandom v0.3.4
+#11 9.732     Checking fnv v1.0.7
+#11 9.746     Checking bitflags v2.13.2
+#11 10.56    Compiling crossbeam-utils v0.8.23
+#11 10.62     Checking equivalent v1.0.2
+#11 10.64     Checking ppv-lite86 v0.2.21
+#11 10.68     Checking zerovec v0.11.8
+#11 10.90     Checking ruint v1.20.1
+#11 11.03     Checking sha3 v0.11.0
+#11 11.11     Checking derive_more v2.1.1
+#11 11.13     Checking const-hex v1.19.3
+#11 11.19     Checking alloy-primitives v1.7.3
+#11 11.40     Checking tinystr v0.8.4
+#11 11.44     Checking form_urlencoded v1.2.3
+#11 11.46     Checking writeable v0.6.4
+#11 11.50     Checking litemap v0.8.3
+#11 11.54     Checking icu_locale_core v2.3.0
+#11 11.73     Checking potential_utf v0.1.6
+#11 11.76     Checking zerotrie v0.2.5
+#11 11.85     Checking utf8_iter v1.0.4
+#11 11.87     Checking icu_collections v2.3.0
+#11 11.95     Checking icu_provider v2.3.1
+#11 12.01     Checking block-buffer v0.10.4
+#11 12.04    Compiling context_deserialize_derive v0.2.1
+#11 12.17     Checking static_assertions v1.1.0
+#11 12.23     Checking digest v0.10.7
+#11 12.27     Checking indexmap v2.14.2
+#11 12.40     Checking chacha20 v0.10.2
+#11 12.44    Compiling strsim v0.11.1
+#11 12.46    Compiling dunce v1.0.5
+#11 12.47    Compiling ident_case v1.0.1
+#11 12.49     Checking rand v0.10.3
+#11 12.51     Checking icu_normalizer v2.3.0
+#11 12.59     Checking icu_properties v2.3.0
+#11 12.61     Checking cpufeatures v0.2.17
+#11 12.62    Compiling httparse v1.10.1
+#11 12.69    Compiling semver v1.0.28
+#11 12.76    Compiling vcpkg v0.2.15
+#11 12.81     Checking idna_adapter v1.2.2
+#11 12.83     Checking idna v1.1.0
+#11 12.90     Checking url v2.5.9
+#11 12.90     Checking rand_core v0.6.4
+#11 12.94    Compiling cmake v0.1.58
+#11 13.04    Compiling anyhow v1.0.104
+#11 13.11    Compiling darling_core v0.23.0
+#11 13.27     Checking num_cpus v1.17.0
+#11 13.30     Checking rand_chacha v0.3.1
+#11 13.34     Checking keccak256 v0.1.0 (https://github.com/leanEthereum/leanVM?rev=17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b#17cb5cc6)
+#11 13.41     Checking rand v0.8.8
+#11 13.56    Compiling rustc_version v0.4.1
+#11 13.61     Checking sha2 v0.10.9
+#11 13.71    Compiling darling_macro v0.23.0
+#11 13.86    Compiling darling v0.23.0
+#11 13.88     Checking http v1.5.0
+#11 14.00     Checking rand_core v0.9.5
+#11 14.04     Checking threadpool v1.8.1
+#11 14.06     Checking futures-executor v0.3.34
+#11 14.10    Compiling fs_extra v1.3.0
+#11 14.16    Compiling crossbeam-deque v0.8.8
+#11 14.21    Compiling aws-lc-sys v0.45.0
+#11 15.31     Checking rand_chacha v0.9.0
+#11 15.34     Checking num-integer v0.1.47
+#11 15.39     Checking ipnet v2.12.2
+#11 15.65     Checking tap v1.0.1
+#11 15.66     Checking ryu v1.0.23
+#11 15.69    Compiling rayon-core v1.13.0
+#11 15.73     Checking wyz v0.5.1
+#11 15.80     Checking rand v0.9.5
+#11 15.90     Checking rustls-pki-types v1.15.1
+#11 15.98     Checking funty v2.0.0
+#11 16.07     Checking spin v0.9.9
+#11 16.10    Compiling crossbeam-epoch v0.9.21
+#11 16.14    Compiling aws-lc-rs v1.18.1
+#11 16.20     Checking keccak256 v0.1.0 (https://github.com/leanEthereum/leanVM?rev=9d84a9bf3f07f812c6ad7b7126787defa8db61f4#9d84a9bf)
+#11 16.25     Checking lazy_static v1.5.1
+#11 16.26     Checking bitvec v1.1.1
+#11 16.71     Checking ethereum_hashing v0.8.0
+#11 16.73     Checking context_deserialize v0.2.1
+#11 16.75     Checking ethereum_serde_utils v0.8.1
+#11 16.79     Checking cpubits v0.1.1
+#11 16.80     Checking ethereum_ssz v0.10.4 (https://github.com/sigp/ethereum_ssz?rev=974f78f421fbf70cba4e8f84e0fa28c23ad54f34#974f78f4)
+#11 16.90     Checking ff v0.13.1
+#11 16.98     Checking rand_xorshift v0.3.0
+#11 16.99     Checking hashlink v0.12.2
+#11 17.05     Checking aho-corasick v1.1.5
+#11 17.27     Checking base64 v0.23.1
+#11 17.34     Checking regex-syntax v0.8.11
+#11 17.73     Checking untrusted v0.7.1
+#11 17.75     Checking regex-automata v0.4.18
+#11 18.37     Checking group v0.13.0
+#11 18.41     Checking tree_hash v0.12.1 (https://github.com/sigp/tree_hash?rev=e5ea1875edddf12438506c3751cbb313f9c52d08#e5ea1875)
+#11 18.46     Checking http-body v1.1.0
+#11 18.48    Compiling enum-ordinalize-derive v4.4.2
+#11 18.65    Compiling enum-ordinalize v4.4.2
+#11 18.71     Checking pairing v0.23.0
+#11 18.73    Compiling rustls v0.23.46
+#11 18.76     Checking tower-service v0.3.3
+#11 18.82    Compiling thiserror v1.0.69
+#11 18.88     Checking byte-slice-cast v1.2.3
+#11 18.91     Checking blstrs v0.7.1
+#11 19.11    Compiling educe v0.6.0
+#11 19.69    Compiling thiserror-impl v1.0.69
+#11 20.04     Checking atomic-waker v1.1.2
+#11 20.06    Compiling heck v0.5.0
+#11 20.10     Checking try-lock v0.2.5
+#11 20.11     Checking httpdate v1.0.3
+#11 20.14     Checking want v0.3.2
+#11 20.16     Checking h2 v0.4.20
+#11 21.43     Checking ekzg-bls12-381 v0.9.1
+#11 21.48     Checking crypto-bigint v0.7.11
+#11 21.93     Checking num-bigint v0.4.8
+#11 22.18     Checking der v0.8.2
+#11 22.42     Checking ff v0.14.0
+#11 22.44     Checking safe_arith v0.1.0
+#11 22.46     Checking fixed_bytes v0.1.0 (/lighthouse/consensus/fixed_bytes)
+#11 22.48     Checking hyper v1.12.0
+#11 22.76    Compiling ethereum_ssz_derive v0.10.4 (https://github.com/sigp/ethereum_ssz?rev=974f78f421fbf70cba4e8f84e0fa28c23ad54f34#974f78f4)
+#11 23.02     Checking hyper-util v0.1.21
+#11 23.36     Checking group v0.14.0
+#11 23.39     Checking spki v0.8.1
+#11 23.42     Checking regex v1.13.1
+#11 23.49     Checking signature v3.0.0
+#11 23.55    Compiling pin-project-internal v1.1.13
+#11 23.84     Checking base16ct v1.0.0
+#11 23.86     Checking base64 v0.22.1
+#11 23.92    Compiling rustix v1.1.5
+#11 23.99     Checking ekzg-maybe-rayon v0.9.1
+#11 24.00     Checking ekzg-polynomial v0.9.1
+#11 24.06     Checking sec1 v0.8.1
+#11 24.10     Checking pin-project v1.1.13
+#11 24.14     Checking pkcs8 v0.11.0
+#11 24.17     Checking http-body-util v0.1.5
+#11 24.23    Compiling metastruct_macro v0.1.4
+#11 24.48    Compiling curve25519-dalek v5.1.0
+#11 24.54     Checking hmac v0.13.0
+#11 24.57    Compiling compare_fields_derive v0.1.1
+#11 24.69     Checking linux-raw-sys v0.12.1
+#11 25.55     Checking elliptic-curve v0.14.1
+#11 25.64     Checking bls v0.2.0 (/lighthouse/crypto/bls)
+#11 25.71     Checking primefield v0.14.0
+#11 25.74     Checking lean_xmss v0.1.0 (https://github.com/leanEthereum/leanVM?rev=9d84a9bf3f07f812c6ad7b7126787defa8db61f4#9d84a9bf)
+#11 25.91     Checking futures v0.3.34
+#11 25.93    Compiling prost-derive v0.14.4
+#11 26.31     Checking lean_xmss v0.1.0 (https://github.com/leanEthereum/leanVM?rev=17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b#17cb5cc6)
+#11 26.37    Compiling libz-sys v1.1.33
+#11 26.49    Compiling crc32fast v1.5.2
+#11 26.54     Checking verifier v0.1.0 (https://github.com/leanEthereum/leanVM?rev=17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b#17cb5cc6)
+#11 26.72     Checking wnaf v0.14.1
+#11 26.75     Checking rayon v1.12.0
+#11 27.29     Checking rfc6979 v0.6.0
+#11 27.31     Checking ekzg-serialization v0.9.1
+#11 27.33    Compiling superstruct v0.10.1
+#11 27.69    Compiling tree_hash_derive v0.12.1 (https://github.com/sigp/tree_hash?rev=e5ea1875edddf12438506c3751cbb313f9c52d08#e5ea1875)
+#11 27.90    Compiling libsqlite3-sys v0.39.1
+#11 28.01     Checking sha2 v0.11.0
+#11 28.16     Checking data-encoding v2.11.1
+#11 28.23     Checking simd-adler32 v0.3.10
+#11 28.27     Checking adler2 v2.0.1
+#11 28.28     Checking miniz_oxide v0.9.1
+#11 48.39     Checking ekzg-trusted-setup v0.9.1
+#11 48.43     Checking ecdsa v0.17.0
+#11 48.54     Checking primeorder v0.14.0
+#11 48.89     Checking ekzg-single-open v0.9.1
+#11 48.92     Checking ed25519 v3.0.0
+#11 48.99     Checking ed25519-dalek v3.0.0
+#11 49.03     Checking eip4844 v0.9.1
+#11 49.09     Checking flate2 v1.1.10
+#11 49.17     Checking k256 v0.14.0
+#11 49.33     Checking ekzg-erasure-codes v0.9.1
+#11 49.35     Checking ekzg-multi-open v0.9.1
+#11 49.49     Checking fallible-streaming-iterator v0.1.9
+#11 49.51     Checking fallible-iterator v0.3.0
+#11 49.57     Checking libyaml-rs v0.3.0
+#11 49.74     Checking yaml_serde v0.10.7
+#11 49.96     Checking rusqlite v0.41.1
+#11 50.15     Checking rust_eth_kzg v0.9.1
+#11 50.27     Checking xmss v0.1.0 (/lighthouse/crypto/xmss)
+#11 50.32     Checking archery v0.4.0
+#11 50.34     Checking itertools v0.13.0
+#11 50.61     Checking triomphe v0.1.16
+#11 53.12     Checking vec_map v0.8.2
+#11 53.16     Checking fastrand v2.5.0
+#11 53.19     Checking tempfile v3.27.0
+#11 53.24     Checking milhouse v0.9.0 (https://github.com/sigp/milhouse?rev=d67aabd2a7c405b3c16f4aaff159b137dc5b5e38#d67aabd2)
+#11 53.36     Checking rpds v0.11.0
+#11 53.45     Checking kzg v0.1.0 (/lighthouse/crypto/kzg)
+#11 53.52     Checking eth2_interop_keypairs v0.2.0 (/lighthouse/common/eth2_interop_keypairs)
+#11 53.55     Checking compare_fields v0.1.1
+#11 53.57     Checking metastruct v0.1.4
+#11 53.58     Checking swap_or_not_shuffle v0.2.0 (/lighthouse/consensus/swap_or_not_shuffle)
+#11 53.61     Checking merkle_proof v0.2.0 (/lighthouse/consensus/merkle_proof)
+#11 53.64     Checking ssz_types v0.14.1 (https://github.com/sigp/ssz_types?rev=8955d22edc7633f26fe3b5ac933facb5121d717a#8955d22e)
+#11 53.71     Checking rand_xorshift v0.4.0
+#11 53.76     Checking sync_wrapper v1.0.2
+#11 53.78     Checking int_to_bytes v0.2.0 (/lighthouse/consensus/int_to_bytes)
+#11 53.82     Checking tower-layer v0.3.3
+#11 53.85     Checking maplit v1.0.2
+#11 53.86     Checking byteorder v1.5.0
+#11 53.90     Checking types v0.2.1 (/lighthouse/consensus/types)
+#11 62.68     Checking serde_urlencoded v0.7.1
+#11 62.73     Checking asynchronous-codec v0.7.0
+#11 62.77     Checking unsigned-varint v0.8.0
+#11 62.80     Checking tower v0.5.3
+#11 63.06     Checking openssl-probe v0.2.1
+#11 63.08     Checking rustls-native-certs v0.8.4
+#11 63.11     Checking uuid v1.27.0
+#11 63.18    Compiling rustix v0.38.44
+#11 63.25     Checking compression-core v0.4.33
+#11 63.26     Checking rustls-webpki v0.103.16
+#11 63.48    Compiling data-encoding-macro-internal v0.1.19
+#11 63.76     Checking compression-codecs v0.4.45
+#11 63.81     Checking prost v0.14.4
+#11 63.88    Compiling match-lookup v0.1.3
+#11 64.00     Checking linux-raw-sys v0.4.15
+#11 64.07    Compiling procfs v0.16.0
+#11 64.16     Checking const-str v0.4.3
+#11 64.28     Checking base256emoji v1.0.2
+#11 64.35     Checking tokio-rustls v0.26.6
+#11 64.39     Checking async-compression v0.4.50
+#11 64.45     Checking data-encoding-macro v0.1.21
+#11 64.46     Checking multihash v0.19.5
+#11 64.49     Checking hkdf v0.13.0
+#11 64.51     Checking procfs-core v0.16.0
+#11 64.98     Checking base45 v3.2.0
+#11 65.00     Checking asn1_der v0.7.7
+#11 65.02    Compiling num-conv v0.2.2
+#11 65.05     Checking bs58 v0.5.1
+#11 65.06    Compiling time-core v0.1.9
+#11 65.08    Compiling prometheus v0.13.4
+#11 65.10     Checking base-x v0.2.11
+#11 65.12     Checking multibase v0.9.3
+#11 65.15    Compiling time-macros v0.2.32
+#11 65.46     Checking libp2p-identity v0.3.1
+#11 65.70     Checking tower-http v0.6.11
+#11 65.74     Checking webpki-roots v1.0.10
+#11 65.76     Checking deranged v0.5.8
+#11 65.87     Checking powerfmt v0.2.1
+#11 65.92     Checking futures-timer v3.0.3
+#11 65.96     Checking tinyvec v1.13.3
+#11 66.00     Checking experimental_parallel v0.1.0 (https://github.com/leanEthereum/leanVM?rev=17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b#17cb5cc6)
+#11 66.03     Checking time v0.3.55
+#11 66.03     Checking hyper-rustls v0.27.10
+#11 66.21     Checking multiaddr v0.19.1
+#11 66.30     Checking block-padding v0.3.3
+#11 66.32    Compiling libm v0.2.16
+#11 66.42     Checking web-time v1.1.0
+#11 66.46     Checking inout v0.1.4
+#11 66.48     Checking metrics v0.2.0 (/lighthouse/common/metrics)
+#11 66.51     Checking reqwest v0.12.28
+#11 66.56     Checking multistream-select v0.14.0 (https://github.com/fyInALT/rust-libp2p?rev=3bf763f9978627d96ef45f9902cd1fcaec103879#3bf763f9)
+#11 66.65     Checking isa v0.1.0 (https://github.com/leanEthereum/leanVM?rev=17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b#17cb5cc6)
+#11 66.70     Checking fiat_shamir_prover v0.1.0 (https://github.com/leanEthereum/leanVM?rev=17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b#17cb5cc6)
+#11 66.72     Checking rw-stream-sink v0.5.0 (https://github.com/fyInALT/rust-libp2p?rev=3bf763f9978627d96ef45f9902cd1fcaec103879#3bf763f9)
+#11 66.81     Checking libp2p-core v0.44.0 (https://github.com/fyInALT/rust-libp2p?rev=3bf763f9978627d96ef45f9902cd1fcaec103879#3bf763f9)
+#11 66.83     Checking cipher v0.4.4
+#11 67.10    Compiling async-trait v0.1.92
+#11 67.32     Checking mime v0.3.17
+#11 68.41     Checking verifier v0.1.0 (https://github.com/leanEthereum/leanVM?rev=9d84a9bf3f07f812c6ad7b7126787defa8db61f4#9d84a9bf)
+#11 68.55    Compiling cfg_aliases v0.2.2
+#11 69.05    Compiling keccak256_armsha3 v0.1.0 (https://github.com/leanEthereum/leanVM?rev=17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b#17cb5cc6)
+#11 69.09     Checking minimal-lexical v0.2.1
+#11 69.14    Compiling keccak256_armaes v0.1.0 (https://github.com/leanEthereum/leanVM?rev=17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b#17cb5cc6)
+#11 69.18     Checking nom v7.1.3
+#11 69.58    Compiling fiat_shamir_prover_armsha3 v0.1.0 (https://github.com/leanEthereum/leanVM?rev=17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b#17cb5cc6)
+#11 69.63    Compiling fiat_shamir_prover_armaes v0.1.0 (https://github.com/leanEthereum/leanVM?rev=17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b#17cb5cc6)
+#11 69.77     Checking fiat_shamir_prover v0.1.0 (https://github.com/leanEthereum/leanVM?rev=9d84a9bf3f07f812c6ad7b7126787defa8db61f4#9d84a9bf)
+#11 69.79     Checking hmac v0.12.1
+#11 69.79     Checking opentelemetry v0.30.0
+#11 69.85    Compiling experimental_primitives_armsha3 v0.1.0 (https://github.com/leanEthereum/leanVM?rev=17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b#17cb5cc6)
+#11 69.89     Checking stable_parallel v0.1.0 (https://github.com/leanEthereum/leanVM?rev=9d84a9bf3f07f812c6ad7b7126787defa8db61f4#9d84a9bf)
+#11 69.92    Compiling experimental_primitives_armaes v0.1.0 (https://github.com/leanEthereum/leanVM?rev=17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b#17cb5cc6)
+#11 69.94     Checking stable_parallel v0.1.0 (https://github.com/leanEthereum/leanVM?rev=17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b#17cb5cc6)
+#11 69.97     Checking stable_primitives v0.1.0 (https://github.com/leanEthereum/leanVM?rev=9d84a9bf3f07f812c6ad7b7126787defa8db61f4#9d84a9bf)
+#11 69.97     Checking stable_primitives v0.1.0 (https://github.com/leanEthereum/leanVM?rev=17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b#17cb5cc6)
+#11 70.02     Checking pbkdf2 v0.12.2
+#11 70.08     Checking axum-core v0.5.6
+#11 70.17     Checking crossbeam-channel v0.5.17
+#11 70.26     Checking sensitive_url v0.1.0
+#11 70.28     Checking serde_path_to_error v0.1.20
+#11 70.34    Compiling synstructure v0.13.2
+#11 70.40    Compiling experimental_pcs_armsha3 v0.1.0 (https://github.com/leanEthereum/leanVM?rev=17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b#17cb5cc6)
+#11 70.44     Checking parking v2.2.1
+#11 70.46    Compiling experimental_pcs_armaes v0.1.0 (https://github.com/leanEthereum/leanVM?rev=17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b#17cb5cc6)
+#11 70.47     Checking matchit v0.8.4
+#11 70.50    Compiling asn1-rs-derive v0.6.0
+#11 70.53     Checking axum v0.8.9
+#11 70.73     Checking event-listener v5.4.2
+#11 71.21     Checking stable_pcs v0.1.0 (https://github.com/leanEthereum/leanVM?rev=9d84a9bf3f07f812c6ad7b7126787defa8db61f4#9d84a9bf)
+#11 71.31     Checking stable_pcs v0.1.0 (https://github.com/leanEthereum/leanVM?rev=17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b#17cb5cc6)
+#11 71.37     Checking opentelemetry_sdk v0.30.0
+#11 71.48     Checking rusticata-macros v4.1.0
+#11 71.50     Checking salsa20 v0.10.2
+#11 71.53     Checking experimental_primitives v0.1.0 (https://github.com/leanEthereum/leanVM?rev=17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b#17cb5cc6)
+#11 71.71    Compiling prost-derive v0.13.5
+#11 71.93    Compiling asn1-rs-impl v0.2.0
+#11 72.04    Compiling num-bigint-dig v0.8.6
+#11 72.08    Compiling experimental_keccak_gkr_armaes v0.1.0 (https://github.com/leanEthereum/leanVM?rev=17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b#17cb5cc6)
+#11 72.12    Compiling experimental_keccak_gkr_armsha3 v0.1.0 (https://github.com/leanEthereum/leanVM?rev=17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b#17cb5cc6)
+#11 72.13     Checking prost v0.13.5
+#11 72.16     Checking asn1-rs v0.7.2
+#11 72.54     Checking experimental_pcs v0.1.0 (https://github.com/leanEthereum/leanVM?rev=17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b#17cb5cc6)
+#11 72.74     Checking scrypt v0.11.0
+#11 73.09     Checking event-listener-strategy v0.5.4
+#11 73.10     Checking isa v0.1.0 (https://github.com/leanEthereum/leanVM?rev=9d84a9bf3f07f812c6ad7b7126787defa8db61f4#9d84a9bf)
+#11 73.19     Checking aes v0.8.4
+#11 73.24     Checking hyper-timeout v0.5.2
+#11 73.25    Compiling libp2p-swarm-derive v0.36.0 (https://github.com/fyInALT/rust-libp2p?rev=3bf763f9978627d96ef45f9902cd1fcaec103879#3bf763f9)
+#11 73.28     Checking num-iter v0.1.46
+#11 73.29     Checking concurrent-queue v2.5.0
+#11 73.33     Checking tokio-stream v0.1.19
+#11 73.42     Checking socket2 v0.5.10
+#11 73.43    Compiling oid-registry v0.8.1
+#11 73.50    Compiling experimental_lean_vm_core_armsha3 v0.1.0 (https://github.com/leanEthereum/leanVM?rev=17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b#17cb5cc6)
+#11 73.51     Checking sponge-cursor v0.1.0
+#11 73.53    Compiling experimental_lean_vm_core_armaes v0.1.0 (https://github.com/leanEthereum/leanVM?rev=17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b#17cb5cc6)
+#11 73.55     Checking sha3 v0.12.0
+#11 73.58     Checking tonic v0.13.1
+#11 73.58     Checking libp2p-swarm v0.49.0 (https://github.com/fyInALT/rust-libp2p?rev=3bf763f9978627d96ef45f9902cd1fcaec103879#3bf763f9)
+#11 73.87     Checking async-channel v2.5.0
+#11 74.16     Checking experimental_keccak_gkr v0.1.0 (https://github.com/leanEthereum/leanVM?rev=17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b#17cb5cc6)
+#11 74.29     Checking stable_keccak_gkr v0.1.0 (https://github.com/leanEthereum/leanVM?rev=17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b#17cb5cc6)
+#11 74.33     Checking stable_keccak_gkr v0.1.0 (https://github.com/leanEthereum/leanVM?rev=9d84a9bf3f07f812c6ad7b7126787defa8db61f4#9d84a9bf)
+#11 74.37    Compiling nix v0.30.1
+#11 74.42     Checking unicode-normalization v0.1.25
+#11 74.45     Checking lean_sphincs v0.1.0 (https://github.com/leanEthereum/leanVM?rev=9d84a9bf3f07f812c6ad7b7126787defa8db61f4#9d84a9bf)
+#11 74.49     Checking lean_sphincs v0.1.0 (https://github.com/leanEthereum/leanVM?rev=17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b#17cb5cc6)
+#11 74.51     Checking netlink-packet-core v0.8.2
+#11 74.58    Compiling camino v1.2.6
+#11 74.65     Checking allocator-api2 v0.2.21
+#11 74.72     Checking hashbrown v0.16.1
+#11 74.77     Checking claims v0.1.0 (https://github.com/leanEthereum/leanVM?rev=17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b#17cb5cc6)
+#11 74.85     Checking claims v0.1.0 (https://github.com/leanEthereum/leanVM?rev=9d84a9bf3f07f812c6ad7b7126787defa8db61f4#9d84a9bf)
+#11 74.88     Checking stable_lean_vm_core v0.1.0 (https://github.com/leanEthereum/leanVM?rev=9d84a9bf3f07f812c6ad7b7126787defa8db61f4#9d84a9bf)
+#11 74.89     Checking stable_lean_vm_core v0.1.0 (https://github.com/leanEthereum/leanVM?rev=17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b#17cb5cc6)
+#11 75.10     Checking experimental_lean_vm_core v0.1.0 (https://github.com/leanEthereum/leanVM?rev=17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b#17cb5cc6)
+#11 75.49     Checking eth2_key_derivation v0.1.0 (/lighthouse/crypto/eth2_key_derivation)
+#11 75.52     Checking opentelemetry-proto v0.30.0
+#11 75.72     Checking enr v0.14.0
+#11 75.72     Checking zkdsl_compiler v0.1.0 (https://github.com/leanEthereum/leanVM?rev=9d84a9bf3f07f812c6ad7b7126787defa8db61f4#9d84a9bf)
+#11 75.80     Checking der-parser v10.0.0
+#11 75.91     Checking lean_da v0.1.0 (https://github.com/leanEthereum/leanVM?rev=17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b#17cb5cc6)
+#11 75.95     Checking lean_da v0.1.0 (https://github.com/leanEthereum/leanVM?rev=9d84a9bf3f07f812c6ad7b7126787defa8db61f4#9d84a9bf)
+#11 75.97     Checking opentelemetry-http v0.30.0
+#11 75.98     Checking ctr v0.9.2
+#11 76.01     Checking zkdsl_compiler v0.1.0 (https://github.com/leanEthereum/leanVM?rev=17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b#17cb5cc6)
+#11 76.08     Checking matchers v0.2.0
+#11 76.10     Checking sharded-slab v0.1.7
+#11 76.20     Checking netlink-sys v0.8.8
+#11 76.24     Checking tracing-serde v0.2.0
+#11 76.26     Checking tracing-log v0.2.0
+#11 76.26     Checking thread_local v1.1.10
+#11 76.29    Compiling serde_repr v0.1.21
+#11 76.37     Checking nu-ansi-term v0.50.3
+#11 76.43     Checking eth2_keystore v0.1.0 (/lighthouse/crypto/eth2_keystore)
+#11 76.43     Checking tracing-subscriber v0.3.23
+#11 76.73     Checking aggregation v0.1.0 (https://github.com/leanEthereum/leanVM?rev=17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b#17cb5cc6)
+#11 76.88     Checking netlink-proto v0.12.2
+#11 76.93     Checking opentelemetry-otlp v0.30.0
+#11 77.00     Checking aggregation v0.1.0 (https://github.com/leanEthereum/leanVM?rev=9d84a9bf3f07f812c6ad7b7126787defa8db61f4#9d84a9bf)
+#11 77.08     Checking x509-parser v0.18.1
+#11 77.16     Checking experimental_dispatch v0.1.0 (https://github.com/leanEthereum/leanVM?rev=17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b#17cb5cc6)
+#11 77.46     Checking netlink-packet-route v0.28.0
+#11 77.66    Compiling quinn-udp v0.5.16
+#11 77.73     Checking pem v3.0.6
+#11 77.77     Checking lean_vrf v0.1.0 (https://github.com/leanEthereum/leanVM?rev=9d84a9bf3f07f812c6ad7b7126787defa8db61f4#9d84a9bf)
+#11 77.80     Checking prefix-trie v0.8.4
+#11 77.92     Checking lean_vrf v0.1.0 (https://github.com/leanEthereum/leanVM?rev=17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b#17cb5cc6)
+#11 78.32    Compiling cargo-platform v0.1.9
+#11 78.36    Compiling pq_prover v0.1.0 (/lighthouse/beacon_node/pq_prover)
+#11 78.40     Checking siphasher v1.0.4
+#11 78.43     Checking iana-time-zone v0.1.65
+#11 78.46     Checking xml-rs v0.8.29
+#11 78.58    Compiling prometheus-client v0.25.1
+#11 78.58     Checking xmltree v0.10.3
+#11 78.65     Checking chrono v0.4.45
+#11 78.70     Checking fastbloom v0.17.0
+#11 78.74     Checking rtnetlink v0.20.0
+#11 78.87    Compiling cargo_metadata v0.19.2
+#11 78.92     Checking lean_vm v0.1.0 (https://github.com/leanEthereum/leanVM?rev=17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b#17cb5cc6)
+#11 78.97     Checking hickory-proto v0.26.3
+#11 79.20     Checking lean_vm v0.1.0 (https://github.com/leanEthereum/leanVM?rev=9d84a9bf3f07f812c6ad7b7126787defa8db61f4#9d84a9bf)
+#11 79.21     Checking pq_measurement v0.1.0 (/lighthouse/common/pq_measurement)
+#11 79.48     Checking pretty_reqwest_error v0.1.0 (/lighthouse/common/pretty_reqwest_error)
+#11 79.50    Compiling quinn v0.11.12
+#11 79.52     Checking yasna v0.5.2
+#11 79.56     Checking prost-codec v0.5.0 (https://github.com/fyInALT/rust-libp2p?rev=3bf763f9978627d96ef45f9902cd1fcaec103879#3bf763f9)
+#11 79.58    Compiling snow v0.10.2
+#11 79.63     Checking rand_pcg v0.10.2
+#11 79.63    Compiling prometheus-client-derive-encode v0.5.1
+#11 79.65     Checking tagptr v0.2.0
+#11 79.68     Checking symlink v0.1.0
+#11 79.69     Checking dtoa v1.0.11
+#11 79.71     Checking rustc-hash v2.1.3
+#11 79.73     Checking lru-slab v0.1.3
+#11 79.75     Checking nohash-hasher v0.2.0
+#11 79.76     Checking quinn-proto v0.11.19
+#11 79.87     Checking tracing-appender v0.2.5
+#11 79.92     Checking moka v0.12.16
+#11 80.10     Checking rcgen v0.13.2
+#11 80.48     Checking hickory-net v0.26.3
+#11 80.59    Compiling workspace_members v0.1.0 (/lighthouse/common/workspace_members)
+#11 80.71     Checking logroller v0.1.12
+#11 80.77     Checking if-watch v3.2.2
+#11 80.80     Checking lru v0.16.4
+#11 80.85     Checking futures-bounded v0.3.0
+#11 80.87     Checking futures-rustls v0.26.0
+#11 80.89     Checking integer-sqrt v0.1.5
+#11 80.90     Checking hex_fmt v0.3.0
+#11 80.91     Checking resolv-conf v0.7.6
+#11 80.92     Checking yasna v0.6.0
+#11 81.01     Checking libp2p-tls v0.7.0 (https://github.com/fyInALT/rust-libp2p?rev=3bf763f9978627d96ef45f9902cd1fcaec103879#3bf763f9)
+#11 81.02     Checking hickory-resolver v0.26.3
+#11 81.07     Checking libp2p-gossipsub v0.51.0 (https://github.com/fyInALT/rust-libp2p?rev=3bf763f9978627d96ef45f9902cd1fcaec103879#3bf763f9)
+#11 81.27     Checking state_processing v0.2.0 (/lighthouse/consensus/state_processing)
+#11 81.81     Checking libp2p-identify v0.49.0 (https://github.com/fyInALT/rust-libp2p?rev=3bf763f9978627d96ef45f9902cd1fcaec103879#3bf763f9)
+#11 81.94     Checking logging v0.2.0 (/lighthouse/common/logging)
+#11 82.23     Checking yamux v0.14.1
+#11 82.32     Checking igd-next v0.18.0
+#11 82.52     Checking x25519-dalek v3.0.0
+#11 82.87     Checking libp2p-noise v0.47.0 (https://github.com/fyInALT/rust-libp2p?rev=3bf763f9978627d96ef45f9902cd1fcaec103879#3bf763f9)
+#11 83.02     Checking libp2p-upnp v0.8.0 (https://github.com/fyInALT/rust-libp2p?rev=3bf763f9978627d96ef45f9902cd1fcaec103879#3bf763f9)
+#11 83.14     Checking libp2p-yamux v0.48.0 (https://github.com/fyInALT/rust-libp2p?rev=3bf763f9978627d96ef45f9902cd1fcaec103879#3bf763f9)
+#11 83.18     Checking libp2p-quic v0.14.0 (https://github.com/fyInALT/rust-libp2p?rev=3bf763f9978627d96ef45f9902cd1fcaec103879#3bf763f9)
+#11 83.27     Checking libp2p-metrics v0.19.0 (https://github.com/fyInALT/rust-libp2p?rev=3bf763f9978627d96ef45f9902cd1fcaec103879#3bf763f9)
+#11 83.41     Checking libp2p-dns v0.45.1 (https://github.com/fyInALT/rust-libp2p?rev=3bf763f9978627d96ef45f9902cd1fcaec103879#3bf763f9)
+#11 83.48     Checking libp2p-tcp v0.45.0 (https://github.com/fyInALT/rust-libp2p?rev=3bf763f9978627d96ef45f9902cd1fcaec103879#3bf763f9)
+#11 83.56     Checking libp2p-allow-block-list v0.8.0 (https://github.com/fyInALT/rust-libp2p?rev=3bf763f9978627d96ef45f9902cd1fcaec103879#3bf763f9)
+#11 83.59     Checking libp2p-connection-limits v0.8.0 (https://github.com/fyInALT/rust-libp2p?rev=3bf763f9978627d96ef45f9902cd1fcaec103879#3bf763f9)
+#11 83.63     Checking builder_types v0.1.0 (/lighthouse/common/builder_types)
+#11 83.73     Checking utf8parse v0.2.2
+#11 83.75     Checking anstyle-parse v1.0.0
+#11 83.81     Checking libp2p v0.58.0 (https://github.com/fyInALT/rust-libp2p?rev=3bf763f9978627d96ef45f9902cd1fcaec103879#3bf763f9)
+#11 84.25     Checking proto_array v0.2.0 (/lighthouse/consensus/proto_array)
+#11 84.36    Compiling bumpalo v3.20.3
+#11 84.41    Compiling lighthouse_version v8.4.0-rc.0 (/lighthouse/common/lighthouse_version)
+#11 84.51     Checking anstyle v1.0.14
+#11 84.55     Checking anstyle-query v1.1.5
+#11 84.56     Checking colorchoice v1.0.5
+#11 84.58     Checking is_terminal_polyfill v1.70.2
+#11 84.60    Compiling zlib-rs v0.6.8
+#11 84.64    Compiling zopfli v0.8.3
+#11 85.39     Checking anstream v1.0.0
+#11 85.44     Checking eventsource-stream v0.2.3
+#11 85.48     Checking eip_3076 v0.1.0 (/lighthouse/common/eip_3076)
+#11 85.54     Checking terminal_size v0.4.4
+#11 85.56    Compiling typed-path v0.12.3
+#11 85.89     Checking clap_lex v1.1.1
+#11 85.92     Checking clap_builder v4.6.7
+#11 86.31    Compiling zip v9.0.5
+#11 86.73     Checking reqwest-eventsource v0.6.0
+#11 86.79     Checking fork_choice v0.1.0 (/lighthouse/consensus/fork_choice)
+#11 87.03    Compiling clap_derive v4.6.7
+#11 87.49    Compiling syn-solidity v1.7.3
+#11 88.30    Compiling macro-string v0.2.0
+#11 88.37    Compiling proc-macro-error-attr3 v3.0.1
+#11 88.45    Compiling prettyplease v0.2.37
+#11 88.50     Checking mediatype v0.19.20
+#11 88.61     Checking eth2 v0.1.0 (/lighthouse/common/eth2)
+#11 90.63    Compiling proc-macro-error3 v3.0.1
+#11 90.69    Compiling alloy-sol-macro-input v1.7.3
+#11 90.76     Checking clap v4.6.7
+#11 90.77     Checking task_executor v0.1.0 (/lighthouse/common/task_executor)
+#11 90.87    Compiling alloy-sol-macro-expander v1.7.3
+#11 91.53     Checking eth2_config v0.2.0 (/lighthouse/common/eth2_config)
+#11 91.56    Compiling strum_macros v0.27.2
+#11 92.21     Checking strum v0.27.2
+#11 92.23    Compiling alloy-sol-macro v1.7.3
+#11 93.09    Compiling crunchy v0.2.4
+#11 94.65     Checking alloy-sol-types v1.7.3
+#11 95.30     Checking filesystem v0.1.0 (/lighthouse/common/filesystem)
+#11 95.94     Checking slot_clock v0.2.0 (/lighthouse/common/slot_clock)
+#11 95.97    Compiling eth2_network_config v0.2.0 (/lighthouse/common/eth2_network_config)
+#11 95.98     Checking sha1 v0.10.7
+#11 96.00     Checking dirs-sys v0.3.7
+#11 96.51     Checking dirs v3.0.2
+#11 96.71    Compiling logos-codegen v0.15.1
+#11 96.77    Compiling glob v0.3.4
+#11 96.94    Compiling clang-sys v1.9.1
+#11 97.01     Checking clap_utils v0.1.0 (/lighthouse/common/clap_utils)
+#11 97.13    Compiling beef v0.5.2
+#11 97.60    Compiling prost-types v0.14.4
+#11 98.01    Compiling logos-codegen v0.16.1
+#11 98.42     Checking hashlink v0.11.1
+#11 98.48    Compiling darling_core v0.24.1
+#11 98.65     Checking inout v0.2.2
+#11 98.67     Checking fs2 v0.4.3
+#11 98.70    Compiling miette-derive v7.6.0
+#11 99.11    Compiling tiny-keccak v2.0.2
+#11 99.21    Compiling unicode-width v0.1.14
+#11 99.26    Compiling miette v7.6.0
+#11 99.62    Compiling darling_macro v0.24.1
+#11 99.84    Compiling logos-derive v0.16.1
+#11 100.1    Compiling logos-derive v0.15.1
+#11 100.1     Checking directory v0.1.0 (/lighthouse/common/directory)
+#11 100.2    Compiling libloading v0.8.9
+#11 100.2    Compiling zstd-sys v2.1.2+zstd.1.5.7
+#11 100.2    Compiling rustversion v1.0.23
+#11 100.3    Compiling bindgen v0.72.1
+#11 100.3    Compiling foldhash v0.1.5
+#11 100.4     Checking bitflags v1.3.2
+#11 100.4    Compiling hashbrown v0.15.5
+#11 100.5    Compiling logos v0.15.1
+#11 101.3    Compiling logos v0.16.1
+#11 101.4    Compiling cexpr v0.6.0
+#11 101.6    Compiling darling v0.24.1
+#11 101.6     Checking cipher v0.5.2
+#11 101.9     Checking universal-hash v0.6.1
+#11 101.9     Checking crc-catalog v2.5.0
+#11 102.0    Compiling fixedbitset v0.5.9
+#11 102.1    Compiling unicase v2.10.0
+#11 102.1    Compiling shlex v1.3.0
+#11 102.1     Checking winnow v1.0.4
+#11 102.3     Checking alloy-sol-type-parser v1.7.3
+#11 103.8    Compiling mime_guess v2.0.5
+#11 103.9    Compiling petgraph v0.8.3
+#11 105.0     Checking crc v3.4.0
+#11 105.0     Checking polyval v0.7.3
+#11 105.0    Compiling serde_with_macros v3.24.0
+#11 105.3    Compiling prost-reflect v0.16.5
+#11 106.3    Compiling protox-parse v0.9.0
+#11 106.7    Compiling leveldb-sys v2.0.9
+#11 106.8    Compiling itertools v0.10.5
+#11 107.1    Compiling zstd-safe v8.2.0
+#11 107.1    Compiling multimap v0.10.1
+#11 107.1    Compiling prost-build v0.14.4
+#11 113.5     Checking arc-swap v1.9.2
+#11 113.6    Compiling protox v0.9.1
+#11 113.7     Checking serde_with v3.24.0
+#11 113.8     Checking ghash v0.6.0
+#11 113.9     Checking alloy-eip2124 v0.2.0
+#11 113.9    Compiling deposit_contract v0.2.0 (/lighthouse/common/deposit_contract)
+#11 114.4    Compiling xdelta3 v0.1.5 (https://github.com/sigp/xdelta3-rs?rev=fe3906605c87b6c0515bd7c8fc671f47875e3ccc#fe390660)
+#11 114.8     Checking alloy-json-abi v1.7.3
+#11 115.0     Checking ctr v0.10.1
+#11 115.0     Checking aes v0.9.3
+#11 115.1     Checking lockfile v0.1.0 (/lighthouse/common/lockfile)
+#11 115.1     Checking aead v0.6.1
+#11 115.1     Checking headers-core v0.3.0
+#11 115.2     Checking alloy-eip2930 v0.2.4
+#11 115.2     Checking alloy-serde v1.8.3
+#11 115.2     Checking alloy-eip7928 v0.3.7
+#11 115.3     Checking alloy-eip7702 v0.6.3
+#11 115.4     Checking nybbles v0.4.8
+#11 115.4     Checking bincode v1.3.3
+#11 115.5    Compiling auto_impl v1.4.0
+#11 115.8     Checking rustc-hash v1.1.0
+#11 115.8     Checking ffi-opaque v2.0.1
+#11 115.9     Checking tiny-bip39 v2.0.0
+#11 116.0     Checking alloy-eips v1.8.3
+#11 116.2     Checking alloy-trie v0.9.8
+#11 116.4     Checking headers v0.4.2
+#11 116.5     Checking aes-gcm v0.11.1
+#11 116.5     Checking alloy-dyn-abi v1.7.3
+#11 119.2    Compiling waggle v0.1.0 (https://github.com/dknopik/waggle?rev=b9181c6ae67b6c4d2fc843892feb4d3a1b36b6fd#b9181c6a)
+#11 119.6     Checking uint v0.10.2
+#11 119.6     Checking delay_map v0.4.1
+#11 119.7    Compiling alloy-tx-macros v1.8.3
+#11 120.0     Checking more-asserts v0.3.1
+#11 120.0    Compiling snap v1.1.2
+#11 120.1     Checking db-key v0.0.5
+#11 120.1     Checking scoped-tls v1.0.1
+#11 120.1     Checking warp v0.4.2 (https://github.com/macladson/warp?rev=6f5f21beab6a240e59470caaab56afd46d46b709#6f5f21be)
+#11 120.5     Checking leveldb v0.8.6
+#11 120.6     Checking discv5 v0.12.0
+#11 121.1     Checking zstd v0.14.3
+#11 121.1     Checking alloy-consensus v1.8.3
+#11 121.5     Checking eth2_wallet v0.1.0 (/lighthouse/crypto/eth2_wallet)
+#11 121.5     Checking genesis v0.2.0 (/lighthouse/beacon_node/genesis)
+#11 121.5     Checking lru_cache v0.1.0 (/lighthouse/common/lru_cache)
+#11 121.5    Compiling lmdb-rkv-sys v0.11.2 (https://github.com/sigp/lmdb-rs?rev=f33845c6469b94265319aac0ed5085597862c27e#f33845c6)
+#11 121.6    Compiling platforms v2.0.0
+#11 121.6     Checking utf-8 v0.7.6
+#11 121.7     Checking tungstenite v0.28.0
+#11 121.8     Checking network_utils v0.1.0 (/lighthouse/common/network_utils)
+#11 121.9     Checking store v0.2.0 (/lighthouse/beacon_node/store)
+#11 122.5     Checking validator_dir v0.1.0 (/lighthouse/common/validator_dir)
+#11 122.7     Checking uint v0.9.5
+#11 122.7     Checking libp2p-mplex v0.44.0 (https://github.com/fyInALT/rust-libp2p?rev=3bf763f9978627d96ef45f9902cd1fcaec103879#3bf763f9)
+#11 122.8     Checking fixed-hash v0.8.0
+#11 122.9    Compiling fs-err v3.3.2
+#11 122.9     Checking if-addrs v0.14.0
+#11 122.9     Checking rpassword v5.0.1
+#11 122.9    Compiling procfs v0.18.0
+#11 122.9     Checking rustc-hex v2.1.0
+#11 122.9     Checking base64ct v1.8.3
+#11 123.0     Checking rlp v0.5.2
+#11 123.0     Checking pem-rfc7468 v0.7.0
+#11 123.0     Checking account_utils v0.1.0 (/lighthouse/common/account_utils)
+#11 123.0     Checking lighthouse_network v0.2.0 (/lighthouse/beacon_node/lighthouse_network)
+#11 123.1     Checking primitive-types v0.12.2
+#11 123.4     Checking tokio-tungstenite v0.28.0
+#11 123.4     Checking alloy-network-primitives v1.8.3
+#11 123.5     Checking alloy-consensus-any v1.8.3
+#11 123.5     Checking nix v0.24.3
+#11 123.7     Checking procfs-core v0.18.0
+#11 124.3    Compiling tikv-jemalloc-sys v0.6.1+5.3.0-1-ge13ca993e8ccb9ba9847cc330696e02839f328f7
+#11 124.4    Compiling der_derive v0.7.3
+#11 124.6    Compiling derive_more v0.99.20
+#11 124.7     Checking flagset v0.4.7
+#11 124.7     Checking const-oid v0.9.6
+#11 124.9     Checking hash-db v0.15.2
+#11 124.9     Checking unescape v0.1.0
+#11 124.9     Checking psutil v3.3.0
+#11 124.9     Checking der v0.7.10
+#11 125.0     Checking triehash v0.8.4
+#11 125.3     Checking alloy-rpc-types-eth v1.8.3
+#11 125.7     Checking builder_client v0.1.0 (/lighthouse/beacon_node/builder_client)
+#11 126.0     Checking keccak-hash v0.10.0
+#11 126.0     Checking lmdb-rkv v0.14.0 (https://github.com/sigp/lmdb-rs?rev=f33845c6469b94265319aac0ed5085597862c27e#f33845c6)
+#11 126.1     Checking environment v0.1.2 (/lighthouse/lighthouse/environment)
+#11 126.2     Checking hash256-std-hasher v0.15.2
+#11 126.2     Checking tracing-opentelemetry v0.31.0
+#11 126.3     Checking jsonwebtoken v12.0.0
+#11 126.5     Checking rustls-pemfile v2.2.0
+#11 126.5     Checking scheduled-thread-pool v0.2.7
+#11 126.5     Checking r2d2 v0.8.10
+#11 126.6     Checking axum-server v0.7.3
+#11 126.7     Checking execution_layer v0.1.0 (/lighthouse/beacon_node/execution_layer)
+#11 128.8     Checking slasher v0.1.0 (/lighthouse/slasher)
+#11 128.9     Checking health_metrics v0.1.0 (/lighthouse/common/health_metrics)
+#11 129.0     Checking spki v0.7.3
+#11 129.0     Checking operation_pool v0.2.0 (/lighthouse/beacon_node/operation_pool)
+#11 129.2     Checking fast_confirmation v0.1.0 (/lighthouse/consensus/fast_confirmation)
+#11 129.3     Checking proof_engine v0.1.0 (/lighthouse/beacon_node/proof_engine)
+#11 129.3     Checking oneshot_broadcast v0.1.0 (/lighthouse/common/oneshot_broadcast)
+#11 129.4     Checking beacon_chain v0.2.0 (/lighthouse/beacon_node/beacon_chain)
+#11 135.3     Checking axum_utils v0.1.0 (/lighthouse/common/axum_utils)
+#11 135.4     Checking r2d2_sqlite v0.36.0
+#11 135.4     Checking validator_metrics v0.1.0 (/lighthouse/validator_client/validator_metrics)
+#11 135.4     Checking slashing_protection v0.1.0 (/lighthouse/validator_client/slashing_protection)
+#11 135.6     Checking x509-cert v0.2.5
+#11 135.9     Checking serde_array_query v0.1.0
+#11 136.0     Checking sysinfo v0.26.9
+#11 136.1     Checking attohttpc v0.30.1
+#11 136.2     Checking igd-next v0.17.1
+#11 136.3     Checking system_health v0.1.0 (/lighthouse/common/system_health)
+#11 136.4     Checking warp_utils v0.1.0 (/lighthouse/common/warp_utils)
+#11 136.5     Checking cms v0.2.3
+#11 136.6     Checking beacon_processor v0.1.0 (/lighthouse/beacon_node/beacon_processor)
+#11 136.9     Checking cbc v0.1.2
+#11 136.9     Checking pkcs5 v0.7.1
+#11 137.0     Checking network v0.2.0 (/lighthouse/beacon_node/network)
+#11 140.7     Checking pkcs12 v0.1.0
+#11 140.7     Checking validator_store v0.1.0 (/lighthouse/validator_client/validator_store)
+#11 140.8     Checking beacon_node_fallback v0.1.0 (/lighthouse/validator_client/beacon_node_fallback)
+#11 141.1     Checking des v0.8.1
+#11 141.1     Checking rc2 v0.8.1
+#11 141.1     Checking p12-keystore v0.2.1
+#11 141.2     Checking signing_method v0.1.0 (/lighthouse/validator_client/signing_method)
+#11 141.3     Checking monitoring_api v0.1.0 (/lighthouse/common/monitoring_api)
+#11 141.5     Checking bs58 v0.4.0
+#11 141.5     Checking http_api v0.1.0 (/lighthouse/beacon_node/http_api)
+#11 152.9     Checking initialized_validators v0.1.0 (/lighthouse/validator_client/initialized_validators)
+#11 153.0     Checking doppelganger_service v0.1.0 (/lighthouse/validator_client/doppelganger_service)
+#11 153.2     Checking slasher_service v0.1.0 (/lighthouse/slasher/service)
+#11 153.3     Checking timer v0.2.0 (/lighthouse/beacon_node/timer)
+#11 153.4     Checking builder_store v0.1.0 (/lighthouse/validator_client/builder_store)
+#11 153.5     Checking graffiti_file v0.1.0 (/lighthouse/validator_client/graffiti_file)
+#11 153.5     Checking validator_services v0.1.0 (/lighthouse/validator_client/validator_services)
+#11 155.1     Checking lighthouse_validator_store v0.1.0 (/lighthouse/validator_client/lighthouse_validator_store)
+#11 155.8     Checking validator_http_api v0.1.0 (/lighthouse/validator_client/http_api)
+#11 160.4     Checking eth2_wallet_manager v0.1.0 (/lighthouse/common/eth2_wallet_manager)
+#11 160.4     Checking fdlimit v0.3.0
+#11 160.5    Compiling lighthouse v8.4.0-rc.0 (/lighthouse/lighthouse)
+#11 160.5     Checking account_manager v8.4.0-rc.0 (/lighthouse/account_manager)
+#11 160.6     Checking validator_manager v0.1.0 (/lighthouse/validator_manager)
+#11 160.9     Checking tracing_samplers v0.1.0 (/lighthouse/common/tracing_samplers)
+#11 162.5     Checking tikv-jemallocator v0.6.1
+#11 162.5     Checking tikv-jemalloc-ctl v0.6.1
+#11 162.6     Checking malloc_utils v0.1.0 (/lighthouse/common/malloc_utils)
+#11 162.6     Checking http_metrics v0.1.0 (/lighthouse/beacon_node/http_metrics)
+#11 162.6     Checking validator_http_metrics v0.1.0 (/lighthouse/validator_client/http_metrics)
+#11 162.7     Checking validator_client v8.4.0-rc.0 (/lighthouse/validator_client)
+#11 162.7     Checking client v0.2.0 (/lighthouse/beacon_node/client)
+#11 163.2     Checking beacon_node v8.4.0-rc.0 (/lighthouse/beacon_node)
+#11 163.4     Checking database_manager v0.1.0 (/lighthouse/database_manager)
+#11 163.4     Checking boot_node v8.4.0-rc.0 (/lighthouse/boot_node)
+#11 163.8     Finished `release` profile [optimized] target(s) in 2m 43s
+#11 DONE 164.1s
+
+#12 [stage-0 6/8] RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,id=lighthouse-target-cgu1,target=/lighthouse/target,sharing=locked cargo test --locked --release -p beacon_chain --features portable,spec-minimal --lib native_coverage --message-format=short
+#12 0.390    Compiling serde_core v1.0.229
+#12 0.390    Compiling libc v0.2.190
+#12 0.763    Compiling cfg-if v1.0.5
+#12 0.774    Compiling subtle v2.6.1
+#12 0.805    Compiling pin-project-lite v0.2.17
+#12 0.821    Compiling memchr v2.8.3
+#12 0.975    Compiling serde v1.0.229
+#12 1.046    Compiling portable-atomic v1.15.0
+#12 1.135    Compiling zeroize v1.9.1
+#12 1.167    Compiling bytes v1.12.1
+#12 1.172    Compiling log v0.4.34
+#12 1.222    Compiling typenum v1.20.1
+#12 1.390    Compiling critical-section v1.2.0
+#12 1.408    Compiling once_cell v1.21.4
+#12 1.432    Compiling rand_core v0.10.1
+#12 1.458    Compiling tracing-core v0.1.36
+#12 1.464    Compiling libm v0.2.16
+#12 1.711    Compiling tracing v0.1.44
+#12 1.806    Compiling getrandom v0.4.3
+#12 1.855    Compiling num-traits v0.2.19
+#12 1.941    Compiling smallvec v1.16.2
+#12 2.001    Compiling itoa v1.0.18
+#12 2.053    Compiling hybrid-array v0.4.15
+#12 2.116    Compiling cmov v0.5.4
+#12 2.161    Compiling ctutils v0.4.8
+#12 2.193    Compiling const-oid v0.10.2
+#12 2.216    Compiling crypto-common v0.2.2
+#12 2.267    Compiling foldhash v0.2.0
+#12 2.317    Compiling block-buffer v0.12.1
+#12 2.352    Compiling zerocopy v0.8.61
+#12 2.430    Compiling digest v0.11.3
+#12 2.478    Compiling zerocopy-derive v0.8.61
+#12 2.511    Compiling bitflags v2.13.2
+#12 2.602    Compiling hashbrown v0.17.1
+#12 2.788    Compiling futures-core v0.3.34
+#12 2.815    Compiling getrandom v0.2.17
+#12 2.868    Compiling thiserror v2.0.21
+#12 2.886    Compiling cpufeatures v0.3.1
+#12 2.902    Compiling futures-sink v0.3.34
+#12 2.922    Compiling futures-io v0.3.34
+#12 2.960    Compiling slab v0.4.12
+#12 2.999    Compiling futures-channel v0.3.34
+#12 3.056    Compiling futures-task v0.3.34
+#12 3.088    Compiling futures-util v0.3.34
+#12 3.851    Compiling either v1.19.0
+#12 3.909    Compiling stable_deref_trait v1.2.1
+#12 3.922    Compiling regex-syntax v0.8.11
+#12 4.029    Compiling ppv-lite86 v0.2.21
+#12 4.080    Compiling getrandom v0.3.4
+#12 4.132    Compiling rand_core v0.9.5
+#12 4.182    Compiling serde_json v1.0.151
+#12 4.226    Compiling zmij v1.0.23
+#12 4.312    Compiling rand_chacha v0.9.0
+#12 4.706    Compiling rand v0.9.5
+#12 5.607    Compiling socket2 v0.6.5
+#12 5.842    Compiling errno v0.3.14
+#12 5.873    Compiling signal-hook-registry v1.4.8
+#12 5.978    Compiling mio v1.2.4
+#12 6.141    Compiling untrusted v0.9.0
+#12 6.162    Compiling ring v0.17.14
+#12 6.218    Compiling tokio v1.53.2
+#12 7.446    Compiling zerofrom v0.1.8
+#12 7.469    Compiling yoke v0.8.3
+#12 7.507    Compiling percent-encoding v2.3.2
+#12 7.564    Compiling zerovec v0.11.8
+#12 7.717    Compiling arrayvec v0.7.8
+#12 7.769    Compiling alloy-rlp v0.3.16
+#12 7.827    Compiling rand_xorshift v0.4.0
+#12 7.853    Compiling keccak v0.2.2
+#12 7.897    Compiling derive_arbitrary v1.5.0
+#12 8.103    Compiling unarray v0.1.4
+#12 8.127    Compiling fnv v1.0.7
+#12 8.142    Compiling proptest v1.11.0
+#12 9.444    Compiling arbitrary v1.5.0
+#12 9.712    Compiling generic-array v0.14.7
+#12 9.846    Compiling equivalent v1.0.2
+#12 9.859    Compiling ruint v1.20.1
+#12 10.05    Compiling tinystr v0.8.4
+#12 10.09    Compiling litemap v0.8.3
+#12 10.13    Compiling scopeguard v1.2.0
+#12 10.15    Compiling writeable v0.6.4
+#12 10.21    Compiling icu_locale_core v2.3.0
+#12 10.76    Compiling lock_api v0.4.14
+#12 10.81    Compiling parking_lot_core v0.9.12
+#12 10.88    Compiling sha3 v0.11.0
+#12 10.98    Compiling potential_utf v0.1.6
+#12 11.01    Compiling zerotrie v0.2.5
+#12 11.05    Compiling derive_more v2.1.1
+#12 11.08    Compiling const-hex v1.19.3
+#12 11.12    Compiling proptest-derive v0.8.0
+#12 11.17    Compiling utf8_iter v1.0.4
+#12 11.20    Compiling hex v0.4.3
+#12 11.25    Compiling icu_collections v2.3.0
+#12 11.44    Compiling icu_provider v2.3.1
+#12 11.46    Compiling alloy-primitives v1.7.3
+#12 11.59    Compiling parking_lot v0.12.5
+#12 11.84    Compiling crypto-common v0.1.7
+#12 11.86    Compiling icu_properties_data v2.3.0
+#12 11.89    Compiling icu_normalizer_data v2.3.0
+#12 11.91    Compiling icu_normalizer v2.3.0
+#12 12.27    Compiling icu_properties v2.3.0
+#12 12.30    Compiling form_urlencoded v1.2.3
+#12 12.36    Compiling static_assertions v1.1.0
+#12 12.37    Compiling indexmap v2.14.2
+#12 12.58    Compiling idna_adapter v1.2.2
+#12 12.60    Compiling idna v1.1.0
+#12 12.68    Compiling block-buffer v0.10.4
+#12 12.70    Compiling digest v0.10.7
+#12 12.76    Compiling url v2.5.9
+#12 13.28    Compiling cpufeatures v0.2.17
+#12 13.30    Compiling rand_core v0.6.4
+#12 13.35    Compiling keccak256 v0.1.0 (https://github.com/leanEthereum/leanVM?rev=17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b#17cb5cc6)
+#12 13.51    Compiling crossbeam-utils v0.8.23
+#12 13.66    Compiling http v1.5.0
+#12 13.71    Compiling num_cpus v1.17.0
+#12 14.00    Compiling rand_chacha v0.3.1
+#12 14.21    Compiling itertools v0.14.0
+#12 14.40    Compiling rand v0.8.8
+#12 14.56    Compiling threadpool v1.8.1
+#12 14.64    Compiling futures-executor v0.3.34
+#12 14.82    Compiling rustls-pki-types v1.15.1
+#12 15.05    Compiling ipnet v2.12.2
+#12 15.07    Compiling tap v1.0.1
+#12 15.09    Compiling wyz v0.5.1
+#12 15.13    Compiling radium v0.7.0
+#12 15.18    Compiling blst v0.3.17
+#12 15.42    Compiling aws-lc-sys v0.45.0
+#12 15.56    Compiling tokio-util v0.7.19
+#12 16.23    Compiling untrusted v0.7.1
+#12 16.25    Compiling funty v2.0.0
+#12 16.33    Compiling keccak256 v0.1.0 (https://github.com/leanEthereum/leanVM?rev=9d84a9bf3f07f812c6ad7b7126787defa8db61f4#9d84a9bf)
+#12 16.51    Compiling bitvec v1.1.1
+#12 16.63    Compiling aws-lc-rs v1.18.1
+#12 17.16    Compiling sha2 v0.10.9
+#12 17.49    Compiling verifier v0.1.0 (https://github.com/leanEthereum/leanVM?rev=17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b#17cb5cc6)
+#12 17.53    Compiling cpubits v0.1.1
+#12 17.54    Compiling crypto-bigint v0.7.11
+#12 18.51    Compiling ff v0.13.1
+#12 18.54    Compiling http-body v1.1.0
+#12 18.57    Compiling rand_xorshift v0.3.0
+#12 18.59    Compiling der v0.8.2
+#12 19.39    Compiling ff v0.14.0
+#12 19.42    Compiling chacha20 v0.10.2
+#12 19.47    Compiling pin-project v1.1.13
+#12 19.49    Compiling rand v0.10.3
+#12 19.67    Compiling group v0.13.0
+#12 19.72    Compiling rustls-webpki v0.103.16
+#12 20.22    Compiling context_deserialize v0.2.1
+#12 20.24    Compiling ethereum_serde_utils v0.8.1
+#12 20.32    Compiling ethereum_hashing v0.8.0
+#12 20.36    Compiling aho-corasick v1.1.5
+#12 20.47    Compiling base64 v0.23.1
+#12 20.64    Compiling tower-service v0.3.3
+#12 20.65    Compiling regex-automata v0.4.18
+#12 21.68    Compiling ethereum_ssz v0.10.4 (https://github.com/sigp/ethereum_ssz?rev=974f78f421fbf70cba4e8f84e0fa28c23ad54f34#974f78f4)
+#12 21.91    Compiling rustls v0.23.46
+#12 25.86    Compiling pairing v0.23.0
+#12 25.88    Compiling crossbeam-epoch v0.9.21
+#12 25.98    Compiling httparse v1.10.1
+#12 26.11    Compiling group v0.14.0
+#12 26.15    Compiling spki v0.8.1
+#12 26.21    Compiling signature v3.0.0
+#12 26.24    Compiling num-integer v0.1.47
+#12 26.37    Compiling base16ct v1.0.0
+#12 26.42    Compiling byte-slice-cast v1.2.3
+#12 26.46    Compiling ryu v1.0.23
+#12 26.54    Compiling blstrs v0.7.1
+#12 27.07    Compiling sec1 v0.8.1
+#12 27.26    Compiling pkcs8 v0.11.0
+#12 27.51    Compiling tree_hash v0.12.1 (https://github.com/sigp/tree_hash?rev=e5ea1875edddf12438506c3751cbb313f9c52d08#e5ea1875)
+#12 27.63    Compiling hmac v0.13.0
+#12 27.67    Compiling httpdate v1.0.3
+#12 27.77    Compiling spin v0.9.9
+#12 27.79    Compiling atomic-waker v1.1.2
+#12 27.81    Compiling try-lock v0.2.5
+#12 27.83    Compiling want v0.3.2
+#12 27.86    Compiling h2 v0.4.20
+#12 28.92    Compiling lazy_static v1.5.1
+#12 28.93    Compiling elliptic-curve v0.14.1
+#12 29.05    Compiling ekzg-bls12-381 v0.9.1
+#12 29.27    Compiling primefield v0.14.0
+#12 29.31    Compiling simd-adler32 v0.3.10
+#12 29.53    Compiling adler2 v2.0.1
+#12 29.56    Compiling miniz_oxide v0.9.1
+#12 30.04    Compiling wnaf v0.14.1
+#12 30.07    Compiling libz-sys v1.1.33
+#12 30.09    Compiling hyper v1.12.0
+#12 30.47    Compiling curve25519-dalek v5.1.0
+#12 31.30    Compiling crc32fast v1.5.2
+#12 31.38    Compiling rfc6979 v0.6.0
+#12 31.40    Compiling http-body-util v0.1.5
+#12 31.47    Compiling sha2 v0.11.0
+#12 31.51    Compiling base64 v0.22.1
+#12 31.65    Compiling ecdsa v0.17.0
+#12 31.81    Compiling flate2 v1.1.10
+#12 31.94    Compiling hyper-util v0.1.21
+#12 31.95    Compiling primeorder v0.14.0
+#12 32.08    Compiling ed25519 v3.0.0
+#12 32.12    Compiling ekzg-maybe-rayon v0.9.1
+#12 32.14    Compiling rustix v1.1.5
+#12 32.21    Compiling data-encoding v2.11.1
+#12 32.83    Compiling safe_arith v0.1.0
+#12 32.86    Compiling fixed_bytes v0.1.0 (/lighthouse/consensus/fixed_bytes)
+#12 32.91    Compiling ekzg-polynomial v0.9.1
+#12 33.01    Compiling crossbeam-deque v0.8.8
+#12 33.05    Compiling ed25519-dalek v3.0.0
+#12 33.10    Compiling k256 v0.14.0
+#12 33.14    Compiling num-bigint v0.4.8
+#12 34.36    Compiling regex v1.13.1
+#12 34.43    Compiling metastruct_macro v0.1.4
+#12 34.68    Compiling linux-raw-sys v0.12.1
+#12 34.76    Compiling rayon-core v1.13.0
+#12 35.20    Compiling lean_xmss v0.1.0 (https://github.com/leanEthereum/leanVM?rev=9d84a9bf3f07f812c6ad7b7126787defa8db61f4#9d84a9bf)
+#12 35.45    Compiling lean_xmss v0.1.0 (https://github.com/leanEthereum/leanVM?rev=17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b#17cb5cc6)
+#12 35.65    Compiling sync_wrapper v1.0.2
+#12 35.66    Compiling tower-layer v0.3.3
+#12 35.71    Compiling thiserror v1.0.69
+#12 35.73    Compiling rayon v1.12.0
+#12 35.76    Compiling ekzg-serialization v0.9.1
+#12 35.88    Compiling futures v0.3.34
+#12 35.89    Compiling superstruct v0.10.1
+#12 36.25    Compiling openssl-probe v0.2.1
+#12 36.31    Compiling rustls-native-certs v0.8.4
+#12 36.38    Compiling ekzg-trusted-setup v0.9.1
+#12 36.52    Compiling tower v0.5.3
+#12 36.59    Compiling ekzg-single-open v0.9.1
+#12 36.67    Compiling bls v0.2.0 (/lighthouse/crypto/bls)
+#12 36.84    Compiling tokio-rustls v0.26.6
+#12 36.91    Compiling itertools v0.13.0
+#12 36.97    Compiling byteorder v1.5.0
+#12 37.02    Compiling experimental_parallel v0.1.0 (https://github.com/leanEthereum/leanVM?rev=17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b#17cb5cc6)
+#12 37.28    Compiling unsigned-varint v0.8.0
+#12 37.31    Compiling eip4844 v0.9.1
+#12 37.33    Compiling ekzg-erasure-codes v0.9.1
+#12 37.41    Compiling ekzg-multi-open v0.9.1
+#12 37.49    Compiling libyaml-rs v0.3.0
+#12 37.80    Compiling compression-core v0.4.33
+#12 37.83    Compiling compression-codecs v0.4.45
+#12 37.91    Compiling yaml_serde v0.10.7
+#12 38.21    Compiling prost v0.14.4
+#12 38.34    Compiling rust_eth_kzg v0.9.1
+#12 38.53    Compiling xmss v0.1.0 (/lighthouse/crypto/xmss)
+#12 38.83    Compiling isa v0.1.0 (https://github.com/leanEthereum/leanVM?rev=17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b#17cb5cc6)
+#12 39.04    Compiling fiat_shamir_prover v0.1.0 (https://github.com/leanEthereum/leanVM?rev=17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b#17cb5cc6)
+#12 39.08    Compiling archery v0.4.0
+#12 39.10    Compiling triomphe v0.1.16
+#12 39.17    Compiling vec_map v0.8.2
+#12 39.17    Compiling const-str v0.4.3
+#12 39.20    Compiling fastrand v2.5.0
+#12 39.27    Compiling tempfile v3.27.0
+#12 39.31    Compiling base256emoji v1.0.2
+#12 39.35    Compiling milhouse v0.9.0 (https://github.com/sigp/milhouse?rev=d67aabd2a7c405b3c16f4aaff159b137dc5b5e38#d67aabd2)
+#12 39.50    Compiling rpds v0.11.0
+#12 39.58    Compiling kzg v0.1.0 (/lighthouse/crypto/kzg)
+#12 39.63    Compiling eth2_interop_keypairs v0.2.0 (/lighthouse/common/eth2_interop_keypairs)
+#12 39.93    Compiling async-compression v0.4.50
+#12 40.04    Compiling data-encoding-macro v0.1.21
+#12 40.05    Compiling multihash v0.19.5
+#12 40.08    Compiling compare_fields v0.1.1
+#12 40.10    Compiling metastruct v0.1.4
+#12 40.12    Compiling merkle_proof v0.2.0 (/lighthouse/consensus/merkle_proof)
+#12 40.30    Compiling swap_or_not_shuffle v0.2.0 (/lighthouse/consensus/swap_or_not_shuffle)
+#12 40.31    Compiling hkdf v0.13.0
+#12 40.34    Compiling ssz_types v0.14.1 (https://github.com/sigp/ssz_types?rev=8955d22edc7633f26fe3b5ac933facb5121d717a#8955d22e)
+#12 40.36    Compiling serde_urlencoded v0.7.1
+#12 40.41    Compiling webpki-roots v1.0.10
+#12 40.43    Compiling int_to_bytes v0.2.0 (/lighthouse/consensus/int_to_bytes)
+#12 40.44    Compiling base45 v3.2.0
+#12 40.47    Compiling maplit v1.0.2
+#12 40.49    Compiling base-x v0.2.11
+#12 40.49    Compiling futures-timer v3.0.3
+#12 40.52    Compiling asn1_der v0.7.7
+#12 40.64    Compiling bs58 v0.5.1
+#12 40.69    Compiling libp2p-identity v0.3.1
+#12 40.70    Compiling multibase v0.9.3
+#12 40.74    Compiling types v0.2.1 (/lighthouse/consensus/types)
+#12 41.33    Compiling hyper-rustls v0.27.10
+#12 41.52    Compiling tower-http v0.6.11
+#12 41.72    Compiling linux-raw-sys v0.4.15
+#12 41.80    Compiling verifier v0.1.0 (https://github.com/leanEthereum/leanVM?rev=9d84a9bf3f07f812c6ad7b7126787defa8db61f4#9d84a9bf)
+#12 44.37    Compiling web-time v1.1.0
+#12 44.38    Compiling mime v0.3.17
+#12 44.51    Compiling rustix v0.38.44
+#12 45.87    Compiling reqwest v0.12.28
+#12 52.25    Compiling multiaddr v0.19.1
+#12 52.91    Compiling multistream-select v0.14.0 (https://github.com/fyInALT/rust-libp2p?rev=3bf763f9978627d96ef45f9902cd1fcaec103879#3bf763f9)
+#12 53.07    Compiling rw-stream-sink v0.5.0 (https://github.com/fyInALT/rust-libp2p?rev=3bf763f9978627d96ef45f9902cd1fcaec103879#3bf763f9)
+#12 53.09    Compiling procfs-core v0.16.0
+#12 54.88    Compiling time-core v0.1.9
+#12 54.92    Compiling deranged v0.5.8
+#12 55.19    Compiling powerfmt v0.2.1
+#12 55.23    Compiling num-conv v0.2.2
+#12 55.26    Compiling time v0.3.55
+#12 56.12    Compiling procfs v0.16.0
+#12 59.38    Compiling libp2p-core v0.44.0 (https://github.com/fyInALT/rust-libp2p?rev=3bf763f9978627d96ef45f9902cd1fcaec103879#3bf763f9)
+#12 59.79    Compiling prometheus v0.13.4
+#12 59.98    Compiling keccak256_armsha3 v0.1.0 (https://github.com/leanEthereum/leanVM?rev=17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b#17cb5cc6)
+#12 60.17    Compiling keccak256_armaes v0.1.0 (https://github.com/leanEthereum/leanVM?rev=17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b#17cb5cc6)
+#12 60.37    Compiling fiat_shamir_prover v0.1.0 (https://github.com/leanEthereum/leanVM?rev=9d84a9bf3f07f812c6ad7b7126787defa8db61f4#9d84a9bf)
+#12 60.41    Compiling stable_parallel v0.1.0 (https://github.com/leanEthereum/leanVM?rev=17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b#17cb5cc6)
+#12 60.55    Compiling stable_parallel v0.1.0 (https://github.com/leanEthereum/leanVM?rev=9d84a9bf3f07f812c6ad7b7126787defa8db61f4#9d84a9bf)
+#12 60.69    Compiling stable_primitives v0.1.0 (https://github.com/leanEthereum/leanVM?rev=9d84a9bf3f07f812c6ad7b7126787defa8db61f4#9d84a9bf)
+#12 61.00    Compiling stable_primitives v0.1.0 (https://github.com/leanEthereum/leanVM?rev=17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b#17cb5cc6)
+#12 61.09    Compiling fiat_shamir_prover_armaes v0.1.0 (https://github.com/leanEthereum/leanVM?rev=17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b#17cb5cc6)
+#12 61.12    Compiling fiat_shamir_prover_armsha3 v0.1.0 (https://github.com/leanEthereum/leanVM?rev=17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b#17cb5cc6)
+#12 61.15    Compiling metrics v0.2.0 (/lighthouse/common/metrics)
+#12 61.34    Compiling opentelemetry v0.30.0
+#12 61.57    Compiling uuid v1.27.0
+#12 62.29    Compiling experimental_primitives_armsha3 v0.1.0 (https://github.com/leanEthereum/leanVM?rev=17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b#17cb5cc6)
+#12 62.48    Compiling experimental_primitives_armaes v0.1.0 (https://github.com/leanEthereum/leanVM?rev=17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b#17cb5cc6)
+#12 62.67    Compiling stable_pcs v0.1.0 (https://github.com/leanEthereum/leanVM?rev=17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b#17cb5cc6)
+#12 62.88    Compiling stable_pcs v0.1.0 (https://github.com/leanEthereum/leanVM?rev=9d84a9bf3f07f812c6ad7b7126787defa8db61f4#9d84a9bf)
+#12 64.39    Compiling axum-core v0.5.6
+#12 64.62    Compiling experimental_primitives v0.1.0 (https://github.com/leanEthereum/leanVM?rev=17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b#17cb5cc6)
+#12 64.94    Compiling minimal-lexical v0.2.1
+#12 65.02    Compiling matchit v0.8.4
+#12 65.19    Compiling axum v0.8.9
+#12 65.21    Compiling nom v7.1.3
+#12 65.76    Compiling prost v0.13.5
+#12 65.88    Compiling experimental_pcs v0.1.0 (https://github.com/leanEthereum/leanVM?rev=17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b#17cb5cc6)
+#12 66.62    Compiling experimental_pcs_armaes v0.1.0 (https://github.com/leanEthereum/leanVM?rev=17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b#17cb5cc6)
+#12 69.35    Compiling experimental_pcs_armsha3 v0.1.0 (https://github.com/leanEthereum/leanVM?rev=17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b#17cb5cc6)
+#12 69.98    Compiling opentelemetry_sdk v0.30.0
+#12 72.59    Compiling isa v0.1.0 (https://github.com/leanEthereum/leanVM?rev=9d84a9bf3f07f812c6ad7b7126787defa8db61f4#9d84a9bf)
+#12 72.93    Compiling hyper-timeout v0.5.2
+#12 72.97    Compiling tokio-stream v0.1.19
+#12 73.10    Compiling socket2 v0.5.10
+#12 73.33    Compiling tinyvec v1.13.3
+#12 73.44    Compiling tonic v0.13.1
+#12 74.74    Compiling experimental_keccak_gkr_armsha3 v0.1.0 (https://github.com/leanEthereum/leanVM?rev=17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b#17cb5cc6)
+#12 76.40    Compiling experimental_keccak_gkr_armaes v0.1.0 (https://github.com/leanEthereum/leanVM?rev=17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b#17cb5cc6)
+#12 77.85    Compiling experimental_keccak_gkr v0.1.0 (https://github.com/leanEthereum/leanVM?rev=17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b#17cb5cc6)
+#12 78.07    Compiling stable_keccak_gkr v0.1.0 (https://github.com/leanEthereum/leanVM?rev=9d84a9bf3f07f812c6ad7b7126787defa8db61f4#9d84a9bf)
+#12 79.76    Compiling stable_keccak_gkr v0.1.0 (https://github.com/leanEthereum/leanVM?rev=17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b#17cb5cc6)
+#12 79.85    Compiling lean_sphincs v0.1.0 (https://github.com/leanEthereum/leanVM?rev=9d84a9bf3f07f812c6ad7b7126787defa8db61f4#9d84a9bf)
+#12 80.15    Compiling crossbeam-channel v0.5.17
+#12 80.33    Compiling lean_sphincs v0.1.0 (https://github.com/leanEthereum/leanVM?rev=17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b#17cb5cc6)
+#12 80.62    Compiling allocator-api2 v0.2.21
+#12 80.71    Compiling hashbrown v0.16.1
+#12 80.96    Compiling claims v0.1.0 (https://github.com/leanEthereum/leanVM?rev=17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b#17cb5cc6)
+#12 81.01    Compiling claims v0.1.0 (https://github.com/leanEthereum/leanVM?rev=9d84a9bf3f07f812c6ad7b7126787defa8db61f4#9d84a9bf)
+#12 81.07    Compiling stable_lean_vm_core v0.1.0 (https://github.com/leanEthereum/leanVM?rev=17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b#17cb5cc6)
+#12 81.59    Compiling stable_lean_vm_core v0.1.0 (https://github.com/leanEthereum/leanVM?rev=9d84a9bf3f07f812c6ad7b7126787defa8db61f4#9d84a9bf)
+#12 86.08    Compiling experimental_lean_vm_core v0.1.0 (https://github.com/leanEthereum/leanVM?rev=17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b#17cb5cc6)
+#12 86.60    Compiling experimental_lean_vm_core_armaes v0.1.0 (https://github.com/leanEthereum/leanVM?rev=17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b#17cb5cc6)
+#12 91.37    Compiling experimental_lean_vm_core_armsha3 v0.1.0 (https://github.com/leanEthereum/leanVM?rev=17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b#17cb5cc6)
+#12 91.42    Compiling opentelemetry-proto v0.30.0
+#12 92.74    Compiling zkdsl_compiler v0.1.0 (https://github.com/leanEthereum/leanVM?rev=9d84a9bf3f07f812c6ad7b7126787defa8db61f4#9d84a9bf)
+#12 96.12    Compiling lean_da v0.1.0 (https://github.com/leanEthereum/leanVM?rev=9d84a9bf3f07f812c6ad7b7126787defa8db61f4#9d84a9bf)
+#12 96.23    Compiling lean_da v0.1.0 (https://github.com/leanEthereum/leanVM?rev=17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b#17cb5cc6)
+#12 96.35    Compiling opentelemetry-http v0.30.0
+#12 96.64    Compiling zkdsl_compiler v0.1.0 (https://github.com/leanEthereum/leanVM?rev=17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b#17cb5cc6)
+#12 96.84    Compiling sensitive_url v0.1.0
+#12 96.89    Compiling hashlink v0.12.2
+#12 96.97    Compiling libp2p-swarm v0.49.0 (https://github.com/fyInALT/rust-libp2p?rev=3bf763f9978627d96ef45f9902cd1fcaec103879#3bf763f9)
+#12 98.03    Compiling aggregation v0.1.0 (https://github.com/leanEthereum/leanVM?rev=17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b#17cb5cc6)
+#12 100.5    Compiling opentelemetry-otlp v0.30.0
+#12 100.7    Compiling aggregation v0.1.0 (https://github.com/leanEthereum/leanVM?rev=9d84a9bf3f07f812c6ad7b7126787defa8db61f4#9d84a9bf)
+#12 101.8    Compiling experimental_dispatch v0.1.0 (https://github.com/leanEthereum/leanVM?rev=17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b#17cb5cc6)
+#12 102.0    Compiling rusticata-macros v4.1.0
+#12 102.2    Compiling sharded-slab v0.1.7
+#12 102.3    Compiling matchers v0.2.0
+#12 102.4    Compiling lean_vrf v0.1.0 (https://github.com/leanEthereum/leanVM?rev=9d84a9bf3f07f812c6ad7b7126787defa8db61f4#9d84a9bf)
+#12 102.4    Compiling lean_vrf v0.1.0 (https://github.com/leanEthereum/leanVM?rev=17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b#17cb5cc6)
+#12 102.5    Compiling netlink-packet-core v0.8.2
+#12 102.6    Compiling tracing-serde v0.2.0
+#12 102.7    Compiling tracing-log v0.2.0
+#12 102.8    Compiling thread_local v1.1.10
+#12 102.8    Compiling nu-ansi-term v0.50.3
+#12 102.9    Compiling parking v2.2.1
+#12 103.0    Compiling sponge-cursor v0.1.0
+#12 103.0    Compiling anstyle v1.0.14
+#12 103.2    Compiling sha3 v0.12.0
+#12 103.4    Compiling event-listener v5.4.2
+#12 103.4    Compiling tracing-subscriber v0.3.23
+#12 103.6    Compiling asn1-rs v0.7.2
+#12 104.4    Compiling lean_vm v0.1.0 (https://github.com/leanEthereum/leanVM?rev=17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b#17cb5cc6)
+#12 105.2    Compiling lean_vm v0.1.0 (https://github.com/leanEthereum/leanVM?rev=9d84a9bf3f07f812c6ad7b7126787defa8db61f4#9d84a9bf)
+#12 105.6    Compiling pq_measurement v0.1.0 (/lighthouse/common/pq_measurement)
+#12 106.5    Compiling inout v0.1.4
+#12 106.5    Compiling netlink-sys v0.8.8
+#12 106.6    Compiling asynchronous-codec v0.7.0
+#12 106.7    Compiling iana-time-zone v0.1.65
+#12 106.8    Compiling utf8parse v0.2.2
+#12 106.8    Compiling anstyle-parse v1.0.0
+#12 106.9    Compiling chrono v0.4.45
+#12 112.5    Compiling netlink-proto v0.12.2
+#12 112.6    Compiling cipher v0.4.4
+#12 112.6    Compiling pq_prover v0.1.0 (/lighthouse/beacon_node/pq_prover)
+#12 113.9    Compiling nix v0.30.1
+#12 114.7    Compiling event-listener-strategy v0.5.4
+#12 114.7    Compiling enr v0.14.0
+#12 115.4    Compiling netlink-packet-route v0.28.0
+#12 118.4    Compiling pretty_reqwest_error v0.1.0 (/lighthouse/common/pretty_reqwest_error)
+#12 118.5    Compiling lru v0.16.4
+#12 118.5    Compiling prefix-trie v0.8.4
+#12 118.7    Compiling concurrent-queue v2.5.0
+#12 118.7    Compiling integer-sqrt v0.1.5
+#12 118.7    Compiling colorchoice v1.0.5
+#12 118.8    Compiling symlink v0.1.0
+#12 118.8    Compiling anstyle-query v1.1.5
+#12 118.8    Compiling siphasher v1.0.4
+#12 118.8    Compiling is_terminal_polyfill v1.70.2
+#12 118.8    Compiling crc-catalog v2.5.0
+#12 118.9    Compiling crc v3.4.0
+#12 118.9    Compiling anstream v1.0.0
+#12 119.0    Compiling fastbloom v0.17.0
+#12 119.1    Compiling tracing-appender v0.2.5
+#12 120.4    Compiling state_processing v0.2.0 (/lighthouse/consensus/state_processing)
+#12 120.5    Compiling async-channel v2.5.0
+#12 120.6    Compiling hickory-proto v0.26.3
+#12 122.5    Compiling eth2_config v0.2.0 (/lighthouse/common/eth2_config)
+#12 122.5    Compiling rtnetlink v0.20.0
+#12 123.7    Compiling oid-registry v0.8.1
+#12 123.9    Compiling logroller v0.1.12
+#12 124.0    Compiling prost-codec v0.5.0 (https://github.com/fyInALT/rust-libp2p?rev=3bf763f9978627d96ef45f9902cd1fcaec103879#3bf763f9)
+#12 124.0    Compiling der-parser v10.0.0
+#12 124.4    Compiling yasna v0.5.2
+#12 124.8    Compiling terminal_size v0.4.4
+#12 124.8    Compiling pem v3.0.6
+#12 124.8    Compiling rand_pcg v0.10.2
+#12 124.9    Compiling xml-rs v0.8.29
+#12 125.0    Compiling dtoa v1.0.11
+#12 125.0    Compiling strsim v0.11.1
+#12 125.3    Compiling lru-slab v0.1.3
+#12 125.3    Compiling clap_lex v1.1.1
+#12 125.4    Compiling tagptr v0.2.0
+#12 125.4    Compiling rustc-hash v2.1.3
+#12 125.4    Compiling quinn-proto v0.11.19
+#12 125.7    Compiling moka v0.12.16
+#12 126.1    Compiling clap_builder v4.6.7
+#12 129.4    Compiling prometheus-client v0.25.1
+#12 129.7    Compiling xmltree v0.10.3
+#12 129.8    Compiling rcgen v0.13.2
+#12 129.9    Compiling x509-parser v0.18.1
+#12 131.6    Compiling if-watch v3.2.2
+#12 131.7    Compiling logging v0.2.0 (/lighthouse/common/logging)
+#12 132.0    Compiling serde_with v3.24.0
+#12 132.2    Compiling eth2_network_config v0.2.0 (/lighthouse/common/eth2_network_config)
+#12 132.7    Compiling quinn-udp v0.5.16
+#12 132.8    Compiling hickory-net v0.26.3
+#12 133.4    Compiling alloy-eip2124 v0.2.0
+#12 133.6    Compiling crunchy v0.2.4
+#12 133.6    Compiling futures-bounded v0.3.0
+#12 133.6    Compiling num-iter v0.1.46
+#12 133.6    Compiling futures-rustls v0.26.0
+#12 133.7    Compiling sha1 v0.10.7
+#12 133.7    Compiling hmac v0.12.1
+#12 133.7    Compiling alloy-serde v1.8.3
+#12 133.8    Compiling alloy-eip7928 v0.3.7
+#12 133.9    Compiling alloy-eip7702 v0.6.3
+#12 134.0    Compiling alloy-eip2930 v0.2.4
+#12 134.1    Compiling nybbles v0.4.8
+#12 134.2    Compiling nohash-hasher v0.2.0
+#12 134.2    Compiling hex_fmt v0.3.0
+#12 134.3    Compiling yasna v0.6.0
+#12 134.3    Compiling resolv-conf v0.7.6
+#12 134.4    Compiling bindgen v0.72.1
+#12 134.6    Compiling libp2p-tls v0.7.0 (https://github.com/fyInALT/rust-libp2p?rev=3bf763f9978627d96ef45f9902cd1fcaec103879#3bf763f9)
+#12 135.0    Compiling hickory-resolver v0.26.3
+#12 135.8    Compiling libp2p-gossipsub v0.51.0 (https://github.com/fyInALT/rust-libp2p?rev=3bf763f9978627d96ef45f9902cd1fcaec103879#3bf763f9)
+#12 137.7    Compiling yamux v0.14.1
+#12 138.0    Compiling alloy-eips v1.8.3
+#12 138.6    Compiling alloy-trie v0.9.8
+#12 139.6    Compiling pbkdf2 v0.12.2
+#12 139.6    Compiling num-bigint-dig v0.8.6
+#12 139.7    Compiling strum v0.27.2
+#12 139.8    Compiling clap v4.6.7
+#12 139.8    Compiling libp2p-identify v0.49.0 (https://github.com/fyInALT/rust-libp2p?rev=3bf763f9978627d96ef45f9902cd1fcaec103879#3bf763f9)
+#12 140.7    Compiling quinn v0.11.12
+#12 141.0    Compiling snow v0.10.2
+#12 141.4    Compiling igd-next v0.18.0
+#12 142.0    Compiling salsa20 v0.10.2
+#12 142.0    Compiling proto_array v0.2.0 (/lighthouse/consensus/proto_array)
+#12 143.7    Compiling x25519-dalek v3.0.0
+#12 143.7    Compiling dirs-sys v0.3.7
+#12 143.9    Compiling dirs v3.0.2
+#12 143.9    Compiling alloy-consensus v1.8.3
+#12 144.7    Compiling libp2p-noise v0.47.0 (https://github.com/fyInALT/rust-libp2p?rev=3bf763f9978627d96ef45f9902cd1fcaec103879#3bf763f9)
+#12 145.3    Compiling scrypt v0.11.0
+#12 145.4    Compiling libp2p-upnp v0.8.0 (https://github.com/fyInALT/rust-libp2p?rev=3bf763f9978627d96ef45f9902cd1fcaec103879#3bf763f9)
+#12 147.3    Compiling libp2p-quic v0.14.0 (https://github.com/fyInALT/rust-libp2p?rev=3bf763f9978627d96ef45f9902cd1fcaec103879#3bf763f9)
+#12 148.8    Compiling libp2p-metrics v0.19.0 (https://github.com/fyInALT/rust-libp2p?rev=3bf763f9978627d96ef45f9902cd1fcaec103879#3bf763f9)
+#12 149.5    Compiling eth2_key_derivation v0.1.0 (/lighthouse/crypto/eth2_key_derivation)
+#12 149.7    Compiling libp2p-yamux v0.48.0 (https://github.com/fyInALT/rust-libp2p?rev=3bf763f9978627d96ef45f9902cd1fcaec103879#3bf763f9)
+#12 149.8    Compiling xdelta3 v0.1.5 (https://github.com/sigp/xdelta3-rs?rev=fe3906605c87b6c0515bd7c8fc671f47875e3ccc#fe390660)
+#12 150.3    Compiling libp2p-dns v0.45.1 (https://github.com/fyInALT/rust-libp2p?rev=3bf763f9978627d96ef45f9902cd1fcaec103879#3bf763f9)
+#12 150.4    Compiling libp2p-tcp v0.45.0 (https://github.com/fyInALT/rust-libp2p?rev=3bf763f9978627d96ef45f9902cd1fcaec103879#3bf763f9)
+#12 151.1    Compiling zstd-sys v2.1.2+zstd.1.5.7
+#12 151.1    Compiling aes v0.8.4
+#12 151.3    Compiling ctr v0.9.2
+#12 151.4    Compiling libp2p-allow-block-list v0.8.0 (https://github.com/fyInALT/rust-libp2p?rev=3bf763f9978627d96ef45f9902cd1fcaec103879#3bf763f9)
+#12 151.4    Compiling libp2p-connection-limits v0.8.0 (https://github.com/fyInALT/rust-libp2p?rev=3bf763f9978627d96ef45f9902cd1fcaec103879#3bf763f9)
+#12 151.5    Compiling hashlink v0.11.1
+#12 151.6    Compiling unicode-normalization v0.1.25
+#12 151.7    Compiling eventsource-stream v0.2.3
+#12 151.7    Compiling utf-8 v0.7.6
+#12 151.7    Compiling ffi-opaque v2.0.1
+#12 151.8    Compiling leveldb-sys v2.0.9
+#12 151.8    Compiling tungstenite v0.28.0
+#12 151.8    Compiling eth2_keystore v0.1.0 (/lighthouse/crypto/eth2_keystore)
+#12 153.5    Compiling reqwest-eventsource v0.6.0
+#12 153.7    Compiling libp2p v0.58.0 (https://github.com/fyInALT/rust-libp2p?rev=3bf763f9978627d96ef45f9902cd1fcaec103879#3bf763f9)
+#12 153.8    Compiling zstd-safe v8.2.0
+#12 154.1    Compiling clap_utils v0.1.0 (/lighthouse/common/clap_utils)
+#12 154.2    Compiling lighthouse_version v8.4.0-rc.0 (/lighthouse/common/lighthouse_version)
+#12 154.2    Compiling fork_choice v0.1.0 (/lighthouse/consensus/fork_choice)
+#12 154.7    Compiling uint v0.9.5
+#12 154.7    Compiling builder_types v0.1.0 (/lighthouse/common/builder_types)
+#12 155.0    Compiling eip_3076 v0.1.0 (/lighthouse/common/eip_3076)
+#12 155.2    Compiling headers-core v0.3.0
+#12 155.2    Compiling fixed-hash v0.8.0
+#12 155.3    Compiling db-key v0.0.5
+#12 155.3    Compiling rustc-hex v2.1.0
+#12 155.3    Compiling unicase v2.10.0
+#12 155.3    Compiling mediatype v0.19.20
+#12 155.3    Compiling mime_guess v2.0.5
+#12 155.6    Compiling eth2 v0.1.0 (/lighthouse/common/eth2)
+#12 155.8    Compiling rlp v0.5.2
+#12 156.0    Compiling leveldb v0.8.6
+#12 156.1    Compiling primitive-types v0.12.2
+#12 157.1    Compiling headers v0.4.2
+#12 157.6    Compiling directory v0.1.0 (/lighthouse/common/directory)
+#12 157.7    Compiling alloy-sol-types v1.7.3
+#12 158.6    Compiling zstd v0.14.3
+#12 158.7    Compiling tokio-tungstenite v0.28.0
+#12 158.8    Compiling tiny-keccak v2.0.2
+#12 158.9    Compiling alloy-network-primitives v1.8.3
+#12 158.9    Compiling alloy-consensus-any v1.8.3
+#12 158.9    Compiling task_executor v0.1.0 (/lighthouse/common/task_executor)
+#12 159.0    Compiling slot_clock v0.2.0 (/lighthouse/common/slot_clock)
+#12 159.1    Compiling half v2.7.1
+#12 159.2    Compiling alloca v0.4.0
+#12 159.3    Compiling hash-db v0.15.2
+#12 159.3    Compiling mockall_derive v0.13.1
+#12 159.3    Compiling predicates-core v1.0.10
+#12 159.4    Compiling plotters-backend v0.3.7
+#12 159.4    Compiling scoped-tls v1.0.1
+#12 159.4    Compiling ciborium-io v0.2.2
+#12 159.4    Compiling ciborium-ll v0.2.2
+#12 159.5    Compiling plotters-svg v0.3.7
+#12 159.5    Compiling warp v0.4.2 (https://github.com/macladson/warp?rev=6f5f21beab6a240e59470caaab56afd46d46b709#6f5f21be)
+#12 159.5    Compiling triehash v0.8.4
+#12 159.6    Compiling builder_client v0.1.0 (/lighthouse/beacon_node/builder_client)
+#12 160.5    Compiling alloy-rpc-types-eth v1.8.3
+#12 160.7    Compiling keccak-hash v0.10.0
+#12 160.7    Compiling arc-swap v1.9.2
+#12 160.8    Compiling store v0.2.0 (/lighthouse/beacon_node/store)
+#12 162.1    Compiling hash256-std-hasher v0.15.2
+#12 162.1    Compiling tracing-opentelemetry v0.31.0
+#12 162.6    Compiling jsonwebtoken v12.0.0
+#12 163.0    Compiling bincode v1.3.3
+#12 163.1    Compiling termtree v0.5.1
+#12 163.1    Compiling cast v0.3.0
+#12 163.1    Compiling filesystem v0.1.0 (/lighthouse/common/filesystem)
+#12 163.2    Compiling same-file v1.0.6
+#12 163.2    Compiling walkdir v2.5.0
+#12 163.3    Compiling slasher v0.1.0 (/lighthouse/slasher)
+#12 163.4    Compiling criterion-plot v0.8.2
+#12 163.7    Compiling predicates-tree v1.0.13
+#12 163.8    Compiling execution_layer v0.1.0 (/lighthouse/beacon_node/execution_layer)
+#12 164.1    Compiling operation_pool v0.2.0 (/lighthouse/beacon_node/operation_pool)
+#12 165.1    Compiling plotters v0.3.7
+#12 165.5    Compiling ciborium v0.2.2
+#12 165.8    Compiling predicates v3.1.4
+#12 166.0    Compiling fast_confirmation v0.1.0 (/lighthouse/consensus/fast_confirmation)
+#12 166.4    Compiling genesis v0.2.0 (/lighthouse/beacon_node/genesis)
+#12 167.0    Compiling proof_engine v0.1.0 (/lighthouse/beacon_node/proof_engine)
+#12 167.0    Compiling oneshot_broadcast v0.1.0 (/lighthouse/common/oneshot_broadcast)
+#12 167.1    Compiling tinytemplate v1.2.1
+#12 167.5    Compiling fragile v2.1.0
+#12 167.6    Compiling page_size v0.6.0
+#12 167.6    Compiling anes v0.1.6
+#12 167.7    Compiling downcast v0.11.0
+#12 167.7    Compiling oorandom v11.1.5
+#12 167.7    Compiling criterion v0.8.2
+#12 169.0    Compiling mockall v0.13.1
+#12 169.0    Compiling beacon_chain v0.2.0 (/lighthouse/beacon_node/beacon_chain)
+#12 174.3    Compiling mockall_double v0.3.1
+#12 274.7     Finished `release` profile [optimized] target(s) in 4m 34s
+#12 274.7      Running unittests src/lib.rs (target/release/deps/beacon_chain-4809d6f1827b4990)
+#12 274.7 
+#12 274.7 running 9 tests
+#12 274.8 test payload_bid_verification::native_coverage::tests::native_coverage_cold_leases_bound_duplicates_cooldown_cancel_and_pruning ... ok
+#12 274.8 test payload_bid_verification::native_coverage::tests::native_coverage_selection_rechecks_current_materials_parent_preferences_and_exit ... ok
+#12 274.9 test payload_bid_verification::native_coverage::tests::native_il_coverage_bid_binding_rechecks_real_signature_balance_and_branch ... ok
+#12 274.9 test payload_bid_verification::native_coverage::tests::native_il_coverage_direct_builder_path_uses_real_native_signature ... ok
+#12 275.0 test payload_bid_verification::native_coverage::tests::native_il_coverage_real_carried_leaf_roles_scope_and_chain ... ok
+#12 275.0 test payload_bid_verification::payload_bid_cache::tests::native_coverage_history_preserves_earlier_bids_without_relaxing_highest_gossip ... ok
+#12 279.5 test payload_bid_verification::native_coverage::tests::native_il_coverage_cache_bounds_authentic_claims_without_overwrite_or_replay ... ok
+#12 290.0 test payload_bid_verification::native_coverage::ingress::tests::native_coverage_gateway_bounds_queue_and_rechecks_clock_after_wait ... ok
+#12 296.4 test payload_bid_verification::native_coverage::ingress::tests::native_coverage_gateway_resolves_stored_parent_and_keeps_assertions_separate ... ok
+#12 296.4 
+#12 296.4 test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 464 filtered out; finished in 21.67s
+#12 296.4 
+#12 DONE 296.5s
+
+#13 [stage-0 7/8] RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,id=lighthouse-target-cgu1,target=/lighthouse/target,sharing=locked cargo test --locked --release -p eth2 --features types/portable,types/spec-minimal --lib native_coverage --message-format=short
+#13 0.528    Compiling libc v0.2.190
+#13 0.528    Compiling once_cell v1.21.4
+#13 0.583    Compiling tracing-core v0.1.36
+#13 0.782    Compiling tracing v0.1.44
+#13 0.841    Compiling cc v1.6.0
+#13 0.871    Compiling smallvec v1.16.2
+#13 0.926    Compiling zeroize v1.9.1
+#13 0.967    Compiling serde_json v1.0.151
+#13 1.014    Compiling subtle v2.6.1
+#13 1.045    Compiling num-traits v0.2.19
+#13 1.225    Compiling ring v0.17.14
+#13 1.809    Compiling getrandom v0.3.4
+#13 1.865    Compiling rand_core v0.9.5
+#13 1.937    Compiling zerocopy v0.8.61
+#13 2.827    Compiling getrandom v0.2.17
+#13 2.880    Compiling ppv-lite86 v0.2.21
+#13 3.125    Compiling rand_chacha v0.9.0
+#13 3.523    Compiling rand v0.9.5
+#13 3.700    Compiling errno v0.3.14
+#13 3.734    Compiling signal-hook-registry v1.4.8
+#13 3.842    Compiling mio v1.2.4
+#13 4.012    Compiling socket2 v0.6.5
+#13 4.245    Compiling getrandom v0.4.3
+#13 4.250    Compiling tokio v1.53.2
+#13 4.626    Compiling hybrid-array v0.4.15
+#13 4.802    Compiling either v1.19.0
+#13 4.849    Compiling block-buffer v0.12.1
+#13 4.883    Compiling crypto-common v0.2.2
+#13 5.163    Compiling rand_xorshift v0.4.0
+#13 5.188    Compiling cpufeatures v0.3.1
+#13 5.206    Compiling displaydoc v0.2.7
+#13 5.423    Compiling rand_core v0.6.4
+#13 5.458    Compiling proptest v1.11.0
+#13 7.419    Compiling alloy-rlp v0.3.16
+#13 7.479    Compiling keccak v0.2.2
+#13 7.528    Compiling digest v0.11.3
+#13 7.560    Compiling blst v0.3.17
+#13 7.651    Compiling num_cpus v1.17.0
+#13 7.936    Compiling ruint v1.20.1
+#13 8.006    Compiling bitvec v1.1.1
+#13 8.133    Compiling threadpool v1.8.1
+#13 8.543    Compiling sha3 v0.11.0
+#13 8.644    Compiling itertools v0.14.0
+#13 9.061    Compiling futures-io v0.3.34
+#13 9.103    Compiling futures-util v0.3.34
+#13 9.808    Compiling alloy-primitives v1.7.3
+#13 10.49    Compiling ff v0.13.1
+#13 10.52    Compiling rand_xorshift v0.3.0
+#13 10.55    Compiling rand v0.8.8
+#13 10.65    Compiling tinystr v0.8.4
+#13 10.67    Compiling tokio-util v0.7.19
+#13 10.70    Compiling icu_locale_core v2.3.0
+#13 10.98    Compiling group v0.13.0
+#13 11.04    Compiling zerotrie v0.2.5
+#13 11.15    Compiling icu_collections v2.3.0
+#13 11.33    Compiling icu_provider v2.3.1
+#13 11.49    Compiling pairing v0.23.0
+#13 11.50    Compiling rustls-pki-types v1.15.1
+#13 11.52    Compiling blstrs v0.7.1
+#13 11.73    Compiling flate2 v1.1.10
+#13 11.87    Compiling ethereum_serde_utils v0.8.1
+#13 11.94    Compiling ethereum_hashing v0.8.0
+#13 11.96    Compiling h2 v0.4.20
+#13 11.98    Compiling darling_core v0.23.0
+#13 12.56    Compiling ethereum_ssz v0.10.4 (https://github.com/sigp/ethereum_ssz?rev=974f78f421fbf70cba4e8f84e0fa28c23ad54f34#974f78f4)
+#13 12.81    Compiling icu_normalizer v2.3.0
+#13 13.17    Compiling icu_properties v2.3.0
+#13 13.58    Compiling ekzg-bls12-381 v0.9.1
+#13 13.80    Compiling rustls v0.23.46
+#13 13.84    Compiling hyper v1.12.0
+#13 13.92    Compiling idna_adapter v1.2.2
+#13 13.94    Compiling tree_hash v0.12.1 (https://github.com/sigp/tree_hash?rev=e5ea1875edddf12438506c3751cbb313f9c52d08#e5ea1875)
+#13 14.09    Compiling darling_macro v0.23.0
+#13 14.24    Compiling rustls-webpki v0.103.16
+#13 14.95    Compiling ipnet v2.12.2
+#13 15.25    Compiling hyper-util v0.1.21
+#13 16.01    Compiling digest v0.10.7
+#13 16.05    Compiling darling v0.23.0
+#13 16.06    Compiling idna v1.1.0
+#13 16.73    Compiling parking_lot_core v0.9.12
+#13 16.80    Compiling tower v0.5.3
+#13 17.08    Compiling cpufeatures v0.2.17
+#13 17.09    Compiling crossbeam-epoch v0.9.21
+#13 17.10    Compiling rustls-native-certs v0.8.4
+#13 17.31    Compiling ekzg-polynomial v0.9.1
+#13 17.50    Compiling sha2 v0.10.9
+#13 17.87    Compiling parking_lot v0.12.5
+#13 18.12    Compiling tokio-rustls v0.26.6
+#13 18.19    Compiling url v2.5.9
+#13 18.91    Compiling serde_core v1.0.229
+#13 18.98    Compiling lazy_static v1.5.1
+#13 19.00    Compiling compression-codecs v0.4.45
+#13 19.19    Compiling fixed_bytes v0.1.0 (/lighthouse/consensus/fixed_bytes)
+#13 19.22    Compiling crossbeam-deque v0.8.8
+#13 19.27    Compiling async-compression v0.4.50
+#13 19.85    Compiling ekzg-serialization v0.9.1
+#13 19.95    Compiling webpki-roots v1.0.10
+#13 19.97    Compiling hyper-rustls v0.27.10
+#13 20.16    Compiling ekzg-trusted-setup v0.9.1
+#13 20.37    Compiling tower-http v0.6.11
+#13 20.57    Compiling rayon-core v1.13.0
+#13 21.00    Compiling stable_pcs v0.1.0 (https://github.com/leanEthereum/leanVM?rev=17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b#17cb5cc6)
+#13 21.27    Compiling stable_pcs v0.1.0 (https://github.com/leanEthereum/leanVM?rev=9d84a9bf3f07f812c6ad7b7126787defa8db61f4#9d84a9bf)
+#13 22.68    Compiling ekzg-single-open v0.9.1
+#13 22.76    Compiling opentelemetry v0.30.0
+#13 23.04    Compiling axum v0.8.9
+#13 23.62    Compiling rustix v1.1.5
+#13 23.64    Compiling procfs v0.16.0
+#13 24.41    Compiling experimental_pcs v0.1.0 (https://github.com/leanEthereum/leanVM?rev=17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b#17cb5cc6)
+#13 26.74    Compiling reqwest v0.12.28
+#13 27.77    Compiling eip4844 v0.9.1
+#13 27.95    Compiling rayon v1.12.0
+#13 28.56    Compiling experimental_pcs_armaes v0.1.0 (https://github.com/leanEthereum/leanVM?rev=17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b#17cb5cc6)
+#13 31.72    Compiling experimental_pcs_armsha3 v0.1.0 (https://github.com/leanEthereum/leanVM?rev=17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b#17cb5cc6)
+#13 32.72    Compiling ekzg-multi-open v0.9.1
+#13 33.11    Compiling ekzg-erasure-codes v0.9.1
+#13 33.19    Compiling ethereum_ssz_derive v0.10.4 (https://github.com/sigp/ethereum_ssz?rev=974f78f421fbf70cba4e8f84e0fa28c23ad54f34#974f78f4)
+#13 33.46    Compiling hyper-timeout v0.5.2
+#13 33.50    Compiling futures-executor v0.3.34
+#13 33.61    Compiling tokio-stream v0.1.19
+#13 33.72    Compiling num-integer v0.1.47
+#13 33.85    Compiling socket2 v0.5.10
+#13 34.09    Compiling serde v1.0.229
+#13 34.90    Compiling tonic v0.13.1
+#13 34.92    Compiling num-bigint v0.4.8
+#13 36.22    Compiling opentelemetry_sdk v0.30.0
+#13 39.02    Compiling rust_eth_kzg v0.9.1
+#13 39.22    Compiling experimental_keccak_gkr_armsha3 v0.1.0 (https://github.com/leanEthereum/leanVM?rev=17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b#17cb5cc6)
+#13 40.54    Compiling experimental_keccak_gkr_armaes v0.1.0 (https://github.com/leanEthereum/leanVM?rev=17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b#17cb5cc6)
+#13 40.85    Compiling experimental_keccak_gkr v0.1.0 (https://github.com/leanEthereum/leanVM?rev=17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b#17cb5cc6)
+#13 42.18    Compiling prometheus v0.13.4
+#13 42.72    Compiling metastruct_macro v0.1.4
+#13 42.97    Compiling stable_keccak_gkr v0.1.0 (https://github.com/leanEthereum/leanVM?rev=9d84a9bf3f07f812c6ad7b7126787defa8db61f4#9d84a9bf)
+#13 43.36    Compiling stable_keccak_gkr v0.1.0 (https://github.com/leanEthereum/leanVM?rev=17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b#17cb5cc6)
+#13 44.77    Compiling bls v0.2.0 (/lighthouse/crypto/bls)
+#13 45.06    Compiling xmss v0.1.0 (/lighthouse/crypto/xmss)
+#13 45.16    Compiling itertools v0.13.0
+#13 45.35    Compiling tempfile v3.27.0
+#13 45.58    Compiling milhouse v0.9.0 (https://github.com/sigp/milhouse?rev=d67aabd2a7c405b3c16f4aaff159b137dc5b5e38#d67aabd2)
+#13 45.59    Compiling compare_fields v0.1.1
+#13 45.61    Compiling eth2_interop_keypairs v0.2.0 (/lighthouse/common/eth2_interop_keypairs)
+#13 45.82    Compiling stable_lean_vm_core v0.1.0 (https://github.com/leanEthereum/leanVM?rev=17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b#17cb5cc6)
+#13 45.90    Compiling stable_lean_vm_core v0.1.0 (https://github.com/leanEthereum/leanVM?rev=9d84a9bf3f07f812c6ad7b7126787defa8db61f4#9d84a9bf)
+#13 50.57    Compiling metastruct v0.1.4
+#13 50.58    Compiling metrics v0.2.0 (/lighthouse/common/metrics)
+#13 50.66    Compiling experimental_lean_vm_core v0.1.0 (https://github.com/leanEthereum/leanVM?rev=17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b#17cb5cc6)
+#13 50.99    Compiling experimental_lean_vm_core_armaes v0.1.0 (https://github.com/leanEthereum/leanVM?rev=17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b#17cb5cc6)
+#13 55.82    Compiling experimental_lean_vm_core_armsha3 v0.1.0 (https://github.com/leanEthereum/leanVM?rev=17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b#17cb5cc6)
+#13 56.01    Compiling kzg v0.1.0 (/lighthouse/crypto/kzg)
+#13 56.69    Compiling opentelemetry-proto v0.30.0
+#13 58.11    Compiling opentelemetry-http v0.30.0
+#13 58.57    Compiling superstruct v0.10.1
+#13 58.92    Compiling lean_da v0.1.0 (https://github.com/leanEthereum/leanVM?rev=9d84a9bf3f07f812c6ad7b7126787defa8db61f4#9d84a9bf)
+#13 59.02    Compiling lean_da v0.1.0 (https://github.com/leanEthereum/leanVM?rev=17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b#17cb5cc6)
+#13 59.12    Compiling ssz_types v0.14.1 (https://github.com/sigp/ssz_types?rev=8955d22edc7633f26fe3b5ac933facb5121d717a#8955d22e)
+#13 59.22    Compiling merkle_proof v0.2.0 (/lighthouse/consensus/merkle_proof)
+#13 59.41    Compiling swap_or_not_shuffle v0.2.0 (/lighthouse/consensus/swap_or_not_shuffle)
+#13 59.46    Compiling tree_hash_derive v0.12.1 (https://github.com/sigp/tree_hash?rev=e5ea1875edddf12438506c3751cbb313f9c52d08#e5ea1875)
+#13 59.68    Compiling memchr v2.8.3
+#13 60.03    Compiling types v0.2.1 (/lighthouse/consensus/types)
+#13 60.56    Compiling aggregation v0.1.0 (https://github.com/leanEthereum/leanVM?rev=17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b#17cb5cc6)
+#13 63.29    Compiling aggregation v0.1.0 (https://github.com/leanEthereum/leanVM?rev=9d84a9bf3f07f812c6ad7b7126787defa8db61f4#9d84a9bf)
+#13 66.11    Compiling opentelemetry-otlp v0.30.0
+#13 67.36    Compiling cargo-platform v0.1.9
+#13 67.41    Compiling experimental_dispatch v0.1.0 (https://github.com/leanEthereum/leanVM?rev=17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b#17cb5cc6)
+#13 67.52    Compiling camino v1.2.6
+#13 67.60    Compiling semver v1.0.28
+#13 67.66    Compiling sharded-slab v0.1.7
+#13 67.81    Compiling tracing-log v0.2.0
+#13 67.90    Compiling uuid v1.27.0
+#13 68.06    Compiling tracing-serde v0.2.0
+#13 68.09    Compiling time v0.3.55
+#13 69.02    Compiling tracing-subscriber v0.3.23
+#13 71.14    Compiling chrono v0.4.45
+#13 72.15    Compiling lean_vm v0.1.0 (https://github.com/leanEthereum/leanVM?rev=17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b#17cb5cc6)
+#13 72.88    Compiling pq_measurement v0.1.0 (/lighthouse/common/pq_measurement)
+#13 78.27    Compiling lean_vm v0.1.0 (https://github.com/leanEthereum/leanVM?rev=9d84a9bf3f07f812c6ad7b7126787defa8db61f4#9d84a9bf)
+#13 79.05    Compiling cargo_metadata v0.19.2
+#13 79.39    Compiling tracing-appender v0.2.5
+#13 79.64    Compiling workspace_members v0.1.0 (/lighthouse/common/workspace_members)
+#13 79.79    Compiling pq_prover v0.1.0 (/lighthouse/beacon_node/pq_prover)
+#13 80.38    Compiling logroller v0.1.12
+#13 80.98    Compiling sensitive_url v0.1.0
+#13 81.03    Compiling integer-sqrt v0.1.5
+#13 81.04    Compiling state_processing v0.2.0 (/lighthouse/consensus/state_processing)
+#13 81.31    Compiling logging v0.2.0 (/lighthouse/common/logging)
+#13 82.89    Compiling proto_array v0.2.0 (/lighthouse/consensus/proto_array)
+#13 83.02    Compiling builder_types v0.1.0 (/lighthouse/common/builder_types)
+#13 83.69    Compiling fork_choice v0.1.0 (/lighthouse/consensus/fork_choice)
+#13 84.09    Compiling pretty_reqwest_error v0.1.0 (/lighthouse/common/pretty_reqwest_error)
+#13 84.85    Compiling eth2 v0.1.0 (/lighthouse/common/eth2)
+#13 105.7     Finished `release` profile [optimized] target(s) in 1m 45s
+#13 105.7      Running unittests src/lib.rs (target/release/deps/eth2-22941eeb8376f2f5)
+#13 105.7 
+#13 105.7 running 1 test
+#13 105.7 test types::native_proposal_tests::native_coverage_proposal_preserves_bare_external_and_binds_local_envelope ... ok
+#13 105.7 
+#13 105.7 test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 23 filtered out; finished in 0.00s
+#13 105.7 
+#13 DONE 105.8s
+
+#14 [stage-0 8/8] RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,id=lighthouse-target-cgu1,target=/lighthouse/target,sharing=locked cargo test --locked --release -p validator_services --features types/portable,spec-minimal --lib pq022 --message-format=short
+#14 0.485    Compiling smallvec v1.16.2
+#14 0.487    Compiling getrandom v0.2.17
+#14 0.548    Compiling getrandom v0.4.3
+#14 0.554    Compiling hybrid-array v0.4.15
+#14 0.613    Compiling parking_lot_core v0.9.12
+#14 0.683    Compiling parking_lot v0.12.5
+#14 0.703    Compiling crypto-common v0.2.2
+#14 0.937    Compiling block-buffer v0.12.1
+#14 0.971    Compiling digest v0.11.3
+#14 0.983    Compiling ring v0.17.14
+#14 1.017    Compiling num-traits v0.2.19
+#14 1.207    Compiling alloy-rlp v0.3.16
+#14 1.265    Compiling rand_core v0.6.4
+#14 1.320    Compiling either v1.19.0
+#14 1.366    Compiling ruint v1.20.1
+#14 1.546    Compiling sha3 v0.11.0
+#14 1.644    Compiling alloy-primitives v1.7.3
+#14 2.226    Compiling rand_chacha v0.3.1
+#14 2.357    Compiling rand v0.8.8
+#14 2.619    Compiling itertools v0.14.0
+#14 2.633    Compiling ff v0.13.1
+#14 2.663    Compiling sha2 v0.10.9
+#14 3.020    Compiling ethereum_serde_utils v0.8.1
+#14 3.029    Compiling ethereum_hashing v0.8.0
+#14 3.065    Compiling rand_xorshift v0.3.0
+#14 3.094    Compiling tokio v1.53.2
+#14 3.107    Compiling ethereum_ssz v0.10.4 (https://github.com/sigp/ethereum_ssz?rev=974f78f421fbf70cba4e8f84e0fa28c23ad54f34#974f78f4)
+#14 3.334    Compiling group v0.13.0
+#14 3.395    Compiling pairing v0.23.0
+#14 3.410    Compiling tree_hash v0.12.1 (https://github.com/sigp/tree_hash?rev=e5ea1875edddf12438506c3751cbb313f9c52d08#e5ea1875)
+#14 3.552    Compiling blstrs v0.7.1
+#14 3.975    Compiling num-integer v0.1.47
+#14 4.099    Compiling ekzg-bls12-381 v0.9.1
+#14 4.732    Compiling fixed_bytes v0.1.0 (/lighthouse/consensus/fixed_bytes)
+#14 4.764    Compiling tokio-util v0.7.19
+#14 5.413    Compiling ekzg-polynomial v0.9.1
+#14 6.002    Compiling metastruct_macro v0.1.4
+#14 6.249    Compiling libsqlite3-sys v0.39.1
+#14 6.258    Compiling bls v0.2.0 (/lighthouse/crypto/bls)
+#14 6.362    Compiling ekzg-serialization v0.9.1
+#14 6.456    Compiling num-bigint v0.4.8
+#14 6.552    Compiling superstruct v0.10.1
+#14 6.902    Compiling ekzg-trusted-setup v0.9.1
+#14 7.671    Compiling rayon v1.12.0
+#14 8.267    Compiling ekzg-single-open v0.9.1
+#14 8.343    Compiling h2 v0.4.20
+#14 10.31    Compiling eip4844 v0.9.1
+#14 10.49    Compiling icu_normalizer v2.3.0
+#14 10.87    Compiling ekzg-erasure-codes v0.9.1
+#14 10.95    Compiling ekzg-multi-open v0.9.1
+#14 11.33    Compiling fallible-streaming-iterator v0.1.9
+#14 11.36    Compiling fallible-iterator v0.3.0
+#14 11.44    Compiling hyper v1.12.0
+#14 12.86    Compiling rust_eth_kzg v0.9.1
+#14 13.05    Compiling idna_adapter v1.2.2
+#14 13.09    Compiling xmss v0.1.0 (/lighthouse/crypto/xmss)
+#14 13.37    Compiling itertools v0.13.0
+#14 13.78    Compiling hyper-util v0.1.21
+#14 14.53    Compiling milhouse v0.9.0 (https://github.com/sigp/milhouse?rev=d67aabd2a7c405b3c16f4aaff159b137dc5b5e38#d67aabd2)
+#14 14.72    Compiling tempfile v3.27.0
+#14 14.95    Compiling rand v0.10.3
+#14 15.13    Compiling idna v1.1.0
+#14 15.80    Compiling kzg v0.1.0 (/lighthouse/crypto/kzg)
+#14 16.47    Compiling eth2_interop_keypairs v0.2.0 (/lighthouse/common/eth2_interop_keypairs)
+#14 16.75    Compiling rustls-webpki v0.103.16
+#14 17.47    Compiling metastruct v0.1.4
+#14 17.48    Compiling compare_fields v0.1.1
+#14 17.51    Compiling swap_or_not_shuffle v0.2.0 (/lighthouse/consensus/swap_or_not_shuffle)
+#14 17.56    Compiling merkle_proof v0.2.0 (/lighthouse/consensus/merkle_proof)
+#14 17.76    Compiling ssz_types v0.14.1 (https://github.com/sigp/ssz_types?rev=8955d22edc7633f26fe3b5ac933facb5121d717a#8955d22e)
+#14 17.85    Compiling rustls v0.23.46
+#14 23.80    Compiling url v2.5.9
+#14 24.52    Compiling tower v0.5.3
+#14 24.79    Compiling tokio-rustls v0.26.6
+#14 24.86    Compiling blst v0.3.17
+#14 25.98    Compiling async-compression v0.4.50
+#14 26.09    Compiling hyper-rustls v0.27.10
+#14 26.28    Compiling tower-http v0.6.11
+#14 26.48    Compiling uuid v1.27.0
+#14 26.66    Compiling futures-executor v0.3.34
+#14 26.77    Compiling block-padding v0.3.3
+#14 26.96    Compiling rusqlite v0.41.1
+#14 26.96    Compiling inout v0.1.4
+#14 26.99    Compiling reqwest v0.12.28
+#14 27.64    Compiling types v0.2.1 (/lighthouse/consensus/types)
+#14 33.00    Compiling prometheus v0.13.4
+#14 34.21    Compiling metrics v0.2.0 (/lighthouse/common/metrics)
+#14 34.63    Compiling cipher v0.4.4
+#14 34.94    Compiling axum v0.8.9
+#14 36.36    Compiling hyper-timeout v0.5.2
+#14 36.41    Compiling tokio-stream v0.1.19
+#14 36.52    Compiling crypto-bigint v0.7.11
+#14 37.51    Compiling tonic v0.13.1
+#14 41.54    Compiling opentelemetry_sdk v0.30.0
+#14 43.22    Compiling sensitive_url v0.1.0
+#14 43.27    Compiling der v0.8.2
+#14 45.30    Compiling opentelemetry-proto v0.30.0
+#14 45.90    Compiling opentelemetry-http v0.30.0
+#14 46.39    Compiling salsa20 v0.10.2
+#14 46.42    Compiling scrypt v0.11.0
+#14 46.59    Compiling opentelemetry-otlp v0.30.0
+#14 46.68    Compiling spki v0.8.1
+#14 46.86    Compiling aes v0.8.4
+#14 47.06    Compiling futures v0.3.34
+#14 47.08    Compiling num-iter v0.1.46
+#14 47.10    Compiling fs2 v0.4.3
+#14 47.13    Compiling base64ct v1.8.3
+#14 47.21    Compiling chrono v0.4.45
+#14 47.82    Compiling tracing-subscriber v0.3.23
+#14 48.22    Compiling pem-rfc7468 v0.7.0
+#14 48.41    Compiling sec1 v0.8.1
+#14 48.60    Compiling num-bigint-dig v0.8.6
+#14 49.90    Compiling pq_measurement v0.1.0 (/lighthouse/common/pq_measurement)
+#14 49.91    Compiling pkcs8 v0.11.0
+#14 50.35    Compiling signature v3.0.0
+#14 50.38    Compiling const-oid v0.9.6
+#14 50.62    Compiling flagset v0.4.7
+#14 50.64    Compiling winnow v1.0.4
+#14 51.74    Compiling alloy-sol-type-parser v1.7.3
+#14 52.19    Compiling der v0.7.10
+#14 52.98    Compiling pq_prover v0.1.0 (/lighthouse/beacon_node/pq_prover)
+#14 54.16    Compiling tracing-appender v0.2.5
+#14 55.26    Compiling elliptic-curve v0.14.1
+#14 55.60    Compiling eth2_key_derivation v0.1.0 (/lighthouse/crypto/eth2_key_derivation)
+#14 55.91    Compiling logroller v0.1.12
+#14 56.68    Compiling primefield v0.14.0
+#14 56.73    Compiling builder_types v0.1.0 (/lighthouse/common/builder_types)
+#14 57.03    Compiling ctr v0.9.2
+#14 57.09    Compiling integer-sqrt v0.1.5
+#14 57.10    Compiling hmac v0.13.0
+#14 57.26    Compiling eth2_keystore v0.1.0 (/lighthouse/crypto/eth2_keystore)
+#14 59.06    Compiling rfc6979 v0.6.0
+#14 59.09    Compiling state_processing v0.2.0 (/lighthouse/consensus/state_processing)
+#14 60.96    Compiling wnaf v0.14.1
+#14 61.01    Compiling logging v0.2.0 (/lighthouse/common/logging)
+#14 62.72    Compiling alloy-sol-types v1.7.3
+#14 63.49    Compiling spki v0.7.3
+#14 63.55    Compiling alloy-json-abi v1.7.3
+#14 64.79    Compiling deposit_contract v0.2.0 (/lighthouse/common/deposit_contract)
+#14 65.34    Compiling pretty_reqwest_error v0.1.0 (/lighthouse/common/pretty_reqwest_error)
+#14 65.39    Compiling sha2 v0.11.0
+#14 65.87    Compiling asn1-rs v0.7.2
+#14 66.74    Compiling eth2_config v0.2.0 (/lighthouse/common/eth2_config)
+#14 67.36    Compiling alloy-dyn-abi v1.7.3
+#14 68.43    Compiling curve25519-dalek v5.1.0
+#14 69.25    Compiling primeorder v0.14.0
+#14 69.37    Compiling task_executor v0.1.0 (/lighthouse/common/task_executor)
+#14 69.76    Compiling ecdsa v0.17.0
+#14 69.92    Compiling ed25519 v3.0.0
+#14 69.92    Compiling lockfile v0.1.0 (/lighthouse/common/lockfile)
+#14 69.96    Compiling proto_array v0.2.0 (/lighthouse/consensus/proto_array)
+#14 69.96    Compiling scheduled-thread-pool v0.2.7
+#14 70.13    Compiling rustc-hash v1.1.0
+#14 70.15    Compiling reqwest-eventsource v0.6.0
+#14 70.43    Compiling sha3 v0.12.0
+#14 70.59    Compiling fork_choice v0.1.0 (/lighthouse/consensus/fork_choice)
+#14 71.02    Compiling tiny-bip39 v2.0.0
+#14 71.47    Compiling r2d2 v0.8.10
+#14 71.52    Compiling ed25519-dalek v3.0.0
+#14 72.34    Compiling k256 v0.14.0
+#14 72.76    Compiling eth2_network_config v0.2.0 (/lighthouse/common/eth2_network_config)
+#14 73.33    Compiling x509-cert v0.2.5
+#14 73.74    Compiling validator_metrics v0.1.0 (/lighthouse/validator_client/validator_metrics)
+#14 73.78    Compiling eth2 v0.1.0 (/lighthouse/common/eth2)
+#14 74.81    Compiling cms v0.2.3
+#14 75.69    Compiling enr v0.14.0
+#14 76.40    Compiling validator_dir v0.1.0 (/lighthouse/common/validator_dir)
+#14 76.41    Compiling r2d2_sqlite v0.36.0
+#14 76.49    Compiling eth2_wallet v0.1.0 (/lighthouse/crypto/eth2_wallet)
+#14 77.42    Compiling oid-registry v0.8.1
+#14 77.46    Compiling der-parser v10.0.0
+#14 77.61    Compiling eip_3076 v0.1.0 (/lighthouse/common/eip_3076)
+#14 77.92    Compiling slot_clock v0.2.0 (/lighthouse/common/slot_clock)
+#14 78.00    Compiling cbc v0.1.2
+#14 78.03    Compiling rpassword v5.0.1
+#14 78.10    Compiling x509-parser v0.18.1
+#14 78.28    Compiling account_utils v0.1.0 (/lighthouse/common/account_utils)
+#14 78.85    Compiling pkcs5 v0.7.1
+#14 80.32    Compiling slashing_protection v0.1.0 (/lighthouse/validator_client/slashing_protection)
+#14 81.39    Compiling pkcs12 v0.1.0
+#14 81.55    Compiling des v0.8.1
+#14 81.60    Compiling rc2 v0.8.1
+#14 81.64    Compiling sha1 v0.10.7
+#14 81.74    Compiling p12-keystore v0.2.1
+#14 82.49    Compiling validator_store v0.1.0 (/lighthouse/validator_client/validator_store)
+#14 82.55    Compiling environment v0.1.2 (/lighthouse/lighthouse/environment)
+#14 82.68    Compiling beacon_node_fallback v0.1.0 (/lighthouse/validator_client/beacon_node_fallback)
+#14 83.34    Compiling signing_method v0.1.0 (/lighthouse/validator_client/signing_method)
+#14 83.47    Compiling initialized_validators v0.1.0 (/lighthouse/validator_client/initialized_validators)
+#14 83.59    Compiling doppelganger_service v0.1.0 (/lighthouse/validator_client/doppelganger_service)
+#14 83.76    Compiling genesis v0.2.0 (/lighthouse/beacon_node/genesis)
+#14 84.28    Compiling assert-json-diff v2.0.2
+#14 84.60    Compiling colored v3.1.1
+#14 84.79    Compiling similar v2.7.0
+#14 85.27    Compiling mockito v1.7.2
+#14 85.73    Compiling lighthouse_validator_store v0.1.0 (/lighthouse/validator_client/lighthouse_validator_store)
+#14 87.21    Compiling validator_test_rig v0.1.0 (/lighthouse/testing/validator_test_rig)
+#14 88.33    Compiling builder_store v0.1.0 (/lighthouse/validator_client/builder_store)
+#14 89.05    Compiling graffiti_file v0.1.0 (/lighthouse/validator_client/graffiti_file)
+#14 89.51    Compiling validator_services v0.1.0 (/lighthouse/validator_client/validator_services)
+#14 90.49 validator_client/validator_services/src/block_service.rs:3489:65: error[E0599]: no associated function or constant named `empty` found for struct `BeaconBlockPq022<E, Payload>` in the current scope: associated function or constant not found in `BeaconBlockPq022<MinimalEthSpec>`
+#14 91.18 error: could not compile `validator_services` (lib test) due to 1 previous error
+#14 ERROR: process "/bin/sh -c cargo test --locked --release -p validator_services --features types/portable,spec-minimal --lib pq022 --message-format=short" did not complete successfully: exit code: 101
+------
+ > [stage-0 8/8] RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,id=lighthouse-target-cgu1,target=/lighthouse/target,sharing=locked cargo test --locked --release -p validator_services --features types/portable,spec-minimal --lib pq022 --message-format=short:
+84.60    Compiling colored v3.1.1
+84.79    Compiling similar v2.7.0
+85.27    Compiling mockito v1.7.2
+85.73    Compiling lighthouse_validator_store v0.1.0 (/lighthouse/validator_client/lighthouse_validator_store)
+87.21    Compiling validator_test_rig v0.1.0 (/lighthouse/testing/validator_test_rig)
+88.33    Compiling builder_store v0.1.0 (/lighthouse/validator_client/builder_store)
+89.05    Compiling graffiti_file v0.1.0 (/lighthouse/validator_client/graffiti_file)
+89.51    Compiling validator_services v0.1.0 (/lighthouse/validator_client/validator_services)
+90.49 validator_client/validator_services/src/block_service.rs:3489:65: error[E0599]: no associated function or constant named `empty` found for struct `BeaconBlockPq022<E, Payload>` in the current scope: associated function or constant not found in `BeaconBlockPq022<MinimalEthSpec>`
+91.18 error: could not compile `validator_services` (lib test) due to 1 previous error
+------
+CL.pq022-native-coverage-selection.Dockerfile:9
+--------------------
+   7 |     RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,id=lighthouse-target-cgu1,target=/lighthouse/target,sharing=locked cargo test --locked --release -p beacon_chain --features portable,spec-minimal --lib native_coverage --message-format=short
+   8 |     RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,id=lighthouse-target-cgu1,target=/lighthouse/target,sharing=locked cargo test --locked --release -p eth2 --features types/portable,types/spec-minimal --lib native_coverage --message-format=short
+   9 | >>> RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,id=lighthouse-target-cgu1,target=/lighthouse/target,sharing=locked cargo test --locked --release -p validator_services --features types/portable,spec-minimal --lib pq022 --message-format=short
+  10 |     
+--------------------
+ERROR: failed to build: failed to solve: process "/bin/sh -c cargo test --locked --release -p validator_services --features types/portable,spec-minimal --lib pq022 --message-format=short" did not complete successfully: exit code: 101

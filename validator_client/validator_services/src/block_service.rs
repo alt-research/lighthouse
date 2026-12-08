@@ -1164,7 +1164,7 @@ impl<S: ValidatorStore + 'static, T: SlotClock + 'static> BlockService<S, T> {
             .beacon_nodes
             .first_success(|node| async move {
                 self.check_pq_proposer(slot, &pubkey, freshness)?;
-                node.post_validator_blocks_pq022::<S::E>(slot, reveal, graffiti.as_ref())
+                node.post_validator_blocks_pq022_proposal::<S::E>(slot, reveal, graffiti.as_ref())
                     .await
                     .map_err(|error| {
                         BlockError::Recoverable(format!("Unable to produce PQ block: {error:?}"))
@@ -1179,23 +1179,22 @@ impl<S: ValidatorStore + 'static, T: SlotClock + 'static> BlockService<S, T> {
                 BlockError::from(error)
             })?;
         self.check_pq_proposer(slot, &pubkey, freshness)?;
-        let eth2::types::Pq022BlockAndEnvelope {
-            block,
-            execution_payload_envelope,
-            kzg_proofs,
-            blobs,
-        } = contents;
+        let (block, local_payload) = contents.into_parts().map_err(|error| {
+            self.measurement_proposal_terminal(slot, "failed", "invalid", None);
+            BlockError::Recoverable(error.into())
+        })?;
         let block = types::BeaconBlock::Pq022(block);
         if block.slot() != slot
             || Some(block.proposer_index()) != self.validator_store.validator_index(&pubkey)
-            || block.canonical_root() != execution_payload_envelope.beacon_block_root
         {
             self.measurement_proposal_terminal(slot, "failed", "invalid", None);
             return Err(BlockError::Recoverable(
-                "Beacon node returned a mismatched PQ block or envelope".into(),
+                "Beacon node returned a mismatched native proposal duty".into(),
             ));
         }
-        let payload_root = execution_payload_envelope.payload.tree_hash_root();
+        let payload_root = local_payload
+            .as_ref()
+            .map(|local| local.envelope.payload.tree_hash_root());
         let block_root = self
             .sign_and_publish_block(
                 &fallback,
@@ -1203,13 +1202,23 @@ impl<S: ValidatorStore + 'static, T: SlotClock + 'static> BlockService<S, T> {
                 graffiti,
                 &pubkey,
                 UnsignedBlock::Full(eth2::types::FullBlockContents::Block(block)),
-                Some(payload_root),
+                payload_root,
                 None,
                 Some(freshness),
             )
             .await?
             .as_ref()
             .map(signed_block_root);
+        let Some(eth2::types::Pq022LocalPayload {
+            envelope: execution_payload_envelope,
+            kzg_proofs,
+            blobs,
+        }) = local_payload
+        else {
+            // External builders own their envelope signature/history. The VC
+            // has published the beacon block and must not spend an envelope leaf.
+            return Ok(());
+        };
         if block_root != Some(execution_payload_envelope.beacon_block_root) {
             return Ok(());
         }
@@ -3445,6 +3454,133 @@ mod tests {
         first.expect(0).assert();
         second.expect(0).assert();
     }
+    #[tokio::test]
+    async fn pq022_native_coverage_bare_block_is_published_without_validator_envelope_duty() {
+        use beacon_node_fallback::{BeaconNodeFallback, CandidateBeaconNode};
+        use std::sync::atomic::{AtomicUsize, Ordering};
+        use types::EmptyBlock;
+        for invalid_metadata in [false, true] {
+            let mut harness = ValidatorClientHarness::new(1).await;
+            let mut spec = ForkName::Pq022.make_genesis_spec((*harness.spec).clone());
+            spec.consensus_profile = types::ConsensusProfile::Dependency8288Pq022Material;
+            harness.spec = Arc::new(spec);
+            harness.slot_clock.set_slot(1);
+            harness.beacon_nodes = Arc::new(BeaconNodeFallback::new(
+                vec![
+                    CandidateBeaconNode::new(
+                        harness
+                            .mock_beacon_node_1
+                            .beacon_api_client
+                            .clone()
+                            .with_consensus_profile(harness.spec.consensus_profile),
+                        0,
+                    ),
+                    CandidateBeaconNode::new(
+                        harness
+                            .mock_beacon_node_2
+                            .beacon_api_client
+                            .clone()
+                            .with_consensus_profile(harness.spec.consensus_profile),
+                        1,
+                    ),
+                ],
+                Default::default(),
+                vec![],
+                harness.spec.clone(),
+            ));
+            let mut block = types::BeaconBlockPq022::<types::Spec>::empty(&harness.spec);
+            block.slot = Slot::new(1);
+            block.proposer_index = 0;
+            block
+                .body
+                .signed_execution_payload_bid
+                .message
+                .builder_index = 17;
+            let request = harness.mock_beacon_node_1.mock_native_block_proposal(
+                Slot::new(1),
+                serde_json::to_value(&block).unwrap(),
+                invalid_metadata,
+            );
+            let second_request = if invalid_metadata {
+                let block = types::BeaconBlockPq022::<types::Spec>::empty(&harness.spec);
+                Some(harness.mock_beacon_node_2.mock_native_block_proposal(
+                    Slot::new(1),
+                    serde_json::to_value(block).unwrap(),
+                    true,
+                ))
+            } else {
+                None
+            };
+            let publish = harness
+                .mock_beacon_node_1
+                .mock_post_beacon_blocks_v2_ssz(ForkName::Pq022);
+            let envelope1 = harness.mock_beacon_node_1.mock_pq_endpoint(
+                "POST",
+                "/eth/v1/beacon/execution_payload_envelope",
+                200,
+            );
+            let envelope2 = harness.mock_beacon_node_2.mock_pq_endpoint(
+                "POST",
+                "/eth/v1/beacon/execution_payload_envelope",
+                200,
+            );
+            let calls = Arc::new(AtomicUsize::new(0));
+            let seen = calls.clone();
+            let expected_root = types::BeaconBlock::Pq022(block).canonical_root();
+            let store = validator_test_rig::mock_validator_store::MockValidatorStore::with_native_block_proposal(0, types::VrfProof::default(), move |unsigned, slot, local_root| {
+            seen.fetch_add(1, Ordering::SeqCst);
+            assert_eq!(slot, Slot::new(1));
+            assert_eq!(local_root, None);
+            assert_eq!(unsigned.block_root(), expected_root);
+            async move {
+                let UnsignedBlock::Full(eth2::types::FullBlockContents::Block(block)) = unsigned else { panic!("native bare block required"); };
+                // Service-flow test double only: SDK/history authority is covered
+                // by separate real-crypto tests, never by this empty signature.
+                Ok(validator_store::SignedBlock::Full(eth2::types::PublishBlockRequest::Block(Arc::new(types::SignedBeaconBlock::with_empty_signature(block)))))
+            }
+        });
+            let service = pq_mock_service(&harness, store);
+            let result = service
+                .produce_and_publish_pq022_block(Slot::new(1), harness.pubkeys[0])
+                .await;
+            if invalid_metadata {
+                assert!(
+                    result.is_err(),
+                    "{result:?}; signer_calls={}; published={}",
+                    calls.load(Ordering::SeqCst),
+                    harness
+                        .mock_beacon_node_1
+                        .received_full_blocks
+                        .lock()
+                        .unwrap()
+                        .len()
+                );
+                assert_eq!(calls.load(Ordering::SeqCst), 0);
+                // first_success deliberately tries every candidate twice when
+                // all fail. Neither pass may reach the signing/publication step.
+                request.expect(2).assert();
+                second_request.unwrap().expect(2).assert();
+                publish.expect(0).assert();
+                envelope1.expect(0).assert();
+                envelope2.expect(0).assert();
+                continue;
+            }
+            result.unwrap();
+            assert_eq!(calls.load(Ordering::SeqCst), 1);
+            request.expect(1).assert();
+            publish.expect(1).assert();
+            envelope1.expect(0).assert();
+            envelope2.expect(0).assert();
+            let received = harness
+                .mock_beacon_node_1
+                .received_full_blocks
+                .lock()
+                .unwrap();
+            assert_eq!(received.len(), 1);
+            assert_eq!(received[0].signed_block().canonical_root(), expected_root);
+        }
+    }
+
     #[tokio::test]
     async fn pq022_vrf_wait_expires_without_block_request() {
         tokio::time::pause();

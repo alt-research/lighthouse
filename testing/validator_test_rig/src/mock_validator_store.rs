@@ -77,6 +77,16 @@ type NativeIlFn = Box<
         + Sync,
 >;
 
+type NativeBlockFn = Box<
+    dyn Fn(
+            UnsignedBlock<Spec>,
+            Slot,
+            Option<Hash256>,
+        ) -> BoxFuture<'static, Result<SignedBlock<Spec>, StoreError<()>>>
+        + Send
+        + Sync,
+>;
+
 type SignBlockFn =
     Box<dyn Fn() -> BoxFuture<'static, Result<SignedBlock<Spec>, StoreError<()>>> + Send + Sync>;
 
@@ -92,6 +102,8 @@ pub struct MockValidatorStore {
     pq_preferences: Option<PqPreferencesFn>,
     sign_block: Option<SignBlockFn>,
     native_il: Option<NativeIlFn>,
+    native_block: Option<NativeBlockFn>,
+    native_proposal_index: Option<u64>,
 }
 
 impl MockValidatorStore {
@@ -111,6 +123,8 @@ impl MockValidatorStore {
             pq_preferences: None,
             sign_block: None,
             native_il: None,
+            native_block: None,
+            native_proposal_index: None,
         }
     }
 }
@@ -126,6 +140,24 @@ impl MockValidatorStore {
         let mut store =
             Self::with_sign_payload_attestation(|_, _| async { panic!("Unexpected BLS signer") });
         store.native_il = Some(Box::new(move |key, message| hook(key, message).boxed()));
+        store
+    }
+
+    /// Explicit service-flow fixture. Every unexpected envelope/legacy duty
+    /// still uses the default panic; cryptographic authority is tested separately.
+    pub fn with_native_block_proposal<F, Fut>(index: u64, reveal: VrfProof, signer: F) -> Self
+    where
+        F: Fn(UnsignedBlock<Spec>, Slot, Option<Hash256>) -> Fut + Send + Sync + 'static,
+        Fut: Future<Output = Result<SignedBlock<Spec>, StoreError<()>>> + Send + 'static,
+    {
+        let mut store = Self::with_pq_vrf(move |_, _| {
+            let reveal = reveal.clone();
+            async move { Ok(reveal) }
+        });
+        store.native_proposal_index = Some(index);
+        store.native_block = Some(Box::new(move |block, slot, local| {
+            signer(block, slot, local).boxed()
+        }));
         store
     }
 
@@ -284,7 +316,8 @@ impl ValidatorStore for MockValidatorStore {
     }
 
     fn validator_index(&self, _pubkey: &PublicKeyBytes) -> Option<u64> {
-        panic!("MockValidatorStore::validator_index called without a hook")
+        self.native_proposal_index
+            .or_else(|| panic!("MockValidatorStore::validator_index called without a hook"))
     }
 
     fn voting_pubkeys<I, F>(&self, _filter_func: F) -> I
@@ -304,7 +337,11 @@ impl ValidatorStore for MockValidatorStore {
     }
 
     fn graffiti(&self, _validator_pubkey: &PublicKeyBytes) -> Option<Graffiti> {
-        panic!("MockValidatorStore::graffiti called without a hook")
+        if self.native_proposal_index.is_some() {
+            None
+        } else {
+            panic!("MockValidatorStore::graffiti called without a hook")
+        }
     }
 
     fn get_fee_recipient(&self, _validator_pubkey: &PublicKeyBytes) -> Option<Address> {
@@ -330,10 +367,13 @@ impl ValidatorStore for MockValidatorStore {
     async fn sign_block(
         &self,
         _validator_pubkey: PublicKeyBytes,
-        _block: UnsignedBlock<Self::E>,
-        _current_slot: Slot,
-        _local_payload_root: Option<Hash256>,
+        block: UnsignedBlock<Self::E>,
+        current_slot: Slot,
+        local_payload_root: Option<Hash256>,
     ) -> Result<SignedBlock<Self::E>, StoreError<Self::Error>> {
+        if let Some(hook) = &self.native_block {
+            return hook(block, current_slot, local_payload_root).await;
+        }
         match &self.sign_block {
             Some(hook) => hook().await,
             None => panic!("MockValidatorStore::sign_block called without a hook"),

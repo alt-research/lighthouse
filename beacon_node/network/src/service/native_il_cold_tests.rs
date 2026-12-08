@@ -232,6 +232,120 @@ async fn native_complete_il_cold_authentication_eof_capacity_timeout_and_serving
                 step != 0
             );
         }
+        // HTTP-first/out-of-order coverage can be relayed later. A duplicate
+        // accepted claim must trigger missing-root recovery, but cannot create
+        // material authority, even if the transport reports successful EOF.
+        let mut missing = signed.message.clone();
+        missing.bid_root = Hash256::repeat_byte(0x89);
+        let (coverage_committee, _) = chain
+            .inclusion_list_committee(parent, types::Slot::new(0))
+            .unwrap();
+        let absent = Hash256::repeat_byte(0x8a);
+        for (position, validator) in coverage_committee.iter().enumerate() {
+            if *validator == coverage_committee[0] {
+                missing.committee_bits.set(position, true).unwrap();
+                missing.inclusion_list_roots[position] = absent;
+            }
+        }
+        let signing_root = missing.private_signing_root(
+            state.fork().current_version,
+            state.genesis_validators_root(),
+        );
+        let missing = Arc::new(types::SignedNativeILCoverage8288 {
+            message: missing,
+            signature: keys[proposer].sign(&signing_root.0, 520).unwrap(),
+        });
+        let pending = chain
+            .admit_native_coverage(
+                missing.clone(),
+                chain.slot_clock.now_duration().unwrap(),
+                chain.reserve_native_coverage_ingress().unwrap(),
+            )
+            .unwrap();
+        assert!(
+            chain
+                .verify_and_import_native_coverage(pending)
+                .await
+                .unwrap()
+        );
+        // Importing through the chain/HTTP path has no sender peer. The first
+        // gossip copy is a duplicate but still supplies a recovery peer.
+        let mut completion = None;
+        for attempt in 0..2u8 {
+            let id = lighthouse_network::MessageId::from(vec![0xb0, attempt]);
+            service
+                .network_beacon_processor
+                .send_gossip_native_coverage(
+                    id.clone(),
+                    peer,
+                    missing.clone(),
+                    chain.slot_clock.now_duration().unwrap(),
+                )
+                .unwrap();
+            let event = tokio::time::timeout(Duration::from_secs(10), beacon_processor_rx.recv())
+                .await
+                .unwrap()
+                .unwrap();
+            let Work::GossipNativeCoverage(work) = event.work else {
+                panic!("coverage work");
+            };
+            work.await;
+            let mut verdict = false;
+            tokio::time::timeout(Duration::from_secs(10), async {
+                while !verdict || completion.is_none() {
+                    match service.network_recv.recv().await.unwrap() {
+                        NetworkMessage::ValidationResult {
+                            message_id,
+                            validation_result,
+                            ..
+                        } if message_id == id => {
+                            assert_eq!(validation_result, MessageAcceptance::Ignore);
+                            verdict = true;
+                        }
+                        NetworkMessage::FetchNativeInclusionPackages {
+                            peer_id,
+                            request,
+                            completion: done,
+                        } => {
+                            assert_eq!(
+                                attempt, 0,
+                                "duplicate must not start a second active request"
+                            );
+                            assert_eq!(peer_id, peer);
+                            assert_eq!(request.slot, types::Slot::new(0));
+                            assert_eq!(request.dependent_root, dependency);
+                            assert_eq!(request.roots.as_ref(), &[absent]);
+                            assert!(completion.replace(done).is_none());
+                        }
+                        _ => {}
+                    }
+                }
+            })
+            .await
+            .unwrap();
+        }
+        completion.unwrap().send(Ok(())).unwrap();
+        tokio::task::yield_now().await;
+        while let Ok(message) = service.network_recv.try_recv() {
+            assert!(!matches!(
+                message,
+                NetworkMessage::FetchNativeInclusionPackages { .. }
+            ));
+        }
+        assert_eq!(
+            chain
+                .inclusion_list_store
+                .read()
+                .missing_native_package_roots(types::Slot::new(0), dependency, &[absent]),
+            vec![absent]
+        );
+        assert!(
+            !chain
+                .native_builder_inclusion_view(parent, slot)
+                .unwrap()
+                .matches_claim(&missing.message)
+        );
+
         let held = (0..16)
             .map(|_| chain.reserve_native_coverage_ingress().unwrap())
             .collect::<Vec<_>>();
@@ -292,6 +406,114 @@ async fn native_complete_il_cold_authentication_eof_capacity_timeout_and_serving
     );
     service.on_native_il_package_response(peer, 1, None);
     assert!(result.await.unwrap().is_err());
+
+    // A genuine next-slot coverage claim drives the same complete cold path
+    // exercised below. Advance to the previous-slot PTC boundary exactly; do
+    // not weaken admission timing to manufacture a future-slot positive.
+    chain.slot_clock.set_current_time(
+        chain
+            .slot_clock
+            .start_of(slot)
+            .unwrap()
+            .saturating_add(spec.get_payload_attestation_due()),
+    );
+    let (recovery_claim, coverage_completion) = {
+        use state_processing::AllCaches;
+        let proposal_slot = slot.saturating_add(1u64);
+        let head = chain.canonical_head.cached_head();
+        let parent = head.head_block_root();
+        let mut state = head.snapshot.beacon_state.clone();
+        state.build_all_caches(&spec).unwrap();
+        state_processing::state_advance::complete_state_advance(
+            &mut state,
+            None,
+            proposal_slot,
+            None,
+            &spec,
+        )
+        .unwrap();
+        let proposer = state
+            .get_beacon_proposer_index(proposal_slot, &spec)
+            .unwrap();
+        let mut message = types::NativeILCoverage8288 {
+            slot: proposal_slot,
+            proposer_index: proposer as u64,
+            builder_index: types::consts::gloas::BUILDER_INDEX_SELF_BUILD,
+            parent_block_root: parent,
+            bid_root: Hash256::repeat_byte(0x8b),
+            inclusion_list_slot: slot,
+            dependent_root,
+            committee_bits: Default::default(),
+            inclusion_list_roots: Default::default(),
+        };
+        for (position, member) in committee.iter().enumerate() {
+            if *member == index {
+                message.committee_bits.set(position, true).unwrap();
+                message.inclusion_list_roots[position] = root;
+            }
+        }
+        let signing_root = message.private_signing_root(
+            state.fork().current_version,
+            state.genesis_validators_root(),
+        );
+        let signed = Arc::new(types::SignedNativeILCoverage8288 {
+            message,
+            signature: keys[proposer].sign(&signing_root.0, 518).unwrap(),
+        });
+        let id = lighthouse_network::MessageId::from(vec![0xb1, 0]);
+        service
+            .network_beacon_processor
+            .send_gossip_native_coverage(
+                id.clone(),
+                peer,
+                signed.clone(),
+                chain.slot_clock.now_duration().unwrap(),
+            )
+            .unwrap();
+        let event = tokio::time::timeout(Duration::from_secs(10), beacon_processor_rx.recv())
+            .await
+            .unwrap()
+            .unwrap();
+        let Work::GossipNativeCoverage(work) = event.work else {
+            panic!("coverage work");
+        };
+        work.await;
+        let mut accepted = false;
+        let mut recovered = None;
+        tokio::time::timeout(Duration::from_secs(10), async {
+            while !accepted || recovered.is_none() {
+                match service.network_recv.recv().await.unwrap() {
+                    NetworkMessage::ValidationResult {
+                        message_id,
+                        validation_result,
+                        ..
+                    } if message_id == id => {
+                        assert_eq!(validation_result, MessageAcceptance::Accept);
+                        accepted = true;
+                    }
+                    NetworkMessage::FetchNativeInclusionPackages {
+                        peer_id,
+                        request: fetch,
+                        completion,
+                    } => {
+                        assert_eq!(peer_id, peer);
+                        assert_eq!(fetch, request);
+                        assert!(recovered.replace(completion).is_none());
+                    }
+                    _ => {}
+                }
+            }
+        })
+        .await
+        .unwrap();
+        assert!(
+            !chain
+                .native_builder_inclusion_view(parent, proposal_slot)
+                .unwrap()
+                .matches_claim(&signed.message)
+        );
+        (signed, recovered.unwrap())
+    };
 
     let (done, mut result) = tokio::sync::oneshot::channel();
     service.pending_native_il.insert(
@@ -369,6 +591,23 @@ async fn native_complete_il_cold_authentication_eof_capacity_timeout_and_serving
         }
     }
     assert_eq!(result.await.unwrap(), Ok(()));
+    coverage_completion.send(Ok(())).unwrap();
+    assert!(
+        chain
+            .native_builder_inclusion_view(
+                recovery_claim.message.parent_block_root,
+                recovery_claim.message.slot
+            )
+            .unwrap()
+            .matches_claim(&recovery_claim.message)
+    );
+    assert!(
+        chain
+            .inclusion_list_store
+            .read()
+            .missing_native_package_roots(slot, dependent_root, &[root])
+            .is_empty()
+    );
     assert_eq!(
         chain
             .inclusion_list_store

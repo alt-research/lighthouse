@@ -108,11 +108,11 @@ pub async fn produce_block_v4<T: BeaconChainTypes>(
             consensus_version: chain.spec.consensus_profile.wire_fork(fork_name),
             consensus_block_value: Uint256::ZERO,
             execution_payload_value: payload_value,
-            execution_payload_included: include_payload,
+            execution_payload_included: include_payload && envelope.is_some(),
             builder_url: None,
         };
         let response = match (block, envelope) {
-            (BeaconBlock::Pq(block), types::ExecutionPayloadEnvelope::Pq(envelope)) => {
+            (BeaconBlock::Pq(block), Some(types::ExecutionPayloadEnvelope::Pq(envelope))) => {
                 if include_payload {
                     pq_block_reply(
                         api_types::PqBlockAndEnvelope {
@@ -130,7 +130,7 @@ pub async fn produce_block_v4<T: BeaconChainTypes>(
             }
             (
                 BeaconBlock::PqCurrent(block),
-                types::ExecutionPayloadEnvelope::PqCurrent(envelope),
+                Some(types::ExecutionPayloadEnvelope::PqCurrent(envelope)),
             ) => {
                 if include_payload {
                     pq_block_reply(
@@ -147,7 +147,7 @@ pub async fn produce_block_v4<T: BeaconChainTypes>(
                     pq_block_reply(block, metadata, accept_header)?
                 }
             }
-            (BeaconBlock::Pq022(block), types::ExecutionPayloadEnvelope::Pq022(envelope)) => {
+            (BeaconBlock::Pq022(block), Some(types::ExecutionPayloadEnvelope::Pq022(envelope))) => {
                 if include_payload {
                     pq_block_reply(
                         api_types::Pq022BlockAndEnvelope {
@@ -163,6 +163,7 @@ pub async fn produce_block_v4<T: BeaconChainTypes>(
                     pq_block_reply(block, metadata, accept_header)?
                 }
             }
+            (BeaconBlock::Pq022(block), None) => pq_block_reply(block, metadata, accept_header)?,
             _ => {
                 return Err(warp_utils::reject::custom_server_error(
                     "unexpected PQ block/envelope fork".into(),

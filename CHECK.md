@@ -1,10 +1,22 @@
+## 2026-12-08: Coverage cold consumer and actual candidate selection
+
+- [x] Bound per-claim recovery leases, cooldown and cancellation/pruning independently of normative bid gossip.
+- [x] Trigger full-original recovery from authenticated coverage, including duplicate relay after HTTP-first arrival; never promote transport completion to IL authority.
+- [x] Recheck actual parent/window and missing complete roots on bounded workers; preserve deadlines and shared admission.
+- [x] Select actual valid covered native candidates using fresh parent state, preferences, execution parent and complete local material; keep lower eligible candidates visible.
+- [x] Wire native external bare-block producer/HTTP/VC without requiring local self-build success; qualify the actual registered-builder path below.
+- [ ] Complete actual role-bound builder build inputs/process, registration/activation, external envelope publication and durable shared signing history.
+- [ ] Qualify actual-parent gas availability after an EMPTY-head retained restart; current cache initialization seeds genesis/FULL heads only. Recover verified execution ancestry without trusting an unexecuted bid or scanning unbounded history.
+- [ ] Harden the shipping Docker shared target cache against overlapping source snapshots (locked access and fresh local-source timestamps) and link a new exact-source release with provenance before deployment.
+- [x] Add genuine SDK, cold out-of-order/duplicate/cancel/expiry and selected-candidate tests; run appropriate baseline checks and commit evidence.
+
 ## 2026-12-08: Native coverage runtime ingress and retained candidates
 
 - [x] Resolve actual imported parent/branch state, advance to the duty slot, independently derive committee/dependency and verify through bounded blocking work.
 - [x] Freeze original arrival, recheck clock/branch after asynchronous work and admit only authenticated claims into the node-scoped cache.
 - [x] Retain bounded already-authenticated native bid history after ordinary highest-only gossip acceptance; keep lower candidates available for coverage selection.
 - [x] Connect bounded private HTTP/gossip publication and ensure body/queue deadlines cannot indefinitely hold shared IL admission.
-- [ ] Connect coverage-triggered cold-root consumers and actual covered-candidate selection; the transport gateway alone does not close these gates.
+- [x] Connect coverage-triggered cold-root consumers and current-state covered-candidate selection; actual registered-builder acceptance remains open.
 - [x] Exercise stored-parent SDK authority, HTTP/gossip admission, expiry/cancellation, retained candidate shadowing and preserved baseline checks; full live reorg remains in end-to-end acceptance.
 
 ## 2026-12-08: Source-pinned native PQ network metadata
@@ -22,7 +34,7 @@
 - [x] Connect actual parent/committee/state resolution and bounded asynchronous HTTP/gossip admission; the prepared-state verifier is not a network gateway.
 - [x] Verify carried-leaf SDK signatures, real parent/proposer/builder state and branch/slot/root bindings before bounded coverage storage.
 - [x] Retain bounded lower authenticated candidates when a higher bid arrives; keep normative bid gossip verification unchanged. Actual covered selection remains open.
-- [ ] Recover unknown complete IL roots through the bounded private cold protocol and re-evaluate current coverage/branch after completion.
+- [x] Recover unknown complete IL roots through bounded private cold requests and re-read complete authority/coverage; ACKs alone grant no material authority.
 - [ ] Connect proposer external-bid construction, bare-block HTTP/VC publication and actual builder envelope production without requiring local self-build success.
 - [ ] Share durable builder bid/envelope/coverage counter/fence and complete recovery history, including explicit role/chain/preregistration bindings.
 - [ ] Add genuine SDK, out-of-order, shadowing, cold, wrong-key/branch/slot, reorg and deadline tests; preserve old schemas, roots and profiles.

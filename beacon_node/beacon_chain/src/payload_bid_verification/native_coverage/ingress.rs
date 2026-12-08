@@ -92,7 +92,7 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
 
     /// Root-only eligibility for an out-of-order assertion. A future selected
     /// bid must still pass the full FULL/EMPTY execution-parent compatibility.
-    fn native_coverage_parent(
+    pub(crate) fn native_coverage_parent(
         &self,
         slot: Slot,
         root: Hash256,
@@ -207,6 +207,71 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
             spec: &self.spec,
         };
         VerifiedNativeILCoverage::authenticate(signed, &context).map_err(Into::into)
+    }
+
+    /// Recover only original packages absent from the authenticated local store.
+    /// Keep the lease and shared CPU permit inside detached blocking work, then
+    /// recheck actual branch/window before the network may send its request.
+    pub async fn native_coverage_cold_roots(
+        self: &Arc<Self>,
+        lease: super::NativeCoverageColdFetch,
+    ) -> Result<(super::NativeCoverageColdFetch, Vec<Hash256>), NativeCoverageIngressError> {
+        let (_, work) = self.inclusion_list_store.read().native_validation_limits();
+        let work = tokio::time::timeout(Duration::from_secs(8), work.acquire_owned())
+            .await
+            .map_err(|_| {
+                NativeCoverageIngressError::Unavailable("coverage recovery queue deadline".into())
+            })?
+            .map_err(|_| {
+                NativeCoverageIngressError::Unavailable("coverage recovery worker closed".into())
+            })?;
+        let chain = self.clone();
+        let job = self.spawn_blocking_handle(
+            move || {
+                let _work = work;
+                let message = &lease.signed().message;
+                let now = chain.slot_clock.now_duration().ok_or_else(|| {
+                    NativeCoverageIngressError::Unavailable("coverage recovery clock".into())
+                })?;
+                arrival(&chain, message.slot, now)?;
+                chain.native_coverage_parent(message.slot, message.parent_block_root)?;
+                let roots = message
+                    .inclusion_list_roots
+                    .iter()
+                    .filter(|root| **root != Hash256::ZERO)
+                    .copied()
+                    .collect::<std::collections::BTreeSet<_>>()
+                    .into_iter()
+                    .collect::<Vec<_>>();
+                let missing = chain
+                    .inclusion_list_store
+                    .read()
+                    .missing_native_package_roots(
+                        message.inclusion_list_slot,
+                        message.dependent_root,
+                        &roots,
+                    );
+                Ok::<_, NativeCoverageIngressError>((lease, missing))
+            },
+            "native_coverage_cold_roots",
+        );
+        let (lease, roots) = tokio::time::timeout(Duration::from_secs(8), job)
+            .await
+            .map_err(|_| {
+                NativeCoverageIngressError::Unavailable("coverage recovery work deadline".into())
+            })?
+            .map_err(|error| {
+                NativeCoverageIngressError::Unavailable(format!(
+                    "coverage recovery task: {error:?}"
+                ))
+            })??;
+        let message = &lease.signed().message;
+        let now = self.slot_clock.now_duration().ok_or_else(|| {
+            NativeCoverageIngressError::Unavailable("coverage recovery clock".into())
+        })?;
+        arrival(self, message.slot, now)?;
+        self.native_coverage_parent(message.slot, message.parent_block_root)?;
+        Ok((lease, roots))
     }
 
     /// Only successful SDK authentication followed by a fresh clock/branch

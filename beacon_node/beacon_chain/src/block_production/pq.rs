@@ -30,7 +30,7 @@ use types::{
 
 pub struct PqBlockContents<E: EthSpec> {
     pub block: BeaconBlock<E>,
-    pub envelope: types::ExecutionPayloadEnvelope<E>,
+    pub envelope: Option<types::ExecutionPayloadEnvelope<E>>,
     pub kzg_proofs: KzgProofs<E>,
     pub blobs: BlobsList<E>,
     pub payload_value: Uint256,
@@ -180,41 +180,80 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
         } else {
             parent_bid.parent_block_hash()
         };
-        let execution_layer = self
-            .execution_layer
-            .as_ref()
-            .ok_or(BlockProductionError::ExecutionLayerMissing)?;
-        let gas_limit = execution_layer
-            .get_proposer_gas_limit(block.proposer_index())
-            .await;
-        let build_execution_payload = async {
-            let chain = Arc::clone(self);
-            let payload_state = Arc::clone(&state);
-            let (parent_root, proposer) = (block.parent_root(), block.proposer_index());
-            let handle = self
-                .task_executor
+        let native_parent_requests = match &parent_requests {
+            types::ExecutionRequests::Pq022(requests) => Some(requests.common_requests()),
+            _ => None,
+        };
+        let external_bid = if let Some(requests) = native_parent_requests.clone() {
+            let chain = self.clone();
+            let state = state.clone();
+            let parent_root = block.parent_root();
+            self.task_executor
                 .spawn_blocking_handle(
-                    move || {
-                        get_execution_payload_gloas(
-                            chain,
-                            &payload_state,
-                            parent_root,
-                            parent_hash,
-                            parent_envelope.filter(|_| should_build_on_full),
-                            proposer,
-                            slot,
-                            gas_limit,
-                        )
+                    move || match chain.select_native_covered_bid(
+                        &state,
+                        parent_root,
+                        parent_hash,
+                        &requests,
+                        None,
+                    ) {
+                        Ok(bid) => bid,
+                        Err(error) => {
+                            debug!(?error, "No locally available covered native bid");
+                            None
+                        }
                     },
-                    "pq_execution_attributes",
+                    "pq_select_covered_bid",
                 )
                 .ok_or(BlockProductionError::ShuttingDown)?
                 .await
-                .map_err(BlockProductionError::TokioJoin)??;
-            handle
-                .await
                 .map_err(BlockProductionError::TokioJoin)?
-                .ok_or(BlockProductionError::ShuttingDown)?
+        } else {
+            None
+        };
+        let build_execution_payload = async {
+            if external_bid.is_some() {
+                return None;
+            }
+            Some(
+                async {
+                    let execution_layer = self
+                        .execution_layer
+                        .as_ref()
+                        .ok_or(BlockProductionError::ExecutionLayerMissing)?;
+                    let gas_limit = execution_layer
+                        .get_proposer_gas_limit(block.proposer_index())
+                        .await;
+                    let chain = Arc::clone(self);
+                    let payload_state = Arc::clone(&state);
+                    let (parent_root, proposer) = (block.parent_root(), block.proposer_index());
+                    let handle = self
+                        .task_executor
+                        .spawn_blocking_handle(
+                            move || {
+                                get_execution_payload_gloas(
+                                    chain,
+                                    &payload_state,
+                                    parent_root,
+                                    parent_hash,
+                                    parent_envelope.filter(|_| should_build_on_full),
+                                    proposer,
+                                    slot,
+                                    gas_limit,
+                                )
+                            },
+                            "pq_execution_attributes",
+                        )
+                        .ok_or(BlockProductionError::ShuttingDown)?
+                        .await
+                        .map_err(BlockProductionError::TokioJoin)??;
+                    handle
+                        .await
+                        .map_err(BlockProductionError::TokioJoin)?
+                        .ok_or(BlockProductionError::ShuttingDown)?
+                }
+                .await,
+            )
         };
         let (payload, ((attestations, proof), selection_time)) =
             tokio::join!(build_execution_payload, async {
@@ -246,46 +285,76 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
                 }),
             );
         }
-        let BlockProposalContentsGloas {
-            payload,
-            payload_value,
-            blob_kzg_commitments,
-            blobs_and_proofs,
-            execution_requests,
-            current_requests,
-            ..
-        } = payload?.contents;
-        let execution_requests = match state.fork_name_unchecked() {
-            ForkName::PqCurrent => match current_requests {
-                Some(requests @ types::ExecutionRequests::PqCurrent(_)) => requests,
-                _ => return Err(BlockProductionError::MissingExecutionRequests),
-            },
-            ForkName::Pq022 => match current_requests {
-                Some(requests @ types::ExecutionRequests::Pq022(_)) => requests,
-                _ => return Err(BlockProductionError::MissingExecutionRequests),
-            },
-            _ => types::ExecutionRequests::Pq(ExecutionRequestsPq::from(&execution_requests)),
-        };
-        let bid = ExecutionPayloadBidGloas {
-            parent_block_hash: parent_hash,
-            parent_block_root: block.parent_root(),
-            block_hash: payload.block_hash,
-            prev_randao: payload.prev_randao,
-            fee_recipient: Address::ZERO,
-            gas_limit: payload.gas_limit,
-            builder_index: BUILDER_INDEX_SELF_BUILD,
-            slot,
-            value: 0,
-            execution_payment: 0,
-            blob_kzg_commitments,
-            execution_requests_root: execution_requests.tree_hash_root(),
+        let (signed_bid, local_payload, payload_value) = if let Some(bid) = &external_bid {
+            (
+                (**bid).clone(),
+                None,
+                super::bid_selection::gwei_to_wei(bid.message().value()),
+            )
+        } else {
+            let payload = payload
+                .ok_or(BlockProductionError::ExecutionLayerMissing)??
+                .contents;
+            let BlockProposalContentsGloas {
+                payload,
+                payload_value,
+                blob_kzg_commitments,
+                blobs_and_proofs,
+                execution_requests,
+                current_requests,
+                ..
+            } = payload;
+            let execution_requests = match state.fork_name_unchecked() {
+                ForkName::PqCurrent => match current_requests {
+                    Some(requests @ types::ExecutionRequests::PqCurrent(_)) => requests,
+                    _ => return Err(BlockProductionError::MissingExecutionRequests),
+                },
+                ForkName::Pq022 => match current_requests {
+                    Some(requests @ types::ExecutionRequests::Pq022(_)) => requests,
+                    _ => return Err(BlockProductionError::MissingExecutionRequests),
+                },
+                _ => types::ExecutionRequests::Pq(ExecutionRequestsPq::from(&execution_requests)),
+            };
+            let message = ExecutionPayloadBidGloas {
+                parent_block_hash: parent_hash,
+                parent_block_root: block.parent_root(),
+                block_hash: payload.block_hash,
+                prev_randao: payload.prev_randao,
+                fee_recipient: Address::ZERO,
+                gas_limit: payload.gas_limit,
+                builder_index: BUILDER_INDEX_SELF_BUILD,
+                slot,
+                value: 0,
+                execution_payment: 0,
+                blob_kzg_commitments,
+                execution_requests_root: execution_requests.tree_hash_root(),
+            };
+            let signed_bid = if state.fork_name_unchecked() == ForkName::Pq022 {
+                types::SignedExecutionPayloadBid::Pq022(types::SignedExecutionPayloadBidPq022 {
+                    message,
+                    signature: types::XmssSignatureV022::empty(),
+                })
+            } else {
+                types::SignedExecutionPayloadBid::Pq(SignedExecutionPayloadBidPq {
+                    message,
+                    signature: XmssSignature::empty(),
+                })
+            };
+            (
+                signed_bid,
+                Some((payload, execution_requests, blobs_and_proofs)),
+                payload_value,
+            )
         };
         if state.fork_name_unchecked() == ForkName::Pq022 {
-            *block.body_mut().signed_execution_payload_bid_pq022_mut()? =
-                types::SignedExecutionPayloadBidPq022 {
-                    message: bid,
-                    signature: types::XmssSignatureV022::empty(),
-                };
+            *block.body_mut().signed_execution_payload_bid_pq022_mut()? = match signed_bid {
+                types::SignedExecutionPayloadBid::Pq022(bid) => bid,
+                _ => {
+                    return Err(BlockProductionError::InvalidBlockVariant(
+                        "native bid variant".into(),
+                    ));
+                }
+            };
             *block.body_mut().attestations_pq022_mut()? = ssz_types::ProgressiveVariableList::new(
                 attestations
                     .into_iter()
@@ -298,11 +367,14 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
             )
             .map_err(BlockProductionError::SszTypesError)?;
         } else {
-            *block.body_mut().signed_execution_payload_bid_pq_mut()? =
-                SignedExecutionPayloadBidPq {
-                    message: bid,
-                    signature: XmssSignature::empty(),
-                };
+            *block.body_mut().signed_execution_payload_bid_pq_mut()? = match signed_bid {
+                types::SignedExecutionPayloadBid::Pq(bid) => bid,
+                _ => {
+                    return Err(BlockProductionError::InvalidBlockVariant(
+                        "PQ bid variant".into(),
+                    ));
+                }
+            };
             *block.body_mut().attestations_pq_mut()? =
                 ssz_types::ProgressiveVariableList::new(attestations)
                     .map_err(BlockProductionError::SszTypesError)?;
@@ -333,6 +405,27 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
                     } else {
                         types::BlockSignature::Xmss(Box::new(XmssSignature::empty()))
                     };
+                    if let Some(external) = external_bid.as_ref() {
+                        let requests = native_parent_requests.as_ref().ok_or_else(|| {
+                            BlockProductionError::InvalidBlockVariant(
+                                "native parent requests required".into(),
+                            )
+                        })?;
+                        if !matches!(
+                            chain.select_native_covered_bid(
+                                &state,
+                                block.parent_root(),
+                                parent_hash,
+                                requests,
+                                Some(external)
+                            ),
+                            Ok(Some(_))
+                        ) {
+                            return Err(BlockProductionError::InvalidBlockVariant(
+                                "native bid coverage/authority changed during production".into(),
+                            ));
+                        }
+                    }
                     let signed = SignedBeaconBlock::from_block(block, signature)?;
                     let block_size = signed.ssz_bytes_len();
                     metrics::observe(&metrics::BLOCK_SIZE, block_size as f64);
@@ -349,6 +442,17 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
                     )?;
                     let (mut block, _) = signed.deconstruct();
                     *block.state_root_mut() = state.update_tree_hash_cache()?;
+                    let Some((payload, execution_requests, blobs_and_proofs)) = local_payload
+                    else {
+                        metrics::inc_counter(&metrics::BLOCK_PRODUCTION_SUCCESSES);
+                        return Ok(PqBlockContents {
+                            block,
+                            envelope: None,
+                            kzg_proofs: Default::default(),
+                            blobs: Default::default(),
+                            payload_value,
+                        });
+                    };
                     let envelope = match execution_requests {
                         types::ExecutionRequests::Pq(execution_requests) => {
                             types::ExecutionPayloadEnvelope::Pq(ExecutionPayloadEnvelopePq {
@@ -425,7 +529,7 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
                     metrics::inc_counter(&metrics::BLOCK_PRODUCTION_SUCCESSES);
                     Ok(PqBlockContents {
                         block,
-                        envelope,
+                        envelope: Some(envelope),
                         kzg_proofs,
                         blobs,
                         payload_value,

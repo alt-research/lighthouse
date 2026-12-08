@@ -28,6 +28,7 @@ use std::fmt::{self, Display};
 use std::str::FromStr;
 use std::sync::Arc;
 use superstruct::superstruct;
+use tree_hash::TreeHash;
 
 // TODO(mac): Temporary module and re-export hack to expose old `consensus/types` via `eth2/types`.
 pub use crate::beacon_response::*;
@@ -1122,6 +1123,87 @@ pub struct Pq022BlockAndEnvelope<E: EthSpec> {
     pub kzg_proofs: KzgProofs<E>,
     #[serde(with = "ssz_types::serde_utils::list_of_hex_fixed_vec")]
     pub blobs: BlobsList<E>,
+}
+
+/// Native external-builder production returns the consensus block alone. Local
+/// builds retain the existing combined response and exact wire schema.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(untagged, bound = "E: EthSpec")]
+pub enum Pq022BlockProposal<E: EthSpec> {
+    WithEnvelope(Box<Pq022BlockAndEnvelope<E>>),
+    Block(Box<types::BeaconBlockPq022<E>>),
+}
+
+pub struct Pq022LocalPayload<E: EthSpec> {
+    pub envelope: types::ExecutionPayloadEnvelopePq022<E>,
+    pub kzg_proofs: KzgProofs<E>,
+    pub blobs: BlobsList<E>,
+}
+
+impl<E: EthSpec> Pq022BlockProposal<E> {
+    /// Never ask a validator to sign an external builder's envelope. Also bind
+    /// local envelopes to the exact returned block and its execution commitment.
+    pub fn into_parts(
+        self,
+    ) -> Result<(types::BeaconBlockPq022<E>, Option<Pq022LocalPayload<E>>), &'static str> {
+        use types::consts::gloas::BUILDER_INDEX_SELF_BUILD;
+        match self {
+            Self::Block(block) => {
+                if block
+                    .body
+                    .signed_execution_payload_bid
+                    .message
+                    .builder_index
+                    == BUILDER_INDEX_SELF_BUILD
+                {
+                    return Err("native self build requires its local envelope");
+                }
+                Ok((*block, None))
+            }
+            Self::WithEnvelope(contents) => {
+                let Pq022BlockAndEnvelope {
+                    block,
+                    execution_payload_envelope: envelope,
+                    kzg_proofs,
+                    blobs,
+                } = *contents;
+                let bid = &block.body.signed_execution_payload_bid.message;
+                if bid.builder_index != BUILDER_INDEX_SELF_BUILD
+                    || envelope.builder_index != BUILDER_INDEX_SELF_BUILD
+                    || envelope.beacon_block_root != block.tree_hash_root()
+                    || envelope.parent_beacon_block_root != block.parent_root
+                    || envelope.payload.block_hash != bid.block_hash
+                    || envelope.payload.prev_randao != bid.prev_randao
+                    || envelope.payload.gas_limit != bid.gas_limit
+                    || envelope.execution_requests.tree_hash_root() != bid.execution_requests_root
+                {
+                    return Err("native local block/envelope commitment or role mismatch");
+                }
+                Ok((
+                    block,
+                    Some(Pq022LocalPayload {
+                        envelope,
+                        kzg_proofs,
+                        blobs,
+                    }),
+                ))
+            }
+        }
+    }
+}
+
+impl<'de, E: EthSpec> ContextDeserialize<'de, ForkName> for Pq022BlockProposal<E> {
+    fn context_deserialize<D: serde::Deserializer<'de>>(
+        deserializer: D,
+        fork: ForkName,
+    ) -> Result<Self, D::Error> {
+        if fork != ForkName::Pq022 {
+            return Err(serde::de::Error::custom(
+                "native block proposal must specify the PQ fork",
+            ));
+        }
+        Self::deserialize(deserializer)
+    }
 }
 
 impl<'de, E: EthSpec> ContextDeserialize<'de, ForkName> for Pq022BlockAndEnvelope<E> {
@@ -3825,5 +3907,96 @@ mod native_il_event_tests {
             .unwrap(),
             EventKind::InclusionList(_)
         ));
+    }
+}
+
+#[cfg(test)]
+mod native_proposal_tests {
+    use super::*;
+    use types::consts::gloas::BUILDER_INDEX_SELF_BUILD;
+    type E = types::MinimalEthSpec;
+
+    #[test]
+    fn native_coverage_proposal_preserves_bare_external_and_binds_local_envelope() {
+        let mut spec = ForkName::Pq022.make_genesis_spec(types::ChainSpec::minimal());
+        spec.consensus_profile = types::ConsensusProfile::Dependency8288Pq022Material;
+        let mut block = types::BeaconBlockPq022::<E>::empty(&spec);
+        block.slot = Slot::new(1);
+        block
+            .body
+            .signed_execution_payload_bid
+            .message
+            .builder_index = 0;
+        let external = Pq022BlockProposal::Block(Box::new(block.clone()));
+        let encoded = serde_json::to_value(&external).unwrap();
+        assert!(encoded.get("slot").is_some());
+        assert!(encoded.get("execution_payload_envelope").is_none());
+        let decoded: Pq022BlockProposal<E> = serde_json::from_value(encoded).unwrap();
+        let (bare, local) = decoded.into_parts().unwrap();
+        assert_eq!(bare, block);
+        assert!(local.is_none());
+        block
+            .body
+            .signed_execution_payload_bid
+            .message
+            .builder_index = BUILDER_INDEX_SELF_BUILD;
+        assert!(
+            Pq022BlockProposal::Block(Box::new(block.clone()))
+                .into_parts()
+                .is_err()
+        );
+        let mut envelope = types::ExecutionPayloadEnvelopePq022::<E> {
+            payload: Default::default(),
+            execution_requests: Default::default(),
+            builder_index: BUILDER_INDEX_SELF_BUILD,
+            beacon_block_root: Hash256::ZERO,
+            parent_beacon_block_root: block.parent_root,
+        };
+        let bid = &mut block.body.signed_execution_payload_bid.message;
+        bid.block_hash = envelope.payload.block_hash;
+        bid.prev_randao = envelope.payload.prev_randao;
+        bid.gas_limit = envelope.payload.gas_limit;
+        bid.execution_requests_root = envelope.execution_requests.tree_hash_root();
+        envelope.beacon_block_root = block.tree_hash_root();
+        let combined = Pq022BlockAndEnvelope {
+            block,
+            execution_payload_envelope: envelope,
+            kzg_proofs: Default::default(),
+            blobs: Default::default(),
+        };
+        let json =
+            serde_json::to_value(Pq022BlockProposal::WithEnvelope(Box::new(combined.clone())))
+                .unwrap();
+        let decoded: Pq022BlockProposal<E> = serde_json::from_value(json).unwrap();
+        assert!(decoded.into_parts().unwrap().1.is_some());
+        for field in 0..6 {
+            let mut wrong = combined.clone();
+            match field {
+                0 => {
+                    wrong
+                        .block
+                        .body
+                        .signed_execution_payload_bid
+                        .message
+                        .builder_index = 0
+                }
+                1 => wrong.execution_payload_envelope.builder_index = 0,
+                2 => wrong.execution_payload_envelope.beacon_block_root = Hash256::repeat_byte(1),
+                3 => {
+                    wrong.execution_payload_envelope.parent_beacon_block_root =
+                        Hash256::repeat_byte(1)
+                }
+                4 => {
+                    wrong.execution_payload_envelope.payload.block_hash =
+                        types::ExecutionBlockHash::from_root(Hash256::repeat_byte(1))
+                }
+                _ => wrong.execution_payload_envelope.payload.gas_limit += 1,
+            }
+            assert!(
+                Pq022BlockProposal::WithEnvelope(Box::new(wrong))
+                    .into_parts()
+                    .is_err()
+            );
+        }
     }
 }

@@ -1,0 +1,2 @@
+# Retain exact captured diagnostic bytes for receipt SHA256 checks.
+*.log -text

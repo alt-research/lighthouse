@@ -38,11 +38,11 @@ serde_json = { workspace = true }
 ssz_types = { workspace = true }
 superstruct = { workspace = true }
 tokio = { workspace = true }
+tree_hash = { workspace = true }
 types = { workspace = true }
 zeroize = { workspace = true, optional = true }
 
 [dev-dependencies]
 arbitrary = { workspace = true }
 builder_types = { workspace = true, features = ["arbitrary"] }
-tree_hash = { workspace = true }
 types = { workspace = true, features = ["arbitrary"] }

@@ -208,13 +208,21 @@ jobs:
             rg -Fq "$case ... ok" woof-test-results/native-builder-coverage-auth.log
           done
           rg -Fq 'test result: ok. 6 passed; 0 failed; 0 ignored;' woof-test-results/native-builder-coverage-auth.log
+      - name: Check native bare external proposal and local commitment boundary
+        run: |
+          cargo test --locked --release -p eth2 --features types/spec-minimal --lib native_coverage 2>&1 | tee woof-test-results/native-bare-proposal.log
+          rg -Fq 'native_coverage_proposal_preserves_bare_external_and_binds_local_envelope ... ok' woof-test-results/native-bare-proposal.log
+          rg -Fq 'test result: ok. 1 passed; 0 failed; 0 ignored;' woof-test-results/native-bare-proposal.log
+          cargo test --locked --release -p validator_services --features spec-minimal --lib pq022_native_coverage 2>&1 | tee woof-test-results/native-bare-vc.log
+          rg -Fq 'pq022_native_coverage_bare_block_is_published_without_validator_envelope_duty ... ok' woof-test-results/native-bare-vc.log
+          rg -Fq 'test result: ok. 1 passed; 0 failed; 0 ignored;' woof-test-results/native-bare-vc.log
       - name: Check native coverage runtime admission and private transports
         run: |
           FORK_NAME=heze cargo test --locked --release -p beacon_chain --features spec-minimal --lib native_coverage 2>&1 | tee woof-test-results/native-coverage-ingress.log
-          for case in native_coverage_gateway_resolves_stored_parent_and_keeps_assertions_separate native_coverage_gateway_bounds_queue_and_rechecks_clock_after_wait native_coverage_history_preserves_earlier_bids_without_relaxing_highest_gossip; do
+          for case in native_coverage_gateway_resolves_stored_parent_and_keeps_assertions_separate native_coverage_gateway_bounds_queue_and_rechecks_clock_after_wait native_coverage_history_preserves_earlier_bids_without_relaxing_highest_gossip native_coverage_cold_leases_bound_duplicates_cooldown_cancel_and_pruning native_coverage_selection_rechecks_current_materials_parent_preferences_and_exit; do
             rg -Fq "$case ... ok" woof-test-results/native-coverage-ingress.log
           done
-          rg -Fq 'test result: ok. 7 passed; 0 failed; 0 ignored;' woof-test-results/native-coverage-ingress.log
+          rg -Fq 'test result: ok. 9 passed; 0 failed; 0 ignored;' woof-test-results/native-coverage-ingress.log
           cargo test --locked --release -p lighthouse_network --lib native_coverage 2>&1 | tee woof-test-results/native-coverage-topic.log
           rg -Fq 'native_coverage_topic_is_private_bounded_and_preserves_exact_wire ... ok' woof-test-results/native-coverage-topic.log
           rg -Fq 'test result: ok. 1 passed; 0 failed; 0 ignored;' woof-test-results/native-coverage-topic.log

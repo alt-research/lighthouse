@@ -593,6 +593,42 @@ impl<E: EthSpec> InclusionListStore<E> {
             .collect()
     }
 
+    /// Identify missing original packages without copying their large proof
+    /// buffers. Caller runs this under the bounded blocking recovery worker.
+    /// A signed statement alone, or an equivocated entry, is not complete.
+    pub fn missing_native_package_roots(
+        &self,
+        slot: Slot,
+        dependent_root: DependentRoot,
+        roots: &[Hash256],
+    ) -> Vec<Hash256> {
+        let Some(entry) = self.slots.get(&slot) else {
+            return roots.to_vec();
+        };
+        let mut present = HashSet::new();
+        if let Some(stored) = entry.by_dependent_root.get(&dependent_root) {
+            for (index, (authenticated, _)) in stored {
+                if let AuthenticatedInclusionList::Pq022(list) = authenticated
+                    && !entry
+                        .equivocators
+                        .get(&dependent_root)
+                        .is_some_and(|set| set.contains(index))
+                    && entry
+                        .native_materials
+                        .get(&dependent_root)
+                        .is_some_and(|materials| materials.contains_key(index))
+                {
+                    present.insert(list.message.tree_hash_root());
+                }
+            }
+        }
+        roots
+            .iter()
+            .filter(|root| !present.contains(*root))
+            .copied()
+            .collect()
+    }
+
     /// Export only retained, authenticated complete packages. Missing material
     /// for a known statement is local unavailability, never an empty success.
     pub fn native_packages_by_root(
@@ -1176,6 +1212,15 @@ mod native_complete_storage_tests {
                 .try_into()
                 .unwrap();
         let view = store.native_builder_view(slot, root, &committee).unwrap();
+        let unknown = Hash256::repeat_byte(0x99);
+        assert_eq!(
+            store.missing_native_package_roots(slot, root, &[unsigned, unknown]),
+            vec![unknown]
+        );
+        assert_eq!(
+            store.missing_native_package_roots(slot, unknown, &[unsigned]),
+            vec![unsigned]
+        );
         assert_eq!(view.inclusion_list_roots[0], unsigned);
         assert_eq!(view.inclusion_list_roots[2], unsigned);
         assert_eq!(view.committee_bits.as_ssz_bytes(), vec![7, 0]);

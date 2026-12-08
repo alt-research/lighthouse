@@ -1,0 +1,177 @@
+#0 building with "default" instance using docker driver
+
+#1 [internal] load build definition from CL.pq022-native-coverage-selection.Dockerfile
+#1 transferring dockerfile: 6.12kB done
+#1 DONE 0.0s
+
+#2 resolve image config for docker-image://docker.io/docker/dockerfile:1@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183
+#2 DONE 0.0s
+
+#3 docker-image://docker.io/docker/dockerfile:1@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183
+#3 resolve docker.io/docker/dockerfile:1@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183 done
+#3 CACHED
+
+#4 [internal] load metadata for docker.io/library/lighthouse:pq022-native-coverage-cold
+#4 DONE 4.0s
+
+#5 [internal] load .dockerignore
+#5 transferring context: 157B done
+#5 DONE 0.0s
+
+#6 [stage-0  1/16] FROM docker.io/library/lighthouse:pq022-native-coverage-cold@sha256:dd3461814506a9765854e442ed3b1017a0bb1cb2d31c39ba023127c560def2f2
+#6 resolve docker.io/library/lighthouse:pq022-native-coverage-cold@sha256:dd3461814506a9765854e442ed3b1017a0bb1cb2d31c39ba023127c560def2f2 0.0s done
+#6 DONE 0.0s
+
+#7 [internal] load build context
+#7 transferring context: 732.26kB 0.1s done
+#7 DONE 0.1s
+
+#8 [stage-0  2/16] WORKDIR /lighthouse
+#8 CACHED
+
+#9 [stage-0  3/16] COPY --exclude=.git . .
+#9 DONE 0.7s
+
+#10 [stage-0  4/16] RUN printf '%s\n' 'c0e99a70cf5a693a7d11cd7f8f16e72079349c22407f888732c40e5f9e7282b1  beacon_node/beacon_chain/src/attestation_verification/pq.rs' 'a5f4bea28875d694697e19c6e0e0889f83afb37fee23866f929a08de70c5a2db  beacon_node/beacon_chain/src/block_production/bid_selection.rs' 'eb9be441b717bf4c54e3335c9be7a4b1d90c714c6aa75698190bb53e19db12b8  beacon_node/beacon_chain/src/block_production/pq.rs' 'b4b7be8263ec71f1630e1046efcca5b3dcdf5748bb82017c8956fe728180c701  beacon_node/beacon_chain/src/inclusion_list_store.rs' 'c4d5125306db34953d048d83d55e9b2e91ccb190f8f14f9a87eb2e72a1fa0ef4  beacon_node/beacon_chain/src/payload_bid_verification/gossip_verified_bid.rs' '47dd57ffe8ac48887e341c9c9f908da37bde3791c57c8d7038d19dbb3c55e9ec  beacon_node/beacon_chain/src/payload_bid_verification/native_coverage.rs' '16d83a2dd815237111ec575c467ec19f0bc70a87e23c4df3b182c4e390087e89  beacon_node/beacon_chain/src/payload_bid_verification/native_coverage/ingress.rs' '4383ff6bfaafdc9a6616d3b9eed1544f37f1a122b691120bf05fcf21b1175750  beacon_node/beacon_chain/src/payload_bid_verification/native_coverage/tests.rs' '3df14d6c92ebb6a795bf5eb07121db91a3db196231a874582f20cdecbc21fd2a  beacon_node/http_api/src/produce_block.rs' '9f2c6e833bb6fd6f0e29514bd2512897bba235f515cbae98b301ae940f95987f  beacon_node/network/src/network_beacon_processor/mod.rs' '13a8840d16c033b358c6965dc3c9431bd575dbd07aa8948ae5c06c42c353e095  beacon_node/network/src/service/native_il_cold_tests.rs' 'e0499393bc076c496ab56b33ccc945220f6469e4fa6170a2d9775f59dc607186  common/eth2/src/lib.rs' '1e8f49fb9d5d024fbf71a5e9f80e546a733001312d22d24c7aa165c9feea50ae  common/eth2/src/types.rs' 'e5a27a4282d30573c5968181a80f4990f9e0a4439fdab7503bdd475a3490687f  testing/validator_test_rig/src/mock_beacon_node.rs' '982e33f296565d0da324e2deb2f79df6538ee858708185e176ab5e7ba2cef364  testing/validator_test_rig/src/mock_validator_store.rs' '8611792840417afd4e44262fd937b898131112558a4528c3f4d2fed5d34e1ab4  validator_client/validator_services/src/block_service.rs' 'f60e326517abf57eb78ee35981ce6b8c498c40f26f66083ea1306584f68094ff  beacon_node/beacon_chain/src/payload_bid_verification/native_coverage/selection.rs' '9146bb69935808eab1531db8f3f6adfc1542a8102f09751dd6153d781c79f12b  beacon_node/network/src/network_beacon_processor/native_coverage_cold.rs' '9e03a7da6020cc4799ea362a1f514711ee2d5f7fb825a4c513877a7c01d87f32  common/eth2/Cargo.toml' 'e28a57bc51bd9521199764453a03928d46515a13dd8b9add3279239f611d4fc9  .github/workflows/woof-protocol-components.yml' | sha256sum --check
+#10 0.116 beacon_node/beacon_chain/src/attestation_verification/pq.rs: OK
+#10 0.116 beacon_node/beacon_chain/src/block_production/bid_selection.rs: OK
+#10 0.116 beacon_node/beacon_chain/src/block_production/pq.rs: OK
+#10 0.116 beacon_node/beacon_chain/src/inclusion_list_store.rs: OK
+#10 0.117 beacon_node/beacon_chain/src/payload_bid_verification/gossip_verified_bid.rs: OK
+#10 0.117 beacon_node/beacon_chain/src/payload_bid_verification/native_coverage.rs: OK
+#10 0.117 beacon_node/beacon_chain/src/payload_bid_verification/native_coverage/ingress.rs: OK
+#10 0.117 beacon_node/beacon_chain/src/payload_bid_verification/native_coverage/tests.rs: OK
+#10 0.117 beacon_node/http_api/src/produce_block.rs: OK
+#10 0.117 beacon_node/network/src/network_beacon_processor/mod.rs: OK
+#10 0.117 beacon_node/network/src/service/native_il_cold_tests.rs: OK
+#10 0.118 common/eth2/src/lib.rs: OK
+#10 0.118 common/eth2/src/types.rs: OK
+#10 0.118 testing/validator_test_rig/src/mock_beacon_node.rs: OK
+#10 0.118 testing/validator_test_rig/src/mock_validator_store.rs: OK
+#10 0.119 validator_client/validator_services/src/block_service.rs: OK
+#10 0.119 beacon_node/beacon_chain/src/payload_bid_verification/native_coverage/selection.rs: OK
+#10 0.119 beacon_node/network/src/network_beacon_processor/native_coverage_cold.rs: OK
+#10 0.119 common/eth2/Cargo.toml: OK
+#10 0.119 .github/workflows/woof-protocol-components.yml: OK
+#10 DONE 0.1s
+
+#11 [stage-0  5/16] RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,id=lighthouse-target-cgu1,target=/lighthouse/target,sharing=locked cargo check --locked --release -p lighthouse --features portable,spec-minimal --message-format=short
+#11 0.770     Checking eth2 v0.1.0 (/lighthouse/common/eth2)
+#11 1.773     Checking lighthouse_network v0.2.0 (/lighthouse/beacon_node/lighthouse_network)
+#11 1.773     Checking builder_client v0.1.0 (/lighthouse/beacon_node/builder_client)
+#11 1.922     Checking execution_layer v0.1.0 (/lighthouse/beacon_node/execution_layer)
+#11 2.397     Checking health_metrics v0.1.0 (/lighthouse/common/health_metrics)
+#11 2.442     Checking system_health v0.1.0 (/lighthouse/common/system_health)
+#11 2.513     Checking beacon_processor v0.1.0 (/lighthouse/beacon_node/beacon_processor)
+#11 2.603     Checking beacon_chain v0.2.0 (/lighthouse/beacon_node/beacon_chain)
+#11 2.676     Checking warp_utils v0.1.0 (/lighthouse/common/warp_utils)
+#11 2.729     Checking validator_store v0.1.0 (/lighthouse/validator_client/validator_store)
+#11 2.777     Checking beacon_node_fallback v0.1.0 (/lighthouse/validator_client/beacon_node_fallback)
+#11 2.981     Checking monitoring_api v0.1.0 (/lighthouse/common/monitoring_api)
+#11 3.074     Checking doppelganger_service v0.1.0 (/lighthouse/validator_client/doppelganger_service)
+#11 3.172     Checking lighthouse_validator_store v0.1.0 (/lighthouse/validator_client/lighthouse_validator_store)
+#11 3.433     Checking validator_services v0.1.0 (/lighthouse/validator_client/validator_services)
+#11 4.351     Checking network v0.2.0 (/lighthouse/beacon_node/network)
+#11 4.557     Checking timer v0.2.0 (/lighthouse/beacon_node/timer)
+#11 4.608     Checking http_metrics v0.1.0 (/lighthouse/beacon_node/http_metrics)
+#11 4.734     Checking validator_http_api v0.1.0 (/lighthouse/validator_client/http_api)
+#11 5.356     Checking slasher_service v0.1.0 (/lighthouse/slasher/service)
+#11 5.427     Checking http_api v0.1.0 (/lighthouse/beacon_node/http_api)
+#11 6.027     Checking client v0.2.0 (/lighthouse/beacon_node/client)
+#11 6.262     Checking beacon_node v8.4.0-rc.0 (/lighthouse/beacon_node)
+#11 6.416     Checking validator_http_metrics v0.1.0 (/lighthouse/validator_client/http_metrics)
+#11 6.497     Checking database_manager v0.1.0 (/lighthouse/database_manager)
+#11 6.619     Checking boot_node v8.4.0-rc.0 (/lighthouse/boot_node)
+#11 6.725     Checking account_manager v8.4.0-rc.0 (/lighthouse/account_manager)
+#11 6.807     Checking validator_manager v0.1.0 (/lighthouse/validator_manager)
+#11 6.845     Checking validator_client v8.4.0-rc.0 (/lighthouse/validator_client)
+#11 7.026     Checking lighthouse v8.4.0-rc.0 (/lighthouse/lighthouse)
+#11 7.133     Finished `release` profile [optimized] target(s) in 7.03s
+#11 DONE 7.4s
+
+#12 [stage-0  6/16] RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,id=lighthouse-target-cgu1,target=/lighthouse/target,sharing=locked cargo test --locked --release -p beacon_chain --features portable,spec-minimal --lib native_coverage --message-format=short
+#12 0.442     Finished `release` profile [optimized] target(s) in 0.34s
+#12 0.455      Running unittests src/lib.rs (target/release/deps/beacon_chain-4809d6f1827b4990)
+#12 0.457 
+#12 0.457 running 9 tests
+#12 0.519 test payload_bid_verification::native_coverage::tests::native_coverage_cold_leases_bound_duplicates_cooldown_cancel_and_pruning ... ok
+#12 0.528 test payload_bid_verification::native_coverage::tests::native_coverage_selection_rechecks_current_materials_parent_preferences_and_exit ... ok
+#12 0.559 test payload_bid_verification::native_coverage::tests::native_il_coverage_bid_binding_rechecks_real_signature_balance_and_branch ... ok
+#12 0.594 test payload_bid_verification::native_coverage::tests::native_il_coverage_direct_builder_path_uses_real_native_signature ... ok
+#12 0.669 test payload_bid_verification::native_coverage::tests::native_il_coverage_real_carried_leaf_roles_scope_and_chain ... ok
+#12 0.669 test payload_bid_verification::payload_bid_cache::tests::native_coverage_history_preserves_earlier_bids_without_relaxing_highest_gossip ... ok
+#12 5.173 test payload_bid_verification::native_coverage::tests::native_il_coverage_cache_bounds_authentic_claims_without_overwrite_or_replay ... ok
+#12 14.90 test payload_bid_verification::native_coverage::ingress::tests::native_coverage_gateway_bounds_queue_and_rechecks_clock_after_wait ... ok
+#12 20.93 test payload_bid_verification::native_coverage::ingress::tests::native_coverage_gateway_resolves_stored_parent_and_keeps_assertions_separate ... ok
+#12 20.93 
+#12 20.93 test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 464 filtered out; finished in 20.47s
+#12 20.93 
+#12 DONE 21.0s
+
+#13 [stage-0  7/16] RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,id=lighthouse-target-cgu1,target=/lighthouse/target,sharing=locked cargo test --locked --release -p eth2 --features types/portable,types/spec-minimal --lib native_coverage --message-format=short
+#13 0.295     Finished `release` profile [optimized] target(s) in 0.20s
+#13 0.304      Running unittests src/lib.rs (target/release/deps/eth2-22941eeb8376f2f5)
+#13 0.305 
+#13 0.305 running 1 test
+#13 0.305 test types::native_proposal_tests::native_coverage_proposal_preserves_bare_external_and_binds_local_envelope ... ok
+#13 0.305 
+#13 0.305 test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 23 filtered out; finished in 0.00s
+#13 0.305 
+#13 DONE 0.3s
+
+#14 [stage-0  8/16] RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,id=lighthouse-target-cgu1,target=/lighthouse/target,sharing=locked cargo test --locked --release -p validator_services --features types/portable,spec-minimal --lib pq022 --message-format=short
+#14 0.313    Compiling validator_services v0.1.0 (/lighthouse/validator_client/validator_services)
+#14 28.13     Finished `release` profile [optimized] target(s) in 28.06s
+#14 28.16      Running unittests src/lib.rs (target/release/deps/validator_services-e707baac37256ece)
+#14 28.16 
+#14 28.16 running 7 tests
+#14 28.59 test block_service::tests::pq022_vrf_finishing_in_next_slot_does_not_request_block ... ok
+#14 28.59 test block_service::tests::pq022_vrf_wait_expires_without_block_request ... ok
+#14 28.59 test payload_attestation_service::tests::pq022_expiry_during_http_attempt_prevents_fallback_submission ... ok
+#14 29.01 test payload_attestation_service::tests::pq022_same_slot_signing_publishes ... ok
+#14 29.01 test payload_attestation_service::tests::pq022_signing_crossing_slot_end_does_not_publish ... ok
+#14 29.01 test block_service::tests::pq022_native_coverage_bare_block_is_published_without_validator_envelope_duty ... FAILED
+#14 29.01 test proposer_preferences_service::tests::pq022_preferences_keep_future_slots_after_earlier_signing_expires ... ok
+#14 29.01 
+#14 29.01 failures:
+#14 29.01 
+#14 29.01 ---- block_service::tests::pq022_native_coverage_bare_block_is_published_without_validator_envelope_duty stdout ----
+#14 29.01 WARN: Scrypt parameters are too weak (n: 2, p: 1, r: 8), we recommend (n: 262144, p: 1, r: 8)
+#14 29.01 WARN: Scrypt parameters are too weak (n: 2, p: 1, r: 8), we recommend (n: 262144, p: 1, r: 8)
+#14 29.01 WARN: Scrypt parameters are too weak (n: 2, p: 1, r: 8), we recommend (n: 262144, p: 1, r: 8)
+#14 29.01 WARN: Scrypt parameters are too weak (n: 2, p: 1, r: 8), we recommend (n: 262144, p: 1, r: 8)
+#14 29.01 
+#14 29.01 thread 'block_service::tests::pq022_native_coverage_bare_block_is_published_without_validator_envelope_duty' (537) panicked at validator_client/validator_services/src/block_service.rs:3547:17:
+#14 29.01 assertion failed: result.is_err()
+#14 29.01 note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+#14 29.01 
+#14 29.01 
+#14 29.01 failures:
+#14 29.01     block_service::tests::pq022_native_coverage_bare_block_is_published_without_validator_envelope_duty
+#14 29.01 
+#14 29.01 test result: FAILED. 6 passed; 1 failed; 0 ignored; 0 measured; 113 filtered out; finished in 0.86s
+#14 29.01 
+#14 29.01 error: test failed, to rerun pass `-p validator_services --lib`
+#14 ERROR: process "/bin/sh -c cargo test --locked --release -p validator_services --features types/portable,spec-minimal --lib pq022 --message-format=short" did not complete successfully: exit code: 101
+------
+ > [stage-0  8/16] RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,id=lighthouse-target-cgu1,target=/lighthouse/target,sharing=locked cargo test --locked --release -p validator_services --features types/portable,spec-minimal --lib pq022 --message-format=short:
+29.01 assertion failed: result.is_err()
+29.01 note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+29.01 
+29.01 
+29.01 failures:
+29.01     block_service::tests::pq022_native_coverage_bare_block_is_published_without_validator_envelope_duty
+29.01 
+29.01 test result: FAILED. 6 passed; 1 failed; 0 ignored; 0 measured; 113 filtered out; finished in 0.86s
+29.01 
+29.01 error: test failed, to rerun pass `-p validator_services --lib`
+------
+CL.pq022-native-coverage-selection.Dockerfile:9
+--------------------
+   7 |     RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,id=lighthouse-target-cgu1,target=/lighthouse/target,sharing=locked cargo test --locked --release -p beacon_chain --features portable,spec-minimal --lib native_coverage --message-format=short
+   8 |     RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,id=lighthouse-target-cgu1,target=/lighthouse/target,sharing=locked cargo test --locked --release -p eth2 --features types/portable,types/spec-minimal --lib native_coverage --message-format=short
+   9 | >>> RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,id=lighthouse-target-cgu1,target=/lighthouse/target,sharing=locked cargo test --locked --release -p validator_services --features types/portable,spec-minimal --lib pq022 --message-format=short
+  10 |     RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,id=lighthouse-target-cgu1,target=/lighthouse/target,sharing=locked cargo test --locked --release -p network --features portable,spec-minimal --lib native_complete_il_cold --message-format=short
+  11 |     RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,id=lighthouse-target-cgu1,target=/lighthouse/target,sharing=locked FORK_NAME=heze cargo test --locked --release -p beacon_chain --features portable,spec-minimal --lib --message-format=short
+--------------------
+ERROR: failed to build: failed to solve: process "/bin/sh -c cargo test --locked --release -p validator_services --features types/portable,spec-minimal --lib pq022 --message-format=short" did not complete successfully: exit code: 101

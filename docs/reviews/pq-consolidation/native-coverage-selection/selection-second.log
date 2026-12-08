@@ -1,0 +1,77 @@
+#0 building with "default" instance using docker driver
+
+#1 [internal] load build definition from CL.pq022-native-coverage-selection.Dockerfile
+#1 transferring dockerfile: 3.11kB done
+#1 DONE 0.0s
+
+#2 resolve image config for docker-image://docker.io/docker/dockerfile:1@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183
+#2 DONE 0.0s
+
+#3 docker-image://docker.io/docker/dockerfile:1@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183
+#3 resolve docker.io/docker/dockerfile:1@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183 done
+#3 CACHED
+
+#4 [internal] load metadata for docker.io/library/lighthouse:pq022-native-coverage-cold
+#4 DONE 4.0s
+
+#5 [internal] load .dockerignore
+#5 transferring context: 157B done
+#5 DONE 0.0s
+
+#6 [stage-0 1/8] FROM docker.io/library/lighthouse:pq022-native-coverage-cold@sha256:dd3461814506a9765854e442ed3b1017a0bb1cb2d31c39ba023127c560def2f2
+#6 resolve docker.io/library/lighthouse:pq022-native-coverage-cold@sha256:dd3461814506a9765854e442ed3b1017a0bb1cb2d31c39ba023127c560def2f2 0.0s done
+#6 DONE 0.0s
+
+#7 [internal] load build context
+#7 transferring context: 422.70kB 0.1s done
+#7 DONE 0.1s
+
+#8 [stage-0 2/8] WORKDIR /lighthouse
+#8 CACHED
+
+#9 [stage-0 3/8] COPY --exclude=.git . .
+#9 DONE 0.6s
+
+#10 [stage-0 4/8] RUN printf '%s\n' 'c0e99a70cf5a693a7d11cd7f8f16e72079349c22407f888732c40e5f9e7282b1  beacon_node/beacon_chain/src/attestation_verification/pq.rs' '4d02e918855f758409cab7d41f4f5b0e17e3a0df784e13a6d25553d31e7b6da7  beacon_node/beacon_chain/src/block_production/pq.rs' 'b4b7be8263ec71f1630e1046efcca5b3dcdf5748bb82017c8956fe728180c701  beacon_node/beacon_chain/src/inclusion_list_store.rs' '47dd57ffe8ac48887e341c9c9f908da37bde3791c57c8d7038d19dbb3c55e9ec  beacon_node/beacon_chain/src/payload_bid_verification/native_coverage.rs' '16d83a2dd815237111ec575c467ec19f0bc70a87e23c4df3b182c4e390087e89  beacon_node/beacon_chain/src/payload_bid_verification/native_coverage/ingress.rs' '77d7da6677f11ce01e39e6a8de8654d98c151003ed1807ace907cd7a394e5c00  beacon_node/beacon_chain/src/payload_bid_verification/native_coverage/tests.rs' '3df14d6c92ebb6a795bf5eb07121db91a3db196231a874582f20cdecbc21fd2a  beacon_node/http_api/src/produce_block.rs' '9f2c6e833bb6fd6f0e29514bd2512897bba235f515cbae98b301ae940f95987f  beacon_node/network/src/network_beacon_processor/mod.rs' '37644dbe509a26e8d803d5beb8288438920bfbcedb59acbc32c72db13ce2bb2c  beacon_node/network/src/service/native_il_cold_tests.rs' '05c811d845b54033929f3f9e9d8ae06b4603388306617d1213553b1264456d26  common/eth2/src/lib.rs' '1e8f49fb9d5d024fbf71a5e9f80e546a733001312d22d24c7aa165c9feea50ae  common/eth2/src/types.rs' '2c952bf333c8fb66b1c81dc29464e3e9f775327d928d1290cf9930f4a524dbfc  validator_client/validator_services/src/block_service.rs' '6818fe113176a340222627f17dbcd8e19529e1632c14dd7778a60e2fe4df2ae5  beacon_node/beacon_chain/src/payload_bid_verification/native_coverage/selection.rs' '9146bb69935808eab1531db8f3f6adfc1542a8102f09751dd6153d781c79f12b  beacon_node/network/src/network_beacon_processor/native_coverage_cold.rs' | sha256sum --check
+#10 0.088 beacon_node/beacon_chain/src/attestation_verification/pq.rs: OK
+#10 0.088 beacon_node/beacon_chain/src/block_production/pq.rs: OK
+#10 0.088 beacon_node/beacon_chain/src/inclusion_list_store.rs: OK
+#10 0.088 beacon_node/beacon_chain/src/payload_bid_verification/native_coverage.rs: OK
+#10 0.088 beacon_node/beacon_chain/src/payload_bid_verification/native_coverage/ingress.rs: OK
+#10 0.088 beacon_node/beacon_chain/src/payload_bid_verification/native_coverage/tests.rs: OK
+#10 0.088 beacon_node/http_api/src/produce_block.rs: OK
+#10 0.089 beacon_node/network/src/network_beacon_processor/mod.rs: OK
+#10 0.089 beacon_node/network/src/service/native_il_cold_tests.rs: OK
+#10 0.089 common/eth2/src/lib.rs: OK
+#10 0.090 common/eth2/src/types.rs: OK
+#10 0.090 validator_client/validator_services/src/block_service.rs: OK
+#10 0.090 beacon_node/beacon_chain/src/payload_bid_verification/native_coverage/selection.rs: OK
+#10 0.090 beacon_node/network/src/network_beacon_processor/native_coverage_cold.rs: OK
+#10 DONE 0.1s
+
+#11 [stage-0 5/8] RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,id=lighthouse-target-cgu1,target=/lighthouse/target,sharing=locked cargo check --locked --release -p lighthouse --features portable,spec-minimal --message-format=short
+#11 0.402     Checking eth2 v0.1.0 (/lighthouse/common/eth2)
+#11 0.592 common/eth2/src/types.rs:31:5: error[E0432]: unresolved import `tree_hash`: use of unresolved module or unlinked crate `tree_hash`
+#11 1.405 common/eth2/src/types.rs:1173:60: error[E0599]: no method named `tree_hash_root` found for struct `BeaconBlockPq022<E, Payload>` in the current scope: method not found in `BeaconBlockPq022<E>`
+#11 1.409 common/eth2/src/types.rs:1178:52: error[E0599]: no method named `tree_hash_root` found for struct `ExecutionRequestsPq022<E>` in the current scope: method not found in `ExecutionRequestsPq022<E>`
+#11 1.416 common/eth2/src/types.rs:1178:72: error[E0308]: mismatched types: expected type parameter `E`, found `FixedBytes<32>`
+#11 2.257 error: could not compile `eth2` (lib) due to 4 previous errors
+#11 ERROR: process "/bin/sh -c cargo check --locked --release -p lighthouse --features portable,spec-minimal --message-format=short" did not complete successfully: exit code: 101
+------
+ > [stage-0 5/8] RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,id=lighthouse-target-cgu1,target=/lighthouse/target,sharing=locked cargo check --locked --release -p lighthouse --features portable,spec-minimal --message-format=short:
+0.402     Checking eth2 v0.1.0 (/lighthouse/common/eth2)
+0.592 common/eth2/src/types.rs:31:5: error[E0432]: unresolved import `tree_hash`: use of unresolved module or unlinked crate `tree_hash`
+1.405 common/eth2/src/types.rs:1173:60: error[E0599]: no method named `tree_hash_root` found for struct `BeaconBlockPq022<E, Payload>` in the current scope: method not found in `BeaconBlockPq022<E>`
+1.409 common/eth2/src/types.rs:1178:52: error[E0599]: no method named `tree_hash_root` found for struct `ExecutionRequestsPq022<E>` in the current scope: method not found in `ExecutionRequestsPq022<E>`
+1.416 common/eth2/src/types.rs:1178:72: error[E0308]: mismatched types: expected type parameter `E`, found `FixedBytes<32>`
+2.257 error: could not compile `eth2` (lib) due to 4 previous errors
+------
+CL.pq022-native-coverage-selection.Dockerfile:6
+--------------------
+   4 |     COPY --exclude=.git . .
+   5 |     RUN printf '%s\n' 'c0e99a70cf5a693a7d11cd7f8f16e72079349c22407f888732c40e5f9e7282b1  beacon_node/beacon_chain/src/attestation_verification/pq.rs' '4d02e918855f758409cab7d41f4f5b0e17e3a0df784e13a6d25553d31e7b6da7  beacon_node/beacon_chain/src/block_production/pq.rs' 'b4b7be8263ec71f1630e1046efcca5b3dcdf5748bb82017c8956fe728180c701  beacon_node/beacon_chain/src/inclusion_list_store.rs' '47dd57ffe8ac48887e341c9c9f908da37bde3791c57c8d7038d19dbb3c55e9ec  beacon_node/beacon_chain/src/payload_bid_verification/native_coverage.rs' '16d83a2dd815237111ec575c467ec19f0bc70a87e23c4df3b182c4e390087e89  beacon_node/beacon_chain/src/payload_bid_verification/native_coverage/ingress.rs' '77d7da6677f11ce01e39e6a8de8654d98c151003ed1807ace907cd7a394e5c00  beacon_node/beacon_chain/src/payload_bid_verification/native_coverage/tests.rs' '3df14d6c92ebb6a795bf5eb07121db91a3db196231a874582f20cdecbc21fd2a  beacon_node/http_api/src/produce_block.rs' '9f2c6e833bb6fd6f0e29514bd2512897bba235f515cbae98b301ae940f95987f  beacon_node/network/src/network_beacon_processor/mod.rs' '37644dbe509a26e8d803d5beb8288438920bfbcedb59acbc32c72db13ce2bb2c  beacon_node/network/src/service/native_il_cold_tests.rs' '05c811d845b54033929f3f9e9d8ae06b4603388306617d1213553b1264456d26  common/eth2/src/lib.rs' '1e8f49fb9d5d024fbf71a5e9f80e546a733001312d22d24c7aa165c9feea50ae  common/eth2/src/types.rs' '2c952bf333c8fb66b1c81dc29464e3e9f775327d928d1290cf9930f4a524dbfc  validator_client/validator_services/src/block_service.rs' '6818fe113176a340222627f17dbcd8e19529e1632c14dd7778a60e2fe4df2ae5  beacon_node/beacon_chain/src/payload_bid_verification/native_coverage/selection.rs' '9146bb69935808eab1531db8f3f6adfc1542a8102f09751dd6153d781c79f12b  beacon_node/network/src/network_beacon_processor/native_coverage_cold.rs' | sha256sum --check
+   6 | >>> RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,id=lighthouse-target-cgu1,target=/lighthouse/target,sharing=locked cargo check --locked --release -p lighthouse --features portable,spec-minimal --message-format=short
+   7 |     RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,id=lighthouse-target-cgu1,target=/lighthouse/target,sharing=locked cargo test --locked --release -p beacon_chain --features portable,spec-minimal --lib native_coverage --message-format=short
+   8 |     RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,id=lighthouse-target-cgu1,target=/lighthouse/target,sharing=locked cargo test --locked --release -p eth2 --features types/portable,types/spec-minimal --lib native_coverage --message-format=short
+--------------------
+ERROR: failed to build: failed to solve: process "/bin/sh -c cargo check --locked --release -p lighthouse --features portable,spec-minimal --message-format=short" did not complete successfully: exit code: 101

@@ -54,6 +54,7 @@ pub(crate) use gossip_methods::{AggregateHeaderVerdict, WaggleAggregateOutcome};
 pub type Error<T> = Box<TrySendError<BeaconWorkEvent<T>>>;
 
 mod gossip_methods;
+mod native_coverage_cold;
 mod rpc_methods;
 pub(crate) mod sync_methods;
 mod tests;
@@ -931,6 +932,11 @@ impl<T: BeaconChainTypes> NetworkBeaconProcessor<T> {
         signed: Arc<types::SignedNativeILCoverage8288>,
         seen: Duration,
     ) -> Result<(), Error<T::EthSpec>> {
+        let coverage_key = (
+            signed.message.slot,
+            signed.message.parent_block_root,
+            signed.message.bid_root,
+        );
         let pending = self
             .chain
             .reserve_native_coverage_ingress()
@@ -951,15 +957,18 @@ impl<T: BeaconChainTypes> NetworkBeaconProcessor<T> {
                     .verify_and_import_native_coverage(pending)
                     .await
                 {
-                    Ok(changed) => processor.propagate_validation_result(
-                        message_id,
-                        peer_id,
-                        if changed {
-                            lighthouse_network::MessageAcceptance::Accept
-                        } else {
-                            lighthouse_network::MessageAcceptance::Ignore
-                        },
-                    ),
+                    Ok(changed) => {
+                        processor.spawn_native_coverage_cold_fetch(peer_id, coverage_key);
+                        processor.propagate_validation_result(
+                            message_id,
+                            peer_id,
+                            if changed {
+                                lighthouse_network::MessageAcceptance::Accept
+                            } else {
+                                lighthouse_network::MessageAcceptance::Ignore
+                            },
+                        );
+                    }
                     Err(error) => {
                         processor.process_native_coverage_error(message_id, peer_id, error)
                     }

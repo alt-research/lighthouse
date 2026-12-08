@@ -1,3 +1,41 @@
+## 2026-12-08: Coverage cold consumers and native bare external proposal wiring
+
+Authenticated coverage now triggers bounded complete-original recovery, including
+HTTP-first claims later relayed as duplicate gossip. Per-claim leases/cooldown
+bound retries and release on cancellation/pruning. Root lookup runs under shared
+bounded workers with fresh actual branch/window checks. An ACK cannot create IL
+authority. A next-slot genuine SDK claim at the exact previous PTC deadline now
+exercises the actual complete-package gateway and current-view transition; its
+EL verdict remains controlled, separately from final genuine devnet acceptance.
+
+The producer rechecks native bid/coverage signatures, current builder collateral,
+actual execution parent/gas, authenticated preferences, all current original ILs
+and parent exits. Previously authenticated lower retained candidates survive an
+uncovered higher bid. PQ exit filtering now matches the normative final32-byte
+key rule irrespective of the48-byte request prefix; BLS mapping is preserved.
+External native bids bypass local self-payload construction and return bare
+blocks. VC signs/publishes the block and cannot sign a builder-owned envelope.
+Local envelopes retain exact commitment checks; inconsistent payload metadata
+rejects before signing across both fallback passes. API values reuse Gwei-to-Wei.
+The VC service-flow fixture is not actual registration or cryptographic authority.
+
+A source-fresh locked shipping check and1597 unique cases pass, including both
+original isolated cases explicitly, full legacy/native types and history, real
+SDK beacon tests, canonical fake-BLS network roots, real peer/HTTP/VC controls.
+All52 official native vectors across both presets and private wire oracle remain
+unchanged. No new skips, no unexecuted original ignored cases, no oracle edits.
+An adverse test exposed shared Cargo artifacts newer than changed source mtimes
+from an older overlapping Docker snapshot. Historical cached attempts are not
+used as final exact-source evidence: the final full matrix refreshed all local
+source mtimes after COPY under a unique epoch and locked target cache. Exact
+source hashes and all attempts are in NATIVE-COVERAGE-SELECTION-20261208.json.
+
+Actual registered-builder production/envelope lifecycle, builder input service/
+process, EMPTY-head retained gas recovery, production Docker cache hardening,
+new linked shipping binaries, EL remaining audits, Dora, own full devnet and
+hosted CI remain open. The component image inherits an ancestor executable;
+it is not deployment-qualified. No fresh full devnet has started.
+
 ## 2026-12-08: Native coverage runtime gateway and bounded transport
 
 Actual imported parent state, branch committee/dependency and current proposer/

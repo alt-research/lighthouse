@@ -187,9 +187,17 @@ pub enum NativeCoverageCacheError {
     Capacity,
 }
 
+type CoverageKey = (types::Slot, Hash256, Hash256);
+
+struct CoverageEntry {
+    coverage: VerifiedNativeILCoverage,
+    cold_in_flight: bool,
+    cold_last_attempt: Option<std::time::Instant>,
+}
+
 struct CoverageCacheInner {
     // Slot/parent/full unsigned bid root. No unauthenticated message enters.
-    entries: std::collections::HashMap<(types::Slot, Hash256, Hash256), VerifiedNativeILCoverage>,
+    entries: std::collections::HashMap<CoverageKey, CoverageEntry>,
     floor: types::Slot,
 }
 
@@ -199,17 +207,17 @@ struct CoverageCacheInner {
 pub struct NativeCoverageCache {
     genesis_validators_root: Hash256,
     fork_version: [u8; 4],
-    inner: parking_lot::RwLock<CoverageCacheInner>,
+    inner: Arc<parking_lot::RwLock<CoverageCacheInner>>,
 }
 impl NativeCoverageCache {
     pub fn new(genesis_validators_root: Hash256, fork_version: [u8; 4]) -> Self {
         Self {
             genesis_validators_root,
             fork_version,
-            inner: parking_lot::RwLock::new(CoverageCacheInner {
+            inner: Arc::new(parking_lot::RwLock::new(CoverageCacheInner {
                 entries: Default::default(),
                 floor: types::Slot::new(0),
-            }),
+            })),
         }
     }
     pub fn observe(
@@ -234,7 +242,7 @@ impl NativeCoverageCache {
         if let Some(previous) = inner.entries.get(&key) {
             // A second leaf for identical content is harmless; a different
             // assertion for the same complete bid cannot overwrite the first.
-            return if previous.signed.message == *message {
+            return if previous.coverage.signed.message == *message {
                 Ok(false)
             } else {
                 Err(NativeCoverageCacheError::ConflictingClaim)
@@ -243,7 +251,14 @@ impl NativeCoverageCache {
         if inner.entries.len() >= MAX_NATIVE_COVERAGE_SIDECARS {
             return Err(NativeCoverageCacheError::Capacity);
         }
-        inner.entries.insert(key, coverage);
+        inner.entries.insert(
+            key,
+            CoverageEntry {
+                coverage,
+                cold_in_flight: false,
+                cold_last_attempt: None,
+            },
+        );
         Ok(true)
     }
     pub fn get(
@@ -256,8 +271,37 @@ impl NativeCoverageCache {
             .read()
             .entries
             .get(&(slot, parent_root, bid_root))
-            .cloned()
+            .map(|entry| entry.coverage.clone())
     }
+    /// A duplicate authenticated relay may be the first usable peer after HTTP
+    /// ingress. Deduplicate recovery independently of first-observation status.
+    /// One lease per retained claim and a one-second retry cooldown bound work.
+    pub fn begin_cold_fetch(
+        &self,
+        slot: types::Slot,
+        parent_root: Hash256,
+        bid_root: Hash256,
+        now: std::time::Instant,
+    ) -> Option<NativeCoverageColdFetch> {
+        let key = (slot, parent_root, bid_root);
+        let mut inner = self.inner.write();
+        let entry = inner.entries.get_mut(&key)?;
+        if entry.cold_in_flight
+            || entry.cold_last_attempt.is_some_and(|last| {
+                now.saturating_duration_since(last) < std::time::Duration::from_secs(1)
+            })
+        {
+            return None;
+        }
+        entry.cold_in_flight = true;
+        entry.cold_last_attempt = Some(now);
+        Some(NativeCoverageColdFetch {
+            inner: self.inner.clone(),
+            key,
+            signed: entry.coverage.signed.clone(),
+        })
+    }
+
     pub fn prune(&self, floor: types::Slot) {
         let mut inner = self.inner.write();
         let floor = inner.floor.max(floor);
@@ -266,4 +310,27 @@ impl NativeCoverageCache {
     }
 }
 
+/// A resource lease, not material or execution authority. Cancellation and
+/// shutdown release it. Pruning is monotonic, so a removed key cannot reappear
+/// and an old lease cannot clear a replacement claim's in-flight state.
+pub struct NativeCoverageColdFetch {
+    inner: Arc<parking_lot::RwLock<CoverageCacheInner>>,
+    key: CoverageKey,
+    signed: Arc<SignedNativeILCoverage8288>,
+}
+impl NativeCoverageColdFetch {
+    pub fn signed(&self) -> &Arc<SignedNativeILCoverage8288> {
+        &self.signed
+    }
+}
+impl Drop for NativeCoverageColdFetch {
+    fn drop(&mut self) {
+        if let Some(entry) = self.inner.write().entries.get_mut(&self.key) {
+            entry.cold_in_flight = false;
+        }
+    }
+}
+
 pub mod ingress;
+
+pub(crate) mod selection;

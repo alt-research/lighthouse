@@ -818,7 +818,7 @@ mod native_gossip_tests {
             native.body.signed_execution_payload_bid.signature,
             types::XmssSignatureV022::empty()
         );
-        let types::ExecutionPayloadEnvelope::Pq022(envelope) = &produced.envelope else {
+        let Some(types::ExecutionPayloadEnvelope::Pq022(envelope)) = &produced.envelope else {
             panic!("native envelope required");
         };
         assert_eq!(envelope.beacon_block_root, produced.block.canonical_root());

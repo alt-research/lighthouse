@@ -67,6 +67,31 @@ impl<E: EthSpec> MockBeaconNode<E> {
             .create()
     }
 
+    /// JSON proposal transport fixture; consensus/SDK authority is not provided
+    /// by this mock. It preserves canonical pq wire names for profile resolution.
+    pub fn mock_native_block_proposal(
+        &mut self,
+        slot: Slot,
+        data: serde_json::Value,
+        included: bool,
+    ) -> Mock {
+        self.server
+            .mock("POST", format!("/eth/v4/validator/blocks/{slot}").as_str())
+            .match_query(Matcher::Any)
+            .match_header(CONSENSUS_VERSION_HEADER, "pq")
+            .with_header("content-type", "application/json")
+            .with_header(CONSENSUS_VERSION_HEADER, "pq")
+            .with_status(200)
+            .with_body(
+                serde_json::json!({
+                    "version":"pq", "execution_payload_included":included,
+                    "execution_payload_value":"1", "consensus_block_value":"0", "data":data,
+                })
+                .to_string(),
+            )
+            .create()
+    }
+
     /// Native producer transport controls verify the wire header and decode the exact
     /// 1556-byte family; a historical signature cannot satisfy these fixtures.
     pub fn mock_pq022_payload_attestations(&mut self) -> Mock {

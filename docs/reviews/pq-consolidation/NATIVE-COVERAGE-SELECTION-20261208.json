@@ -1,0 +1,150 @@
+{
+  "date": "2026-12-08",
+  "parent": "5e5d1eadb1d7fae56153d90a306b163f60150099",
+  "scope": "Bounded coverage cold consumer, current-state covered candidate selection and native external bare-block/VC wiring. Actual registered-builder lifecycle/process and full-network acceptance remain open.",
+  "upstream": {
+    "consensus": "780d3d1f6f2d70e54adf277ae124a53b95011bc2",
+    "native_bid_block_schemas": "unchanged",
+    "ptc": "unchanged32 mainnet/8 minimal",
+    "builder_exit": "PQ p2p and state processing use the final32 public-key bytes regardless of48-byte prefix; BLS mapping retained"
+  },
+  "checks": {
+    "locked_shipping_check": true,
+    "beacon_chain_real_library": 471,
+    "original_isolated_cases_executed_explicitly": 2,
+    "eth2_library": 24,
+    "validator_services_library": 120,
+    "native_http_integration": 3,
+    "canonical_fake_bls_network_library": 245,
+    "types_library": 453,
+    "slashing_protection_library": 70,
+    "lighthouse_network_real_library": 163,
+    "beacon_processor_library": 33,
+    "http_api_library": 5,
+    "encrypted_subnet_peer_cases": 7,
+    "maximum_native_packages_tcp_quic_case": 1,
+    "unique_cases": 1597,
+    "additional_real_crypto_cold_processor_execution": 1,
+    "new_skips": 0,
+    "unexecuted_original_ignored_cases": 0,
+    "failed_in_final_attempt": 0,
+    "independent_native_vectors": 52,
+    "presets": 2,
+    "private_oracle": "unchanged",
+    "expected_roots": "unchanged"
+  },
+  "source_freshness": {
+    "issue": "Overlapping host edits and an older immutable Docker build snapshot left shared Cargo artifacts newer than changed source mtimes. A new adverse metadata test detected reuse of the old parser. Historical cached attempts are not final exact-source evidence.",
+    "repair": "The final attempt refreshes every local Rust/Cargo source timestamp after COPY with a unique SOURCE_EPOCH, excluding refs/target/.git; shared target access is locked. All listed libraries and original isolated cases were rerun on that fresh snapshot.",
+    "final_attempt": "tenth",
+    "source_hash_check": "all20 compiled-source hashes match current files",
+    "shipping_docker": "Production Docker target locking/timestamp freshness and a new exact-source linked release remain separate mandatory gates."
+  },
+  "authority": {
+    "cold": "At most one task per authenticated retained claim, one-second retry cooldown, RAII cancellation/pruning release. HTTP-first duplicate gossip supplies the recovery peer. Blocking root lookup uses the shared bounded worker and fresh actual branch/window checks.",
+    "recovery": "A successful ACK alone cannot create IL authority. Tests exercise a genuine next-slot SDK coverage at the exact previous PTC boundary, invalid/valid complete-package ingress and fresh view changes; the fixture EL verdict is controlled, not a genuine aggregate proof. Existing maximum-original TCP/QUIC transport also passes.",
+    "selection": "Actual production state/parent, authenticated proposer preferences, execution ancestor/gas, full native signatures/collateral, complete current originals and parent exits are rechecked. Earlier retained covered candidates survive a higher uncovered bid. History remains bounded64 plus current highest.",
+    "production": "Native profile4 external candidates bypass local self payload construction and return a bare block; self builds preserve their envelope. Fresh pre-completion validation fails on changed coverage/authority. Actual external production from a genuinely registered builder remains an integration gate.",
+    "vc": "Bare external proposal signs/publishes only the beacon block and cannot enter validator envelope duties. Local envelopes bind exact block/parent/execution/request commitments. Metadata/data conflicts reject before any signer call across both existing fallback passes. This is a service-flow test double; SDK/history authority is qualified separately.",
+    "value": "Reuse the existing tested Gwei-to-Wei conversion for external payload-value metadata."
+  },
+  "source_sha256": {
+    "beacon_node/beacon_chain/src/attestation_verification/pq.rs": "c0e99a70cf5a693a7d11cd7f8f16e72079349c22407f888732c40e5f9e7282b1",
+    "beacon_node/beacon_chain/src/block_production/bid_selection.rs": "a5f4bea28875d694697e19c6e0e0889f83afb37fee23866f929a08de70c5a2db",
+    "beacon_node/beacon_chain/src/block_production/pq.rs": "eb9be441b717bf4c54e3335c9be7a4b1d90c714c6aa75698190bb53e19db12b8",
+    "beacon_node/beacon_chain/src/inclusion_list_store.rs": "b4b7be8263ec71f1630e1046efcca5b3dcdf5748bb82017c8956fe728180c701",
+    "beacon_node/beacon_chain/src/payload_bid_verification/gossip_verified_bid.rs": "c4d5125306db34953d048d83d55e9b2e91ccb190f8f14f9a87eb2e72a1fa0ef4",
+    "beacon_node/beacon_chain/src/payload_bid_verification/native_coverage.rs": "47dd57ffe8ac48887e341c9c9f908da37bde3791c57c8d7038d19dbb3c55e9ec",
+    "beacon_node/beacon_chain/src/payload_bid_verification/native_coverage/ingress.rs": "16d83a2dd815237111ec575c467ec19f0bc70a87e23c4df3b182c4e390087e89",
+    "beacon_node/beacon_chain/src/payload_bid_verification/native_coverage/tests.rs": "8b454ed430e842c1f956728c298e8961de989d3977916cd2d5fbc1088534dffe",
+    "beacon_node/http_api/src/produce_block.rs": "3df14d6c92ebb6a795bf5eb07121db91a3db196231a874582f20cdecbc21fd2a",
+    "beacon_node/network/src/network_beacon_processor/mod.rs": "9f2c6e833bb6fd6f0e29514bd2512897bba235f515cbae98b301ae940f95987f",
+    "beacon_node/network/src/service/native_il_cold_tests.rs": "13a8840d16c033b358c6965dc3c9431bd575dbd07aa8948ae5c06c42c353e095",
+    "common/eth2/src/lib.rs": "e0499393bc076c496ab56b33ccc945220f6469e4fa6170a2d9775f59dc607186",
+    "common/eth2/src/types.rs": "1e8f49fb9d5d024fbf71a5e9f80e546a733001312d22d24c7aa165c9feea50ae",
+    "testing/validator_test_rig/src/mock_beacon_node.rs": "e5a27a4282d30573c5968181a80f4990f9e0a4439fdab7503bdd475a3490687f",
+    "testing/validator_test_rig/src/mock_validator_store.rs": "982e33f296565d0da324e2deb2f79df6538ee858708185e176ab5e7ba2cef364",
+    "validator_client/validator_services/src/block_service.rs": "69d15955377bb2bd3831622d80011be9e12a5790b0108b494a703efb20c92bb2",
+    "beacon_node/beacon_chain/src/payload_bid_verification/native_coverage/selection.rs": "f60e326517abf57eb78ee35981ce6b8c498c40f26f66083ea1306584f68094ff",
+    "beacon_node/network/src/network_beacon_processor/native_coverage_cold.rs": "9146bb69935808eab1531db8f3f6adfc1542a8102f09751dd6153d781c79f12b",
+    "common/eth2/Cargo.toml": "9e03a7da6020cc4799ea362a1f514711ee2d5f7fb825a4c513877a7c01d87f32",
+    ".github/workflows/woof-protocol-components.yml": "e28a57bc51bd9521199764453a03928d46515a13dd8b9add3279239f611d4fc9"
+  },
+  "component_image": {
+    "tag": "lighthouse:pq022-native-coverage-selection",
+    "manifest_list": "sha256:97c03f7189b1532a587f2147cdb03e3f1ba60ace3f19a4dc5faf6bf28230ff6d",
+    "deployment_qualified": false,
+    "note": "Current-source checks/tests; ancestor shipping executable remains in the component image."
+  },
+  "attempts": {
+    "cold-first": "Compile failed on double-reference HashSet lookup; corrected dereference.",
+    "cold-second": "Focused gateway/cache/transport passed before selection; not final source-freshness evidence.",
+    "first": "Missing concrete-block root/TreeHash dispatch in new response binding.",
+    "second": "TreeHash was only a dev dependency; promoted the existing dependency.",
+    "third": "New test used a concrete bid signing_root method; switched to its unchanged message root.",
+    "fourth": "Wrong portable feature on validator_services; use its types/portable dependency feature.",
+    "fifth": "New VC fixture lacked EmptyBlock trait import.",
+    "sixth": "Adverse metadata test found one signing/publication call from cached old parser.",
+    "seventh": "Diagnostic rerun confirmed stale behavior.",
+    "eighth": "Fresh recompilation rejects conflicting metadata; new fixture incorrectly expected one request rather than the unchanged two-pass fallback.",
+    "ninth": "Fresh compilation exposed an unsized byte-slice dereference in new prefix test; changed to owned bytes. Positive coverage-driven cold ingress passed.",
+    "tenth": "All final checks and1597 unique cases passed on the source-fresh snapshot."
+  },
+  "remaining": [
+    "Actual role-bound builder input service/process, real registration/activation, envelope publication and durable shared signer integration",
+    "EMPTY-head retained restart execution-parent gas availability; bounded verified ancestry recovery",
+    "Production Docker cache hardening and new exact-source linked shipping executables",
+    "Complete EL scheduler/wallet/proof performance/request/VRF lifecycle audits",
+    "Dora full native display/data audit, own full devnet after implementation, exact-head hosted CI and English PRs"
+  ],
+  "logs": {
+    "docs/reviews/pq-consolidation/native-coverage-selection/cold-first.log": {
+      "sha256": "4609dc2c704462d37abaad005cae32db9feaa7be71a36f3ca285ba063ba38532",
+      "bytes": 6853
+    },
+    "docs/reviews/pq-consolidation/native-coverage-selection/cold-second.log": {
+      "sha256": "0e30d9b86ee775974bcecdb292a77c377cc265b04dab5eda61ae6e95ccf0ae12",
+      "bytes": 9048
+    },
+    "docs/reviews/pq-consolidation/native-coverage-selection/selection-first.log": {
+      "sha256": "a9f07afcfed2d188f880296f07de8b82b03b8d914a008407f970d57e19e5a9d3",
+      "bytes": 8760
+    },
+    "docs/reviews/pq-consolidation/native-coverage-selection/selection-second.log": {
+      "sha256": "c3e7e96a4a8d083ff7a64d0266b0650c264974a3b6dc69e10c9ecb08ff79159f",
+      "bytes": 9417
+    },
+    "docs/reviews/pq-consolidation/native-coverage-selection/selection-third.log": {
+      "sha256": "66208cee551ac76a9b1e8d6b82632eced5415ccc681fb533ac2029d4aa389885",
+      "bytes": 12868
+    },
+    "docs/reviews/pq-consolidation/native-coverage-selection/selection-fourth.log": {
+      "sha256": "ba5a66da4efd9215537d9912990cbe3eaf536af6050d761195c6fba1877862b6",
+      "bytes": 20100
+    },
+    "docs/reviews/pq-consolidation/native-coverage-selection/selection-fifth.log": {
+      "sha256": "af1329c30acba6a26b7b64bef8cfeed76b1de4eea1d9a4396faa595236fe10d2",
+      "bytes": 109734
+    },
+    "docs/reviews/pq-consolidation/native-coverage-selection/selection-sixth.log": {
+      "sha256": "4da666fbd0f8b11d4d3e2a5839c2aae408f5ed98d59eff318055e3d442c9f02a",
+      "bytes": 16154
+    },
+    "docs/reviews/pq-consolidation/native-coverage-selection/selection-seventh.log": {
+      "sha256": "76fad4a741ed4eb4910996077b1fadd5f58c953a143a039d59776c786dc3349f",
+      "bytes": 13634
+    },
+    "docs/reviews/pq-consolidation/native-coverage-selection/selection-eighth.log": {
+      "sha256": "c0a0ee48832bab1e8e696ac490703cc691ff5f1b6f0167f95e16653e4a46f3a2",
+      "bytes": 20498
+    },
+    "docs/reviews/pq-consolidation/native-coverage-selection/selection-ninth.log": {
+      "sha256": "578d484381ced370b1f871afbed65f5a41c44024a4c536a8342f3ee840b653ed",
+      "bytes": 35777
+    },
+    "docs/reviews/pq-consolidation/native-coverage-selection/selection-tenth.log": {
+      "sha256": "0c06fcb4134f318e0b57b02157ab042a2bcf45b8814587b9fe33cabeca7c6b9a",
+      "bytes": 234227
+    }
+  }
+}

@@ -1,0 +1,67 @@
+#0 building with "default" instance using docker driver
+
+#1 [internal] load build definition from CL.pq022-native-coverage-cold.Dockerfile
+#1 transferring dockerfile: 2.30kB done
+#1 DONE 0.0s
+
+#2 resolve image config for docker-image://docker.io/docker/dockerfile:1@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183
+#2 DONE 0.0s
+
+#3 docker-image://docker.io/docker/dockerfile:1@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183
+#3 resolve docker.io/docker/dockerfile:1@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183 done
+#3 CACHED
+
+#4 [internal] load metadata for docker.io/library/lighthouse:pq022-native-coverage-ingress-transport
+#4 DONE 5.6s
+
+#5 [internal] load .dockerignore
+#5 transferring context: 157B done
+#5 DONE 0.0s
+
+#6 [stage-0 1/8] FROM docker.io/library/lighthouse:pq022-native-coverage-ingress-transport@sha256:821e0aa0400b19773fb945136e5441900e98c729cdf078dff7aff2ff481172a4
+#6 resolve docker.io/library/lighthouse:pq022-native-coverage-ingress-transport@sha256:821e0aa0400b19773fb945136e5441900e98c729cdf078dff7aff2ff481172a4 0.0s done
+#6 ...
+
+#7 [internal] load build context
+#7 transferring context: 802.94kB 0.1s done
+#7 DONE 0.1s
+
+#6 [stage-0 1/8] FROM docker.io/library/lighthouse:pq022-native-coverage-ingress-transport@sha256:821e0aa0400b19773fb945136e5441900e98c729cdf078dff7aff2ff481172a4
+#6 DONE 6.6s
+
+#8 [stage-0 2/8] WORKDIR /lighthouse
+#8 DONE 0.0s
+
+#9 [stage-0 3/8] COPY --exclude=.git . .
+#9 DONE 0.8s
+
+#10 [stage-0 4/8] RUN printf '%s\n' '7aa9a9d820df29890c33e42b82270133bbf597b8a2ccf5d66a1a996ba36f981e  beacon_node/beacon_chain/src/inclusion_list_store.rs' '12412150551348aaee79dcabf63f3a6aafa82f285c784d2a444fae21e12cc383  beacon_node/beacon_chain/src/payload_bid_verification/native_coverage.rs' '1c1b896a8a1dc90b68305a622b2a519b8541c9643d69e508b99bc06afc85062b  beacon_node/beacon_chain/src/payload_bid_verification/native_coverage/ingress.rs' 'fd4cc1d4334e80a70e52309e3b3265a6f839b21270aa5f3244f8dd54a5665eed  beacon_node/beacon_chain/src/payload_bid_verification/native_coverage/tests.rs' '9f2c6e833bb6fd6f0e29514bd2512897bba235f515cbae98b301ae940f95987f  beacon_node/network/src/network_beacon_processor/mod.rs' '37644dbe509a26e8d803d5beb8288438920bfbcedb59acbc32c72db13ce2bb2c  beacon_node/network/src/service/native_il_cold_tests.rs' '9146bb69935808eab1531db8f3f6adfc1542a8102f09751dd6153d781c79f12b  beacon_node/network/src/network_beacon_processor/native_coverage_cold.rs' | sha256sum --check
+#10 0.113 beacon_node/beacon_chain/src/inclusion_list_store.rs: OK
+#10 0.113 beacon_node/beacon_chain/src/payload_bid_verification/native_coverage.rs: OK
+#10 0.113 beacon_node/beacon_chain/src/payload_bid_verification/native_coverage/ingress.rs: OK
+#10 0.113 beacon_node/beacon_chain/src/payload_bid_verification/native_coverage/tests.rs: OK
+#10 0.113 beacon_node/network/src/network_beacon_processor/mod.rs: OK
+#10 0.113 beacon_node/network/src/service/native_il_cold_tests.rs: OK
+#10 0.113 beacon_node/network/src/network_beacon_processor/native_coverage_cold.rs: OK
+#10 DONE 0.1s
+
+#11 [stage-0 5/8] RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,id=lighthouse-target-cgu1,target=/lighthouse/target,sharing=locked cargo check --locked --release -p lighthouse --features portable,spec-minimal --message-format=short
+#11 0.686     Checking beacon_chain v0.2.0 (/lighthouse/beacon_node/beacon_chain)
+#11 4.452 beacon_node/beacon_chain/src/inclusion_list_store.rs:627:46: error[E0277]: the trait bound `FixedBytes<32>: Borrow<&FixedBytes<32>>` is not satisfied: the trait `Borrow<&alloy_primitives::bits::fixed::FixedBytes<32>>` is not implemented for `alloy_primitives::bits::fixed::FixedBytes<32>`
+#11 5.971 error: could not compile `beacon_chain` (lib) due to 1 previous error
+#11 ERROR: process "/bin/sh -c cargo check --locked --release -p lighthouse --features portable,spec-minimal --message-format=short" did not complete successfully: exit code: 101
+------
+ > [stage-0 5/8] RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,id=lighthouse-target-cgu1,target=/lighthouse/target,sharing=locked cargo check --locked --release -p lighthouse --features portable,spec-minimal --message-format=short:
+0.686     Checking beacon_chain v0.2.0 (/lighthouse/beacon_node/beacon_chain)
+4.452 beacon_node/beacon_chain/src/inclusion_list_store.rs:627:46: error[E0277]: the trait bound `FixedBytes<32>: Borrow<&FixedBytes<32>>` is not satisfied: the trait `Borrow<&alloy_primitives::bits::fixed::FixedBytes<32>>` is not implemented for `alloy_primitives::bits::fixed::FixedBytes<32>`
+5.971 error: could not compile `beacon_chain` (lib) due to 1 previous error
+------
+CL.pq022-native-coverage-cold.Dockerfile:6
+--------------------
+   4 |     COPY --exclude=.git . .
+   5 |     RUN printf '%s\n' '7aa9a9d820df29890c33e42b82270133bbf597b8a2ccf5d66a1a996ba36f981e  beacon_node/beacon_chain/src/inclusion_list_store.rs' '12412150551348aaee79dcabf63f3a6aafa82f285c784d2a444fae21e12cc383  beacon_node/beacon_chain/src/payload_bid_verification/native_coverage.rs' '1c1b896a8a1dc90b68305a622b2a519b8541c9643d69e508b99bc06afc85062b  beacon_node/beacon_chain/src/payload_bid_verification/native_coverage/ingress.rs' 'fd4cc1d4334e80a70e52309e3b3265a6f839b21270aa5f3244f8dd54a5665eed  beacon_node/beacon_chain/src/payload_bid_verification/native_coverage/tests.rs' '9f2c6e833bb6fd6f0e29514bd2512897bba235f515cbae98b301ae940f95987f  beacon_node/network/src/network_beacon_processor/mod.rs' '37644dbe509a26e8d803d5beb8288438920bfbcedb59acbc32c72db13ce2bb2c  beacon_node/network/src/service/native_il_cold_tests.rs' '9146bb69935808eab1531db8f3f6adfc1542a8102f09751dd6153d781c79f12b  beacon_node/network/src/network_beacon_processor/native_coverage_cold.rs' | sha256sum --check
+   6 | >>> RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,id=lighthouse-target-cgu1,target=/lighthouse/target,sharing=locked cargo check --locked --release -p lighthouse --features portable,spec-minimal --message-format=short
+   7 |     RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,id=lighthouse-target-cgu1,target=/lighthouse/target,sharing=locked cargo test --locked --release -p beacon_chain --features portable,spec-minimal --lib native_coverage --message-format=short
+   8 |     RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,id=lighthouse-target-cgu1,target=/lighthouse/target,sharing=locked cargo test --locked --release -p beacon_chain --features portable,spec-minimal --lib native_il_coverage --message-format=short
+--------------------
+ERROR: failed to build: failed to solve: process "/bin/sh -c cargo check --locked --release -p lighthouse --features portable,spec-minimal --message-format=short" did not complete successfully: exit code: 101

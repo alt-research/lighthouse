@@ -32,7 +32,7 @@ const GWEI_TO_WEI: u64 = 1_000_000_000;
 const NEUTRAL_BOOST_FACTOR: u64 = 100;
 
 /// Convert a gwei figure to wei. Saturating, though realistic values are nowhere near the ceiling.
-fn gwei_to_wei(gwei: u64) -> Uint256 {
+pub(super) fn gwei_to_wei(gwei: u64) -> Uint256 {
     Uint256::from(gwei).saturating_mul(Uint256::from(GWEI_TO_WEI))
 }
 

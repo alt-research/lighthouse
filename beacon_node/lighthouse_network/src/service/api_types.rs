@@ -174,6 +174,7 @@ pub enum Response<E: EthSpec> {
     /// A response to a get `EXECUTION_PAYLOAD_ENVELOPES_BY_ROOT` request.
     PayloadEnvelopesByRoot(Option<Arc<SignedExecutionPayloadEnvelope<E>>>),
     InclusionListsByIndices(Option<Arc<SignedInclusionList>>),
+    InclusionListsByIndicesPq022(Option<Arc<types::SignedInclusionListPq022>>),
     /// A response to a get `EXECUTION_PAYLOAD_ENVELOPES_BY_RANGE` request.
     PayloadEnvelopesByRange(Option<Arc<SignedExecutionPayloadEnvelope<E>>>),
     /// A response to a get BLOBS_BY_ROOT request.
@@ -204,6 +205,14 @@ impl<E: EthSpec> std::convert::From<Response<E>> for RpcResponse<E> {
             Response::BlocksByRange(r) => match r {
                 Some(b) => RpcResponse::Success(RpcSuccessResponse::BlocksByRange(b)),
                 None => RpcResponse::StreamTermination(ResponseTermination::BlocksByRange),
+            },
+            Response::InclusionListsByIndicesPq022(r) => match r {
+                Some(list) => {
+                    RpcResponse::Success(RpcSuccessResponse::InclusionListsByIndicesPq022(list))
+                }
+                None => {
+                    RpcResponse::StreamTermination(ResponseTermination::InclusionListsByIndices)
+                }
             },
             Response::InclusionListsByIndices(r) => match r {
                 Some(list) => {

@@ -68,6 +68,7 @@ pub enum PubsubMessage<E: EthSpec> {
     ExecutionProof(Arc<SignedExecutionProofEnvelope>),
     /// Gossipsub message providing notification of a signed inclusion list.
     InclusionList(Box<SignedInclusionList>),
+    InclusionListPq022(Box<types::SignedInclusionListPq022>),
     /// Gossipsub message providing notification of a light client finality update.
     LightClientFinalityUpdate(Box<LightClientFinalityUpdate<E>>),
     /// Gossipsub message providing notification of a light client optimistic update.
@@ -247,7 +248,9 @@ impl<E: EthSpec> PubsubMessage<E> {
             }
             PubsubMessage::ProposerPreferencesPq022(_) => GossipKind::ProposerPreferences,
             PubsubMessage::ExecutionProof(_) => GossipKind::ExecutionProof,
-            PubsubMessage::InclusionList(_) => GossipKind::InclusionList,
+            PubsubMessage::InclusionList(_) | PubsubMessage::InclusionListPq022(_) => {
+                GossipKind::InclusionList
+            }
             PubsubMessage::LightClientFinalityUpdate(_) => GossipKind::LightClientFinalityUpdate,
             PubsubMessage::LightClientOptimisticUpdate(_) => {
                 GossipKind::LightClientOptimisticUpdate
@@ -655,6 +658,21 @@ impl<E: EthSpec> PubsubMessage<E> {
                         Ok(PubsubMessage::ExecutionProof(Arc::new(execution_proof)))
                     }
                     GossipKind::InclusionList => {
+                        if fork_context.get_fork_from_context_bytes(gossip_topic.fork_digest)
+                            == Some(&ForkName::Pq022)
+                        {
+                            // The private composition changes only the authentication family.
+                            let maximum =
+                                E::max_signed_inclusion_list_size().saturating_add(1556 - 96);
+                            if data.len() > maximum {
+                                return Err(format!(
+                                    "native inclusion list exceeds {maximum} bytes"
+                                ));
+                            }
+                            let list = types::SignedInclusionListPq022::from_ssz_bytes(data)
+                                .map_err(|e| format!("{e:?}"))?;
+                            return Ok(PubsubMessage::InclusionListPq022(Box::new(list)));
+                        }
                         if data.len() > E::max_signed_inclusion_list_size() {
                             return Err(format!(
                                 "SignedInclusionList size {} exceeds MAX_SIGNED_INCLUSION_LIST_SIZE {}",
@@ -742,6 +760,7 @@ impl<E: EthSpec> PubsubMessage<E> {
             PubsubMessage::ProposerPreferencesPq022(data) => data.as_ssz_bytes(),
             PubsubMessage::ExecutionProof(data) => data.as_ssz_bytes(),
             PubsubMessage::InclusionList(data) => data.as_ssz_bytes(),
+            PubsubMessage::InclusionListPq022(data) => data.as_ssz_bytes(),
             PubsubMessage::LightClientFinalityUpdate(data) => data.as_ssz_bytes(),
             PubsubMessage::LightClientOptimisticUpdate(data) => data.as_ssz_bytes(),
         }
@@ -957,6 +976,13 @@ impl<E: EthSpec> std::fmt::Display for PubsubMessage<E> {
                     f,
                     "Execution proof: beacon_block_root: {:?}, proof_type: {:?}, validator_index: {:?}",
                     data.message.beacon_block_root, data.message.proof_type, data.validator_index
+                )
+            }
+            PubsubMessage::InclusionListPq022(data) => {
+                write!(
+                    f,
+                    "SDK0.22 inclusion list: slot: {:?}, validator_index: {:?}",
+                    data.message.slot, data.message.validator_index
                 )
             }
             PubsubMessage::InclusionList(data) => {
@@ -1317,6 +1343,38 @@ mod pq022_wire_tests {
     use types::{BeaconBlockHeader, ChainSpec, MinimalEthSpec, Slot, XmssSignatureV022};
 
     #[test]
+    fn native_il_wire_bound_includes_only_bounded_transaction_bytes_and_signature() {
+        type E = MinimalEthSpec;
+        let spec = ForkName::Pq022.make_genesis_spec(ChainSpec::minimal());
+        let context = ForkContext::new::<E>(Slot::new(0), Hash256::ZERO, &spec);
+        let topic = TopicHash::from_raw(String::from(GossipTopic::new(
+            GossipKind::InclusionList,
+            GossipEncoding::default(),
+            context.current_fork_digest(),
+        )));
+        let mut list = types::SignedInclusionListPq022 {
+            message: types::InclusionList {
+                transactions: vec![vec![1].try_into().unwrap(); 8192].try_into().unwrap(),
+                ..Default::default()
+            },
+            signature: XmssSignatureV022::empty(),
+        };
+        let bytes = list.as_ssz_bytes();
+        assert_eq!(bytes.len(), 42572);
+        assert!(matches!(
+            PubsubMessage::<E>::decode(&topic, &bytes, &context).unwrap(),
+            PubsubMessage::InclusionListPq022(_)
+        ));
+        list.message.transactions = vec![vec![1].try_into().unwrap(); 8193].try_into().unwrap();
+        assert!(PubsubMessage::<E>::decode(&topic, &list.as_ssz_bytes(), &context).is_err());
+        let old = types::SignedInclusionList {
+            message: types::InclusionList::default(),
+            signature: bls::Signature::empty(),
+        };
+        assert!(PubsubMessage::<E>::decode(&topic, &old.as_ssz_bytes(), &context).is_err());
+    }
+
+    #[test]
     fn sdk022_native_gossip_roundtrips_and_refuses_historical_signature_families() {
         type E = MinimalEthSpec;
         let native_spec = ForkName::Pq022.make_genesis_spec(ChainSpec::minimal());
@@ -1330,6 +1388,10 @@ mod pq022_wire_tests {
         };
         let data = types::AttestationData::default();
         let messages: Vec<PubsubMessage<E>> = vec![
+            PubsubMessage::InclusionListPq022(Box::new(types::SignedInclusionListPq022 {
+                message: types::InclusionList::default(),
+                signature: signature.clone(),
+            })),
             PubsubMessage::ProposerSlashingPq022(Box::new(types::ProposerSlashingPq022 {
                 signed_header_1: header.clone(),
                 signed_header_2: header,

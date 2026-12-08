@@ -415,6 +415,17 @@ pub trait ValidatorStore: Send + Sync {
         message: types::InclusionList,
     ) -> impl Future<Output = Result<types::SignedInclusionList, Error<Self::Error>>> + Send;
 
+    fn sign_pq022_inclusion_list(
+        &self,
+        _validator_pubkey: PublicKeyBytes,
+        _message: types::InclusionList,
+    ) -> impl Future<Output = Result<types::SignedInclusionListPq022, Error<Self::Error>>> + Send
+    {
+        std::future::ready(Err(Error::Middleware(
+            "native inclusion list signer unavailable".into(),
+        )))
+    }
+
     /// Sign a `ProposerPreferences` message.
     fn sign_proposer_preferences(
         &self,

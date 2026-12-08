@@ -78,6 +78,7 @@ impl<E: EthSpec> SSZSnappyInboundCodec<E> {
                 RpcSuccessResponse::PayloadEnvelopesByRange(res) => res.as_ssz_bytes(),
                 RpcSuccessResponse::PayloadEnvelopesByRoot(res) => res.as_ssz_bytes(),
                 RpcSuccessResponse::InclusionListsByIndices(res) => res.as_ssz_bytes(),
+                RpcSuccessResponse::InclusionListsByIndicesPq022(res) => res.as_ssz_bytes(),
                 RpcSuccessResponse::BlobsByRange(res) => res.as_ssz_bytes(),
                 RpcSuccessResponse::BlobsByRoot(res) => res.as_ssz_bytes(),
                 RpcSuccessResponse::DataColumnsByRoot(res) => res.as_ssz_bytes(),
@@ -716,6 +717,11 @@ fn handle_rpc_response<E: EthSpec>(
             Ok(Some(response))
         }
         SupportedProtocol::InclusionListsByIndicesV1 => match fork_name {
+            Some(ForkName::Pq022) => Ok(Some(RpcSuccessResponse::InclusionListsByIndicesPq022(
+                Arc::new(types::SignedInclusionListPq022::from_ssz_bytes(
+                    decoded_buffer,
+                )?),
+            ))),
             Some(ForkName::Heze) => Ok(Some(RpcSuccessResponse::InclusionListsByIndices(
                 Arc::new(types::SignedInclusionList::from_ssz_bytes(decoded_buffer)?),
             ))),
@@ -1422,6 +1428,74 @@ mod tests {
                 &spec,
             ),
             Ok(Some(RpcSuccessResponse::InclusionListsByIndices(list)))
+        );
+    }
+
+    #[test]
+    fn sdk022_inclusion_list_rpc_keeps_native_auth_and_rejects_bls_contexts() {
+        let spec = ForkName::Pq022.make_genesis_spec(Spec::default_spec());
+        let list = Arc::new(types::SignedInclusionListPq022 {
+            message: types::InclusionList {
+                slot: types::Slot::new(7),
+                validator_index: 12,
+                dependent_root: Hash256::repeat_byte(0x35),
+                transactions: vec![vec![1].try_into().unwrap()].try_into().unwrap(),
+            },
+            signature: types::XmssSignatureV022::empty(),
+        });
+        assert_eq!(
+            encode_then_decode_response(
+                SupportedProtocol::InclusionListsByIndicesV1,
+                RpcResponse::Success(RpcSuccessResponse::InclusionListsByIndicesPq022(
+                    list.clone()
+                )),
+                ForkName::Pq022,
+                &spec
+            ),
+            Ok(Some(RpcSuccessResponse::InclusionListsByIndicesPq022(
+                list.clone()
+            )))
+        );
+        let mut maximum = (*list).clone();
+        maximum.message.transactions = vec![vec![1].try_into().unwrap(); 8192].try_into().unwrap();
+        assert_eq!(maximum.as_ssz_bytes().len(), 42572);
+        assert_eq!(
+            encode_then_decode_response(
+                SupportedProtocol::InclusionListsByIndicesV1,
+                RpcResponse::Success(RpcSuccessResponse::InclusionListsByIndicesPq022(Arc::new(
+                    maximum.clone()
+                ))),
+                ForkName::Pq022,
+                &spec
+            ),
+            Ok(Some(RpcSuccessResponse::InclusionListsByIndicesPq022(
+                Arc::new(maximum)
+            )))
+        );
+        let old = ForkName::Heze.make_genesis_spec(Spec::default_spec());
+        assert!(
+            encode_then_decode_response(
+                SupportedProtocol::InclusionListsByIndicesV1,
+                RpcResponse::Success(RpcSuccessResponse::InclusionListsByIndicesPq022(
+                    list.clone()
+                )),
+                ForkName::Heze,
+                &old
+            )
+            .is_err()
+        );
+        let historical = Arc::new(types::SignedInclusionList {
+            message: list.message.clone(),
+            signature: bls::Signature::empty(),
+        });
+        assert!(
+            encode_then_decode_response(
+                SupportedProtocol::InclusionListsByIndicesV1,
+                RpcResponse::Success(RpcSuccessResponse::InclusionListsByIndices(historical)),
+                ForkName::Pq022,
+                &spec
+            )
+            .is_err()
         );
     }
 

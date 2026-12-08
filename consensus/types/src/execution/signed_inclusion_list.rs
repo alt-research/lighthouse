@@ -22,3 +22,14 @@ mod tests {
 
     ssz_and_tree_hash_tests!(SignedInclusionList);
 }
+
+/// Private PQ/FOCIL composition: the unchanged inclusion-list message signed by
+/// the native SDK0.22 family. This does not change the frozen native bid schema.
+#[derive(TreeHash, Debug, Clone, Encode, Decode, Serialize, Deserialize, Educe)]
+#[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
+#[educe(PartialEq, Hash)]
+#[context_deserialize(ForkName)]
+pub struct SignedInclusionListPq022 {
+    pub message: InclusionList,
+    pub signature: crate::XmssSignatureV022,
+}

@@ -108,6 +108,39 @@ impl<E: EthSpec> MockBeaconNode<E> {
             .create()
     }
 
+    pub fn mock_il_candidate(
+        &mut self,
+        slot: Slot,
+        index: u64,
+        root: Hash256,
+        list: &types::InclusionList,
+    ) -> Mock {
+        self.server
+            .mock(
+                "GET",
+                format!("/eth/v1/validator/inclusion_list/{slot}/{index}/{root}").as_str(),
+            )
+            .with_status(200)
+            .with_header("content-type", "application/json")
+            .with_body(serde_json::to_string(&serde_json::json!({"data":list})).unwrap())
+            .create()
+    }
+    pub fn mock_native_il_publication(&mut self, expected: types::InclusionList) -> Mock {
+        self.server
+            .mock("POST", "/eth/v1/validator/inclusion_list")
+            .match_header("content-type", "application/octet-stream")
+            .match_header(CONSENSUS_VERSION_HEADER, "pq")
+            .with_status(200)
+            .with_body_from_request(move |request| {
+                let list = types::SignedInclusionListPq022::from_ssz_bytes(request.body().unwrap())
+                    .unwrap();
+                assert_eq!(list.message, expected);
+                assert_eq!(list.signature.as_bytes().len(), 1556);
+                vec![]
+            })
+            .create()
+    }
+
     /// Run a hook when the HTTP request arrives, to model a slot advancing during submission.
     pub fn mock_pq_endpoint_with_hook<F>(
         &mut self,

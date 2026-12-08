@@ -1,3 +1,29 @@
+## 2026-12-08: Authenticated SDK0.22 native inclusion lists
+
+Native IL signatures now survive real VC signing, bounded gossip/ReqResp,
+store, JSON/SSZ publication, observation and SSE without BLS placeholders.
+The private native IL policy is separate from Heze schema activation: latest
+bid/block roots remain unchanged. Invalid messages do not populate seen/store;
+two valid wire signatures and unsigned-content equivocation have independent
+atomic limits. RPC cannot consume a member before successful verification.
+The VC uses its existing fenced global leaf counter and the actual IL deadline.
+
+Real HTTP qualification exposed legacy-only Heze gates after an earlier wrong
+test target executed zero cases. Both attempts are retained. The corrected
+minimal-preset entry point executes the genuine SDK test successfully, and CI
+requires its exact name plus one-pass/zero-failure/zero-ignore result.
+
+Source-hash-qualified shipping cargo check and346 selected/library tests pass:
+32 IL (explicit FORK_NAME=heze plus unguarded native),153 network,23 signer,
+113 services,23 eth2,1 genuine HTTP integration and1 policy test. Both independent
+oracle checks still match all52 native vectors. No old expected root, fixture
+or test exclusion changed. SDK022-NATIVE-IL-20261208.json retains all attempts.
+
+This is a component checkpoint. The native proof-aware Engine IL verdict,
+external builders/coverage, native EL preregistration/exit, fixed-root VRF
+windows, Dora, full shipping regressions, own complete devnet and final hosted
+CI remain required. The test image is not a deployment-qualified binary.
+
 ## 2026-12-08: Native SDK0.22 producer startup, duties and offline tools
 
 The real VC now opens authenticated SDK0.22 key/range material and a shared

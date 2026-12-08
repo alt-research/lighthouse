@@ -925,6 +925,29 @@ impl<T: BeaconChainTypes> NetworkBeaconProcessor<T> {
     }
 
     /// Create a new `Work` event for some inclusion list
+    pub fn send_gossip_native_inclusion_list(
+        self: &Arc<Self>,
+        message_id: MessageId,
+        peer_id: PeerId,
+        inclusion_list: Box<types::SignedInclusionListPq022>,
+        seen_timestamp: Duration,
+    ) -> Result<(), Error<T::EthSpec>> {
+        let processor = self.clone();
+        let process_fn = move || {
+            processor.process_gossip_native_inclusion_list(
+                message_id,
+                peer_id,
+                inclusion_list,
+                seen_timestamp,
+            )
+        };
+
+        self.try_send(BeaconWorkEvent {
+            drop_during_sync: true,
+            work: Work::GossipInclusionList(Box::new(process_fn)),
+        })
+    }
+
     pub fn send_gossip_inclusion_list(
         self: &Arc<Self>,
         message_id: MessageId,
@@ -1145,6 +1168,24 @@ impl<T: BeaconChainTypes> NetworkBeaconProcessor<T> {
             drop_during_sync: false,
             work: Work::InclusionListsRpc(Box::new(move || {
                 processor.handle_inclusion_lists_request(peer_id, id, request);
+            })),
+        })
+    }
+
+    pub fn send_recovered_native_inclusion_list(
+        self: &Arc<Self>,
+        list: Arc<types::SignedInclusionListPq022>,
+    ) -> Result<(), Error<T::EthSpec>> {
+        let chain = self.chain.clone();
+        self.try_send(BeaconWorkEvent {
+            drop_during_sync: false,
+            work: Work::InclusionListsRpc(Box::new(move || {
+                if let Some(seen) = chain.slot_clock.now_duration()
+                    && let Ok(verified) =
+                        chain.verify_native_inclusion_list_from_rpc((*list).clone(), seen)
+                {
+                    chain.import_native_inclusion_list(verified);
+                }
             })),
         })
     }

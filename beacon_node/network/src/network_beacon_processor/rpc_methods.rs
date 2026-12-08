@@ -570,7 +570,7 @@ impl<T: BeaconChainTypes> NetworkBeaconProcessor<T> {
             || count > spec.max_request_inclusion_list
             || !spec
                 .fork_name_at_slot::<T::EthSpec>(request.slot)
-                .heze_enabled()
+                .inclusion_lists_enabled()
         {
             self.send_error_response(
                 peer_id,
@@ -599,16 +599,34 @@ impl<T: BeaconChainTypes> NetworkBeaconProcessor<T> {
                 .map(|(_, validator)| *validator as u64)
                 .unique()
                 .collect();
-            let lists = chain
-                .inclusion_list_store
-                .read()
-                .get_signed_inclusion_lists(request.slot, request.dependent_root, &validators);
-            for list in lists {
-                self.send_response(
-                    peer_id,
-                    id,
-                    Response::InclusionListsByIndices(Some(Arc::new(list))),
-                );
+            if spec.fork_name_at_slot::<T::EthSpec>(request.slot) == types::ForkName::Pq022 {
+                let lists = chain
+                    .inclusion_list_store
+                    .read()
+                    .get_native_signed_inclusion_lists(
+                        request.slot,
+                        request.dependent_root,
+                        &validators,
+                    );
+                for list in lists {
+                    self.send_response(
+                        peer_id,
+                        id,
+                        Response::InclusionListsByIndicesPq022(Some(Arc::new(list))),
+                    );
+                }
+            } else {
+                let lists = chain
+                    .inclusion_list_store
+                    .read()
+                    .get_signed_inclusion_lists(request.slot, request.dependent_root, &validators);
+                for list in lists {
+                    self.send_response(
+                        peer_id,
+                        id,
+                        Response::InclusionListsByIndices(Some(Arc::new(list))),
+                    );
+                }
             }
         }
         self.send_response(peer_id, id, Response::InclusionListsByIndices(None));

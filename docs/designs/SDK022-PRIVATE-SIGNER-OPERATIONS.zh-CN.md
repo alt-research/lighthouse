@@ -86,11 +86,11 @@ sqlite3 /srv/pq2030/history/slashing_protection.sqlite \
 每个 VC 的 material 目录应包含它管理的所有 key 的 `<public_key>.sdk022`。
 多个 validator 的 VRF 公开记录需要按 ERC-8517 account 顺序组合或经已验证的 artifact 查询提供。
 使用正常的完整树材料时不传 `--pq022-private-vrf-prefix`，原有 full-tree 校验保持严格。
-私有前缀只能覆盖 `[0, 2²⁰)` slot，过期必须按注册规则更新 VRF root，不能把零填充分支标为完整树。
+私有前缀只能覆盖 `[0, 2²⁰)` slot；到期必须停止这个有限前缀网络。最新 PQ 激活后不会处理旧 PQ registration 来轮换 VRF 身份，不能用重复登记延长它。完整树应通过同一个已登记 root 下的有效后续窗口继续出块；后续窗口加载仍是待完成项。不能把零填充分支标为完整树。
 
 启动时会先为每个配置的原生 key 解密并验证缓存身份、完整计数历史和独立 fence，任意一项失败就拒绝启动。
 不能再传旧 `--initialize-unused-pq-keys`、旧 XMSS cache URL 或历史 aggregate 传输模式。
-block、attestation、aggregate、PTC、preferences 和 envelope 共用同一计数器；不能为不同 duty 复制数据库。
+block、attestation、aggregate、PTC、preferences、IL 和 envelope 共用同一计数器；不能为不同 duty 复制数据库。
 
 组件检查可使用：
 

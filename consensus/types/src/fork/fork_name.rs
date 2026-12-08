@@ -377,6 +377,12 @@ impl ForkName {
         self == ForkName::Heze
     }
 
+    /// Inclusion-list policy for the explicitly composed private native network.
+    /// Keep Heze schema activation separate: native PQ bids have no IL bitfield.
+    pub fn inclusion_lists_enabled(self) -> bool {
+        matches!(self, Self::Heze | Self::Pq022)
+    }
+
     pub fn fork_ascii(self) {
         if self == ForkName::Fulu {
             println!(
@@ -576,6 +582,22 @@ mod test {
             assert_eq!(prev_fork.next_fork(), Some(fork));
             assert_eq!(fork.previous_fork(), Some(prev_fork));
             assert!(prev_fork < fork);
+        }
+    }
+}
+
+#[cfg(test)]
+mod native_il_policy_tests {
+    use super::ForkName;
+
+    #[test]
+    fn native_il_policy_does_not_reinterpret_historical_fork_schemas() {
+        for fork in ForkName::list_all() {
+            assert_eq!(fork.heze_enabled(), fork == ForkName::Heze);
+            assert_eq!(
+                fork.inclusion_lists_enabled(),
+                matches!(fork, ForkName::Heze | ForkName::Pq022)
+            );
         }
     }
 }

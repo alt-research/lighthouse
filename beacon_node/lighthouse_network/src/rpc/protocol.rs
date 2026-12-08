@@ -564,7 +564,7 @@ impl SupportedProtocol {
                 ),
             ]);
         }
-        if fork_context.fork_exists(ForkName::Heze) {
+        if fork_context.fork_exists(ForkName::Heze) || fork_context.fork_exists(ForkName::Pq022) {
             supported.push(ProtocolId::new(
                 SupportedProtocol::InclusionListsByIndicesV1,
                 Encoding::SSZSnappy,
@@ -745,7 +745,13 @@ impl ProtocolId {
             Protocol::PayloadEnvelopesByRoot | Protocol::PayloadEnvelopesByRange => {
                 rpc_payload_limits(response_fork, &fork_context.spec)
             }
-            Protocol::InclusionListsByIndices => RpcLimits::new(152, 41_112),
+            Protocol::InclusionListsByIndices => {
+                if response_fork == Some(ForkName::Pq022) {
+                    RpcLimits::new(1612, 42572)
+                } else {
+                    RpcLimits::new(152, 41_112)
+                }
+            }
             Protocol::BlobsByRange => rpc_blob_limits::<E>(),
             Protocol::BlobsByRoot => rpc_blob_limits::<E>(),
             Protocol::DataColumnsByRoot => {
@@ -1344,7 +1350,10 @@ mod tests {
                 fork_context.fork_exists(ForkName::Gloas) || fork_context.fork_exists(ForkName::Pq)
             }
 
-            InclusionListsByIndicesV1 => fork_context.fork_exists(ForkName::Heze),
+            InclusionListsByIndicesV1 => {
+                fork_context.fork_exists(ForkName::Heze)
+                    || fork_context.fork_exists(ForkName::Pq022)
+            }
             BlocksByHeadV1 => fork_context.fork_exists(ForkName::Fulu),
 
             // Light client protocols are not in currently_supported()

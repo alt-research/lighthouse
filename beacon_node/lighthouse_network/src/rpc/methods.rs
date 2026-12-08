@@ -652,6 +652,7 @@ pub enum RpcSuccessResponse<E: EthSpec> {
     /// A response to a get EXECUTION_PAYLOAD_ENVELOPES_BY_ROOT request.
     PayloadEnvelopesByRoot(Arc<SignedExecutionPayloadEnvelope<E>>),
     InclusionListsByIndices(Arc<SignedInclusionList>),
+    InclusionListsByIndicesPq022(Arc<types::SignedInclusionListPq022>),
 
     /// A response to a get BLOBS_BY_RANGE request
     BlobsByRange(Arc<BlobSidecar<E>>),
@@ -826,7 +827,10 @@ impl<E: EthSpec> RpcSuccessResponse<E> {
             RpcSuccessResponse::BlocksByHead(_) => Protocol::BlocksByHead,
             RpcSuccessResponse::PayloadEnvelopesByRange(_) => Protocol::PayloadEnvelopesByRange,
             RpcSuccessResponse::PayloadEnvelopesByRoot(_) => Protocol::PayloadEnvelopesByRoot,
-            RpcSuccessResponse::InclusionListsByIndices(_) => Protocol::InclusionListsByIndices,
+            RpcSuccessResponse::InclusionListsByIndices(_)
+            | RpcSuccessResponse::InclusionListsByIndicesPq022(_) => {
+                Protocol::InclusionListsByIndices
+            }
             RpcSuccessResponse::BlobsByRange(_) => Protocol::BlobsByRange,
             RpcSuccessResponse::BlobsByRoot(_) => Protocol::BlobsByRoot,
             RpcSuccessResponse::DataColumnsByRoot(_) => Protocol::DataColumnsByRoot,
@@ -849,6 +853,7 @@ impl<E: EthSpec> RpcSuccessResponse<E> {
             }
             Self::PayloadEnvelopesByRoot(r) | Self::PayloadEnvelopesByRange(r) => Some(r.slot()),
             Self::InclusionListsByIndices(r) => Some(r.message.slot),
+            Self::InclusionListsByIndicesPq022(r) => Some(r.message.slot),
             Self::BlobsByRange(r) | Self::BlobsByRoot(r) => Some(r.slot()),
             Self::DataColumnsByRange(r) | Self::DataColumnsByRoot(r) => Some(r.slot()),
             Self::LightClientBootstrap(r) => Some(r.get_slot()),
@@ -914,6 +919,13 @@ impl<E: EthSpec> std::fmt::Display for RpcSuccessResponse<E> {
                     f,
                     "ExecutionPayloadEnvelopesByRoot: Envelope slot: {}",
                     envelope.slot()
+                )
+            }
+            RpcSuccessResponse::InclusionListsByIndicesPq022(list) => {
+                write!(
+                    f,
+                    "InclusionListsByIndices: list slot {}",
+                    list.message.slot
                 )
             }
             RpcSuccessResponse::InclusionListsByIndices(list) => {

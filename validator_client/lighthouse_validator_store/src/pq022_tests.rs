@@ -231,6 +231,68 @@ async fn native_public_duties_share_global_counter_and_refuse_conflicting_retrie
             .await
             .is_err()
     );
+    let message = types::InclusionList {
+        slot: Slot::new(3),
+        validator_index: 0,
+        dependent_root: Hash256::with_last_byte(6),
+        transactions: vec![vec![0x7f, 1].try_into().unwrap()].try_into().unwrap(),
+    };
+    let il = store
+        .sign_pq022_inclusion_list(identity, message.clone())
+        .await
+        .unwrap();
+    assert_eq!(il.signature.leaf_index(), 518);
+    let domain = store
+        .signing_context(Domain::InclusionListCommittee, Epoch::new(0))
+        .domain_hash(&spec);
+    assert!(xmss::v022::verify(
+        &public,
+        &message.signing_root(domain).0,
+        &il.signature
+    ));
+    assert_eq!(
+        store
+            .sign_pq022_inclusion_list(identity, message.clone())
+            .await
+            .unwrap()
+            .signature,
+        il.signature
+    );
+    let mut conflicting = message.clone();
+    conflicting.transactions = vec![vec![0x7f, 2].try_into().unwrap()].try_into().unwrap();
+    assert!(
+        store
+            .sign_pq022_inclusion_list(identity, conflicting)
+            .await
+            .is_err()
+    );
+    let mut reorg = message.clone();
+    reorg.dependent_root = Hash256::with_last_byte(7);
+    assert_eq!(
+        store
+            .sign_pq022_inclusion_list(identity, reorg)
+            .await
+            .unwrap()
+            .signature
+            .leaf_index(),
+        519
+    );
+    let mut invalid = message.clone();
+    invalid.transactions = Default::default();
+    assert!(
+        store
+            .sign_pq022_inclusion_list(identity, invalid)
+            .await
+            .is_err()
+    );
+    let mut invalid = message;
+    invalid.validator_index = 1;
+    assert!(
+        store
+            .sign_pq022_inclusion_list(identity, invalid)
+            .await
+            .is_err()
+    );
     clock.set_slot(4);
     assert!(
         store
@@ -239,9 +301,9 @@ async fn native_public_duties_share_global_counter_and_refuse_conflicting_retrie
             .is_err()
     );
     assert_eq!(
-        db.check_xmss_counter_history_v022(&identity, root, 513, 560, 518)
+        db.check_xmss_counter_history_v022(&identity, root, 513, 560, 520)
             .unwrap(),
-        518
+        520
     );
     // The old fixed-leaf path must fail rather than signing with this native key.
     assert!(
@@ -259,8 +321,8 @@ async fn native_public_duties_share_global_counter_and_refuse_conflicting_retrie
             .is_err()
     );
     assert_eq!(
-        db.check_xmss_counter_history_v022(&identity, root, 513, 560, 518)
+        db.check_xmss_counter_history_v022(&identity, root, 513, 560, 520)
             .unwrap(),
-        518
+        520
     );
 }

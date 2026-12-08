@@ -1,0 +1,150 @@
+{
+  "date": "2026-12-08",
+  "base_commit": "1e1389574f8c577fac990b73dd3a0f8303c84acc",
+  "profile": "eip8288-7188434f-pq780d3d1f-v1",
+  "pq_spec": "780d3d1f6f2d70e54adf277ae124a53b95011bc2",
+  "eip7805": "fa75b0dd6ddc156bc9dddccd1ff21d2cbb703fac",
+  "sdk": "9d84a9bf3f07f812c6ad7b7126787defa8db61f4",
+  "component_source_sha256": {
+    "Cargo.lock": "ec79179720d396a20a74532cd1012d2c5667352b2225a3a83bcdcc94f3d6ae4a",
+    "beacon_node/beacon_chain/src/beacon_chain.rs": "d9121c218e874e9e0e8656b8bb2bcae22bf195d91998850e6e0ee39b99c3e443",
+    "beacon_node/beacon_chain/src/block_production/gloas.rs": "0d8926255b74f396816e3fc373350da11c82ffa76e47fd71c7d96d12b67f247a",
+    "beacon_node/beacon_chain/src/events.rs": "af058f5f6487b5abbd6ccbca3d9ad333a48266720bf175513c315fcb035d1de0",
+    "beacon_node/beacon_chain/src/inclusion_list_store.rs": "af6ebf58454a97d70b199f7197383f1058f26c438b93167fee6792d1a456ebde",
+    "beacon_node/beacon_chain/src/inclusion_list_verification/gossip_verified_inclusion_list.rs": "41efd62f2a986e253fbc0e0453adcfff0e48aa66b0eb217a2e40519138d666d8",
+    "beacon_node/beacon_chain/src/inclusion_list_verification/tests.rs": "c2e2b9cfff759db6edf3f4f0b2a2447570cfccd3c70574af621951ff1646c13b",
+    "beacon_node/http_api/Cargo.toml": "aa14bed215008ae282209ca3ed6e1a9c75ceadfec2ad77bbaa4070ec7e502db2",
+    "beacon_node/http_api/src/inclusion_list_view.rs": "405434beb29d6dc6c32570202618e9f79a83360615f5b7b1f63a9c80434d3d11",
+    "beacon_node/http_api/src/validator/mod.rs": "5fec19a9ed480b9f6a23c01a6b796372c383b9910e948f7109ce74ab1529c2aa",
+    "beacon_node/http_api/tests/native_il_tests.rs": "b7d03b32bded222bac48f6a6bfa2dc30eaea82e70ad17c32f4bb6c1691cc4fcb",
+    "beacon_node/http_api/tests/spec_minimal.rs": "1100475c3dbb229c3ce2231c0f62ef3753da274f5e89245cc446b105ab496a0f",
+    "beacon_node/lighthouse_network/src/rpc/codec.rs": "b8f0d11c00a8ba492575aef6e20a541529f0bf3698bab92499ce523bf61f0484",
+    "beacon_node/lighthouse_network/src/rpc/methods.rs": "a9ab39a5af9190581cc3bb71652ae533871ea0159e2aaae39de771f01ea11d5a",
+    "beacon_node/lighthouse_network/src/rpc/protocol.rs": "6d45590974a16aaf54523ceca05e0e94b9a6806795607340e9526825072db34e",
+    "beacon_node/lighthouse_network/src/service/api_types.rs": "3c2757833fb368c53dae2c05d0093354ee9b9b93482883313a242cb1ea613beb",
+    "beacon_node/lighthouse_network/src/service/mod.rs": "5265bf2c782ecc8936bb9427997d6622c195afced694dfb56bb014b510218680",
+    "beacon_node/lighthouse_network/src/types/pubsub.rs": "86304cbb3b4301677f1b09b844d769fd327a5c69d685f3acdc1773742482a57a",
+    "beacon_node/network/src/network_beacon_processor/gossip_methods.rs": "adfd0b416465f8305bbc9a76960088a032d6a7372df01f581d8d62758154f7e5",
+    "beacon_node/network/src/network_beacon_processor/mod.rs": "9e91e61a474c99ee4f6333b9cbdcd2a0d11ecb1f5abfc7dbc1c4d703403c248b",
+    "beacon_node/network/src/network_beacon_processor/rpc_methods.rs": "0f68898bd466bf31e99f17b6bc108bc6cfb7f775c05b358eb151a1e04acb888a",
+    "beacon_node/network/src/service.rs": "d04257ef37d7cd8f4f23a41df2155e0bbff2d934d3ef5edf51532e7b7c96bc69",
+    "common/eth2/src/lib.rs": "480a22f98b511b9252b25e4a700fe680a43f407b8ef721656884eb6bb04d4eab",
+    "common/eth2/src/types.rs": "45bf8fb2d5ed9bdb9586d5abfe55241c8607b7c2f7514e4d2350e3826f1efe6d",
+    "consensus/types/src/execution/mod.rs": "44d0efdcfcdfa65429164409c26d6f968ba0d332bfd1f0a3d940c4b1205c658f",
+    "consensus/types/src/execution/signed_inclusion_list.rs": "94c3db560bfb5b1cd7950c6e69f6db25e0e85133c1f1b3af8b5d6e2428697a6d",
+    "consensus/types/src/fork/fork_name.rs": "f3ed10189d17e208fe5134550cfd1893f7563ef515cf6a5d0669600674fbaf55",
+    "testing/validator_test_rig/src/mock_beacon_node.rs": "d820843efcd199c6cb5a9440ef5ce9a7e3cbc68dc1a9cf7b44ab6851c37282fb",
+    "testing/validator_test_rig/src/mock_validator_store.rs": "1a5275bb4c1919bfa1423a0309c97e6cb75ecbb480415301029338d5eb494245",
+    "validator_client/lighthouse_validator_store/src/lib.rs": "d184d217717e0dd6e1b64983c3690d701555513baa1e3618be9724af774a3f0b",
+    "validator_client/lighthouse_validator_store/src/pq022_tests.rs": "a63a845627973d75851ae04d1f36c2d83101c2dbc4e9a89604515a353bda2ccd",
+    "validator_client/validator_services/src/inclusion_list_service.rs": "1fb8351860b1cd037c7983bf2317ebc0a450019b6e2244387e07bbb545340e3a",
+    "validator_client/validator_services/src/pq_duty.rs": "e1972cb8b75e1d4f45d58106b06c90c4440cc19eaad3a68d82ab406dff652b3a",
+    "validator_client/validator_store/src/lib.rs": "219c886da62e0fe5dae2601da6cf5e8f9394eda38f3465a8069cf7dc1e1a8f56"
+  },
+  "checks": {
+    "container_source_hashes_verified": true,
+    "locked_shipping_cargo_check": true,
+    "inclusion_list_selected_heze_and_native_tests": 32,
+    "network_library": 153,
+    "validator_store_library": 23,
+    "validator_services_library": 113,
+    "eth2_library": 23,
+    "real_native_http_integration": 1,
+    "independent_policy_test": 1,
+    "ignored_selected_tests": 0,
+    "fixed_oracle_unchanged": true,
+    "native_oracle_presets": 2,
+    "native_oracle_vectors": 52
+  },
+  "implemented": [
+    "explicit native IL network policy separate from Heze schemas",
+    "real SDK1556 authentication retained across store/gossip/ReqResp/JSON/SSZ/SSE",
+    "separate valid wire-message limit and unsigned-content equivocation with atomic import bound",
+    "real fenced global-counter VC IL signing and deadline checks",
+    "actual HTTP JSON/SSZ failures, retries, distinct leaves, events and gossip",
+    "native RPC protocol advertisement, explicit family/context decoding and42572-byte wire maximum",
+    "no pre-verification removal of requested RPC members",
+    "native IL forwarding into payload-attribute preparation",
+    "CI named-case and nonzero execution guards"
+  ],
+  "remaining": [
+    "native proof-aware newPayload IL verdict and forkchoice binding",
+    "external builder producer/signing/coverage/selection and recovery",
+    "native EL1556 preregistration/deposit/exit contract and VM verification",
+    "fixed-root full-tree VRF window loading and retained scheduling",
+    "Dora and complete own-network operations",
+    "exact-head complete shipping binaries, original regressions, own devnet with standalone8288 proving service, hosted CI and review-ready PR"
+  ],
+  "image": {
+    "name": "lighthouse:pq022-native-il-policy-complete",
+    "manifest": "sha256:5c4b3a7080f8951f0a2c9e12b257d063b953c4e6f9bbde1531c6a1a38f0d576c",
+    "purpose": "component source/test qualification",
+    "deployment_qualified": false,
+    "new_shipping_binary_linked": false
+  },
+  "failed_attempt_notes": [
+    "Retained missing feature and codec advertisement failures, genuine service assertions and missing all-fork fixture coverage.",
+    "The sixth build executed zero matching HTTP tests; it is explicitly insufficient for HTTP acceptance.",
+    "The seventh build ran the real HTTP test and exposed legacy-only Heze policy gates; the eighth fixes production dispatch and executes the real test successfully."
+  ],
+  "persistent_devnet_started": false,
+  "hosted_ci_complete": false,
+  "review_ready_pr_created": false,
+  "final_acceptance": false,
+  "logs": [
+    {
+      "path": "docs/reviews/pq-consolidation/sdk022-native-il-20261208/eth2030-cl-pq022-native-il-connected-fifth.log.gz",
+      "uncompressed_sha256": "b8729a5ea7bf8b7305f8707a1c4f4d69bed94ff0a6cfd85bfafd6f3c14bb90c3",
+      "gzip_sha256": "57866715fd5aae45e2db7f8686ca4d4bb71897940a020ce24d86e710d4e2eecc",
+      "is_final_qualification": false
+    },
+    {
+      "path": "docs/reviews/pq-consolidation/sdk022-native-il-20261208/eth2030-cl-pq022-native-il-connected-first.log.gz",
+      "uncompressed_sha256": "efa1cfb720788988ffbf45f5965c406b03349ae44af52c078b8e784aaeb757f9",
+      "gzip_sha256": "0f067fca9d22fef52598add4a1ee2e440211a631ac88d8c9303af3b9206531a1",
+      "is_final_qualification": false
+    },
+    {
+      "path": "docs/reviews/pq-consolidation/sdk022-native-il-20261208/eth2030-cl-pq022-native-il-connected-fourth.log.gz",
+      "uncompressed_sha256": "4354d7492882068f4f5628d141165fbb18a036a4dc23f2265339aaf7228df696",
+      "gzip_sha256": "fc1427a8a3b9695fb765fc91bcf48446082104ffed7c91c5e1331af366703976",
+      "is_final_qualification": false
+    },
+    {
+      "path": "docs/reviews/pq-consolidation/sdk022-native-il-20261208/eth2030-cl-pq022-native-il-connected-second.log.gz",
+      "uncompressed_sha256": "d77ff533bf65ee8fd39600df64618143240bb2dab27b4aea18215146f4eb6ea2",
+      "gzip_sha256": "3cd0c94a818317667e974f2cb39c18cfb6bf172a3401cd8a39e106ef839a9462",
+      "is_final_qualification": false
+    },
+    {
+      "path": "docs/reviews/pq-consolidation/sdk022-native-il-20261208/eth2030-cl-pq022-native-il-connected-third.log.gz",
+      "uncompressed_sha256": "fa0593f150f2599d7bccf9355ef3b9c07fac1be28d3311d7b9e1252bf4cdc753",
+      "gzip_sha256": "bc385a573518d65861a661274a2bb8a6c288e899c163a7a4b0cd29c721514e7b",
+      "is_final_qualification": false
+    },
+    {
+      "path": "docs/reviews/pq-consolidation/sdk022-native-il-20261208/eth2030-cl-pq022-native-il-focus-first.log.gz",
+      "uncompressed_sha256": "df38d0ae887397b59317d5c44edfd3bb64545b93c86d214544203742f42fada4",
+      "gzip_sha256": "a7775d696e49234a583df54b64101c33e5dc4cb36feed34216c347eac571bdaa",
+      "is_final_qualification": false
+    },
+    {
+      "path": "docs/reviews/pq-consolidation/sdk022-native-il-20261208/eth2030-cl-pq022-native-il-http-real-seventh.log.gz",
+      "uncompressed_sha256": "5976374f543ae256544c25ce9cd6ca7f7a32ce47d1316afe757053574b77a1e5",
+      "gzip_sha256": "286e6fd6680ea091890a6c4ecbcdf9d3c0bd0639514ca02195ab267817ab1ebe",
+      "is_final_qualification": false
+    },
+    {
+      "path": "docs/reviews/pq-consolidation/sdk022-native-il-20261208/eth2030-cl-pq022-native-il-policy-eighth.log.gz",
+      "uncompressed_sha256": "de96a571f3be571e0ee101945756c435418f511ad06d510c58c21845bfbb8b22",
+      "gzip_sha256": "941275b44b0eec682e3e068397fbe11991a8fc3a5faf126237ae36e41ae704a5",
+      "is_final_qualification": true
+    },
+    {
+      "path": "docs/reviews/pq-consolidation/sdk022-native-il-20261208/eth2030-cl-pq022-native-il-source-qualified-sixth.log.gz",
+      "uncompressed_sha256": "740179e2ccf5f396f9638927b6faae8c7790f24997a51d721c339914139aeae8",
+      "gzip_sha256": "a0da20ea1380502a6a7caff4d637e07353b16b6a9404bd69ac9510a703fffef1",
+      "is_final_qualification": false
+    }
+  ]
+}

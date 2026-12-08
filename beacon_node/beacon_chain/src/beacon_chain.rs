@@ -7421,7 +7421,7 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
 
         // The inclusion list transactions for `prepare_slot` keep updating as lists arrive towards
         // the end of `current_slot`, so they are read on every call rather than served from the cache
-        let inclusion_list_transactions = if prepare_slot_fork.heze_enabled() {
+        let inclusion_list_transactions = if prepare_slot_fork.inclusion_lists_enabled() {
             let chain = self.clone();
             let transactions = self
                 .spawn_blocking_handle(
@@ -7541,7 +7541,7 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
                 parent_beacon_block_root,
                 slot_number,
                 target_gas_limit,
-                prepare_slot_fork.heze_enabled().then(|| {
+                prepare_slot_fork.inclusion_lists_enabled().then(|| {
                     inclusion_list_transactions.unwrap_or_else(ProgressiveTransactions::empty)
                 }),
             );

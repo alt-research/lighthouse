@@ -5415,6 +5415,7 @@ dependencies = [
  "types",
  "warp",
  "warp_utils",
+ "xmss",
 ]
 
 [[package]]

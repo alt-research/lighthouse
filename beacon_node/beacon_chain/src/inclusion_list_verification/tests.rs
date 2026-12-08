@@ -590,3 +590,289 @@ async fn inclusion_list_in_first_heze_epoch() {
     let result = GossipVerifiedInclusionList::new(signed, ctx.seen_timestamp(), &ctx.gossip_ctx());
     assert!(result.is_ok(), "expected Ok, got: {:?}", result);
 }
+
+#[cfg(feature = "spec-minimal")]
+mod native {
+    use super::*;
+    use crate::{ChainConfig, chain_config::PqProverConfig, test_utils::HARNESS_GENESIS_TIME};
+    use ssz::Encode;
+    use types::{ChainSpec, ForkName, MinimalEthSpec, SignedInclusionListPq022, XmssSignatureV022};
+
+    #[tokio::test]
+    async fn native_il_checks_real_sdk_membership_families_equivocation_and_retention() {
+        type E = MinimalEthSpec;
+        let mut spec = ForkName::Pq022.make_genesis_spec(ChainSpec::minimal());
+        spec.x_committee_counts = vec![1];
+        spec.min_genesis_active_validator_count = 16;
+        spec.min_genesis_time = 0;
+        let spec = Arc::new(spec);
+        let keys: Vec<_> = (1..=16)
+            .map(|index| {
+                xmss::v022::XmssSecretKey::from_pruned_seed(&[index + 0xb0; 32], 111..=128).unwrap()
+            })
+            .collect();
+        let vrf = genesis::pq::VrfTree::from_seed(&[0xe9; 32]);
+        let validators = keys
+            .iter()
+            .map(|key| state_processing::genesis::PqGenesisValidator {
+                pubkey: key.public_key(),
+                vrf_root: vrf.root(),
+                withdrawal_credentials: Hash256::repeat_byte(3),
+                balance: 32_000_000_000,
+            })
+            .collect();
+        let header = execution_layer::test_utils::generate_genesis_header::<E>(&spec).unwrap();
+        let state = state_processing::genesis::initialize_pq_genesis(
+            header.block_hash().0,
+            HARNESS_GENESIS_TIME,
+            validators,
+            Some(header),
+            &spec,
+        )
+        .unwrap();
+        let harness = BeaconChainHarness::<EphemeralHarnessType<E>>::builder(E::default())
+            .spec(spec.clone())
+            .deterministic_keypairs(16)
+            .chain_config(ChainConfig {
+                pq_prover: Some(PqProverConfig::InProcess {
+                    threads: 2,
+                    allow_unbound_leaves: false,
+                }),
+                verify_envelope_payload_hash_on_cl: false,
+                ..ChainConfig::default()
+            })
+            .genesis_state_ephemeral_store(state)
+            .mock_execution_layer()
+            .build();
+        let slot = Slot::new(1);
+        harness.set_current_slot(slot);
+        let (committee, dependent_root) = harness
+            .chain
+            .inclusion_list_committee(harness.head_block_root(), slot)
+            .unwrap();
+        let index = committee[0];
+        let domain = spec.get_domain(
+            Epoch::new(0),
+            Domain::InclusionListCommittee,
+            &spec.fork_at_epoch(Epoch::new(0)),
+            harness.chain.genesis_validators_root,
+        );
+        let message = make_inclusion_list(slot, index, dependent_root, vec![vec![0x7f, 0xaa]]);
+        let signature = keys[index as usize]
+            .sign(&message.signing_root(domain).0, 111)
+            .unwrap();
+        let signed = SignedInclusionListPq022 {
+            message: message.clone(),
+            signature,
+        };
+        let now = harness.chain.slot_clock.now_duration().unwrap();
+        let mut invalid = signed.clone();
+        invalid.signature = XmssSignatureV022::empty();
+        assert!(matches!(
+            harness
+                .chain
+                .verify_native_inclusion_list_for_gossip(invalid, now),
+            Err(InclusionListVerificationError::InvalidSignature)
+        ));
+        assert!(
+            !harness
+                .chain
+                .inclusion_list_store
+                .read()
+                .seen_twice(slot, dependent_root, index)
+        );
+        let mut invalid = signed.clone();
+        invalid.message.validator_index = u64::MAX;
+        assert!(matches!(
+            harness
+                .chain
+                .verify_native_inclusion_list_for_gossip(invalid, now),
+            Err(InclusionListVerificationError::NotInCommittee { .. })
+        ));
+        let mut invalid = signed.clone();
+        invalid.message.transactions = transactions(vec![vec![]]);
+        assert!(matches!(
+            harness
+                .chain
+                .verify_native_inclusion_list_for_gossip(invalid, now),
+            Err(InclusionListVerificationError::EmptyTransactions)
+        ));
+        let mut invalid = signed.clone();
+        invalid.message.transactions = transactions(vec![vec![1; 8193]]);
+        assert!(matches!(
+            harness
+                .chain
+                .verify_native_inclusion_list_for_gossip(invalid, now),
+            Err(InclusionListVerificationError::InvalidTransactions(_))
+        ));
+        let verified = harness
+            .chain
+            .verify_native_inclusion_list_for_gossip(signed.clone(), now)
+            .unwrap();
+        assert!(verified.is_timely);
+        assert_eq!(
+            harness.chain.import_native_inclusion_list(verified),
+            InsertOutcome::New
+        );
+        let store = harness.chain.inclusion_list_store.read();
+        let retained = store.get_native_signed_inclusion_lists(slot, dependent_root, &[index]);
+        assert_eq!(retained.len(), 1);
+        assert_eq!(retained[0].as_ssz_bytes(), signed.as_ssz_bytes());
+        assert!(
+            store
+                .get_signed_inclusion_lists(slot, dependent_root, &[index])
+                .is_empty()
+        );
+        assert_eq!(
+            store
+                .get_inclusion_list_transactions(slot, dependent_root, true)
+                .len(),
+            1
+        );
+        assert_eq!(
+            store
+                .observed_native_inclusion_lists(slot, dependent_root, &committee)
+                .unwrap()
+                .len(),
+            1
+        );
+        drop(store);
+        let duplicate = harness
+            .chain
+            .verify_native_inclusion_list_for_gossip(signed.clone(), now)
+            .unwrap();
+        assert_eq!(
+            harness.chain.import_native_inclusion_list(duplicate),
+            InsertOutcome::Seen
+        );
+        let historical = SignedInclusionList {
+            message: message.clone(),
+            signature: bls::Signature::empty(),
+        };
+        assert!(matches!(
+            harness
+                .chain
+                .verify_inclusion_list_for_gossip(historical, now),
+            Err(InclusionListVerificationError::InvalidSignature)
+        ));
+        let mut second_message = message.clone();
+        second_message.transactions = transactions(vec![vec![0x7f, 0xbb]]);
+        let second = SignedInclusionListPq022 {
+            signature: keys[index as usize]
+                .sign(&second_message.signing_root(domain).0, 112)
+                .unwrap(),
+            message: second_message,
+        };
+        let verified = harness
+            .chain
+            .verify_native_inclusion_list_for_gossip(second, now)
+            .unwrap();
+        assert_eq!(
+            harness.chain.import_native_inclusion_list(verified),
+            InsertOutcome::Equivocating
+        );
+        assert!(
+            harness
+                .chain
+                .inclusion_list_store
+                .read()
+                .get_inclusion_list_transactions(slot, dependent_root, false)
+                .is_empty()
+        );
+        assert!(
+            harness
+                .chain
+                .inclusion_list_store
+                .read()
+                .get_native_signed_inclusion_lists(slot, dependent_root, &[index])
+                .is_empty()
+        );
+        assert!(matches!(
+            harness
+                .chain
+                .verify_native_inclusion_list_for_gossip(signed, now),
+            Err(InclusionListVerificationError::AlreadySeenTwice { .. })
+        ));
+        // A second committee member's late list is retained, but does not enter the frozen timely view.
+        let other = committee
+            .iter()
+            .copied()
+            .find(|member| *member != index)
+            .unwrap();
+        let message = make_inclusion_list(slot, other, dependent_root, vec![vec![0x7f, 0xcc]]);
+        let late = SignedInclusionListPq022 {
+            signature: keys[other as usize]
+                .sign(&message.signing_root(domain).0, 111)
+                .unwrap(),
+            message,
+        };
+        let late_time = now + spec.get_inclusion_list_due();
+        let verified = harness
+            .chain
+            .verify_native_inclusion_list_for_gossip(late.clone(), late_time)
+            .unwrap();
+        assert!(!verified.is_timely);
+        assert_eq!(
+            harness.chain.import_native_inclusion_list(verified),
+            InsertOutcome::New
+        );
+        assert!(
+            harness
+                .chain
+                .inclusion_list_store
+                .read()
+                .get_inclusion_list_transactions(slot, dependent_root, true)
+                .is_empty()
+        );
+        assert_eq!(
+            harness
+                .chain
+                .inclusion_list_store
+                .read()
+                .get_inclusion_list_transactions(slot, dependent_root, false)
+                .len(),
+            1
+        );
+        harness.set_current_slot(Slot::new(2));
+        assert!(
+            harness
+                .chain
+                .verify_native_inclusion_list_from_rpc(late.clone(), late_time)
+                .is_ok()
+        );
+        harness
+            .chain
+            .inclusion_list_store
+            .write()
+            .prune(Slot::new(3));
+        assert_eq!(
+            harness
+                .chain
+                .inclusion_list_store
+                .read()
+                .get_native_signed_inclusion_lists(slot, dependent_root, &[other])
+                .len(),
+            1
+        );
+        harness.set_current_slot(Slot::new(3));
+        assert!(matches!(
+            harness
+                .chain
+                .verify_native_inclusion_list_from_rpc(late, late_time),
+            Err(InclusionListVerificationError::PastSlot { .. })
+        ));
+        harness
+            .chain
+            .inclusion_list_store
+            .write()
+            .prune(Slot::new(4));
+        assert!(
+            harness
+                .chain
+                .inclusion_list_store
+                .read()
+                .observed_native_inclusion_lists(slot, dependent_root, &committee)
+                .is_none()
+        );
+    }
+}

@@ -1728,6 +1728,53 @@ impl<T: SlotClock + 'static, E: EthSpec> ValidatorStore for LighthouseValidatorS
         })
     }
 
+    async fn sign_pq022_inclusion_list(
+        &self,
+        pubkey: PublicKeyBytes,
+        message: types::InclusionList,
+    ) -> Result<types::SignedInclusionListPq022, Error> {
+        if self.validator_index(&pubkey) != Some(message.validator_index) {
+            return Err(Error::UnknownPubkey(pubkey));
+        }
+        let mut size = 0usize;
+        for transaction in &message.transactions {
+            size = size
+                .checked_add(transaction.len())
+                .ok_or_else(|| Error::Middleware("native IL byte count overflow".into()))?;
+            if transaction.is_empty()
+                || size > self.spec.max_transactions_bytes_per_inclusion_list as usize
+            {
+                return Err(Error::Middleware(
+                    "native IL transactions exceed bounds or contain an empty transaction".into(),
+                ));
+            }
+        }
+        if size == 0 {
+            return Err(Error::Middleware(
+                "native IL must contain transactions".into(),
+            ));
+        }
+        let slot = message.slot;
+        let domain = self
+            .signing_context(
+                Domain::InclusionListCommittee,
+                slot.epoch(E::slots_per_epoch()),
+            )
+            .domain_hash(&self.spec);
+        let signature = self
+            .sign_pq022(
+                pubkey,
+                pq022::NativeSigningRequest::Duty {
+                    duty: slashing_protection::xmss_signer_v022::Duty::InclusionList,
+                    object_id: pq022::dependent_slot_object(slot, message.dependent_root),
+                    signing_root: message.signing_root(domain),
+                },
+                validator_store::DutyValidity::CurrentSlot(slot),
+            )
+            .await?;
+        Ok(types::SignedInclusionListPq022 { message, signature })
+    }
+
     async fn sign_inclusion_list(
         &self,
         validator_pubkey: PublicKeyBytes,

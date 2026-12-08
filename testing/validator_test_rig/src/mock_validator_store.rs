@@ -68,6 +68,15 @@ type PqPreferencesFn = Box<
         + Sync,
 >;
 
+type NativeIlFn = Box<
+    dyn Fn(
+            PublicKeyBytes,
+            types::InclusionList,
+        ) -> BoxFuture<'static, Result<types::SignedInclusionListPq022, StoreError<()>>>
+        + Send
+        + Sync,
+>;
+
 type SignBlockFn =
     Box<dyn Fn() -> BoxFuture<'static, Result<SignedBlock<Spec>, StoreError<()>>> + Send + Sync>;
 
@@ -82,6 +91,7 @@ pub struct MockValidatorStore {
     pq_vrf: Option<PqVrfFn>,
     pq_preferences: Option<PqPreferencesFn>,
     sign_block: Option<SignBlockFn>,
+    native_il: Option<NativeIlFn>,
 }
 
 impl MockValidatorStore {
@@ -100,11 +110,25 @@ impl MockValidatorStore {
             pq_vrf: None,
             pq_preferences: None,
             sign_block: None,
+            native_il: None,
         }
     }
 }
 
 impl MockValidatorStore {
+    pub fn with_native_il<F, Fut>(hook: F) -> Self
+    where
+        F: Fn(PublicKeyBytes, types::InclusionList) -> Fut + Send + Sync + 'static,
+        Fut: Future<Output = Result<types::SignedInclusionListPq022, StoreError<()>>>
+            + Send
+            + 'static,
+    {
+        let mut store =
+            Self::with_sign_payload_attestation(|_, _| async { panic!("Unexpected BLS signer") });
+        store.native_il = Some(Box::new(move |key, message| hook(key, message).boxed()));
+        store
+    }
+
     pub fn with_block_signer<F, Fut>(hook: F) -> Self
     where
         F: Fn() -> Fut + Send + Sync + 'static,
@@ -181,6 +205,19 @@ impl MockValidatorStore {
 impl ValidatorStore for MockValidatorStore {
     type Error = ();
     type E = Spec;
+
+    async fn sign_pq022_inclusion_list(
+        &self,
+        key: PublicKeyBytes,
+        message: types::InclusionList,
+    ) -> Result<types::SignedInclusionListPq022, StoreError<()>> {
+        match &self.native_il {
+            Some(hook) => hook(key, message).await,
+            None => Err(StoreError::Middleware(
+                "native IL signer unavailable".into(),
+            )),
+        }
+    }
 
     async fn randao_vrf_proof(
         &self,

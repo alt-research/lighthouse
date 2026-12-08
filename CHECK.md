@@ -579,4 +579,21 @@ starts at PQ genesis and uses a distinct private PQ fork version 0x82880001.
 - [x] Preserve the 52 frozen native SSZ/root vectors under both independent oracle checks.
 - [x] Record SDK022-NATIVE-PRODUCER-20261208.json and the independent private signer operations document.
 - [ ] Complete native authenticated IL/store/gossip/ReqResp/HTTP/VC, external builder coverage policy and proof-aware Engine enforcement.
-- [ ] Complete native EL registration/preregistration/exit and mutable VRF history, then whole-network/CI gates.
+- [ ] Complete native EL preregistration/deposit/exit, fixed-root full-tree VRF window loading and retained history, then whole-network/CI gates.
+
+### SDK0.22 authenticated native IL integration
+
+- [x] Retain native1556-byte authentication in the bounded IL store, gossip, ReqResp, REST and SSE; choose network decoders by the explicit fork.
+- [x] Separate the two-valid-wire-message budget from unsigned-content equivocation; atomically reject excess concurrent imports.
+- [x] Connect the real fenced VC signer and enforce the IL wall-clock deadline across sign, retry and broadcast.
+- [x] Preserve and execute historical BLS IL tests with FORK_NAME=heze; keep all old fork fixtures and expected roots unchanged.
+- [x] Finish real HTTP JSON/SSZ publishing and source-hash-qualified component regression; retain failures and rerun both independent oracles.
+- [ ] Connect external native builders and authenticated coverage, proof-aware EL checks, fixed-root VRF windows, native preregistration/exit, then full own-network and CI acceptance.
+
+### Fixed-root native VRF production windows
+
+- [ ] Retain strict historical slot-zero/full-tree and explicit finite private-prefix loaders.
+- [ ] Derive bounded windows at absolute slot indices and orient all31 branch levels correctly.
+- [ ] Bind native public window records to the registered immutable root, requested aligned window and seed before readiness.
+- [ ] Connect bounded current/next window preparation to the existing shared CPU/deadline scheduler; refuse expired/missing/invalid material.
+- [ ] Test transition at2^20, final31-bit slot, wrong root/seed/window/path, recovery and finite-prefix exhaustion; preserve frozen roots.

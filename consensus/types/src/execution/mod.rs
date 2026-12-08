@@ -80,4 +80,4 @@ pub use signed_execution_payload_envelope::{
     SignedExecutionPayloadEnvelopeSummaryEip8483Current,
     SignedExecutionPayloadEnvelopeSummaryHezeCurrent,
 };
-pub use signed_inclusion_list::SignedInclusionList;
+pub use signed_inclusion_list::{SignedInclusionList, SignedInclusionListPq022};

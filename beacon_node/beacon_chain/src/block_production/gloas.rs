@@ -2012,7 +2012,7 @@ where
     let suggested_fee_recipient = execution_layer
         .get_suggested_fee_recipient(proposer_index)
         .await;
-    let (inclusion_list_transactions, inclusion_list_bits) = if fork.heze_enabled() {
+    let (inclusion_list_transactions, inclusion_list_bits) = if fork.inclusion_lists_enabled() {
         let inner_chain = chain.clone();
         let ProposerInclusionLists { transactions, bits } = chain
             .spawn_blocking_handle(

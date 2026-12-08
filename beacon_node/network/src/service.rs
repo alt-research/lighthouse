@@ -1411,6 +1411,28 @@ impl<T: BeaconChainTypes> NetworkService<T> {
             Response::DataColumnsByRange(data_column) => {
                 self.on_data_columns_by_range_response(peer_id, sync_request_id, data_column);
             }
+            Response::InclusionListsByIndicesPq022(list) => {
+                if let Some(SyncRequestId::InclusionListsByIndices(id)) = sync_request_id {
+                    if let Some(list) = list {
+                        if let Some(pending) = self.pending_inclusion_lists.get_mut(&id)
+                            && pending.peer == peer_id
+                            && pending.request.slot == list.message.slot
+                            && pending.request.dependent_root == list.message.dependent_root
+                            && pending.validators.contains(&list.message.validator_index)
+                        {
+                            // Keep membership until stream completion: queued data
+                            // has not passed signature verification yet. A bad chunk
+                            // must not consume a later valid response for this member.
+                            self.handle_beacon_processor_send_result(
+                                self.network_beacon_processor
+                                    .send_recovered_native_inclusion_list(list),
+                            );
+                        }
+                    } else {
+                        self.pending_inclusion_lists.remove(&id);
+                    }
+                }
+            }
             Response::InclusionListsByIndices(list) => {
                 if let Some(SyncRequestId::InclusionListsByIndices(id)) = sync_request_id {
                     if let Some(list) = list {
@@ -1418,12 +1440,11 @@ impl<T: BeaconChainTypes> NetworkService<T> {
                             && pending.peer == peer_id
                             && pending.request.slot == list.message.slot
                             && pending.request.dependent_root == list.message.dependent_root
-                            && let Some(position) = pending
-                                .validators
-                                .iter()
-                                .position(|validator| *validator == list.message.validator_index)
+                            && pending.validators.contains(&list.message.validator_index)
                         {
-                            pending.validators.swap_remove(position);
+                            // Keep membership until stream completion: queued data
+                            // has not passed signature verification yet. A bad chunk
+                            // must not consume a later valid response for this member.
                             self.handle_beacon_processor_send_result(
                                 self.network_beacon_processor
                                     .send_recovered_inclusion_list(list),
@@ -2007,6 +2028,18 @@ impl<T: BeaconChainTypes> NetworkService<T> {
                     self.network_beacon_processor
                         .send_gossip_proposer_preferences_pq022(message_id, peer_id, preferences),
                 ),
+            PubsubMessage::InclusionListPq022(inclusion_list) => {
+                trace!(%peer_id, "Received a signed inclusion list");
+                self.handle_beacon_processor_send_result(
+                    self.network_beacon_processor
+                        .send_gossip_native_inclusion_list(
+                            message_id,
+                            peer_id,
+                            inclusion_list,
+                            seen_timestamp,
+                        ),
+                )
+            }
             PubsubMessage::InclusionList(inclusion_list) => {
                 trace!(%peer_id, "Received a signed inclusion list");
                 self.handle_beacon_processor_send_result(

@@ -208,7 +208,7 @@ impl<E: EthSpec> ServerSentEventHandler<E> {
                 .fast_confirmation_tx
                 .send(kind)
                 .map(|count| log_count("fast confirmation", count)),
-            EventKind::InclusionList(_) => self
+            EventKind::InclusionList(_) | EventKind::InclusionListPq022(_) => self
                 .inclusion_list_tx
                 .send(kind)
                 .map(|count| log_count("inclusion list", count)),

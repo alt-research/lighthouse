@@ -13,8 +13,24 @@ use std::marker::PhantomData;
 use tree_hash::TreeHash;
 use types::{
     ChainSpec, EthSpec, Hash256, InclusionListCommittee, ProgressiveTransactions,
-    SignedInclusionList, Slot,
+    SignedInclusionList, SignedInclusionListPq022, Slot,
 };
+
+/// Authentication is retained exactly; shared unsigned views never replace
+/// native signatures with BLS placeholders. Network decoders select by fork.
+#[derive(Debug, Clone)]
+enum AuthenticatedInclusionList {
+    Bls(SignedInclusionList),
+    Pq022(SignedInclusionListPq022),
+}
+impl AuthenticatedInclusionList {
+    fn message(&self) -> &types::InclusionList {
+        match self {
+            Self::Bls(list) => &list.message,
+            Self::Pq022(list) => &list.message,
+        }
+    }
+}
 
 /// The shuffling `dependent_root` an inclusion list was produced against.
 pub type DependentRoot = Hash256;
@@ -23,6 +39,13 @@ pub type DependentRoot = Hash256;
 #[derive(serde::Serialize, serde::Deserialize)]
 pub struct ObservedInclusionList {
     pub signed_inclusion_list: SignedInclusionList,
+    pub timely: bool,
+    pub equivocated: bool,
+}
+
+#[derive(serde::Serialize, serde::Deserialize)]
+pub struct ObservedInclusionListPq022 {
+    pub signed_inclusion_list: SignedInclusionListPq022,
     pub timely: bool,
     pub equivocated: bool,
 }
@@ -39,6 +62,9 @@ pub enum InsertOutcome {
     New,
     /// An exact duplicate of an already-stored inclusion list.
     Seen,
+    /// A second native signature over the same message. It consumes the valid
+    /// wire-message budget and is propagated, without marking equivocation.
+    SecondSignature,
     /// A second, differing inclusion list from this validator. The validator is now flagged as an
     /// equivocator and this message is not stored, but it is still forwarded per the spec.
     Equivocating,
@@ -64,9 +90,13 @@ impl From<ssz::BitfieldError> for Error {
 struct SlotEntry {
     /// Keyed by validator index, so a validator holds at most one inclusion list per dependent
     /// root. The `bool` records whether it arrived timely.
-    by_dependent_root: HashMap<DependentRoot, HashMap<u64, (SignedInclusionList, bool)>>,
+    by_dependent_root: HashMap<DependentRoot, HashMap<u64, (AuthenticatedInclusionList, bool)>>,
     /// Validator indices flagged as equivocators.
     equivocators: HashMap<DependentRoot, HashSet<u64>>,
+    /// Native signatures can differ only by carried leaf while signing identical
+    /// messages. Count at most two distinct authenticated wire roots separately
+    /// from equivocation, so this cannot bypass the gossip signature budget.
+    native_message_roots: HashMap<DependentRoot, HashMap<u64, HashSet<Hash256>>>,
 }
 
 pub struct InclusionListStore<E: EthSpec> {
@@ -101,11 +131,28 @@ impl<E: EthSpec> InclusionListStore<E> {
         &mut self,
         verified_inclusion_list: GossipVerifiedInclusionList,
     ) -> InsertOutcome {
-        let GossipVerifiedInclusionList {
-            signed_inclusion_list,
-            is_timely,
-        } = verified_inclusion_list;
-        let inclusion_list = &signed_inclusion_list.message;
+        self.process_authenticated(
+            AuthenticatedInclusionList::Bls(verified_inclusion_list.signed_inclusion_list),
+            verified_inclusion_list.is_timely,
+        )
+    }
+
+    pub fn process_native_inclusion_list(
+        &mut self,
+        verified: GossipVerifiedInclusionList<SignedInclusionListPq022>,
+    ) -> InsertOutcome {
+        self.process_authenticated(
+            AuthenticatedInclusionList::Pq022(verified.signed_inclusion_list),
+            verified.is_timely,
+        )
+    }
+
+    fn process_authenticated(
+        &mut self,
+        signed_inclusion_list: AuthenticatedInclusionList,
+        is_timely: bool,
+    ) -> InsertOutcome {
+        let inclusion_list = signed_inclusion_list.message();
         let slot = inclusion_list.slot;
         let dependent_root = inclusion_list.dependent_root;
         let validator_index = inclusion_list.validator_index;
@@ -115,14 +162,34 @@ impl<E: EthSpec> InclusionListStore<E> {
         }
 
         let entry = self.slots.entry(slot).or_default();
+        let mut second_signature = false;
+        if let AuthenticatedInclusionList::Pq022(list) = &signed_inclusion_list {
+            let roots = entry
+                .native_message_roots
+                .entry(dependent_root)
+                .or_default()
+                .entry(validator_index)
+                .or_default();
+            let root = list.tree_hash_root();
+            if !roots.contains(&root) {
+                // Concurrent verifiers may race the cheap precheck. Do not import
+                // a third valid wire message or mutate equivocation on its behalf.
+                if roots.len() >= 2 {
+                    return InsertOutcome::Seen;
+                }
+                roots.insert(root);
+                second_signature = roots.len() == 2;
+            }
+        }
         let stored_differs = entry
             .by_dependent_root
             .get(&dependent_root)
             .and_then(|by_validator| by_validator.get(&validator_index))
-            .map(|(stored, _)| stored.message != *inclusion_list);
+            .map(|(stored, _)| stored.message() != inclusion_list);
 
         match stored_differs {
             // An exact duplicate is not a second valid message.
+            Some(false) if second_signature => InsertOutcome::SecondSignature,
             Some(false) => InsertOutcome::Seen,
             Some(true) => {
                 let newly_flagged = entry
@@ -160,6 +227,21 @@ impl<E: EthSpec> InclusionListStore<E> {
             .get(&slot)
             .and_then(|entry| entry.equivocators.get(&dependent_root))
             .is_some_and(|equivocators| equivocators.contains(&validator_index))
+    }
+
+    pub fn seen_two_valid_messages(
+        &self,
+        slot: Slot,
+        dependent_root: DependentRoot,
+        validator_index: u64,
+    ) -> bool {
+        self.seen_twice(slot, dependent_root, validator_index)
+            || self
+                .slots
+                .get(&slot)
+                .and_then(|entry| entry.native_message_roots.get(&dependent_root))
+                .and_then(|validators| validators.get(&validator_index))
+                .is_some_and(|roots| roots.len() >= 2)
     }
 
     /// Validator indices that submitted a valid, non-equivocating inclusion list for
@@ -211,7 +293,7 @@ impl<E: EthSpec> InclusionListStore<E> {
             if equivocators.is_some_and(|set| set.contains(validator)) {
                 continue;
             }
-            for tx in il.message.transactions.iter() {
+            for tx in il.message().transactions.iter() {
                 if seen.insert(tx.tree_hash_root()) {
                     transactions.push(tx.clone());
                 }
@@ -271,6 +353,35 @@ impl<E: EthSpec> InclusionListStore<E> {
         dependent_root: DependentRoot,
         validators: &[u64],
     ) -> Vec<SignedInclusionList> {
+        self.get_authenticated_inclusion_lists(slot, dependent_root, validators)
+            .into_iter()
+            .filter_map(|list| match list {
+                AuthenticatedInclusionList::Bls(list) => Some(list),
+                _ => None,
+            })
+            .collect()
+    }
+    pub fn get_native_signed_inclusion_lists(
+        &self,
+        slot: Slot,
+        dependent_root: DependentRoot,
+        validators: &[u64],
+    ) -> Vec<SignedInclusionListPq022> {
+        self.get_authenticated_inclusion_lists(slot, dependent_root, validators)
+            .into_iter()
+            .filter_map(|list| match list {
+                AuthenticatedInclusionList::Pq022(list) => Some(list),
+                _ => None,
+            })
+            .collect()
+    }
+
+    fn get_authenticated_inclusion_lists(
+        &self,
+        slot: Slot,
+        dependent_root: DependentRoot,
+        validators: &[u64],
+    ) -> Vec<AuthenticatedInclusionList> {
         let Some(entry) = self.slots.get(&slot) else {
             return Vec::new();
         };
@@ -313,10 +424,49 @@ impl<E: EthSpec> InclusionListStore<E> {
                 .filter(|validator| seen.insert(**validator))
                 .filter_map(|validator| {
                     let (list, timely) = stored.get(validator)?;
+                    let AuthenticatedInclusionList::Bls(list) = list else {
+                        return None;
+                    };
                     Some(ObservedInclusionList {
                         signed_inclusion_list: list.clone(),
                         timely: *timely,
                         equivocated: self.seen_twice(slot, dependent_root, *validator),
+                    })
+                })
+                .collect(),
+        )
+    }
+
+    pub fn observed_native_inclusion_lists(
+        &self,
+        slot: Slot,
+        dependent_root: DependentRoot,
+        committee: &InclusionListCommittee<E>,
+    ) -> Option<Vec<ObservedInclusionListPq022>> {
+        if slot < self.lowest_permissible_slot {
+            return None;
+        }
+        let Some(stored) = self
+            .slots
+            .get(&slot)
+            .and_then(|entry| entry.by_dependent_root.get(&dependent_root))
+        else {
+            return Some(Vec::new());
+        };
+        let mut seen = HashSet::new();
+        Some(
+            committee
+                .iter()
+                .filter(|index| seen.insert(**index))
+                .filter_map(|index| {
+                    let (AuthenticatedInclusionList::Pq022(list), timely) = stored.get(index)?
+                    else {
+                        return None;
+                    };
+                    Some(ObservedInclusionListPq022 {
+                        signed_inclusion_list: list.clone(),
+                        timely: *timely,
+                        equivocated: self.seen_twice(slot, dependent_root, *index),
                     })
                 })
                 .collect(),
@@ -387,6 +537,66 @@ mod tests {
             signed_inclusion_list,
             is_timely,
         }
+    }
+
+    #[test]
+    fn native_same_message_different_leaves_use_wire_budget_without_false_equivocation() {
+        use ssz::Decode;
+        use types::{SignedInclusionListPq022, XmssSignatureV022};
+        let spec = types::ForkName::Pq022.make_genesis_spec(Spec::default_spec());
+        let mut store = InclusionListStore::<Spec>::new(&spec);
+        let message = InclusionList {
+            slot: Slot::new(1),
+            validator_index: 3,
+            dependent_root: Hash256::with_last_byte(1),
+            transactions: vec![vec![1].try_into().unwrap()].try_into().unwrap(),
+        };
+        // Store-only controls start at the verified-object boundary; real signature
+        // acceptance and invalid-signature non-pollution have separate chain tests.
+        let verified = |leaf: u8, message: InclusionList| {
+            let mut signature = vec![0; 1556];
+            signature[0] = leaf;
+            GossipVerifiedInclusionList {
+                signed_inclusion_list: SignedInclusionListPq022 {
+                    message,
+                    signature: XmssSignatureV022::from_ssz_bytes(&signature).unwrap(),
+                },
+                is_timely: true,
+            }
+        };
+        assert_eq!(
+            store.process_native_inclusion_list(verified(1, message.clone())),
+            InsertOutcome::New
+        );
+        assert_eq!(
+            store.process_native_inclusion_list(verified(1, message.clone())),
+            InsertOutcome::Seen
+        );
+        assert!(!store.seen_two_valid_messages(message.slot, message.dependent_root, 3));
+        assert_eq!(
+            store.process_native_inclusion_list(verified(2, message.clone())),
+            InsertOutcome::SecondSignature
+        );
+        assert!(store.seen_two_valid_messages(message.slot, message.dependent_root, 3));
+        assert!(!store.seen_twice(message.slot, message.dependent_root, 3));
+        assert_eq!(
+            store
+                .get_inclusion_list_transactions(message.slot, message.dependent_root, true)
+                .len(),
+            1
+        );
+        let mut conflict = message.clone();
+        conflict.transactions = vec![vec![2].try_into().unwrap()].try_into().unwrap();
+        assert_eq!(
+            store.process_native_inclusion_list(verified(3, conflict)),
+            InsertOutcome::Seen
+        );
+        assert!(!store.seen_twice(message.slot, message.dependent_root, 3));
+        assert_eq!(
+            store.get_native_signed_inclusion_lists(message.slot, message.dependent_root, &[3])[0]
+                .message,
+            message
+        );
     }
 
     #[test]

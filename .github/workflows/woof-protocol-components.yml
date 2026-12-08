@@ -144,6 +144,23 @@ jobs:
           done
           cargo test --locked -p validator_client --lib fresh_pq_history_requires_explicit_initialization_and_defaults_off 2>&1 | tee woof-test-results/history-cli.log
           rg -q 'test result: ok. 1 passed; 0 failed; 0 ignored;' woof-test-results/history-cli.log
+      - name: Check native PQ inclusion-list authentication and real HTTP publication
+        run: |
+          cargo test --locked --release -p types --features spec-minimal --lib native_il_policy_does_not_reinterpret_historical_fork_schemas 2>&1 | tee woof-test-results/native-il-policy.log
+          rg -Fq 'native_il_policy_does_not_reinterpret_historical_fork_schemas ... ok' woof-test-results/native-il-policy.log
+          rg -Fq 'test result: ok. 1 passed; 0 failed; 0 ignored;' woof-test-results/native-il-policy.log
+          FORK_NAME=heze cargo test --locked --release -p beacon_chain --features spec-minimal --lib inclusion_list_ 2>&1 | tee woof-test-results/native-il-chain.log
+          rg -Fq 'native_il_checks_real_sdk_membership_families_equivocation_and_retention ... ok' woof-test-results/native-il-chain.log
+          rg -q 'test result: ok. [1-9][0-9]* passed; 0 failed; 0 ignored;' woof-test-results/native-il-chain.log
+          cargo test --locked --release -p lighthouse_validator_store --lib 2>&1 | tee woof-test-results/native-il-signer.log
+          rg -Fq 'native_public_duties_share_global_counter_and_refuse_conflicting_retries ... ok' woof-test-results/native-il-signer.log
+          cargo test --locked --release -p validator_services --lib 2>&1 | tee woof-test-results/native-il-services.log
+          for case in native_il_publishes_exact_ssz_to_all_configured_nodes native_il_mismatched_candidate_never_reaches_signing native_il_expiry_after_signing_never_publishes; do
+            rg -Fq "$case ... ok" woof-test-results/native-il-services.log
+          done
+          cargo test --locked --release -p http_api --features spec-minimal --test bn_http_api_spec_minimal_tests native_il_http_json_ssz_events_and_gossip_keep_real_authentication 2>&1 | tee woof-test-results/native-il-http.log
+          rg -Fxq 'test native_il_tests::native_il_http_json_ssz_events_and_gossip_keep_real_authentication ... ok' woof-test-results/native-il-http.log
+          rg -Fq 'test result: ok. 1 passed; 0 failed; 0 ignored;' woof-test-results/native-il-http.log
       - name: Check pre-genesis payload scheduler does not spin
         run: |
           cargo test --locked --release -p validator_services pregenesis_payload_wait_yields_until_genesis 2>&1 | tee woof-test-results/pregenesis.log

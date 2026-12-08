@@ -1617,6 +1617,7 @@ pub type VersionedSsePayloadAttestationMessage =
     ForkVersionedResponse<PayloadAttestationMessageGloas>;
 pub type VersionedSseHeadV2 = ForkVersionedResponse<SseHeadV2>;
 pub type VersionedSseInclusionList = ForkVersionedResponse<SignedInclusionList>;
+pub type VersionedSseInclusionListPq022 = ForkVersionedResponse<types::SignedInclusionListPq022>;
 
 impl<'de> ContextDeserialize<'de, ForkName> for SsePayloadAttributes {
     fn context_deserialize<D>(deserializer: D, context: ForkName) -> Result<Self, D::Error>
@@ -1715,6 +1716,7 @@ pub enum EventKind<E: EthSpec> {
     PayloadAttestationMessageGloas(Box<VersionedSsePayloadAttestationMessage>),
     FastConfirmation(SseFastConfirmation),
     InclusionList(Box<VersionedSseInclusionList>),
+    InclusionListPq022(Box<VersionedSseInclusionListPq022>),
 }
 
 impl<E: EthSpec> EventKind<E> {
@@ -1745,7 +1747,7 @@ impl<E: EthSpec> EventKind<E> {
             EventKind::ProposerPreferences(_) => "proposer_preferences",
             EventKind::PayloadAttestationMessageGloas(_) => "payload_attestation_message",
             EventKind::FastConfirmation(_) => "fast_confirmation",
-            EventKind::InclusionList(_) => "inclusion_list",
+            EventKind::InclusionList(_) | EventKind::InclusionListPq022(_) => "inclusion_list",
         }
     }
 
@@ -1880,11 +1882,35 @@ impl<E: EthSpec> EventKind<E> {
                     ServerError::InvalidServerSentEvent(format!("Fast Confirmation: {:?}", e))
                 })?,
             )),
-            "inclusion_list" => Ok(EventKind::InclusionList(Box::new(
-                serde_json::from_str(data).map_err(|e| {
-                    ServerError::InvalidServerSentEvent(format!("Inclusion List: {:?}", e))
-                })?,
-            ))),
+            "inclusion_list" => {
+                let value: serde_json::Value = serde_json::from_str(data).map_err(|e| {
+                    ServerError::InvalidServerSentEvent(format!("Inclusion List: {e:?}"))
+                })?;
+                // SSE's canonical `pq` name is shared with retained historical
+                // profiles. Select its presentation type by the explicit fixed
+                // signature width, never by trying multiple consensus decoders.
+                let native = value.get("version").and_then(|v| v.as_str()) == Some("pq")
+                    && value
+                        .get("data")
+                        .and_then(|v| v.get("signature"))
+                        .and_then(|v| v.as_str())
+                        .is_some_and(|signature| signature.len() == 2 + 1556 * 2);
+                if native {
+                    Ok(EventKind::InclusionListPq022(Box::new(
+                        serde_json::from_value(value).map_err(|e| {
+                            ServerError::InvalidServerSentEvent(format!(
+                                "Native Inclusion List: {e:?}"
+                            ))
+                        })?,
+                    )))
+                } else {
+                    Ok(EventKind::InclusionList(Box::new(
+                        serde_json::from_value(value).map_err(|e| {
+                            ServerError::InvalidServerSentEvent(format!("Inclusion List: {e:?}"))
+                        })?,
+                    )))
+                }
+            }
             _ => Err(ServerError::InvalidServerSentEvent(
                 "Could not parse event tag".to_string(),
             )),
@@ -3572,6 +3598,8 @@ mod test {
             ExecutionPayload::Gloas(ExecutionPayloadGloas::<Spec>::arbitrary(&mut u).unwrap()),
             ExecutionPayload::Gloas(ExecutionPayloadGloas::<Spec>::arbitrary(&mut u).unwrap()),
             ExecutionPayload::Gloas(ExecutionPayloadGloas::<Spec>::arbitrary(&mut u).unwrap()),
+            // SDK0.22 PQ also retains the Gloas execution payload schema.
+            ExecutionPayload::Gloas(ExecutionPayloadGloas::<Spec>::arbitrary(&mut u).unwrap()),
         ];
         let merged_forks = &ForkName::list_all()[2..];
         assert_eq!(
@@ -3701,6 +3729,16 @@ mod test {
                     blobs_bundle,
                 }
             },
+            {
+                let execution_payload = ExecutionPayload::Gloas(
+                    ExecutionPayloadGloas::<Spec>::arbitrary(&mut u).unwrap(),
+                );
+                let blobs_bundle = BlobsBundle::<Spec>::arbitrary(&mut u).unwrap();
+                ExecutionPayloadAndBlobs {
+                    execution_payload,
+                    blobs_bundle,
+                }
+            },
         ];
         let blob_forks = &ForkName::list_all()[4..];
 
@@ -3736,5 +3774,55 @@ mod test {
     ) {
         let roundtrip = O::context_deserialize::<D>(deserializer, fork_name).unwrap();
         assert_eq!(original, roundtrip);
+    }
+}
+
+#[cfg(test)]
+mod native_il_event_tests {
+    use super::*;
+    #[test]
+    fn inclusion_list_sse_keeps_native_signatures_and_legacy_events() {
+        let list = types::SignedInclusionListPq022 {
+            message: types::InclusionList::default(),
+            signature: types::XmssSignatureV022::empty(),
+        };
+        let response = ForkVersionedResponse {
+            version: ForkName::Pq022,
+            metadata: EmptyMetadata {},
+            data: list,
+        };
+        let raw = serde_json::to_string(&response).unwrap();
+        let event =
+            EventKind::<types::MinimalEthSpec>::from_sse_bytes("inclusion_list", &raw).unwrap();
+        assert_eq!(event.topic_name(), "inclusion_list");
+        let EventKind::InclusionListPq022(decoded) = event else {
+            panic!("native event required")
+        };
+        assert_eq!(decoded.data.signature.as_bytes().len(), 1556);
+        let mut wrong: serde_json::Value = serde_json::from_str(&raw).unwrap();
+        wrong["version"] = serde_json::json!("phase0");
+        assert!(
+            EventKind::<types::MinimalEthSpec>::from_sse_bytes(
+                "inclusion_list",
+                &wrong.to_string()
+            )
+            .is_err()
+        );
+        let old = ForkVersionedResponse {
+            version: ForkName::Heze,
+            metadata: EmptyMetadata {},
+            data: types::SignedInclusionList {
+                message: types::InclusionList::default(),
+                signature: bls::Signature::empty(),
+            },
+        };
+        assert!(matches!(
+            EventKind::<types::MinimalEthSpec>::from_sse_bytes(
+                "inclusion_list",
+                &serde_json::to_string(&old).unwrap()
+            )
+            .unwrap(),
+            EventKind::InclusionList(_)
+        ));
     }
 }

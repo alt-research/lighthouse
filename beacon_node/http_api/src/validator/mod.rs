@@ -1971,7 +1971,7 @@ pub fn post_validator_inclusion_list<T: BeaconChainTypes>(
         .and(chain_filter)
         .and(network_tx_filter)
         .then(
-            |request_body: GenericResponse<SignedInclusionList>,
+            |request_body: GenericResponse<serde_json::Value>,
              fork_name: ForkName,
              not_synced_filter: Result<(), Rejection>,
              task_spawner: TaskSpawner<T::EthSpec>,
@@ -1980,7 +1980,25 @@ pub fn post_validator_inclusion_list<T: BeaconChainTypes>(
                 task_spawner.blocking_response_task(Priority::P0, move || {
                     not_synced_filter?;
                     ensure_post_heze_consensus_version(chain.spec.resolve_wire_fork(fork_name))?;
-                    publish_inclusion_list(&chain, &network_tx, request_body.data)?;
+                    if chain.spec.resolve_wire_fork(fork_name) == ForkName::Pq022 {
+                        let list = serde_json::from_value::<types::SignedInclusionListPq022>(
+                            request_body.data,
+                        )
+                        .map_err(|e| {
+                            warp_utils::reject::custom_bad_request(format!(
+                                "invalid native inclusion list JSON: {e}"
+                            ))
+                        })?;
+                        publish_native_inclusion_list(&chain, &network_tx, list)?;
+                    } else {
+                        let list = serde_json::from_value::<SignedInclusionList>(request_body.data)
+                            .map_err(|e| {
+                                warp_utils::reject::custom_bad_request(format!(
+                                    "invalid inclusion list JSON: {e}"
+                                ))
+                            })?;
+                        publish_inclusion_list(&chain, &network_tx, list)?;
+                    }
                     Ok(warp::reply())
                 })
             },
@@ -2016,6 +2034,23 @@ pub fn post_validator_inclusion_list_ssz<T: BeaconChainTypes>(
                 task_spawner.blocking_response_task(Priority::P0, move || {
                     not_synced_filter?;
                     ensure_post_heze_consensus_version(chain.spec.resolve_wire_fork(fork_name))?;
+                    if chain.spec.resolve_wire_fork(fork_name) == ForkName::Pq022 {
+                        let maximum =
+                            T::EthSpec::max_signed_inclusion_list_size().saturating_add(1556 - 96);
+                        if body_bytes.len() > maximum {
+                            return Err(warp_utils::reject::custom_bad_request(
+                                "native inclusion list SSZ exceeds its size bound".into(),
+                            ));
+                        }
+                        let list = types::SignedInclusionListPq022::from_ssz_bytes(&body_bytes)
+                            .map_err(|e| {
+                                warp_utils::reject::custom_bad_request(format!(
+                                    "invalid native inclusion list SSZ: {e:?}"
+                                ))
+                            })?;
+                        publish_native_inclusion_list(&chain, &network_tx, list)?;
+                        return Ok(warp::reply());
+                    }
                     let signed_inclusion_list = SignedInclusionList::from_ssz_bytes(&body_bytes)
                         .map_err(|e| {
                             warp_utils::reject::custom_bad_request(format!("invalid SSZ: {e:?}"))
@@ -2029,12 +2064,92 @@ pub fn post_validator_inclusion_list_ssz<T: BeaconChainTypes>(
 }
 
 fn ensure_post_heze_consensus_version(fork_name: ForkName) -> Result<(), Rejection> {
-    if !fork_name.heze_enabled() {
+    if !fork_name.inclusion_lists_enabled() {
         return Err(warp_utils::reject::custom_bad_request(format!(
             "Eth-Consensus-Version {fork_name} is not supported for inclusion lists"
         )));
     }
     Ok(())
+}
+
+fn publish_native_inclusion_list<T: BeaconChainTypes>(
+    chain: &BeaconChain<T>,
+    network_tx: &UnboundedSender<NetworkMessage<T::EthSpec>>,
+    signed_inclusion_list: types::SignedInclusionListPq022,
+) -> Result<(), warp::Rejection> {
+    let slot = signed_inclusion_list.message.slot;
+    let validator_index = signed_inclusion_list.message.validator_index;
+    let fork_name = chain.spec.fork_name_at_slot::<T::EthSpec>(slot);
+
+    if fork_name != ForkName::Pq022 {
+        return Err(warp_utils::reject::custom_bad_request(
+            "Inclusion lists publishing is not supported before the Heze fork".into(),
+        ));
+    }
+
+    let seen_timestamp = chain.slot_clock.now_duration().unwrap_or_default();
+    match chain.verify_native_inclusion_list_for_gossip(signed_inclusion_list, seen_timestamp) {
+        Ok(verified_inclusion_list) => {
+            // The import decides whether this is the first or second valid list from the validator,
+            // so only publish based on its outcome.
+            let signed_inclusion_list = verified_inclusion_list.signed_inclusion_list.clone();
+            let outcome = chain.import_native_inclusion_list(verified_inclusion_list);
+            debug!(%slot, %validator_index, ?outcome, "Imported inclusion list");
+            let publish = match outcome {
+                InsertOutcome::New
+                | InsertOutcome::SecondSignature
+                | InsertOutcome::Equivocating => true,
+                InsertOutcome::Seen
+                | InsertOutcome::SubsequentEquivocation
+                | InsertOutcome::Old => false,
+            };
+            if publish {
+                crate::utils::publish_pubsub_message(
+                    network_tx,
+                    PubsubMessage::InclusionListPq022(Box::new(signed_inclusion_list)),
+                )?;
+                metrics::inc_counter(&metrics::INCLUSION_LISTS_PUBLISHED_TOTAL);
+            }
+            Ok(())
+        }
+        Err(InclusionListVerificationError::AlreadySeenTwice { .. }) => {
+            debug!(
+                %slot,
+                %validator_index,
+                "Two valid inclusion lists were already seen"
+            );
+            Ok(())
+        }
+        Err(InclusionListVerificationError::EmptyTransactions) => {
+            debug!(
+                %slot,
+                %validator_index,
+                "Not publishing an inclusion list with no transactions"
+            );
+            Ok(())
+        }
+        Err(
+            e @ (InclusionListVerificationError::BeaconChainError(_)
+            | InclusionListVerificationError::BeaconStateError(_)
+            | InclusionListVerificationError::UnableToReadSlot),
+        ) => {
+            error!(%slot, error = ?e, "Internal error verifying inclusion list");
+            Err(warp_utils::reject::custom_server_error(format!(
+                "internal error verifying inclusion list: {e}"
+            )))
+        }
+        Err(e) => {
+            warn!(
+                %slot,
+                %validator_index,
+                error = ?e,
+                "Inclusion list failed gossip verification"
+            );
+            Err(warp_utils::reject::custom_bad_request(format!(
+                "inclusion list failed gossip verification: {e}"
+            )))
+        }
+    }
 }
 
 fn publish_inclusion_list<T: BeaconChainTypes>(
@@ -2046,7 +2161,7 @@ fn publish_inclusion_list<T: BeaconChainTypes>(
     let validator_index = signed_inclusion_list.message.validator_index;
     let fork_name = chain.spec.fork_name_at_slot::<T::EthSpec>(slot);
 
-    if !fork_name.heze_enabled() {
+    if !fork_name.inclusion_lists_enabled() {
         return Err(warp_utils::reject::custom_bad_request(
             "Inclusion lists publishing is not supported before the Heze fork".into(),
         ));
@@ -2061,7 +2176,9 @@ fn publish_inclusion_list<T: BeaconChainTypes>(
             let outcome = chain.import_inclusion_list(verified_inclusion_list);
             debug!(%slot, %validator_index, ?outcome, "Imported inclusion list");
             let publish = match outcome {
-                InsertOutcome::New | InsertOutcome::Equivocating => true,
+                InsertOutcome::New
+                | InsertOutcome::SecondSignature
+                | InsertOutcome::Equivocating => true,
                 InsertOutcome::Seen
                 | InsertOutcome::SubsequentEquivocation
                 | InsertOutcome::Old => false,

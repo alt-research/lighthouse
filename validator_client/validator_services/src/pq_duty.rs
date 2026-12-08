@@ -11,6 +11,7 @@ pub(crate) struct PqDuty {
     validity: Option<DutyValidity>,
     kind: &'static str,
     deadline: Option<Instant>,
+    wall_deadline: Option<std::time::Duration>,
     failure: Mutex<Option<Error<()>>>,
 }
 
@@ -43,8 +44,33 @@ impl PqDuty {
             kind,
             validity: enabled.then_some(validity),
             deadline,
+            wall_deadline: None,
             failure: Mutex::new(failure),
         }
+    }
+
+    /// Narrow a native duty to a protocol component deadline. Retain both a
+    /// monotonic bound and wall-clock checks, and never revive an expired guard.
+    pub(crate) fn with_wall_deadline(
+        mut self,
+        deadline: std::time::Duration,
+        clock: &impl SlotClock,
+    ) -> Self {
+        if self.validity.is_none() {
+            return self;
+        }
+        self.wall_deadline = Some(deadline);
+        if let Some(remaining) = clock
+            .now_duration()
+            .and_then(|now| deadline.checked_sub(now))
+            .filter(|remaining| !remaining.is_zero())
+            && let Some(bound) = Instant::now().checked_add(remaining)
+        {
+            self.deadline = Some(self.deadline.map_or(bound, |existing| existing.min(bound)));
+        } else {
+            self.expire(clock);
+        }
+        self
     }
 
     fn expire(&self, clock: &impl SlotClock) -> Error<()> {
@@ -82,6 +108,12 @@ impl PqDuty {
                 *failure = Some(error.clone());
                 return Err(error);
             }
+        }
+        if self
+            .wall_deadline
+            .is_some_and(|deadline| clock.now_duration().is_none_or(|now| now >= deadline))
+        {
+            return Err(self.expire(clock));
         }
         if self
             .deadline
@@ -231,5 +263,46 @@ mod tests {
             "block",
         );
         assert!(legacy.check(&clock).is_ok());
+    }
+    #[test]
+    fn component_wall_deadline_rejects_exact_cutoff_and_cannot_revive() {
+        let clock = clock();
+        let slot = Slot::new(0);
+        let duty = PqDuty::new(
+            true,
+            DutyValidity::CurrentSlot(slot),
+            &clock,
+            "inclusion_list",
+        )
+        .with_wall_deadline(Duration::from_secs(9), &clock);
+        clock.set_current_time(Duration::from_millis(8999));
+        assert!(duty.check(&clock).is_ok());
+        clock.set_current_time(Duration::from_secs(9));
+        assert!(matches!(duty.check(&clock), Err(Error::ExpiredDuty { .. })));
+        clock.set_current_time(Duration::from_secs(8));
+        assert!(duty.check(&clock).is_err());
+    }
+    #[tokio::test]
+    async fn component_monotonic_deadline_cancels_stalled_signing_before_slot_end() {
+        tokio::time::pause();
+        let clock = clock();
+        let start = Instant::now();
+        let duty = PqDuty::new(
+            true,
+            DutyValidity::CurrentSlot(Slot::new(0)),
+            &clock,
+            "inclusion_list",
+        )
+        .with_wall_deadline(Duration::from_secs(9), &clock);
+        assert!(matches!(
+            duty.wait(&clock, std::future::pending::<()>()).await,
+            Err(Error::ExpiredDuty { .. })
+        ));
+        // Tokio's paused timer wheel may wake on the next millisecond. The
+        // independent check still refuses a completed signature at the exact cutoff.
+        let elapsed = Instant::now() - start;
+        assert!(elapsed >= Duration::from_secs(9));
+        assert!(elapsed <= Duration::from_millis(9001));
+        assert!(duty.check(&clock).is_err());
     }
 }

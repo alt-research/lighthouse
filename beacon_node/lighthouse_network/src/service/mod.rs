@@ -2400,6 +2400,13 @@ impl<E: EthSpec> Network<E> {
                         peer_id,
                         Response::PayloadEnvelopesByRange(Some(resp)),
                     )),
+                    RpcSuccessResponse::InclusionListsByIndicesPq022(resp) => {
+                        Some(self.build_response(
+                            id,
+                            peer_id,
+                            Response::InclusionListsByIndicesPq022(Some(resp)),
+                        ))
+                    }
                     RpcSuccessResponse::InclusionListsByIndices(resp) => Some(self.build_response(
                         id,
                         peer_id,

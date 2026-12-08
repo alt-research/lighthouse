@@ -1,8 +1,16 @@
 use crate::block_id::BlockId;
+use beacon_chain::inclusion_list_store::ObservedInclusionListPq022;
 use beacon_chain::{BeaconChain, BeaconChainTypes, inclusion_list_store::ObservedInclusionList};
 use eth2::types::GenericResponse;
 use serde::{Deserialize, Serialize};
 use types::{Hash256, Slot};
+
+#[derive(Serialize, Deserialize)]
+#[serde(untagged)]
+enum InclusionListObservations {
+    Legacy(Vec<ObservedInclusionList>),
+    Native(Vec<ObservedInclusionListPq022>),
+}
 
 #[derive(Deserialize, Serialize)]
 pub(crate) struct InclusionListView {
@@ -11,7 +19,7 @@ pub(crate) struct InclusionListView {
     dependent_root: Hash256,
     #[serde(with = "serde_utils::quoted_u64_vec")]
     committee: Vec<u64>,
-    inclusion_lists: Vec<ObservedInclusionList>,
+    inclusion_lists: InclusionListObservations,
 }
 
 pub(crate) fn for_block<T: BeaconChainTypes>(
@@ -28,7 +36,7 @@ pub(crate) fn for_block<T: BeaconChainTypes>(
     if !chain
         .spec
         .fork_name_at_slot::<T::EthSpec>(slot)
-        .heze_enabled()
+        .inclusion_lists_enabled()
     {
         return Err(warp_utils::reject::custom_not_found(
             "Previous slot predates Heze".into(),
@@ -40,11 +48,28 @@ pub(crate) fn for_block<T: BeaconChainTypes>(
         .map_err(|err| {
             warp_utils::reject::custom_not_found(format!("Committee unavailable: {err:?}"))
         })?;
-    let inclusion_lists = chain
-        .inclusion_list_store
-        .read()
-        .observed_inclusion_lists(slot, dependent_root, &committee)
-        .ok_or_else(|| warp_utils::reject::custom_not_found("Inclusion-list slot pruned".into()))?;
+    let inclusion_lists =
+        if chain.spec.fork_name_at_slot::<T::EthSpec>(slot) == types::ForkName::Pq022 {
+            InclusionListObservations::Native(
+                chain
+                    .inclusion_list_store
+                    .read()
+                    .observed_native_inclusion_lists(slot, dependent_root, &committee)
+                    .ok_or_else(|| {
+                        warp_utils::reject::custom_not_found("Inclusion-list slot pruned".into())
+                    })?,
+            )
+        } else {
+            InclusionListObservations::Legacy(
+                chain
+                    .inclusion_list_store
+                    .read()
+                    .observed_inclusion_lists(slot, dependent_root, &committee)
+                    .ok_or_else(|| {
+                        warp_utils::reject::custom_not_found("Inclusion-list slot pruned".into())
+                    })?,
+            )
+        };
 
     Ok(GenericResponse::from(InclusionListView {
         block_root: block.canonical_root(),

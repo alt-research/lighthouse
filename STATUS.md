@@ -1951,3 +1951,11 @@ unsupported-version rejection: actual endpoint body/query/header/production erro
 must win independent of route order. Restore the original route order and keep
 the original unsupported-only400 behavior. Add rejection priority regressions;
 full validation and the native finalized-state fixture are still in progress.
+
+Retain the latest-fork state-query workload at64 blocks/eight epochs and its
+unchanged finalized epoch6/root checks. Its native fixture now creates disposable
+SDK0.22 keys and VRF genesis, uses the production protocol5 prover, genuine
+attestation proofs and carried counter leaves, and imports fully signed EMPTY
+execution-branch blocks. All expensive fixture work runs on blocking workers.
+No checkpoint injection, reference native proof, test ignore or root rewrite is
+introduced; this fixture is under compilation/qualification.

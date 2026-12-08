@@ -35,26 +35,48 @@ async fn check_state_by_root_pruned_from_fork_choice(fork: ForkName) {
     let validator_count = 24;
     let spec = fork.make_genesis_spec(E::default_spec());
 
-    let tester = InteractiveTester::<E>::new_with_initializer_and_mutator(
-        Some(spec.clone()),
-        validator_count,
-        Some(Box::new(move |builder| {
-            builder
-                .mock_execution_layer()
-                .deterministic_keypairs(validator_count)
-                .fresh_ephemeral_store()
-                .chain_config(ChainConfig {
-                    epochs_per_migration: 1024,
-                    pq_prover: Some(PqProverConfig::Reference),
-                    ..ChainConfig::default()
-                })
-        })),
-        None,
-        Default::default(),
-        false,
-        NodeCustodyType::Fullnode,
-    )
-    .await;
+    let native = fork == ForkName::Pq022;
+    let mut native_fixture = if native {
+        Some(
+            super::native_finality_fixture::NativeFinalityFixture::new(
+                spec.clone(),
+                validator_count,
+            )
+            .await,
+        )
+    } else {
+        None
+    };
+    // Build native blocks with genuine proofs; retain every original assertion.
+    if let Some(fixture) = &mut native_fixture {
+        fixture.extend(8 * E::slots_per_epoch()).await;
+    }
+    let legacy_tester;
+    let tester = if let Some(fixture) = &native_fixture {
+        &fixture.tester
+    } else {
+        legacy_tester = InteractiveTester::<E>::new_with_initializer_and_mutator(
+            Some(spec.clone()),
+            validator_count,
+            Some(Box::new(move |builder| {
+                builder
+                    .mock_execution_layer()
+                    .deterministic_keypairs(validator_count)
+                    .fresh_ephemeral_store()
+                    .chain_config(ChainConfig {
+                        epochs_per_migration: 1024,
+                        pq_prover: Some(PqProverConfig::Reference),
+                        ..ChainConfig::default()
+                    })
+            })),
+            None,
+            Default::default(),
+            false,
+            NodeCustodyType::Fullnode,
+        )
+        .await;
+        &legacy_tester
+    };
 
     let client = &tester.client;
     let harness = &tester.harness;
@@ -62,16 +84,18 @@ async fn check_state_by_root_pruned_from_fork_choice(fork: ForkName) {
     // Create some chain depth and finalize beyond fork choice's pruning depth.
     let num_epochs = 8_u64;
     let num_initial = num_epochs * E::slots_per_epoch();
-    harness.advance_slot();
-    harness
-        .extend_chain_with_sync(
-            num_initial as usize,
-            BlockStrategy::OnCanonicalHead,
-            AttestationStrategy::AllValidators,
-            SyncCommitteeStrategy::NoValidators,
-            LightClientStrategy::Disabled,
-        )
-        .await;
+    if !native {
+        harness.advance_slot();
+        harness
+            .extend_chain_with_sync(
+                num_initial as usize,
+                BlockStrategy::OnCanonicalHead,
+                AttestationStrategy::AllValidators,
+                SyncCommitteeStrategy::NoValidators,
+                LightClientStrategy::Disabled,
+            )
+            .await;
+    }
 
     // Should now be finalized.
     let finalized_epoch = harness.finalized_checkpoint().epoch;

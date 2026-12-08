@@ -6,3 +6,5 @@ pub mod interactive_tests_minimal;
 pub mod status_tests;
 
 pub mod native_il_tests;
+
+mod native_finality_fixture;

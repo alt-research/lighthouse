@@ -264,7 +264,7 @@ impl RateLimiterConfig {
                 Protocol::PayloadEnvelopesByRoot => {
                     payload_envelopes_by_root_quota = payload_envelopes_by_root_quota.or(quota)
                 }
-                Protocol::InclusionListsByIndices => {
+                Protocol::InclusionListsByIndices | Protocol::NativeInclusionPackagesByRoot => {
                     inclusion_lists_by_indices_quota = inclusion_lists_by_indices_quota.or(quota)
                 }
                 Protocol::BlobsByRange => blobs_by_range_quota = blobs_by_range_quota.or(quota),

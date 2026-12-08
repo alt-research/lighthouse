@@ -7687,6 +7687,7 @@ dependencies = [
  "typenum",
  "types",
  "waggle",
+ "xmss",
 ]
 
 [[package]]

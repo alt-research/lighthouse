@@ -79,6 +79,7 @@ impl<E: EthSpec> SSZSnappyInboundCodec<E> {
                 RpcSuccessResponse::PayloadEnvelopesByRoot(res) => res.as_ssz_bytes(),
                 RpcSuccessResponse::InclusionListsByIndices(res) => res.as_ssz_bytes(),
                 RpcSuccessResponse::InclusionListsByIndicesPq022(res) => res.as_ssz_bytes(),
+                RpcSuccessResponse::NativeInclusionPackagesByRoot(res) => res.as_ssz_bytes(),
                 RpcSuccessResponse::BlobsByRange(res) => res.as_ssz_bytes(),
                 RpcSuccessResponse::BlobsByRoot(res) => res.as_ssz_bytes(),
                 RpcSuccessResponse::DataColumnsByRoot(res) => res.as_ssz_bytes(),
@@ -300,6 +301,22 @@ impl<E: EthSpec> SSZSnappyOutboundCodec<E> {
                     &decoded_buffer,
                     fork_name,
                 )?;
+                if let Some(RpcSuccessResponse::NativeInclusionPackagesByRoot(package)) = &response
+                    && (!self
+                        .fork_context
+                        .spec
+                        .consensus_profile
+                        .requires_native_il_materials()
+                        || self
+                            .fork_context
+                            .spec
+                            .fork_name_at_slot::<E>(package.signed_inclusion_list.message.slot)
+                            != ForkName::Pq022)
+                {
+                    return Err(RPCError::InvalidData(
+                        "native IL package profile/slot context".into(),
+                    ));
+                }
                 if let Some(
                     RpcSuccessResponse::PayloadEnvelopesByRange(envelope)
                     | RpcSuccessResponse::PayloadEnvelopesByRoot(envelope),
@@ -384,6 +401,7 @@ impl<E: EthSpec> Encoder<RequestType<E>> for SSZSnappyOutboundCodec<E> {
             RequestType::PayloadEnvelopesByRange(req) => req.as_ssz_bytes(),
             RequestType::PayloadEnvelopesByRoot(req) => req.beacon_block_roots.as_ssz_bytes(),
             RequestType::InclusionListsByIndices(req) => req.as_ssz_bytes(),
+            RequestType::NativeInclusionPackagesByRoot(req) => req.as_ssz_bytes(),
             RequestType::BlobsByRange(req) => req.as_ssz_bytes(),
             RequestType::BlobsByRoot(req) => req.blob_ids.as_ssz_bytes(),
             RequestType::DataColumnsByRange(req) => req.as_ssz_bytes(),
@@ -584,6 +602,15 @@ fn handle_rpc_request<E: EthSpec>(
                 PayloadEnvelopesByRangeRequest::from_ssz_bytes(decoded_buffer)?,
             )))
         }
+        SupportedProtocol::NativeInclusionPackagesByRootV1 => {
+            let request = NativeInclusionPackagesByRootRequest::from_ssz_bytes(decoded_buffer)?;
+            if !spec.consensus_profile.requires_native_il_materials() || !request.validate() {
+                return Err(RPCError::InvalidData(
+                    "invalid private native IL root request".into(),
+                ));
+            }
+            Ok(Some(RequestType::NativeInclusionPackagesByRoot(request)))
+        }
         SupportedProtocol::InclusionListsByIndicesV1 => {
             Ok(Some(RequestType::InclusionListsByIndices(
                 InclusionListsByIndicesRequest::from_ssz_bytes(decoded_buffer)?,
@@ -716,6 +743,16 @@ fn handle_rpc_response<E: EthSpec>(
             };
             Ok(Some(response))
         }
+        SupportedProtocol::NativeInclusionPackagesByRootV1 => match fork_name {
+            Some(ForkName::Pq022) => Ok(Some(RpcSuccessResponse::NativeInclusionPackagesByRoot(
+                Arc::new(types::NativeInclusionPackage8288::from_ssz_bytes(
+                    decoded_buffer,
+                )?),
+            ))),
+            _ => Err(RPCError::InvalidData(
+                "native IL package requires Pq022 context".into(),
+            )),
+        },
         SupportedProtocol::InclusionListsByIndicesV1 => match fork_name {
             Some(ForkName::Pq022) => Ok(Some(RpcSuccessResponse::InclusionListsByIndicesPq022(
                 Arc::new(types::SignedInclusionListPq022::from_ssz_bytes(
@@ -1361,6 +1398,9 @@ mod tests {
             RequestType::PayloadEnvelopesByRoot(peroot) => {
                 assert_eq!(decoded, RequestType::PayloadEnvelopesByRoot(peroot))
             }
+            RequestType::NativeInclusionPackagesByRoot(request) => {
+                assert_eq!(decoded, RequestType::NativeInclusionPackagesByRoot(request))
+            }
             RequestType::InclusionListsByIndices(request) => {
                 assert_eq!(decoded, RequestType::InclusionListsByIndices(request))
             }
@@ -1393,6 +1433,126 @@ mod tests {
                 )
             }
         }
+    }
+
+    #[test]
+    fn native_complete_il_cold_codec_scope_bounds_and_profile() {
+        use tree_hash::TreeHash;
+        let mut spec = ForkName::Pq022.make_genesis_spec(Spec::default_spec());
+        spec.consensus_profile = types::ConsensusProfile::Dependency8288Pq022Material;
+        spec.pq_fork_version = [0x82, 0x88, 0, 4];
+        // Transport-only maximum fixture: no signature/proof authority is
+        // inferred from these deliberately opaque bytes.
+        let transactions = types::ProgressiveTransactions::new(vec![
+            ssz_types::ProgressiveVariableList::new(vec![0x80]).unwrap(); 8192
+        ])
+        .unwrap();
+        let material = types::NativeInclusionMaterial8288::from_parts(
+            &transactions,
+            Hash256::ZERO,
+            &types::DependencyProof8288::new(vec![0x35; 1_048_576]).unwrap(),
+        )
+        .unwrap();
+        let package = Arc::new(
+            types::NativeInclusionPackage8288::new(
+                types::SignedInclusionListPq022 {
+                    message: types::InclusionList {
+                        slot: types::Slot::new(7),
+                        validator_index: 1,
+                        dependent_root: Hash256::repeat_byte(7),
+                        transactions,
+                    },
+                    signature: types::XmssSignatureV022::empty(),
+                },
+                material,
+            )
+            .unwrap(),
+        );
+        // Canonical RLP: outer4 + tx-list3 +8192*(prefix1+byte1) +
+        // hash33 + proof-prefix4 + proof. The defensive material budget has20
+        // additional bytes; that allowance is not an attainable canonical tuple.
+        let maximum_canonical = 8 + 42_572 + (4 + 3 + 2 * 8192 + 33 + 4 + 1_048_576);
+        assert_eq!(package.ssz_bytes_len(), maximum_canonical);
+        assert!(maximum_canonical <= types::MAX_NATIVE_IL_PACKAGE_BYTES);
+        let request = NativeInclusionPackagesByRootRequest {
+            slot: package.signed_inclusion_list.message.slot,
+            dependent_root: package.signed_inclusion_list.message.dependent_root,
+            roots: vec![package.signed_inclusion_list.message.tree_hash_root()]
+                .try_into()
+                .unwrap(),
+        };
+        assert!(request.validate());
+        encode_then_decode_request(
+            RequestType::NativeInclusionPackagesByRoot(request.clone()),
+            ForkName::Pq022,
+            &spec,
+        );
+        let protocol = SupportedProtocol::NativeInclusionPackagesByRootV1;
+        assert_eq!(
+            encode_then_decode_response(
+                protocol,
+                RpcResponse::Success(RpcSuccessResponse::NativeInclusionPackagesByRoot(
+                    package.clone()
+                )),
+                ForkName::Pq022,
+                &spec
+            ),
+            Ok(Some(RpcSuccessResponse::NativeInclusionPackagesByRoot(
+                package.clone()
+            )))
+        );
+        let mut old = spec.clone();
+        old.consensus_profile = types::ConsensusProfile::Dependency8288Pq022;
+        assert!(
+            encode_then_decode_response(
+                protocol,
+                RpcResponse::Success(RpcSuccessResponse::NativeInclusionPackagesByRoot(
+                    package.clone()
+                )),
+                ForkName::Pq022,
+                &old
+            )
+            .is_err()
+        );
+        use libp2p::core::UpgradeInfo;
+        let registered = |selected: &ChainSpec| {
+            super::super::protocol::RPCProtocol::<Spec> {
+                fork_context: Arc::new(fork_context(ForkName::Pq022, selected)),
+                max_rpc_size: selected.max_payload_size as usize,
+                enable_light_client_server: false,
+                bandwidth: None,
+                phantom: PhantomData,
+            }
+            .protocol_info()
+            .iter()
+            .any(|id| id.versioned_protocol == protocol)
+        };
+        assert!(registered(&spec));
+        assert!(!registered(&old));
+        for roots in [vec![], vec![Hash256::ZERO], vec![request.roots[0]; 2]] {
+            let bad = NativeInclusionPackagesByRootRequest {
+                roots: roots.try_into().unwrap(),
+                ..request.clone()
+            };
+            assert!(!bad.validate());
+            assert!(
+                handle_rpc_request::<Spec>(protocol, &bad.as_ssz_bytes(), ForkName::Pq022, &spec)
+                    .is_err()
+            );
+        }
+        let oversized = vec![0; types::MAX_NATIVE_IL_PACKAGE_BYTES + 1];
+        assert!(types::NativeInclusionPackage8288::from_ssz_bytes(&oversized).is_err());
+        let mut wrong_scope = (*package).clone();
+        wrong_scope.signed_inclusion_list.message.transactions =
+            types::ProgressiveTransactions::empty();
+        assert!(
+            types::NativeInclusionPackage8288::from_ssz_bytes(&wrong_scope.as_ssz_bytes()).is_err()
+        );
+        assert!(
+            handle_rpc_response::<Spec>(protocol, &package.as_ssz_bytes(), Some(ForkName::Heze))
+                .is_err()
+        );
+        assert!(handle_rpc_response::<Spec>(protocol, &package.as_ssz_bytes(), None).is_err());
     }
 
     #[test]

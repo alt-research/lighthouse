@@ -1,3 +1,11 @@
+## 2026-12-08: Complete native IL cold retrieval
+
+- [x] Add a distinct private bounded by-unsigned-root Req/Resp protocol under profile4 only; preserve every old protocol.
+- [x] Serve only fully verified retained packages with exact slot/dependent-root/message-root scope; missing material is unavailable.
+- [x] Bound pending requests and packet admission, authenticate asynchronously before completion, and keep invalid chunks from consuming requested roots.
+- [x] Report completion only after all requested roots are authenticated and imported; handle EOF, cancellation, timeout and outages explicitly.
+- [x] Add real peer transport, native authority and negative controls, unchanged oracles and shipping checks before committing.
+
 ## 2026-12-08: Complete native IL producer and network transport
 
 - [x] Preserve exact original material in unsigned producer candidates and validate scope before durable VC signing.
@@ -5,7 +13,7 @@
 - [x] Bound complete packets before processor/HTTP queues and preserve original arrival across asynchronous validation.
 - [x] Add a distinct private full-package topic, strict profile/digest/size gates and asynchronous gossip authentication; preserve bare-native and BLS profiles.
 - [x] Connect full-package JSON/SSZ publication, actual VC producer/broadcast and post-proof observation/SSE.
-- [ ] Add bounded retained cold retrieval with exact original scope/unsigned-root binding and no invalid-message seen mutation.
+- [x] Add bounded retained cold retrieval with exact original scope/unsigned-root binding and no invalid-message seen mutation.
 - [x] Run genuine SDK authority boundaries, actual HTTP/VC/codec regressions, unchanged independent oracles and shipping checks; retain component evidence. Full peer/cold/builder acceptance remains open.
 
 ## 2026-12-08: Authenticated full-material native IL activation

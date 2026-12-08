@@ -38,6 +38,7 @@ pub enum SyncRequestId {
     /// Payload envelopes by range request
     PayloadEnvelopesByRange(PayloadEnvelopesByRangeRequestId),
     InclusionListsByIndices(Id),
+    NativeInclusionPackagesByRoot(Id),
 }
 
 /// Request ID for data_columns_by_root requests. Block lookups do not issue this request directly.
@@ -175,6 +176,7 @@ pub enum Response<E: EthSpec> {
     PayloadEnvelopesByRoot(Option<Arc<SignedExecutionPayloadEnvelope<E>>>),
     InclusionListsByIndices(Option<Arc<SignedInclusionList>>),
     InclusionListsByIndicesPq022(Option<Arc<types::SignedInclusionListPq022>>),
+    NativeInclusionPackagesByRoot(Option<Arc<types::NativeInclusionPackage8288>>),
     /// A response to a get `EXECUTION_PAYLOAD_ENVELOPES_BY_RANGE` request.
     PayloadEnvelopesByRange(Option<Arc<SignedExecutionPayloadEnvelope<E>>>),
     /// A response to a get BLOBS_BY_ROOT request.
@@ -205,6 +207,14 @@ impl<E: EthSpec> std::convert::From<Response<E>> for RpcResponse<E> {
             Response::BlocksByRange(r) => match r {
                 Some(b) => RpcResponse::Success(RpcSuccessResponse::BlocksByRange(b)),
                 None => RpcResponse::StreamTermination(ResponseTermination::BlocksByRange),
+            },
+            Response::NativeInclusionPackagesByRoot(r) => match r {
+                Some(package) => {
+                    RpcResponse::Success(RpcSuccessResponse::NativeInclusionPackagesByRoot(package))
+                }
+                None => RpcResponse::StreamTermination(
+                    ResponseTermination::NativeInclusionPackagesByRoot,
+                ),
             },
             Response::InclusionListsByIndicesPq022(r) => match r {
                 Some(list) => {

@@ -194,7 +194,9 @@ impl RPCRateLimiterBuilder {
             Protocol::BlocksByHead => self.bbhead_quota = q,
             Protocol::PayloadEnvelopesByRange => self.perange_quota = q,
             Protocol::PayloadEnvelopesByRoot => self.peroots_quota = q,
-            Protocol::InclusionListsByIndices => self.inclusion_lists_quota = q,
+            Protocol::InclusionListsByIndices | Protocol::NativeInclusionPackagesByRoot => {
+                self.inclusion_lists_quota = q
+            }
             Protocol::BlobsByRange => self.blbrange_quota = q,
             Protocol::BlobsByRoot => self.blbroot_quota = q,
             Protocol::DataColumnsByRoot => self.dcbroot_quota = q,
@@ -423,7 +425,9 @@ impl RPCRateLimiter {
             Protocol::BlocksByHead => &mut self.bbhead_rl,
             Protocol::PayloadEnvelopesByRange => &mut self.envrange_rl,
             Protocol::PayloadEnvelopesByRoot => &mut self.envroots_rl,
-            Protocol::InclusionListsByIndices => &mut self.inclusion_lists_rl,
+            Protocol::InclusionListsByIndices | Protocol::NativeInclusionPackagesByRoot => {
+                &mut self.inclusion_lists_rl
+            }
             Protocol::BlobsByRange => &mut self.blbrange_rl,
             Protocol::BlobsByRoot => &mut self.blbroot_rl,
             Protocol::DataColumnsByRoot => &mut self.dcbroot_rl,

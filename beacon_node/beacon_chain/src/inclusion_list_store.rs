@@ -520,6 +520,57 @@ impl<E: EthSpec> InclusionListStore<E> {
             .collect()
     }
 
+    /// Export only retained, authenticated complete packages. Missing material
+    /// for a known statement is local unavailability, never an empty success.
+    pub fn native_packages_by_root(
+        &self,
+        slot: Slot,
+        dependent_root: DependentRoot,
+        roots: &[Hash256],
+    ) -> Result<Vec<types::NativeInclusionPackage8288>, Error> {
+        use tree_hash::TreeHash;
+        let mut packages = Vec::new();
+        let Some(entry) = self.slots.get(&slot) else {
+            return Ok(packages);
+        };
+        let Some(stored) = entry.by_dependent_root.get(&dependent_root) else {
+            return Ok(packages);
+        };
+        for (index, (authenticated, _)) in stored {
+            let AuthenticatedInclusionList::Pq022(list) = authenticated else {
+                continue;
+            };
+            if entry
+                .equivocators
+                .get(&dependent_root)
+                .is_some_and(|set| set.contains(index))
+                || !roots.contains(&list.message.tree_hash_root())
+            {
+                continue;
+            }
+            let material = entry
+                .native_materials
+                .get(&dependent_root)
+                .and_then(|materials| materials.get(index))
+                .ok_or(Error::NativeMaterialUnavailable {
+                    slot,
+                    dependent_root,
+                    validator_index: *index,
+                })?;
+            packages.push(types::NativeInclusionPackage8288 {
+                signed_inclusion_list: list.clone(),
+                material: material.clone(),
+            });
+        }
+        // Request order is stable; do not depend on HashMap iteration order.
+        packages.sort_by_key(|package| {
+            roots
+                .iter()
+                .position(|root| *root == package.signed_inclusion_list.message.tree_hash_root())
+        });
+        Ok(packages)
+    }
+
     fn get_authenticated_inclusion_lists(
         &self,
         slot: Slot,

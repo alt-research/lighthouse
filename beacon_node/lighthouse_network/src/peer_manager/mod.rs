@@ -612,6 +612,7 @@ impl<E: EthSpec> PeerManager<E> {
                     | Protocol::PayloadEnvelopesByRange
                     | Protocol::PayloadEnvelopesByRoot
                     | Protocol::InclusionListsByIndices
+                    | Protocol::NativeInclusionPackagesByRoot
                     | Protocol::DataColumnsByRoot
                     | Protocol::DataColumnsByRange => PeerAction::MidToleranceError,
                     Protocol::LightClientBootstrap
@@ -645,6 +646,7 @@ impl<E: EthSpec> PeerManager<E> {
                     | Protocol::PayloadEnvelopesByRange
                     | Protocol::PayloadEnvelopesByRoot
                     | Protocol::InclusionListsByIndices
+                    | Protocol::NativeInclusionPackagesByRoot
                     | Protocol::BlobsByRange
                     | Protocol::BlobsByRoot
                     | Protocol::DataColumnsByRoot
@@ -670,6 +672,7 @@ impl<E: EthSpec> PeerManager<E> {
                     | Protocol::PayloadEnvelopesByRange
                     | Protocol::PayloadEnvelopesByRoot
                     | Protocol::InclusionListsByIndices
+                    | Protocol::NativeInclusionPackagesByRoot
                     | Protocol::BlobsByRange
                     | Protocol::BlobsByRoot
                     | Protocol::DataColumnsByRoot

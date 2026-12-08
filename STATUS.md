@@ -1577,3 +1577,29 @@ EL material interoperability and encrypted peer delivery are not yet qualified.
 Cold full-package retrieval, external builder coverage/selection/process, proof
 deadline performance and exact release artifacts remain open before the full own
 devnet. No fresh persistent network, hosted CI or PR is claimed.
+
+
+## 2026-12-08: Complete native IL cold package recovery
+
+A distinct private profile4 by-unsigned-root protocol now serves complete retained
+packages and binds slot, dependent root, exact original scope and fork context.
+Requests are bounded to16 unique nonzero roots and32 pending lifecycles, with
+8-second monotonic expiry and shared16-packet pre-queue admission. Neither bad
+chunks nor EOF consume missing-root authority. Completion waits for genuine
+native signature/committee/branch plus EL verification, atomic import and a fresh
+sealed-store read. Missing packages, incomplete EOF, local overload, cancellation,
+timeout and outages cannot become an empty successful view.
+
+Shipping/test-target checks, complete245 network tests in the existing fake-BLS
+sync matrix,156 real-profile transport units,460 real beacon-chain tests, both
+existing isolated cases explicitly, and real TCP/QUIC16 maximum package transport
+pass:864 unique component cases, zero newly skipped. The cold authorization case
+also passes separately with real crypto. Both independent oracle checks preserve
+52 vectors. The original frozen random root and its original test source remain
+unchanged; two subnet inputs now use the actual slot-within-epoch in either
+preset and retain all assertions. See SDK022-NATIVE-IL-COLD-20261208.json for all
+failed attempts, exact sources and test-profile rationale.
+
+External builder coverage/selection/cold consumers and process, genuine paired EL
+proof acceptance, native lifecycle and performance, exact release artifacts and
+whole own-network/CI acceptance remain open. No persistent devnet or PR started.

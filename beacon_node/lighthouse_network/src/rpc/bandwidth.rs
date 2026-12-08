@@ -17,7 +17,7 @@ impl Protocol {
         // Retain the fork's Heze RPC without adding an unregistered value to
         // PQ telemetry. Its bytes remain included in stream totals.
         match self {
-            Protocol::InclusionListsByIndices => None,
+            Protocol::InclusionListsByIndices | Protocol::NativeInclusionPackagesByRoot => None,
             _ => Some(self.into()),
         }
     }

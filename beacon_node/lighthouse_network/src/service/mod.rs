@@ -2256,6 +2256,13 @@ impl<E: EthSpec> Network<E> {
                             request_type,
                         })
                     }
+                    RequestType::NativeInclusionPackagesByRoot(_) => {
+                        Some(NetworkEvent::RequestReceived {
+                            peer_id,
+                            inbound_request_id,
+                            request_type,
+                        })
+                    }
                     RequestType::InclusionListsByIndices(_) => {
                         metrics::inc_counter_vec(
                             &metrics::TOTAL_RPC_REQUESTS,
@@ -2400,6 +2407,13 @@ impl<E: EthSpec> Network<E> {
                         peer_id,
                         Response::PayloadEnvelopesByRange(Some(resp)),
                     )),
+                    RpcSuccessResponse::NativeInclusionPackagesByRoot(resp) => {
+                        Some(self.build_response(
+                            id,
+                            peer_id,
+                            Response::NativeInclusionPackagesByRoot(Some(resp)),
+                        ))
+                    }
                     RpcSuccessResponse::InclusionListsByIndicesPq022(resp) => {
                         Some(self.build_response(
                             id,
@@ -2464,6 +2478,9 @@ impl<E: EthSpec> Network<E> {
                     ResponseTermination::BlocksByHead => Response::BlocksByHead(None),
                     ResponseTermination::PayloadEnvelopesByRange => {
                         Response::PayloadEnvelopesByRange(None)
+                    }
+                    ResponseTermination::NativeInclusionPackagesByRoot => {
+                        Response::NativeInclusionPackagesByRoot(None)
                     }
                     ResponseTermination::InclusionListsByIndices => {
                         Response::InclusionListsByIndices(None)

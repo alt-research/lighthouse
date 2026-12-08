@@ -45,6 +45,70 @@ fn payload_envelope_engine_error(error: &BeaconChainError) -> bool {
 }
 
 impl<T: BeaconChainTypes> NetworkBeaconProcessor<T> {
+    pub fn handle_native_il_packages_request(
+        &self,
+        peer: PeerId,
+        id: InboundRequestId,
+        request: methods::NativeInclusionPackagesByRootRequest,
+    ) {
+        let chain = &self.chain;
+        let Some(current) = chain.slot_clock.now() else {
+            self.send_error_response(
+                peer,
+                RpcErrorResponse::ResourceUnavailable,
+                "Native IL clock unavailable".into(),
+                id,
+            );
+            return;
+        };
+        if !chain.spec.consensus_profile.requires_native_il_materials()
+            || !request.validate()
+            || request.slot > current
+            || chain.spec.fork_name_at_slot::<T::EthSpec>(request.slot) != types::ForkName::Pq022
+        {
+            self.send_error_response(
+                peer,
+                RpcErrorResponse::InvalidRequest,
+                "Invalid private native IL request".into(),
+                id,
+            );
+            return;
+        }
+        if request.slot < current.saturating_sub(chain.spec.min_slots_for_inclusion_lists_requests)
+        {
+            self.send_error_response(
+                peer,
+                RpcErrorResponse::ResourceUnavailable,
+                "Native IL slot pruned".into(),
+                id,
+            );
+            return;
+        }
+        let packages = chain.inclusion_list_store.read().native_packages_by_root(
+            request.slot,
+            request.dependent_root,
+            &request.roots,
+        );
+        match packages {
+            Ok(packages) if packages.len() == request.roots.len() => {
+                for package in packages {
+                    self.send_response(
+                        peer,
+                        id,
+                        Response::NativeInclusionPackagesByRoot(Some(Arc::new(package))),
+                    );
+                }
+                self.send_response(peer, id, Response::NativeInclusionPackagesByRoot(None));
+            }
+            _ => self.send_error_response(
+                peer,
+                RpcErrorResponse::ResourceUnavailable,
+                "Complete native IL packages unavailable".into(),
+                id,
+            ),
+        }
+    }
+
     /* Auxiliary functions */
 
     /// Disconnects and ban's a peer, sending a Goodbye request with the associated reason.

@@ -1198,6 +1198,71 @@ impl<T: BeaconChainTypes> NetworkBeaconProcessor<T> {
         })
     }
 
+    pub fn send_native_il_packages_request(
+        self: &Arc<Self>,
+        peer: PeerId,
+        id: InboundRequestId,
+        request: lighthouse_network::rpc::methods::NativeInclusionPackagesByRootRequest,
+    ) -> Result<(), Error<T::EthSpec>> {
+        let processor = self.clone();
+        self.try_send(BeaconWorkEvent {
+            drop_during_sync: false,
+            work: Work::InclusionListsRpc(Box::new(move || {
+                processor.handle_native_il_packages_request(peer, id, request);
+            })),
+        })
+    }
+
+    /// Pre-queue admission shares the same global bound as gossip and HTTP.
+    /// Completion is sent only after the full native/EL gateway and import.
+    pub fn send_recovered_native_il_package(
+        self: &Arc<Self>,
+        id: u32,
+        root: types::Hash256,
+        package: types::NativeInclusionPackage8288,
+    ) -> Result<(), Error<T::EthSpec>> {
+        let chain = self.chain.clone();
+        let seen = chain.slot_clock.now_duration();
+        let pending = seen
+            .ok_or_else(|| "Native IL recovery clock unavailable".to_string())
+            .and_then(|seen| {
+                chain
+                    .admit_native_package_from_rpc(package, seen)
+                    .map_err(|error| format!("{error:?}"))
+            });
+        let pending = match pending {
+            Ok(pending) => pending,
+            Err(error) => {
+                self.send_network_message(NetworkMessage::NativeILColdValidated {
+                    id,
+                    root,
+                    result: Err(error),
+                });
+                return Ok(());
+            }
+        };
+        let processor = self.clone();
+        self.try_send(BeaconWorkEvent {
+            drop_during_sync: false,
+            work: Work::GossipNativeInclusionPackage(Box::pin(async move {
+                let result = match chain.verify_admitted_native_package(pending).await {
+                    Ok(verified) => chain
+                        .import_native_package(verified)
+                        .map(|_| ())
+                        .map_err(|error| format!("{error:?}")),
+                    Err(error) => Err(format!("{error:?}")),
+                };
+                // The service re-reads authenticated storage before reporting
+                // success; Old/Capacity/MaterialRequired are never successes.
+                processor.send_network_message(NetworkMessage::NativeILColdValidated {
+                    id,
+                    root,
+                    result,
+                });
+            })),
+        })
+    }
+
     pub fn send_recovered_native_inclusion_list(
         self: &Arc<Self>,
         list: Arc<types::SignedInclusionListPq022>,

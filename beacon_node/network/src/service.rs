@@ -111,6 +111,18 @@ pub enum NetworkMessage<E: EthSpec> {
         request: methods::InclusionListsByIndicesRequest,
         validators: Vec<u64>,
     },
+    /// Private recovery completion means all requested original packages are in
+    /// the authenticated local store, not merely received from a peer.
+    FetchNativeInclusionPackages {
+        peer_id: PeerId,
+        request: methods::NativeInclusionPackagesByRootRequest,
+        completion: tokio::sync::oneshot::Sender<Result<(), String>>,
+    },
+    NativeILColdValidated {
+        id: u32,
+        root: Hash256,
+        result: Result<(), String>,
+    },
     /// Send a successful Response to the libp2p service.
     SendResponse {
         peer_id: PeerId,
@@ -255,6 +267,8 @@ impl<E: EthSpec> NetworkSenders<E> {
     }
 }
 
+mod native_il_cold;
+
 struct PendingInclusionLists {
     peer: PeerId,
     request: methods::InclusionListsByIndicesRequest,
@@ -307,6 +321,9 @@ pub struct NetworkService<T: BeaconChainTypes> {
     gossipsub_parameter_update: tokio::time::Interval,
     inclusion_list_request_id: u32,
     pending_inclusion_lists: HashMap<u32, PendingInclusionLists>,
+    native_il_request_id: u32,
+    pending_native_il: HashMap<u32, native_il_cold::PendingNativeIL>,
+    native_il_expiry: tokio::time::Interval,
     /// Provides fork specific info.
     fork_context: Arc<ForkContext>,
 }
@@ -511,6 +528,9 @@ impl<T: BeaconChainTypes> NetworkService<T> {
             fork_context,
             inclusion_list_request_id: 0,
             pending_inclusion_lists: HashMap::new(),
+            native_il_request_id: 0,
+            pending_native_il: HashMap::new(),
+            native_il_expiry: tokio::time::interval(Duration::from_millis(100)),
         };
 
         let fork_digests = network_service.required_gossip_fork_digests();
@@ -572,6 +592,7 @@ impl<T: BeaconChainTypes> NetworkService<T> {
         let service_fut = async move {
             loop {
                 tokio::select! {
+                    _ = self.native_il_expiry.tick(), if !self.pending_native_il.is_empty() => self.expire_native_il_requests(),
                     _ = self.metrics_update.tick(), if self.metrics_enabled => {
                         // update various network metrics
                         metrics::update_gossip_metrics::<T::EthSpec>(
@@ -798,6 +819,16 @@ impl<T: BeaconChainTypes> NetworkService<T> {
                 {
                     self.on_rpc_error(peer_id, sync_request_id, error);
                 }
+            }
+            NetworkMessage::FetchNativeInclusionPackages {
+                peer_id,
+                request,
+                completion,
+            } => {
+                self.fetch_native_il_packages(peer_id, request, completion);
+            }
+            NetworkMessage::NativeILColdValidated { id, root, result } => {
+                self.native_il_cold_validated(id, root, result)
             }
             NetworkMessage::FetchInclusionLists {
                 peer_id,
@@ -1216,6 +1247,10 @@ impl<T: BeaconChainTypes> NetworkService<T> {
         sync_request_id: Option<SyncRequestId>,
         error: RPCError,
     ) {
+        if let Some(SyncRequestId::NativeInclusionPackagesByRoot(id)) = sync_request_id {
+            self.fail_native_il_request(id, format!("Native IL RPC failed: {error:?}"));
+            return;
+        }
         if let Some(SyncRequestId::InclusionListsByIndices(id)) = sync_request_id {
             self.pending_inclusion_lists.remove(&id);
             return;
@@ -1281,6 +1316,11 @@ impl<T: BeaconChainTypes> NetworkService<T> {
                     request,
                 ),
             ),
+            RequestType::NativeInclusionPackagesByRoot(request) => self
+                .handle_beacon_processor_send_result(
+                    self.network_beacon_processor
+                        .send_native_il_packages_request(peer_id, inbound_request_id, request),
+                ),
             RequestType::InclusionListsByIndices(request) => self
                 .handle_beacon_processor_send_result(
                     self.network_beacon_processor.send_inclusion_lists_request(
@@ -1410,6 +1450,11 @@ impl<T: BeaconChainTypes> NetworkService<T> {
             }
             Response::DataColumnsByRange(data_column) => {
                 self.on_data_columns_by_range_response(peer_id, sync_request_id, data_column);
+            }
+            Response::NativeInclusionPackagesByRoot(package) => {
+                if let Some(SyncRequestId::NativeInclusionPackagesByRoot(id)) = sync_request_id {
+                    self.on_native_il_package_response(peer_id, id, package);
+                }
             }
             Response::InclusionListsByIndicesPq022(list) => {
                 if let Some(SyncRequestId::InclusionListsByIndices(id)) = sync_request_id {

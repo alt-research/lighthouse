@@ -364,6 +364,8 @@ pub enum Protocol {
     PayloadEnvelopesByRoot,
     #[strum(serialize = "inclusion_lists_by_indices")]
     InclusionListsByIndices,
+    #[strum(serialize = "eth2030_inclusion_packages_by_root")]
+    NativeInclusionPackagesByRoot,
     /// The `ExecutionPayloadEnvelopesByRange` protocol name.
     #[strum(serialize = "execution_payload_envelopes_by_range")]
     PayloadEnvelopesByRange,
@@ -406,6 +408,9 @@ impl Protocol {
             Protocol::PayloadEnvelopesByRange => Some(ResponseTermination::PayloadEnvelopesByRange),
             Protocol::PayloadEnvelopesByRoot => Some(ResponseTermination::PayloadEnvelopesByRoot),
             Protocol::InclusionListsByIndices => Some(ResponseTermination::InclusionListsByIndices),
+            Protocol::NativeInclusionPackagesByRoot => {
+                Some(ResponseTermination::NativeInclusionPackagesByRoot)
+            }
             Protocol::BlobsByRange => Some(ResponseTermination::BlobsByRange),
             Protocol::BlobsByRoot => Some(ResponseTermination::BlobsByRoot),
             Protocol::DataColumnsByRoot => Some(ResponseTermination::DataColumnsByRoot),
@@ -442,6 +447,7 @@ pub enum SupportedProtocol {
     PayloadEnvelopesByRangeV1,
     PayloadEnvelopesByRootV1,
     InclusionListsByIndicesV1,
+    NativeInclusionPackagesByRootV1,
     BlobsByRangeV1,
     BlobsByRootV1,
     DataColumnsByRootV1,
@@ -467,6 +473,7 @@ impl SupportedProtocol {
             SupportedProtocol::PayloadEnvelopesByRangeV1 => "1",
             SupportedProtocol::PayloadEnvelopesByRootV1 => "1",
             SupportedProtocol::InclusionListsByIndicesV1 => "1",
+            SupportedProtocol::NativeInclusionPackagesByRootV1 => "1",
             SupportedProtocol::BlocksByRootV1 => "1",
             SupportedProtocol::BlocksByRootV2 => "2",
             SupportedProtocol::BlocksByHeadV1 => "1",
@@ -498,6 +505,9 @@ impl SupportedProtocol {
             SupportedProtocol::PayloadEnvelopesByRangeV1 => Protocol::PayloadEnvelopesByRange,
             SupportedProtocol::PayloadEnvelopesByRootV1 => Protocol::PayloadEnvelopesByRoot,
             SupportedProtocol::InclusionListsByIndicesV1 => Protocol::InclusionListsByIndices,
+            SupportedProtocol::NativeInclusionPackagesByRootV1 => {
+                Protocol::NativeInclusionPackagesByRoot
+            }
             SupportedProtocol::BlobsByRangeV1 => Protocol::BlobsByRange,
             SupportedProtocol::BlobsByRootV1 => Protocol::BlobsByRoot,
             SupportedProtocol::DataColumnsByRootV1 => Protocol::DataColumnsByRoot,
@@ -567,6 +577,17 @@ impl SupportedProtocol {
         if fork_context.fork_exists(ForkName::Heze) || fork_context.fork_exists(ForkName::Pq022) {
             supported.push(ProtocolId::new(
                 SupportedProtocol::InclusionListsByIndicesV1,
+                Encoding::SSZSnappy,
+            ));
+        }
+        if fork_context
+            .spec
+            .consensus_profile
+            .requires_native_il_materials()
+            && fork_context.fork_exists(ForkName::Pq022)
+        {
+            supported.push(ProtocolId::new(
+                SupportedProtocol::NativeInclusionPackagesByRootV1,
                 Encoding::SSZSnappy,
             ));
         }
@@ -692,6 +713,7 @@ impl ProtocolId {
                 <PayloadEnvelopesByRangeRequest as Encode>::ssz_fixed_len(),
                 <PayloadEnvelopesByRangeRequest as Encode>::ssz_fixed_len(),
             ),
+            Protocol::NativeInclusionPackagesByRoot => RpcLimits::new(44, 44 + 16 * 32),
             Protocol::InclusionListsByIndices => {
                 let len = <InclusionListsByIndicesRequest as Encode>::ssz_fixed_len();
                 RpcLimits::new(len, len)
@@ -745,6 +767,9 @@ impl ProtocolId {
             Protocol::PayloadEnvelopesByRoot | Protocol::PayloadEnvelopesByRange => {
                 rpc_payload_limits(response_fork, &fork_context.spec)
             }
+            Protocol::NativeInclusionPackagesByRoot => {
+                RpcLimits::new(8, types::MAX_NATIVE_IL_PACKAGE_BYTES)
+            }
             Protocol::InclusionListsByIndices => {
                 if response_fork == Some(ForkName::Pq022) {
                     RpcLimits::new(1612, 42572)
@@ -793,6 +818,7 @@ impl ProtocolId {
             | SupportedProtocol::PayloadEnvelopesByRangeV1
             | SupportedProtocol::PayloadEnvelopesByRootV1
             | SupportedProtocol::InclusionListsByIndicesV1
+            | SupportedProtocol::NativeInclusionPackagesByRootV1
             | SupportedProtocol::BlobsByRangeV1
             | SupportedProtocol::BlobsByRootV1
             | SupportedProtocol::DataColumnsByRootV1
@@ -960,6 +986,7 @@ pub enum RequestType<E: EthSpec> {
     PayloadEnvelopesByRange(PayloadEnvelopesByRangeRequest),
     PayloadEnvelopesByRoot(PayloadEnvelopesByRootRequest),
     InclusionListsByIndices(InclusionListsByIndicesRequest),
+    NativeInclusionPackagesByRoot(NativeInclusionPackagesByRootRequest),
     BlobsByRange(BlobsByRangeRequest),
     BlobsByRoot(BlobsByRootRequest),
     DataColumnsByRoot(DataColumnsByRootRequest<E>),
@@ -987,6 +1014,7 @@ impl<E: EthSpec> RequestType<E> {
             RequestType::PayloadEnvelopesByRange(req) => req.count,
             RequestType::PayloadEnvelopesByRoot(req) => req.beacon_block_roots.len() as u64,
             RequestType::InclusionListsByIndices(req) => req.indices.num_set_bits() as u64,
+            RequestType::NativeInclusionPackagesByRoot(req) => req.roots.len() as u64,
             RequestType::BlobsByRange(req) => req.max_blobs_requested(digest_epoch, spec),
             RequestType::BlobsByRoot(req) => req.blob_ids.len() as u64,
             RequestType::DataColumnsByRoot(req) => req.max_requested() as u64,
@@ -1020,6 +1048,9 @@ impl<E: EthSpec> RequestType<E> {
             RequestType::PayloadEnvelopesByRange(_) => SupportedProtocol::PayloadEnvelopesByRangeV1,
             RequestType::PayloadEnvelopesByRoot(_) => SupportedProtocol::PayloadEnvelopesByRootV1,
             RequestType::InclusionListsByIndices(_) => SupportedProtocol::InclusionListsByIndicesV1,
+            RequestType::NativeInclusionPackagesByRoot(_) => {
+                SupportedProtocol::NativeInclusionPackagesByRootV1
+            }
             RequestType::BlobsByRange(_) => SupportedProtocol::BlobsByRangeV1,
             RequestType::BlobsByRoot(_) => SupportedProtocol::BlobsByRootV1,
             RequestType::DataColumnsByRoot(_) => SupportedProtocol::DataColumnsByRootV1,
@@ -1055,6 +1086,9 @@ impl<E: EthSpec> RequestType<E> {
             RequestType::PayloadEnvelopesByRange(_) => ResponseTermination::PayloadEnvelopesByRange,
             RequestType::PayloadEnvelopesByRoot(_) => ResponseTermination::PayloadEnvelopesByRoot,
             RequestType::InclusionListsByIndices(_) => ResponseTermination::InclusionListsByIndices,
+            RequestType::NativeInclusionPackagesByRoot(_) => {
+                ResponseTermination::NativeInclusionPackagesByRoot
+            }
             RequestType::BlobsByRange(_) => ResponseTermination::BlobsByRange,
             RequestType::BlobsByRoot(_) => ResponseTermination::BlobsByRoot,
             RequestType::DataColumnsByRoot(_) => ResponseTermination::DataColumnsByRoot,
@@ -1097,6 +1131,10 @@ impl<E: EthSpec> RequestType<E> {
             )],
             RequestType::PayloadEnvelopesByRange(_) => vec![ProtocolId::new(
                 SupportedProtocol::PayloadEnvelopesByRangeV1,
+                Encoding::SSZSnappy,
+            )],
+            RequestType::NativeInclusionPackagesByRoot(_) => vec![ProtocolId::new(
+                SupportedProtocol::NativeInclusionPackagesByRootV1,
                 Encoding::SSZSnappy,
             )],
             RequestType::InclusionListsByIndices(_) => vec![ProtocolId::new(
@@ -1162,6 +1200,7 @@ impl<E: EthSpec> RequestType<E> {
             RequestType::PayloadEnvelopesByRange(_) => false,
             RequestType::PayloadEnvelopesByRoot(_) => false,
             RequestType::InclusionListsByIndices(_) => false,
+            RequestType::NativeInclusionPackagesByRoot(_) => false,
             RequestType::BlobsByRoot(_) => false,
             RequestType::DataColumnsByRoot(_) => false,
             RequestType::DataColumnsByRange(_) => false,
@@ -1276,6 +1315,9 @@ impl<E: EthSpec> std::fmt::Display for RequestType<E> {
             RequestType::PayloadEnvelopesByRange(req) => {
                 write!(f, "Payload envelopes by range: {:?}", req)
             }
+            RequestType::NativeInclusionPackagesByRoot(req) => {
+                write!(f, "Private native IL packages by root: {req:?}")
+            }
             RequestType::InclusionListsByIndices(req) => {
                 write!(f, "Inclusion lists by indices: {req:?}")
             }
@@ -1350,6 +1392,13 @@ mod tests {
                 fork_context.fork_exists(ForkName::Gloas) || fork_context.fork_exists(ForkName::Pq)
             }
 
+            NativeInclusionPackagesByRootV1 => {
+                fork_context
+                    .spec
+                    .consensus_profile
+                    .requires_native_il_materials()
+                    && fork_context.fork_exists(ForkName::Pq022)
+            }
             InclusionListsByIndicesV1 => {
                 fork_context.fork_exists(ForkName::Heze)
                     || fork_context.fork_exists(ForkName::Pq022)

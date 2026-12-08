@@ -276,7 +276,6 @@ mod test {
         let subscription_slot1 = 0;
         let subscription_slot2 = 1;
         let com1 = 1;
-        let com2 = 0;
 
         // create the subnet service and subscriptions
         let mut subnet_service = get_subnet_service();
@@ -286,6 +285,12 @@ mod test {
             .slot_clock
             .now()
             .expect("Could not get current slot");
+
+        let subnet_count = subnet_service.beacon_chain.spec.attestation_subnet_count;
+        let slots_per_epoch = Spec::slots_per_epoch();
+        let com2 = (com1 + subnet_count + current_slot.as_u64() % slots_per_epoch
+            - (current_slot.as_u64() + subscription_slot2) % slots_per_epoch)
+            % subnet_count;
 
         let sub1 = get_subscription(
             com1,
@@ -486,8 +491,6 @@ mod test {
         let subscription_slot2 = MIN_PEER_DISCOVERY_SLOT_LOOK_AHEAD + 4;
         let subscription_slot3 = subscription_slot2 * 2;
         let com1 = MIN_PEER_DISCOVERY_SLOT_LOOK_AHEAD + 4;
-        let com2 = 0;
-        let com3 = CHAIN.chain.spec.attestation_subnet_count - com1;
 
         // create the attestation service and subscriptions
         let mut subnet_service = get_subnet_service();
@@ -499,6 +502,18 @@ mod test {
             .slot_clock
             .now()
             .expect("Could not get current slot");
+
+        // Subnet numbering uses slot-within-epoch. The original Mainnet-only
+        // arithmetic breaks when either future subscription crosses an epoch
+        // in Minimal. Choose committees for the same actual subnet in either
+        // preset while retaining every equality and subscription assertion.
+        let subnet_count = subnet_service.beacon_chain.spec.attestation_subnet_count;
+        let slot_in_epoch = |offset| (current_slot.as_u64() + offset) % Spec::slots_per_epoch();
+        let same_subnet_committee = |offset| {
+            (com1 + subnet_count + slot_in_epoch(0) - slot_in_epoch(offset)) % subnet_count
+        };
+        let com2 = same_subnet_committee(subscription_slot2);
+        let com3 = same_subnet_committee(subscription_slot3);
 
         let sub1 = get_subscription(
             com1,

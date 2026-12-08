@@ -30,6 +30,97 @@ use types::{
 
 type E = Spec;
 
+#[test]
+fn native_complete_il_cold_tcp_and_quic_preserve_maximum_original_packages() {
+    use tree_hash::TreeHash;
+    // Real encrypted peer transport, deliberately opaque EL crypto/signature
+    // fixture. Authority is independently tested at the native gateway.
+    let rt = Arc::new(Runtime::new().unwrap());
+    for transport in [Protocol::Tcp, Protocol::Quic] {
+        rt.block_on(async {
+            let mut spec = ForkName::Pq022.make_genesis_spec(E::default_spec());
+            spec.consensus_profile = types::ConsensusProfile::Dependency8288Pq022Material;
+            spec.pq_fork_version = [0x82, 0x88, 0, 4];
+            let spec = Arc::new(spec);
+            let (mut sender, mut receiver) = common::build_node_pair(
+                Arc::downgrade(&rt), ForkName::Pq022, spec, transport, true, None,
+            ).await;
+            let transactions = types::ProgressiveTransactions::new(vec![
+                ssz_types::ProgressiveVariableList::new(vec![0x80]).unwrap(); 8192
+            ]).unwrap();
+            let material = types::NativeInclusionMaterial8288::from_parts(&transactions,
+                Hash256::ZERO, &types::DependencyProof8288::new(vec![0x31; 1_048_576]).unwrap()).unwrap();
+            let packages: Vec<_> = (0..16).map(|index| Arc::new(types::NativeInclusionPackage8288::new(
+                types::SignedInclusionListPq022 {
+                    message: types::InclusionList { slot: Slot::new(1), validator_index: index,
+                        dependent_root: Hash256::repeat_byte(0x17), transactions: transactions.clone() },
+                    signature: types::XmssSignatureV022::empty(),
+                }, material.clone(),
+            ).unwrap())).collect();
+            assert!(packages.iter().all(|package| package.ssz_bytes_len() == 8 + 42_572 + (4 + 3 + 2 * 8192 + 33 + 4 + 1_048_576)));
+            let request = RequestType::NativeInclusionPackagesByRoot(NativeInclusionPackagesByRootRequest {
+                slot: Slot::new(1), dependent_root: Hash256::repeat_byte(0x17),
+                roots: packages.iter().map(|package| package.signed_inclusion_list.message.tree_hash_root()).collect::<Vec<_>>().try_into().unwrap(),
+            });
+            let expected = packages.clone();
+            let sender_request = request.clone();
+            let mut requester = tokio::spawn(async move {
+                let mut sent = false;
+                let mut received = 0;
+                loop {
+                    match sender.next_event().await {
+                        NetworkEvent::PeerConnectedOutgoing(peer) if !sent => {
+                            sender.send_request(peer, Some(SyncRequestId::NativeInclusionPackagesByRoot(44)), sender_request.clone()).unwrap();
+                            sent = true;
+                        }
+                        NetworkEvent::ResponseReceived { sync_request_id: Some(SyncRequestId::NativeInclusionPackagesByRoot(44)), response, .. } => match response {
+                            Response::NativeInclusionPackagesByRoot(Some(package)) => {
+                                assert_eq!(package, expected[received]); received += 1;
+                            }
+                            Response::NativeInclusionPackagesByRoot(None) => { assert_eq!(received, expected.len()); return; }
+                            other => panic!("wrong private native response: {other:?}"),
+                        },
+                        NetworkEvent::RPCFailed { error, .. } => panic!("native cold requester failed at {received}: {error:?}"),
+                        NetworkEvent::PeerDisconnected(peer) => panic!("native cold requester disconnected: {peer}"),
+                        _ => {}
+                    }
+                }
+            });
+            let mut responder = tokio::spawn(async move {
+                let mut pending = None;
+                loop {
+                    tokio::select! {
+                        biased;
+                        event = receiver.next_event() => match event {
+                            NetworkEvent::RequestReceived { peer_id, inbound_request_id, request_type } if request_type == request => {
+                                assert!(pending.is_none()); pending = Some((peer_id, inbound_request_id, 0usize));
+                            }
+                            NetworkEvent::RPCFailed { error, .. } => panic!("native cold responder failed: {error:?}"),
+                            _ => {}
+                        },
+                        () = std::future::ready(()), if pending.is_some() => {
+                            let (peer, id, next) = pending.as_mut().unwrap();
+                            if *next == packages.len() {
+                                receiver.send_response(*peer, *id, Response::NativeInclusionPackagesByRoot(None));
+                                pending = None;
+                            } else {
+                                receiver.send_response(*peer, *id, Response::NativeInclusionPackagesByRoot(Some(packages[*next].clone())));
+                                *next += 1;
+                            }
+                        }
+                    }
+                }
+            });
+            tokio::select! {
+                result = &mut requester => result.expect("native requester succeeds"),
+                result = &mut responder => { result.expect("native responder succeeds"); panic!("native responder terminated early"); }
+                _ = sleep(Duration::from_secs(30)) => panic!("native complete recovery transport timed out"),
+            }
+            responder.abort(); let _ = responder.await;
+        });
+    }
+}
+
 /// Bellatrix block with length < max_rpc_size.
 fn bellatrix_block_small(spec: &ChainSpec) -> BeaconBlock<E> {
     let mut block = BeaconBlockBellatrix::<E>::empty(spec);

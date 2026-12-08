@@ -1,0 +1,119 @@
+{
+  "date": "2026-12-08",
+  "parent": "99c190c9ec0e837e711fef807ea4fb3a2804e11f",
+  "scope": "Private profile4 full-package by-unsigned-root Req/Resp, retained complete package serving, bounded cold request/admission lifecycle and post-authentication/import completion. Consumer external-builder coverage remains open.",
+  "source_sha256": {
+    ".github/workflows/woof-protocol-components.yml": "9cc31405c4cf2d668d889d28dca62958d8f1124ce4a03385b5b9a7965c912b6e",
+    "Cargo.lock": "0417433508ba73f2eea30f3d7b3ea41e65bd4dbd4f0ff362b7ed6958219ac9b9",
+    "beacon_node/beacon_chain/src/inclusion_list_store.rs": "6270f8e4a7168b37c23ce75e05acfc4a10240578feefdcd405a33b6bff599138",
+    "beacon_node/lighthouse_network/src/peer_manager/mod.rs": "26b549fb643484135ffe4a4d51c3350b1f12a693f1ecdbfce574490b0b8e988b",
+    "beacon_node/lighthouse_network/src/rpc/bandwidth.rs": "9b91a84297795c1c4eb30b85e63a568791c2f1690752f6d86c41f741aca026f4",
+    "beacon_node/lighthouse_network/src/rpc/codec.rs": "0f82010dbe99f9c2b05a3480f78cce9118a77ee44872d26cff14bd63664911ab",
+    "beacon_node/lighthouse_network/src/rpc/config.rs": "cf10e5cebbbe662e52b831d48d2e1f119c9d5f88547e8535a895eb8856006036",
+    "beacon_node/lighthouse_network/src/rpc/methods.rs": "1abba71b253c7038dbd40496acefd1cc99bfbf59ae5d98a597e54ea686420503",
+    "beacon_node/lighthouse_network/src/rpc/protocol.rs": "50b804e7d74eef6a80956c6b0164f97938db45f6b17230f5adfbd971846ca712",
+    "beacon_node/lighthouse_network/src/rpc/rate_limiter.rs": "715656458f1eed8076928c09e39f80a8109af1dc289e0cc76f8d08532df7af24",
+    "beacon_node/lighthouse_network/src/service/api_types.rs": "afc25d4a7a8c0f14e37427508c43c749f93d39e789766043401b4fdd10fbc592",
+    "beacon_node/lighthouse_network/src/service/mod.rs": "e15704d8b6b6e8388abc56954b6fb61b075b0a8667851eac86d1ef9cfcb673be",
+    "beacon_node/lighthouse_network/tests/rpc_tests.rs": "001fd22c4c7e7aff94bc74f9139d244e7650688508352f03aeec982d9909b738",
+    "beacon_node/network/Cargo.toml": "b61b6c0a085dba728c210b76ac704385a32f09b74f6889ae8a06d35ad7e9363c",
+    "beacon_node/network/src/network_beacon_processor/mod.rs": "68ea814cd89ba3a0c912b0ebcf4c7fcc88b578ed95511144e375ceaa34c2d97b",
+    "beacon_node/network/src/network_beacon_processor/rpc_methods.rs": "a91290200f867d9b6dd47512a919e6f7f50021106c5d3ba37ccfe31c411356d2",
+    "beacon_node/network/src/service.rs": "0c628d97f433d37e0da401c4441ec38b0a83e1253821b8f8e7f8a47c51ecc7bd",
+    "beacon_node/network/src/service/native_il_cold.rs": "32ed625a3d88a44034deed0b5485e1eab925b1a0777372382f53c26f995cb22d",
+    "beacon_node/network/src/service/native_il_cold_tests.rs": "0b568cd7d0d3abb104f058cf009bc3d1d468dc11704cce173931981eb0bd0c87",
+    "beacon_node/network/src/subnet_service/tests/mod.rs": "ab2b3d8381f9d40406fa650e7540c38527fc4839a1d197a64050ec8276a47bce",
+    "beacon_node/network/src/sync/manager.rs": "ef06f132990da07ae371cfb6c2ae9750a788276a4144a1b054014870e91cad2b"
+  },
+  "checks": {
+    "shipping_locked_release_check": true,
+    "all_network_test_targets_checked": true,
+    "complete_network_library_canonical_fake_bls_profile": 245,
+    "complete_lighthouse_network_library_real_profile": 156,
+    "complete_beacon_chain_library_real_profile": 460,
+    "existing_isolated_cases_explicitly_executed": 2,
+    "real_cold_gateway_additional_profile_execution": 1,
+    "actual_tcp_and_quic_maximum_original_packages": 16,
+    "actual_peer_transport_tests": 1,
+    "unique_executed_cases": 864,
+    "failed": 0,
+    "new_skips": 0,
+    "unexecuted_existing_ignored_cases": 0,
+    "independent_native_vectors": 52,
+    "presets": 2,
+    "frozen_expected_roots": "unchanged"
+  },
+  "profile_basis": {
+    "repository": "Makefile:281-291",
+    "canonical_sync_matrix": "fake_crypto + spec-minimal; separate crypto_on controls",
+    "native_authority": "The new cold test also runs with real crypto. Native XMSS SDK verification is not replaced by the fake BLS/KZG network matrix.",
+    "frozen_random_root": "Original stable_arbitrary source and expected734857... remain byte-for-byte unchanged after rejecting the unsuccessful preset experiment."
+  },
+  "image": {
+    "tag": "lighthouse:pq022-native-il-cold",
+    "component_manifest": "sha256:4233c67f26524e17467322eb9d091138e25c5e829917ab76b4bfcad70a955f2c",
+    "deployment_qualified": false,
+    "new_release_executable_relinked": false
+  },
+  "logs": {
+    "docs/reviews/pq-consolidation/sdk022-native-il-cold-20261208/first.log.gz": {
+      "sha256": "03d3e0ed6f5768749c4e9676c6881de10a944bfe433848649a52758f83c36e8a",
+      "uncompressed_sha256": "50dbf7b84b62487142f6180e4ab763b1e04ba450456935ed86d47b36c44b788f"
+    },
+    "docs/reviews/pq-consolidation/sdk022-native-il-cold-20261208/second.log.gz": {
+      "sha256": "a13c98f63bb92031b19b411b4baa1954eb0ada47d3985be3eb941b6c31c5b0d9",
+      "uncompressed_sha256": "1623c8ec000dd3b3987a2abe4b32e42e8ab253018c293aace48a707af1ecaffb"
+    },
+    "docs/reviews/pq-consolidation/sdk022-native-il-cold-20261208/third.log.gz": {
+      "sha256": "1dfedde72785e4baadf6554a414f491b797aaee5a8ec19306f24322d17b5df87",
+      "uncompressed_sha256": "43caa1b5f8646150380a072017affd6a9445555d36df56d4d9ce5fe3424b2035"
+    },
+    "docs/reviews/pq-consolidation/sdk022-native-il-cold-20261208/fourth.log.gz": {
+      "sha256": "0491b561d7bcb60dc9b05d59572a13f5d2bc89bf73c5f114cb3a9bafd10d234f",
+      "uncompressed_sha256": "153fe92e17b0a6eceaab8c80af924e91da736eade2f2e94d47e54fc0d5d6ce24"
+    },
+    "docs/reviews/pq-consolidation/sdk022-native-il-cold-20261208/fifth.log.gz": {
+      "sha256": "bec2145297306a1111b88ec33fd04ba7d316ebb1a0b8bbad1c8e54b5877c97e8",
+      "uncompressed_sha256": "cc8ecf2882a5c09d0c8a88197f40ff3be40d62cc134bf9c2ebbd7e037556ca5e"
+    },
+    "docs/reviews/pq-consolidation/sdk022-native-il-cold-20261208/sixth.log.gz": {
+      "sha256": "643ed9ae9d0d1b1893d8a251eb4d3196dcff71a07538ef0f9719bb5ed00d19d9",
+      "uncompressed_sha256": "2cd651f564cae4ed610482869c6b63dc57193828df6d504c50e48cc2c24258a4"
+    },
+    "docs/reviews/pq-consolidation/sdk022-native-il-cold-20261208/seventh.log.gz": {
+      "sha256": "d6870b4aeda9feef577b51bc8dc57b5170183e93cbfff3bb63bef7bb1d42b025",
+      "uncompressed_sha256": "1a830fbd0147e0fad5d8322c728036f52b13c3815e1f54d4e17d278bd8505dee"
+    },
+    "docs/reviews/pq-consolidation/sdk022-native-il-cold-20261208/eighth.log.gz": {
+      "sha256": "7e0720f61814aa1d605033ba49adbc2a72807fd6dda828619adfafd0ba984f82",
+      "uncompressed_sha256": "6716ec62e437e9c679a3a48ee955d966d9262d341c7ce449278d16020791841e"
+    },
+    "docs/reviews/pq-consolidation/sdk022-native-il-cold-20261208/ninth.log.gz": {
+      "sha256": "223e227b47453a26c0d6d508aab24fe1e96f7c75ef04aba4eff35f4fc312a6ce",
+      "uncompressed_sha256": "5461e11c9d1cf437a8f8e33e6898d5a1a879361e4474b0e62e5093d1898d0468"
+    },
+    "docs/reviews/pq-consolidation/sdk022-native-il-cold-20261208/fixed-oracle.log.gz": {
+      "sha256": "5b8252d788e1938035546cffc0d0bb6fbe4c652422a644626e8c89a38f887b2f",
+      "uncompressed_sha256": "50a28523f826b5fb7379939c520242c239e1e62c763f4a44f059159bfd3ffc86"
+    },
+    "docs/reviews/pq-consolidation/sdk022-native-il-cold-20261208/native-oracle.log.gz": {
+      "sha256": "4dd60abe408133dc7516782676e7966f2a393de59da2fcdac2fcd6c943730cbe",
+      "uncompressed_sha256": "ef545980c7b5ce9f65348cdad60e3abcb0c3a502e895dc70ce62cb0fff22a386"
+    }
+  },
+  "initial_failures_retained": [
+    "Exhaustive Protocol quota parsing and a missing ForkName import were fixed.",
+    "New fixtures referenced ProgressiveVariableList from types instead of its actual ssz_types owner; corrected imports preserve wire types.",
+    "Offline test compilation lacked the lockfile-pinned matches crate. Immutable local registry crates were supplied through a read-only named build context; no dependency versions changed.",
+    "The structural maximum fixture initially used unprefixed one-byte RLP transactions and mistook the conservative bound for an attainable canonical tuple. Worst-case0x80 transactions now check the independent RLP length formula, original production bounds and bound-plus-one rejection.",
+    "The integration target is explicitly lighthouse_network_tests, not main.",
+    "The first complete real-BLS network run exposed the frozen arbitrary root test requiring the repository fake-BLS matrix. A Mainnet-preset experiment failed and was entirely restored; no expected root was edited.",
+    "Two subnet test inputs assumed a future slot would not cross an epoch. They now construct the same actual subnet from slot-within-epoch in both presets; all original equality, event and unsubscribe assertions remain."
+  ],
+  "qualification_limits": [
+    "Real encrypted TCP/QUIC tests preserve16 maximum canonical original packages, but their deliberately opaque proof/signature bytes qualify transport only.",
+    "The genuine SDK cold gateway uses controlled EL Boolean/error responses; actual EL material crypto and paired CL/EL interoperation remain separate mandatory gates.",
+    "The recovery callback returns no unverified data and succeeds only after EOF plus all requested original roots present in sealed local storage. Caller selection must re-evaluate current branch/coverage after recovery.",
+    "No full fresh/persistent devnet, external builder consumer/process, final shipping release image, push, hosted CI or PR is claimed."
+  ]
+}

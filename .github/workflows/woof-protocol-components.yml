@@ -197,12 +197,20 @@ jobs:
       - name: Check complete native IL network topics and VC production
         run: |
           cargo test --locked --release -p lighthouse_network --lib native_complete_il 2>&1 | tee woof-test-results/native-il-complete-topics.log
-          rg -Fq 'test result: ok. 2 passed; 0 failed; 0 ignored;' woof-test-results/native-il-complete-topics.log
+          rg -Fq 'test result: ok. 3 passed; 0 failed; 0 ignored;' woof-test-results/native-il-complete-topics.log
           cargo test --locked --release -p validator_services --lib complete_tests 2>&1 | tee woof-test-results/native-il-complete-vc.log
           for case in complete_native_il_preserves_original_material_on_all_nodes complete_native_il_detached_scope_never_reaches_signing complete_native_il_wrong_duty_never_reaches_signing complete_native_il_oversize_candidate_never_reaches_signing complete_native_il_available_empty_never_reaches_signing complete_native_il_expiry_after_signing_never_publishes; do
             rg -Fq "$case ... ok" woof-test-results/native-il-complete-vc.log
           done
           rg -Fq 'test result: ok. 6 passed; 0 failed; 0 ignored;' woof-test-results/native-il-complete-vc.log
+      - name: Check complete native IL cold authentication and encrypted transports
+        run: |
+          cargo test --locked --release -p network --features spec-minimal,portable --lib native_complete_il_cold 2>&1 | tee woof-test-results/native-il-cold-auth.log
+          rg -Fq 'native_complete_il_cold_authentication_eof_capacity_timeout_and_serving ... ok' woof-test-results/native-il-cold-auth.log
+          rg -Fq 'test result: ok. 1 passed; 0 failed; 0 ignored;' woof-test-results/native-il-cold-auth.log
+          cargo test --locked --release -p lighthouse_network --test lighthouse_network_tests native_complete_il_cold 2>&1 | tee woof-test-results/native-il-cold-peers.log
+          rg -Fq 'native_complete_il_cold_tcp_and_quic_preserve_maximum_original_packages ... ok' woof-test-results/native-il-cold-peers.log
+          rg -Fq 'test result: ok. 1 passed; 0 failed; 0 ignored;' woof-test-results/native-il-cold-peers.log
       - name: Check complete native IL real HTTP authority and publication
         run: |
           cargo test --locked --release -p http_api --features spec-minimal --test bn_http_api_spec_minimal_tests native_complete_il_http_producer_json_ssz_errors_events_and_gossip 2>&1 | tee woof-test-results/native-il-complete-http.log

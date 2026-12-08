@@ -29,6 +29,28 @@ pub struct InclusionListsByIndicesRequest {
     pub indices: ssz_types::BitVector<typenum::U16>,
 }
 
+/// Private profile4 request. Roots identify unsigned IL messages, independently
+/// of the XMSS leaf used to sign the same statement. This is not an upstream RPC.
+#[derive(Debug, Clone, PartialEq, Eq, Encode, Decode)]
+pub struct NativeInclusionPackagesByRootRequest {
+    pub slot: Slot,
+    pub dependent_root: Hash256,
+    pub roots: VariableList<Hash256, typenum::U16>,
+}
+
+impl NativeInclusionPackagesByRootRequest {
+    pub fn validate(&self) -> bool {
+        !self.roots.is_empty()
+            && self.roots.iter().all(|root| *root != Hash256::ZERO)
+            && self
+                .roots
+                .iter()
+                .collect::<std::collections::HashSet<_>>()
+                .len()
+                == self.roots.len()
+    }
+}
+
 /// Maximum length of error message.
 pub type MaxErrorLen = U256;
 pub const MAX_ERROR_LEN: u64 = 256;
@@ -653,6 +675,7 @@ pub enum RpcSuccessResponse<E: EthSpec> {
     PayloadEnvelopesByRoot(Arc<SignedExecutionPayloadEnvelope<E>>),
     InclusionListsByIndices(Arc<SignedInclusionList>),
     InclusionListsByIndicesPq022(Arc<types::SignedInclusionListPq022>),
+    NativeInclusionPackagesByRoot(Arc<types::NativeInclusionPackage8288>),
 
     /// A response to a get BLOBS_BY_RANGE request
     BlobsByRange(Arc<BlobSidecar<E>>),
@@ -703,6 +726,7 @@ pub enum ResponseTermination {
     /// Execution payload envelopes by root stream termination.
     PayloadEnvelopesByRoot,
     InclusionListsByIndices,
+    NativeInclusionPackagesByRoot,
 
     /// Blobs by range stream termination.
     BlobsByRange,
@@ -729,6 +753,9 @@ impl ResponseTermination {
             ResponseTermination::PayloadEnvelopesByRange => Protocol::PayloadEnvelopesByRange,
             ResponseTermination::PayloadEnvelopesByRoot => Protocol::PayloadEnvelopesByRoot,
             ResponseTermination::InclusionListsByIndices => Protocol::InclusionListsByIndices,
+            ResponseTermination::NativeInclusionPackagesByRoot => {
+                Protocol::NativeInclusionPackagesByRoot
+            }
             ResponseTermination::BlobsByRange => Protocol::BlobsByRange,
             ResponseTermination::BlobsByRoot => Protocol::BlobsByRoot,
             ResponseTermination::DataColumnsByRoot => Protocol::DataColumnsByRoot,
@@ -827,6 +854,9 @@ impl<E: EthSpec> RpcSuccessResponse<E> {
             RpcSuccessResponse::BlocksByHead(_) => Protocol::BlocksByHead,
             RpcSuccessResponse::PayloadEnvelopesByRange(_) => Protocol::PayloadEnvelopesByRange,
             RpcSuccessResponse::PayloadEnvelopesByRoot(_) => Protocol::PayloadEnvelopesByRoot,
+            RpcSuccessResponse::NativeInclusionPackagesByRoot(_) => {
+                Protocol::NativeInclusionPackagesByRoot
+            }
             RpcSuccessResponse::InclusionListsByIndices(_)
             | RpcSuccessResponse::InclusionListsByIndicesPq022(_) => {
                 Protocol::InclusionListsByIndices
@@ -854,6 +884,7 @@ impl<E: EthSpec> RpcSuccessResponse<E> {
             Self::PayloadEnvelopesByRoot(r) | Self::PayloadEnvelopesByRange(r) => Some(r.slot()),
             Self::InclusionListsByIndices(r) => Some(r.message.slot),
             Self::InclusionListsByIndicesPq022(r) => Some(r.message.slot),
+            Self::NativeInclusionPackagesByRoot(r) => Some(r.signed_inclusion_list.message.slot),
             Self::BlobsByRange(r) | Self::BlobsByRoot(r) => Some(r.slot()),
             Self::DataColumnsByRange(r) | Self::DataColumnsByRoot(r) => Some(r.slot()),
             Self::LightClientBootstrap(r) => Some(r.get_slot()),
@@ -921,6 +952,11 @@ impl<E: EthSpec> std::fmt::Display for RpcSuccessResponse<E> {
                     envelope.slot()
                 )
             }
+            RpcSuccessResponse::NativeInclusionPackagesByRoot(package) => write!(
+                f,
+                "Native IL package slot {}",
+                package.signed_inclusion_list.message.slot
+            ),
             RpcSuccessResponse::InclusionListsByIndicesPq022(list) => {
                 write!(
                     f,

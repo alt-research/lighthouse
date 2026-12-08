@@ -1,0 +1,442 @@
+use super::*;
+use beacon_chain::{
+    ChainConfig,
+    chain_config::PqProverConfig,
+    test_utils::{BeaconChainHarness, EphemeralHarnessType, HARNESS_GENESIS_TIME},
+};
+use beacon_processor::{BeaconProcessorChannels, Work};
+use execution_layer::test_utils::DEFAULT_ENGINE_CAPABILITIES;
+use types::{ChainSpec, ConsensusProfile, Domain, Epoch, MinimalEthSpec, SignedRoot};
+
+type E = MinimalEthSpec;
+
+#[tokio::test]
+async fn native_complete_il_cold_authentication_eof_capacity_timeout_and_serving() {
+    let mut spec = ForkName::Pq022.make_genesis_spec(ChainSpec::minimal());
+    spec.consensus_profile = ConsensusProfile::Dependency8288Pq022Material;
+    spec.pq_fork_version = [0x82, 0x88, 0, 4];
+    spec.x_committee_counts = vec![1];
+    spec.min_genesis_active_validator_count = 16;
+    spec.min_genesis_time = 0;
+    let spec = Arc::new(spec);
+    let keys: Vec<_> = (1..=16)
+        .map(|i| xmss::v022::XmssSecretKey::from_pruned_seed(&[i + 0x90; 32], 501..=520).unwrap())
+        .collect();
+    let header = execution_layer::test_utils::generate_genesis_header::<E>(&spec).unwrap();
+    let validators = keys
+        .iter()
+        .map(|key| state_processing::genesis::PqGenesisValidator {
+            pubkey: key.public_key(),
+            vrf_root: Hash256::repeat_byte(0x91),
+            withdrawal_credentials: Hash256::repeat_byte(3),
+            balance: 32_000_000_000,
+        })
+        .collect();
+    let state = state_processing::genesis::initialize_pq_genesis(
+        header.block_hash().0,
+        HARNESS_GENESIS_TIME,
+        validators,
+        Some(header),
+        &spec,
+    )
+    .unwrap();
+    let harness = BeaconChainHarness::<EphemeralHarnessType<E>>::builder(E::default())
+        .spec(spec.clone())
+        .deterministic_keypairs(16)
+        .chain_config(ChainConfig {
+            pq_prover: Some(PqProverConfig::InProcess {
+                threads: 2,
+                allow_unbound_leaves: false,
+            }),
+            verify_envelope_payload_hash_on_cl: false,
+            ..ChainConfig::default()
+        })
+        .genesis_state_ephemeral_store(state)
+        .mock_execution_layer_with_profile()
+        .build();
+    harness.set_current_slot(types::Slot::new(1));
+    let chain = &harness.chain;
+    let server = &harness.mock_execution_layer.as_ref().unwrap().server;
+    let mut caps = DEFAULT_ENGINE_CAPABILITIES;
+    caps.new_payload_pq_il_v1 = true;
+    caps.new_payload_pq_il_v2 = true;
+    caps.get_payload_v8 = true;
+    caps.get_inclusion_list_pq_v1 = true;
+    caps.verify_inclusion_list_pq_v1 = true;
+    server.set_engine_capabilities(caps);
+    chain
+        .execution_layer
+        .as_ref()
+        .unwrap()
+        .get_engine_capabilities(Some(Duration::ZERO))
+        .await
+        .unwrap();
+    // Genuine native signatures with a deliberately opaque EL material fixture:
+    // controlled EL verdicts test recovery authority/error boundaries only.
+    let vectors: serde_json::Value = serde_json::from_str(include_str!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../consensus/types/tests/fixtures/native-il-material/codec.json"
+    )))
+    .unwrap();
+    let material: types::NativeInclusionMaterial8288 =
+        serde_json::from_value(vectors[1]["material"].clone()).unwrap();
+    let slot = types::Slot::new(1);
+    let (committee, dependent_root) = chain
+        .inclusion_list_committee(harness.head_block_root(), slot)
+        .unwrap();
+    let index = committee[0];
+    let message = types::InclusionList {
+        slot,
+        validator_index: index,
+        dependent_root,
+        transactions: material.decode().unwrap().transactions,
+    };
+    let domain = spec.get_domain(
+        Epoch::new(0),
+        Domain::InclusionListCommittee,
+        &spec.fork_at_epoch(Epoch::new(0)),
+        chain.genesis_validators_root,
+    );
+    let signature = keys[index as usize]
+        .sign(&message.signing_root(domain).0, 501)
+        .unwrap();
+    let package = Arc::new(
+        types::NativeInclusionPackage8288::new(
+            types::SignedInclusionListPq022 { message, signature },
+            material,
+        )
+        .unwrap(),
+    );
+    let root = package.signed_inclusion_list.message.tree_hash_root();
+    let request = methods::NativeInclusionPackagesByRootRequest {
+        slot,
+        dependent_root,
+        roots: vec![root].try_into().unwrap(),
+    };
+    let mut config = NetworkConfig::default();
+    config.set_ipv4_listening_address(std::net::Ipv4Addr::LOCALHOST, 0, 0, 0);
+    config.upnp_enabled = false;
+    config.disable_discovery = true;
+    config.pq_aggregate_transport = chain.config.pq_aggregate_transport;
+    let directory =
+        std::env::temp_dir().join(format!("eth2030-native-il-cold-{}", PeerId::random()));
+    config.network_dir = directory.clone();
+    let BeaconProcessorChannels {
+        beacon_processor_tx,
+        mut beacon_processor_rx,
+    } = Default::default();
+    let (mut service, _, _) = NetworkService::build(
+        chain.clone(),
+        Arc::new(config),
+        chain.task_executor.clone(),
+        None,
+        beacon_processor_tx,
+        lighthouse_network::identity::secp256k1::Keypair::generate().into(),
+    )
+    .await
+    .unwrap();
+    let peer = PeerId::random();
+
+    // An incomplete EOF is explicitly an error, not an empty successful view.
+    let (done, result) = tokio::sync::oneshot::channel();
+    service.pending_native_il.insert(
+        1,
+        PendingNativeIL {
+            peer,
+            request: request.clone(),
+            remaining: HashSet::from([root]),
+            in_flight: 0,
+            eof: false,
+            started: Instant::now(),
+            completion: done,
+        },
+    );
+    service.on_native_il_package_response(peer, 1, None);
+    assert!(result.await.unwrap().is_err());
+
+    let (done, mut result) = tokio::sync::oneshot::channel();
+    service.pending_native_il.insert(
+        2,
+        PendingNativeIL {
+            peer,
+            request: request.clone(),
+            remaining: HashSet::from([root]),
+            in_flight: 0,
+            eof: false,
+            started: Instant::now(),
+            completion: done,
+        },
+    );
+    service.on_native_il_package_response(PeerId::random(), 2, Some(package.clone()));
+    assert_eq!(service.pending_native_il[&2].in_flight, 0);
+    let mut foreign = (*package).clone();
+    foreign.signed_inclusion_list.message.dependent_root = Hash256::repeat_byte(0x66);
+    service.on_native_il_package_response(peer, 2, Some(Arc::new(foreign)));
+    assert_eq!(service.pending_native_il[&2].in_flight, 0);
+
+    let mut invalid = (*package).clone();
+    invalid.signed_inclusion_list.signature = types::XmssSignatureV022::empty();
+    service.on_native_il_package_response(peer, 2, Some(Arc::new(invalid)));
+    assert_eq!(service.pending_native_il[&2].remaining.len(), 1);
+    server.push_method_response(
+        "engine_verifyInclusionListPqV1",
+        serde_json::json!({"id":1,"jsonrpc":"2.0","result":true}),
+    );
+    service.on_native_il_package_response(peer, 2, Some(package.clone()));
+    service.on_native_il_package_response(peer, 2, None);
+    assert!(matches!(
+        result.try_recv(),
+        Err(tokio::sync::oneshot::error::TryRecvError::Empty)
+    ));
+    // Execute the actual queued gateway futures and route their ACKs. The bad
+    // signature cannot consume membership or finish the valid pending chunk.
+    for step in 0..2 {
+        let event = tokio::time::timeout(Duration::from_secs(10), beacon_processor_rx.recv())
+            .await
+            .unwrap()
+            .unwrap();
+        let Work::GossipNativeInclusionPackage(work) = event.work else {
+            panic!("unexpected work")
+        };
+        work.await;
+        let ack = tokio::time::timeout(Duration::from_secs(10), async {
+            loop {
+                if let Some(NetworkMessage::NativeILColdValidated { id, root, result }) =
+                    service.network_recv.recv().await
+                {
+                    break (id, root, result);
+                }
+            }
+        })
+        .await
+        .unwrap();
+        if step == 0 {
+            assert!(ack.2.is_err());
+        } else {
+            assert!(ack.2.is_ok(), "{:?}", ack.2);
+        }
+        service.native_il_cold_validated(ack.0, ack.1, ack.2);
+        if step == 0 {
+            assert!(!chain.inclusion_list_store.read().seen_two_valid_messages(
+                slot,
+                dependent_root,
+                index
+            ));
+            assert_eq!(service.pending_native_il[&2].remaining.len(), 1);
+            assert!(matches!(
+                result.try_recv(),
+                Err(tokio::sync::oneshot::error::TryRecvError::Empty)
+            ));
+        }
+    }
+    assert_eq!(result.await.unwrap(), Ok(()));
+    assert_eq!(
+        chain
+            .inclusion_list_store
+            .read()
+            .native_packages_by_root(slot, dependent_root, &[root])
+            .unwrap(),
+        vec![(*package).clone()]
+    );
+
+    // Already-retained success does not need a peer connection or new leaf.
+    let (done, result) = tokio::sync::oneshot::channel();
+    service.fetch_native_il_packages(peer, request.clone(), done);
+    assert_eq!(result.await.unwrap(), Ok(()));
+    assert!(service.pending_native_il.is_empty());
+
+    // False EL crypto and local EL outage never authenticate a second message
+    // or turn an incomplete response into a successful empty IL view.
+    let other_transactions = types::ProgressiveTransactions::new(vec![
+        ssz_types::ProgressiveVariableList::new(vec![0x43]).unwrap(),
+    ])
+    .unwrap();
+    let other_material = types::NativeInclusionMaterial8288::from_parts(
+        &other_transactions,
+        Hash256::ZERO,
+        &types::DependencyProof8288::new(vec![0x19]).unwrap(),
+    )
+    .unwrap();
+    let other_message = types::InclusionList {
+        transactions: other_transactions,
+        ..package.signed_inclusion_list.message.clone()
+    };
+    let other_package = Arc::new(
+        types::NativeInclusionPackage8288::new(
+            types::SignedInclusionListPq022 {
+                signature: keys[index as usize]
+                    .sign(&other_message.signing_root(domain).0, 502)
+                    .unwrap(),
+                message: other_message,
+            },
+            other_material,
+        )
+        .unwrap(),
+    );
+    let other_root = other_package.signed_inclusion_list.message.tree_hash_root();
+    for (id, verdict) in [
+        (
+            5,
+            serde_json::json!({"id":1,"jsonrpc":"2.0","result":false}),
+        ),
+        (
+            6,
+            serde_json::json!({"id":1,"jsonrpc":"2.0","error":{"code":-32000,"message":"native EL unavailable"}}),
+        ),
+    ] {
+        let (done, result) = tokio::sync::oneshot::channel();
+        service.pending_native_il.insert(
+            id,
+            PendingNativeIL {
+                peer,
+                request: methods::NativeInclusionPackagesByRootRequest {
+                    roots: vec![other_root].try_into().unwrap(),
+                    ..request.clone()
+                },
+                remaining: HashSet::from([other_root]),
+                in_flight: 0,
+                eof: false,
+                started: Instant::now(),
+                completion: done,
+            },
+        );
+        server.push_method_response("engine_verifyInclusionListPqV1", verdict);
+        service.on_native_il_package_response(peer, id, Some(other_package.clone()));
+        service.on_native_il_package_response(peer, id, None);
+        let event = tokio::time::timeout(Duration::from_secs(10), beacon_processor_rx.recv())
+            .await
+            .unwrap()
+            .unwrap();
+        let Work::GossipNativeInclusionPackage(work) = event.work else {
+            panic!("unexpected work")
+        };
+        work.await;
+        loop {
+            if let Some(NetworkMessage::NativeILColdValidated {
+                id: actual,
+                root,
+                result,
+            }) = service.network_recv.recv().await
+            {
+                assert_eq!(actual, id);
+                assert!(result.is_err());
+                service.native_il_cold_validated(actual, root, result);
+                break;
+            }
+        }
+        assert!(result.await.unwrap().is_err());
+        assert!(!chain.inclusion_list_store.read().seen_two_valid_messages(
+            slot,
+            dependent_root,
+            index
+        ));
+        assert!(
+            chain
+                .inclusion_list_store
+                .read()
+                .native_packages_by_root(slot, dependent_root, &[other_root])
+                .unwrap()
+                .is_empty()
+        );
+    }
+
+    // Expiry and cancellation drop pending metadata and report explicit failure.
+    let (done, result) = tokio::sync::oneshot::channel();
+    service.pending_native_il.insert(
+        3,
+        PendingNativeIL {
+            peer,
+            request: request.clone(),
+            remaining: HashSet::from([root]),
+            in_flight: 1,
+            eof: true,
+            started: Instant::now() - REQUEST_TIMEOUT,
+            completion: done,
+        },
+    );
+    service.expire_native_il_requests();
+    assert!(result.await.unwrap().is_err());
+    service.native_il_cold_validated(3, root, Ok(()));
+    assert!(service.pending_native_il.is_empty());
+    let (done, result) = tokio::sync::oneshot::channel();
+    drop(result);
+    service.pending_native_il.insert(
+        4,
+        PendingNativeIL {
+            peer,
+            request: request.clone(),
+            remaining: HashSet::from([root]),
+            in_flight: 0,
+            eof: false,
+            started: Instant::now(),
+            completion: done,
+        },
+    );
+    service.expire_native_il_requests();
+    assert!(service.pending_native_il.is_empty());
+
+    // Serving uses the full retained material, not a signature-only response.
+    service
+        .network_beacon_processor
+        .handle_native_il_packages_request(
+            peer,
+            InboundRequestId::new_unchecked(42, 43),
+            request.clone(),
+        );
+    let served = service.network_recv.recv().await.unwrap();
+    assert!(
+        matches!(served, NetworkMessage::SendResponse { response: Response::NativeInclusionPackagesByRoot(Some(ref p)), .. } if **p == *package)
+    );
+    assert!(matches!(
+        service.network_recv.recv().await.unwrap(),
+        NetworkMessage::SendResponse {
+            response: Response::NativeInclusionPackagesByRoot(None),
+            ..
+        }
+    ));
+    let absent = methods::NativeInclusionPackagesByRootRequest {
+        roots: vec![Hash256::repeat_byte(0xaa)].try_into().unwrap(),
+        ..request.clone()
+    };
+    service
+        .network_beacon_processor
+        .handle_native_il_packages_request(
+            peer,
+            InboundRequestId::new_unchecked(44, 45),
+            absent.clone(),
+        );
+    assert!(matches!(
+        service.network_recv.recv().await.unwrap(),
+        NetworkMessage::SendErrorResponse {
+            error: RpcErrorResponse::ResourceUnavailable,
+            ..
+        }
+    ));
+
+    // Saturation remains local and cannot fabricate a successful empty view.
+    let mut results = Vec::new();
+    for id in 0..MAX_PENDING {
+        let (done, result) = tokio::sync::oneshot::channel();
+        results.push(result);
+        service.pending_native_il.insert(
+            id as u32,
+            PendingNativeIL {
+                peer,
+                request: absent.clone(),
+                remaining: HashSet::from([absent.roots[0]]),
+                in_flight: 0,
+                eof: false,
+                started: Instant::now(),
+                completion: done,
+            },
+        );
+    }
+    let (done, result) = tokio::sync::oneshot::channel();
+    service.fetch_native_il_packages(peer, absent, done);
+    assert!(result.await.unwrap().unwrap_err().contains("capacity"));
+    assert_eq!(service.pending_native_il.len(), MAX_PENDING);
+    service.pending_native_il.clear();
+    drop(results);
+    drop(service);
+    std::fs::remove_dir_all(directory).unwrap();
+}

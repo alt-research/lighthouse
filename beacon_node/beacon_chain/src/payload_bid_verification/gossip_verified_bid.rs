@@ -40,7 +40,7 @@ pub(crate) fn verify_bid_slot(bid_slot: Slot, current_slot: Slot) -> Result<(), 
 // Slot-clock tolerance applies both before a slot begins and just after it ends.
 // Preserve the ordinary current/next fast path and admit only the specified
 // MAXIMUM_GOSSIP_CLOCK_DISPARITY window at either boundary.
-fn verify_bid_slot_with_tolerance<C: SlotClock>(
+pub(crate) fn verify_bid_slot_with_tolerance<C: SlotClock>(
     bid_slot: Slot,
     clock: &C,
     tolerance: Duration,
@@ -66,7 +66,7 @@ fn verify_bid_slot_with_tolerance<C: SlotClock>(
     }
 }
 
-fn verify_pq_bid_ptc_deadline<C: SlotClock>(
+pub(crate) fn verify_pq_bid_ptc_deadline<C: SlotClock>(
     fork: ForkName,
     bid_slot: Slot,
     clock: &C,
@@ -687,6 +687,17 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
         let ctx = self.payload_bid_gossip_verification_context(&check_inclusion_list_bits);
         match GossipVerifiedPayloadBid::new(bid, &ctx) {
             Ok(verified) => {
+                if self.spec.consensus_profile.requires_native_il_materials()
+                    && matches!(
+                        verified.signed_bid.as_ref(),
+                        SignedExecutionPayloadBid::Pq022(_)
+                    )
+                    && !self
+                        .gossip_verified_payload_bid_cache
+                        .retain_native_candidate(verified.clone())
+                {
+                    debug!(%slot, "Native bid auxiliary history full; canonical gossip acceptance retained");
+                }
                 debug!(
                     %slot,
                     %parent_block_hash,

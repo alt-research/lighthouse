@@ -83,8 +83,7 @@ pub fn post<T: BeaconChainTypes>(
         )
         .and(warp::header::<ForkName>(CONSENSUS_VERSION_HEADER))
         .and(warp::header::optional::<String>(CONTENT_TYPE_HEADER))
-        .and(warp::body::content_length_limit(MAX_PACKAGE_JSON_BYTES))
-        .and(warp::body::bytes())
+        .and(crate::native_body::body(MAX_PACKAGE_JSON_BYTES))
         .and(spawner)
         .and(network)
         .then(

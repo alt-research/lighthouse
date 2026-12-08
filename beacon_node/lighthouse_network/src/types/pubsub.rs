@@ -70,6 +70,7 @@ pub enum PubsubMessage<E: EthSpec> {
     InclusionList(Box<SignedInclusionList>),
     InclusionListPq022(Box<types::SignedInclusionListPq022>),
     NativeInclusionPackage(Box<types::NativeInclusionPackage8288>),
+    NativeCoverage(Arc<types::SignedNativeILCoverage8288>),
     /// Gossipsub message providing notification of a light client finality update.
     LightClientFinalityUpdate(Box<LightClientFinalityUpdate<E>>),
     /// Gossipsub message providing notification of a light client optimistic update.
@@ -128,7 +129,15 @@ impl DataTransform for SnappyTransform {
         }
         // check the length of the uncompressed bytes
         let len = decompress_len(&raw_message.data)?;
-        if len > self.max_uncompressed_len {
+        let coverage = GossipTopic::decode(raw_message.topic.as_str())
+            .is_ok_and(|topic| matches!(topic.kind(), GossipKind::NativeCoverage));
+        let limit = if coverage {
+            self.max_uncompressed_len
+                .min(types::MAX_NATIVE_IL_COVERAGE_BYTES)
+        } else {
+            self.max_uncompressed_len
+        };
+        if len > limit {
             return Err(Error::new(
                 ErrorKind::InvalidData,
                 "ssz_snappy decoded data > MAX_PAYLOAD_SIZE",
@@ -150,12 +159,20 @@ impl DataTransform for SnappyTransform {
     /// Provides the snappy compression logic to gossipsub.
     fn outbound_transform(
         &self,
-        _topic: &TopicHash,
+        topic: &TopicHash,
         data: Vec<u8>,
     ) -> Result<Vec<u8>, std::io::Error> {
         // Currently we are not employing topic-based compression. Everything is expected to be
         // snappy compressed.
-        if data.len() > self.max_uncompressed_len {
+        let coverage = GossipTopic::decode(topic.as_str())
+            .is_ok_and(|topic| matches!(topic.kind(), GossipKind::NativeCoverage));
+        let limit = if coverage {
+            self.max_uncompressed_len
+                .min(types::MAX_NATIVE_IL_COVERAGE_BYTES)
+        } else {
+            self.max_uncompressed_len
+        };
+        if data.len() > limit {
             return Err(Error::new(
                 ErrorKind::InvalidData,
                 "ssz_snappy Encoded data > MAX_PAYLOAD_SIZE",
@@ -253,6 +270,7 @@ impl<E: EthSpec> PubsubMessage<E> {
                 GossipKind::InclusionList
             }
             PubsubMessage::NativeInclusionPackage(_) => GossipKind::NativeInclusionPackage,
+            PubsubMessage::NativeCoverage(_) => GossipKind::NativeCoverage,
             PubsubMessage::LightClientFinalityUpdate(_) => GossipKind::LightClientFinalityUpdate,
             PubsubMessage::LightClientOptimisticUpdate(_) => {
                 GossipKind::LightClientOptimisticUpdate
@@ -659,6 +677,28 @@ impl<E: EthSpec> PubsubMessage<E> {
                             .map_err(|e| format!("{:?}", e))?;
                         Ok(PubsubMessage::ExecutionProof(Arc::new(execution_proof)))
                     }
+                    GossipKind::NativeCoverage => {
+                        if !fork_context
+                            .spec
+                            .consensus_profile
+                            .requires_native_il_materials()
+                            || fork_context.get_fork_from_context_bytes(gossip_topic.fork_digest)
+                                != Some(&ForkName::Pq022)
+                        {
+                            return Err("native coverage profile/digest required".into());
+                        }
+                        let signed = types::SignedNativeILCoverage8288::from_ssz_bytes(data)
+                            .map_err(|error| format!("{error:?}"))?;
+                        signed.message.validate_shape().map_err(str::to_owned)?;
+                        if fork_context
+                            .spec
+                            .fork_name_at_slot::<E>(signed.message.slot)
+                            != ForkName::Pq022
+                        {
+                            return Err("native coverage slot is outside its fork".into());
+                        }
+                        Ok(PubsubMessage::NativeCoverage(Arc::new(signed)))
+                    }
                     GossipKind::NativeInclusionPackage => {
                         if !fork_context
                             .spec
@@ -788,6 +828,7 @@ impl<E: EthSpec> PubsubMessage<E> {
             PubsubMessage::InclusionList(data) => data.as_ssz_bytes(),
             PubsubMessage::InclusionListPq022(data) => data.as_ssz_bytes(),
             PubsubMessage::NativeInclusionPackage(data) => data.as_ssz_bytes(),
+            PubsubMessage::NativeCoverage(data) => data.as_ssz_bytes(),
             PubsubMessage::LightClientFinalityUpdate(data) => data.as_ssz_bytes(),
             PubsubMessage::LightClientOptimisticUpdate(data) => data.as_ssz_bytes(),
         }
@@ -1005,6 +1046,11 @@ impl<E: EthSpec> std::fmt::Display for PubsubMessage<E> {
                     data.message.beacon_block_root, data.message.proof_type, data.validator_index
                 )
             }
+            PubsubMessage::NativeCoverage(data) => write!(
+                f,
+                "Native coverage: slot {}, builder {}, bid {}",
+                data.message.slot, data.message.builder_index, data.message.bid_root
+            ),
             PubsubMessage::NativeInclusionPackage(data) => {
                 write!(
                     f,
@@ -1377,6 +1423,76 @@ mod eip8483_tests {
 mod pq022_wire_tests {
     use super::*;
     use types::{BeaconBlockHeader, ChainSpec, MinimalEthSpec, Slot, XmssSignatureV022};
+
+    #[test]
+    fn native_coverage_topic_is_private_bounded_and_preserves_exact_wire() {
+        type E = MinimalEthSpec;
+        let mut spec = ForkName::Pq022.make_genesis_spec(ChainSpec::minimal());
+        let previous = spec.clone();
+        spec.consensus_profile = types::ConsensusProfile::Dependency8288Pq022Material;
+        spec.pq_fork_version = [0x82, 0x88, 0, 4];
+        let context = ForkContext::new::<E>(Slot::new(0), Hash256::ZERO, &spec);
+        let vector: serde_json::Value = serde_json::from_str(include_str!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../testing/private-native-coverage/vector.json"
+        )))
+        .unwrap();
+        // Structural transport only. Actual SDK identity is tested at the gateway.
+        let signed = types::SignedNativeILCoverage8288 {
+            message: serde_json::from_value(vector["message"].clone()).unwrap(),
+            signature: XmssSignatureV022::empty(),
+        };
+        let topic = TopicHash::from_raw(String::from(GossipTopic::new(
+            GossipKind::NativeCoverage,
+            GossipEncoding::default(),
+            context.current_fork_digest(),
+        )));
+        let message = PubsubMessage::<E>::NativeCoverage(Arc::new(signed));
+        let raw = message.encode(GossipEncoding::default());
+        assert_eq!(raw.len(), types::MAX_NATIVE_IL_COVERAGE_BYTES);
+        assert_eq!(
+            PubsubMessage::decode(&topic, &raw, &context).unwrap(),
+            message
+        );
+        assert_eq!(
+            message
+                .topics(GossipEncoding::default(), context.current_fork_digest())
+                .len(),
+            1
+        );
+        let old = ForkContext::new::<E>(Slot::new(0), Hash256::ZERO, &previous);
+        let old_topic = TopicHash::from_raw(String::from(GossipTopic::new(
+            GossipKind::NativeCoverage,
+            GossipEncoding::default(),
+            old.current_fork_digest(),
+        )));
+        assert!(PubsubMessage::<E>::decode(&old_topic, &raw, &old).is_err());
+        assert!(PubsubMessage::<E>::decode(&topic, &raw[..raw.len() - 1], &context).is_err());
+        let transform = SnappyTransform::new(1 << 20, 1 << 20);
+        assert!(
+            transform
+                .outbound_transform(&topic, vec![0; types::MAX_NATIVE_IL_COVERAGE_BYTES + 1])
+                .is_err()
+        );
+        let malformed = snap::raw::Encoder::new()
+            .compress_vec(&vec![0; types::MAX_NATIVE_IL_COVERAGE_BYTES + 1])
+            .unwrap();
+        let raw_packet = RawMessage {
+            source: None,
+            data: malformed,
+            sequence_number: None,
+            topic: topic.clone(),
+            signature: None,
+            key: None,
+            validated: false,
+        };
+        assert!(transform.inbound_transform(raw_packet).is_err());
+        let compressed = transform.outbound_transform(&topic, raw.clone()).unwrap();
+        let decompressed = snap::raw::Decoder::new()
+            .decompress_vec(&compressed)
+            .unwrap();
+        assert_eq!(decompressed, raw);
+    }
 
     #[test]
     fn native_complete_il_topic_preserves_original_scope_and_refuses_other_profiles() {

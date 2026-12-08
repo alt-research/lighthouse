@@ -35,6 +35,7 @@ pub const PAYLOAD_ATTESTATION: &str = "payload_attestation_message";
 pub const PROPOSER_PREFERENCES: &str = "proposer_preferences";
 pub const EXECUTION_PROOF: &str = "execution_proof";
 pub const INCLUSION_LIST: &str = "inclusion_list";
+pub const NATIVE_COVERAGE: &str = "eth2030_il_coverage_8288_v1";
 pub const NATIVE_IL_PACKAGE: &str = "eth2030_inclusion_package_8288_v1";
 pub const LIGHT_CLIENT_FINALITY_UPDATE: &str = "light_client_finality_update";
 pub const LIGHT_CLIENT_OPTIMISTIC_UPDATE: &str = "light_client_optimistic_update";
@@ -124,6 +125,10 @@ pub fn core_topics_to_subscribe<E: EthSpec>(
         });
     }
 
+    if fork_name == ForkName::Pq022 && spec.consensus_profile.requires_native_il_materials() {
+        topics.push(GossipKind::NativeCoverage);
+    }
+
     topics
 }
 
@@ -153,6 +158,7 @@ pub fn is_fork_non_core_topic(topic: &GossipTopic, fork_name: ForkName) -> bool 
         | GossipKind::ProposerPreferences
         | GossipKind::ExecutionProof
         | GossipKind::InclusionList
+        | GossipKind::NativeCoverage
         | GossipKind::NativeInclusionPackage
         | GossipKind::LightClientFinalityUpdate
         | GossipKind::LightClientOptimisticUpdate => false,
@@ -225,6 +231,8 @@ pub enum GossipKind {
     InclusionList,
     /// Private complete native IL material packages; separate from bare signatures.
     NativeInclusionPackage,
+    /// Private signed builder-selection assertion, never a consensus bid field.
+    NativeCoverage,
     /// Topic for publishing finality updates for light clients.
     LightClientFinalityUpdate,
     /// Topic for publishing optimistic updates for light clients.
@@ -321,6 +329,7 @@ impl GossipTopic {
                 PROPOSER_PREFERENCES => GossipKind::ProposerPreferences,
                 EXECUTION_PROOF => GossipKind::ExecutionProof,
                 INCLUSION_LIST => GossipKind::InclusionList,
+                NATIVE_COVERAGE => GossipKind::NativeCoverage,
                 NATIVE_IL_PACKAGE => GossipKind::NativeInclusionPackage,
                 LIGHT_CLIENT_FINALITY_UPDATE => GossipKind::LightClientFinalityUpdate,
                 LIGHT_CLIENT_OPTIMISTIC_UPDATE => GossipKind::LightClientOptimisticUpdate,
@@ -391,6 +400,7 @@ impl std::fmt::Display for GossipTopic {
             GossipKind::ExecutionProof => EXECUTION_PROOF.into(),
             GossipKind::InclusionList => INCLUSION_LIST.into(),
             GossipKind::NativeInclusionPackage => NATIVE_IL_PACKAGE.into(),
+            GossipKind::NativeCoverage => NATIVE_COVERAGE.into(),
             GossipKind::LightClientFinalityUpdate => LIGHT_CLIENT_FINALITY_UPDATE.into(),
             GossipKind::LightClientOptimisticUpdate => LIGHT_CLIENT_OPTIMISTIC_UPDATE.into(),
         };
@@ -893,11 +903,13 @@ mod complete_il_topic_tests {
         let mut spec = ForkName::Pq022.make_genesis_spec(ChainSpec::minimal());
         let bare = core_topics_to_subscribe::<E>(ForkName::Pq022, &options, &spec);
         assert!(bare.contains(&GossipKind::InclusionList));
+        assert!(!bare.contains(&GossipKind::NativeCoverage));
         assert!(!bare.contains(&GossipKind::NativeInclusionPackage));
         spec.consensus_profile = types::ConsensusProfile::Dependency8288Pq022Material;
         spec.pq_fork_version = [0x82, 0x88, 0, 4];
         let complete = core_topics_to_subscribe::<E>(ForkName::Pq022, &options, &spec);
         assert!(complete.contains(&GossipKind::NativeInclusionPackage));
+        assert!(complete.contains(&GossipKind::NativeCoverage));
         assert!(!complete.contains(&GossipKind::InclusionList));
         let bls = ForkName::Heze.make_genesis_spec(ChainSpec::minimal());
         assert!(

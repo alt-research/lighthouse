@@ -521,6 +521,7 @@ pub enum Work<E: EthSpec> {
     GossipProposerPreferences(BlockingFn),
     GossipInclusionList(BlockingFn),
     GossipNativeInclusionPackage(AsyncFn),
+    GossipNativeCoverage(AsyncFn),
     /// Verifies the header of an aggregate, as received with a chunk of its proof over waggle
     /// (EIP-8529).
     WaggleAggregateHeader(BlockingFn),
@@ -635,9 +636,9 @@ impl<E: EthSpec> Work<E> {
             Work::GossipExecutionPayloadBid(_) => WorkType::GossipExecutionPayloadBid,
             Work::GossipPayloadAttestation(_) => WorkType::GossipPayloadAttestation,
             Work::GossipProposerPreferences(_) => WorkType::GossipProposerPreferences,
-            Work::GossipInclusionList(_) | Work::GossipNativeInclusionPackage(_) => {
-                WorkType::GossipInclusionList
-            }
+            Work::GossipInclusionList(_)
+            | Work::GossipNativeCoverage(_)
+            | Work::GossipNativeInclusionPackage(_) => WorkType::GossipInclusionList,
             Work::WaggleAggregateHeader(_) => WorkType::WaggleAggregateHeader,
             Work::WaggleAggregate(_) => WorkType::WaggleAggregate,
             Work::RpcBlock { .. } => WorkType::RpcBlock,
@@ -1531,6 +1532,7 @@ impl<E: EthSpec> BeaconProcessor<E> {
                                 .gossip_proposer_preferences_queue
                                 .push(work, work_id),
                             Work::GossipInclusionList { .. }
+                            | Work::GossipNativeCoverage { .. }
                             | Work::GossipNativeInclusionPackage { .. } => {
                                 work_queues.gossip_inclusion_list_queue.push(work, work_id)
                             }
@@ -1834,6 +1836,7 @@ impl<E: EthSpec> BeaconProcessor<E> {
             | Work::GossipPartialDataColumnSidecar(work)
             | Work::GossipExecutionPayload(work)
             | Work::GossipExecutionProof(work)
+            | Work::GossipNativeCoverage(work)
             | Work::GossipNativeInclusionPackage(work) => task_spawner.spawn_async(async move {
                 work.await;
             }),

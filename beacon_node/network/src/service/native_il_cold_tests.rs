@@ -137,6 +137,145 @@ async fn native_complete_il_cold_authentication_eof_capacity_timeout_and_serving
     .unwrap();
     let peer = PeerId::random();
 
+    // Real native coverage through the actual admitted beacon-processor work
+    // path. It authenticates an assertion, never creates an IL or valid bid.
+    {
+        use state_processing::AllCaches;
+        let head = chain.canonical_head.cached_head();
+        let parent = head.head_block_root();
+        let (_, dependency) = chain
+            .inclusion_list_committee(parent, types::Slot::new(0))
+            .unwrap();
+        let mut state = head.snapshot.beacon_state.clone();
+        state.build_all_caches(&spec).unwrap();
+        state_processing::state_advance::complete_state_advance(
+            &mut state, None, slot, None, &spec,
+        )
+        .unwrap();
+        let proposer = state.get_beacon_proposer_index(slot, &spec).unwrap();
+        let message = types::NativeILCoverage8288 {
+            slot,
+            proposer_index: proposer as u64,
+            builder_index: types::consts::gloas::BUILDER_INDEX_SELF_BUILD,
+            parent_block_root: parent,
+            bid_root: Hash256::repeat_byte(0x88),
+            inclusion_list_slot: types::Slot::new(0),
+            dependent_root: dependency,
+            committee_bits: Default::default(),
+            inclusion_list_roots: Default::default(),
+        };
+        let signing_root = message.private_signing_root(
+            state.fork().current_version,
+            state.genesis_validators_root(),
+        );
+        let signed = Arc::new(types::SignedNativeILCoverage8288 {
+            message,
+            signature: keys[proposer].sign(&signing_root.0, 519).unwrap(),
+        });
+        let mut invalid = (*signed).clone();
+        invalid.signature = types::XmssSignatureV022::empty();
+        let cases = [
+            (Arc::new(invalid), MessageAcceptance::Reject),
+            (signed.clone(), MessageAcceptance::Accept),
+            (signed.clone(), MessageAcceptance::Ignore),
+        ];
+        for (step, (packet, expected)) in cases.into_iter().enumerate() {
+            let id = lighthouse_network::MessageId::from(vec![0xa0, step as u8]);
+            service
+                .network_beacon_processor
+                .send_gossip_native_coverage(
+                    id.clone(),
+                    peer,
+                    packet,
+                    chain.slot_clock.now_duration().unwrap(),
+                )
+                .unwrap();
+            let event = tokio::time::timeout(Duration::from_secs(10), beacon_processor_rx.recv())
+                .await
+                .unwrap()
+                .unwrap();
+            let Work::GossipNativeCoverage(work) = event.work else {
+                panic!("coverage must use its bounded async work lane");
+            };
+            work.await;
+            let verdict = tokio::time::timeout(Duration::from_secs(10), async {
+                loop {
+                    if let Some(NetworkMessage::ValidationResult {
+                        message_id,
+                        validation_result,
+                        ..
+                    }) = service.network_recv.recv().await
+                    {
+                        if message_id == id {
+                            break validation_result;
+                        }
+                    }
+                }
+            })
+            .await
+            .unwrap();
+            assert_eq!(verdict, expected);
+            let mut penalized = false;
+            while let Ok(message) = service.network_recv.try_recv() {
+                if matches!(message,NetworkMessage::ReportPeer { peer_id,msg:"invalid_native_coverage",.. } if peer_id==peer)
+                {
+                    penalized = true;
+                }
+            }
+            assert_eq!(penalized, step == 0);
+
+            assert_eq!(
+                chain
+                    .native_il_coverage_cache
+                    .get(slot, parent, signed.message.bid_root)
+                    .is_some(),
+                step != 0
+            );
+        }
+        let held = (0..16)
+            .map(|_| chain.reserve_native_coverage_ingress().unwrap())
+            .collect::<Vec<_>>();
+        let id = lighthouse_network::MessageId::from(vec![0xa0, 4]);
+        service
+            .network_beacon_processor
+            .send_gossip_native_coverage(
+                id.clone(),
+                peer,
+                signed,
+                chain.slot_clock.now_duration().unwrap(),
+            )
+            .unwrap();
+        let verdict = tokio::time::timeout(Duration::from_secs(10), async {
+            loop {
+                if let Some(NetworkMessage::ValidationResult {
+                    message_id,
+                    validation_result,
+                    ..
+                }) = service.network_recv.recv().await
+                {
+                    if message_id == id {
+                        break validation_result;
+                    }
+                }
+            }
+        })
+        .await
+        .unwrap();
+        assert_eq!(verdict, MessageAcceptance::Ignore);
+        assert!(beacon_processor_rx.try_recv().is_err());
+        while let Ok(message) = service.network_recv.try_recv() {
+            assert!(!matches!(
+                message,
+                NetworkMessage::ReportPeer {
+                    msg: "invalid_native_coverage",
+                    ..
+                }
+            ));
+        }
+
+        drop(held);
+    }
+
     // An incomplete EOF is explicitly an error, not an empty successful view.
     let (done, result) = tokio::sync::oneshot::channel();
     service.pending_native_il.insert(

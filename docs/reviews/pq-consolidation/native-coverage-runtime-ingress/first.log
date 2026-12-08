@@ -1,0 +1,67 @@
+#0 building with "default" instance using docker driver
+
+#1 [internal] load build definition from CL.pq022-native-coverage-ingress.Dockerfile
+#1 transferring dockerfile: 1.84kB done
+#1 DONE 0.0s
+
+#2 resolve image config for docker-image://docker.io/docker/dockerfile:1@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183
+#2 DONE 2.6s
+
+#3 docker-image://docker.io/docker/dockerfile:1@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183
+#3 resolve docker.io/docker/dockerfile:1@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183 0.0s done
+#3 CACHED
+
+#4 [internal] load metadata for docker.io/library/lighthouse:pq022-native-coverage
+#4 DONE 3.3s
+
+#5 [internal] load .dockerignore
+#5 transferring context: 157B done
+#5 DONE 0.0s
+
+#6 [stage-0 1/6] FROM docker.io/library/lighthouse:pq022-native-coverage@sha256:173bda59b05a51df3f4d523a69c38659b6394879606ca19e6d0436d75a62a95d
+#6 resolve docker.io/library/lighthouse:pq022-native-coverage@sha256:173bda59b05a51df3f4d523a69c38659b6394879606ca19e6d0436d75a62a95d 0.0s done
+#6 ...
+
+#7 [internal] load build context
+#7 transferring context: 766.54kB 0.1s done
+#7 DONE 0.1s
+
+#6 [stage-0 1/6] FROM docker.io/library/lighthouse:pq022-native-coverage@sha256:173bda59b05a51df3f4d523a69c38659b6394879606ca19e6d0436d75a62a95d
+#6 DONE 4.9s
+
+#8 [stage-0 2/6] WORKDIR /lighthouse
+#8 DONE 0.0s
+
+#9 [stage-0 3/6] COPY --exclude=.git . .
+#9 DONE 0.8s
+
+#10 [stage-0 4/6] RUN printf '%s\n' 'a19e2219dbfc8a5e68fccb3de522264b3bbcb29862ae9f15b1ed70de27ef3e80  beacon_node/beacon_chain/src/inclusion_list_verification/native_package.rs' '17f0220cc9dc6251c61998b738d08b43bf5b868d0af244a94348d0624bd48414  beacon_node/beacon_chain/src/inclusion_list_verification/native_package_tests.rs' 'ad32f3a9a5906945984adeaa0c83591f07e8a176dd3a34755bbd92d8e6fcbf67  beacon_node/beacon_chain/src/payload_bid_verification/gossip_verified_bid.rs' 'da9aae44a4e0a8a031da98b3f7b5f8390eeeb35c255cbd4658d198c88870d011  beacon_node/beacon_chain/src/payload_bid_verification/native_coverage.rs' 'b10228511933d83cb10a0805a9c9bc8679ad5856608a2432d0c3b1dbd5433042  beacon_node/beacon_chain/src/payload_bid_verification/payload_bid_cache.rs' 'd05b51587568b377056991f061646673fbdf13cea1bf9acda40d5c5e2e55a326  beacon_node/beacon_chain/src/payload_bid_verification/native_coverage/ingress.rs' 'd18f2d82f2fd368e1e2e681324465530065e5e3a0cd15e1efac7fbf3bd1f24ef  beacon_node/beacon_chain/src/payload_bid_verification/native_coverage/ingress/tests.rs' | sha256sum --check
+#10 0.090 beacon_node/beacon_chain/src/inclusion_list_verification/native_package.rs: OK
+#10 0.090 beacon_node/beacon_chain/src/inclusion_list_verification/native_package_tests.rs: OK
+#10 0.090 beacon_node/beacon_chain/src/payload_bid_verification/gossip_verified_bid.rs: OK
+#10 0.090 beacon_node/beacon_chain/src/payload_bid_verification/native_coverage.rs: OK
+#10 0.090 beacon_node/beacon_chain/src/payload_bid_verification/payload_bid_cache.rs: OK
+#10 0.090 beacon_node/beacon_chain/src/payload_bid_verification/native_coverage/ingress.rs: OK
+#10 0.090 beacon_node/beacon_chain/src/payload_bid_verification/native_coverage/ingress/tests.rs: OK
+#10 DONE 0.1s
+
+#11 [stage-0 5/6] RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,id=lighthouse-target-cgu1,target=/lighthouse/target,sharing=locked cargo check --locked --release -p lighthouse --features portable,spec-minimal --message-format=short
+#11 0.697     Checking beacon_chain v0.2.0 (/lighthouse/beacon_node/beacon_chain)
+#11 4.950 beacon_node/beacon_chain/src/payload_bid_verification/native_coverage/ingress.rs:189:15: error[E0599]: no method named `build_all_caches` found for enum `types::BeaconState<E>` in the current scope
+#11 6.440 error: could not compile `beacon_chain` (lib) due to 1 previous error
+#11 ERROR: process "/bin/sh -c cargo check --locked --release -p lighthouse --features portable,spec-minimal --message-format=short" did not complete successfully: exit code: 101
+------
+ > [stage-0 5/6] RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,id=lighthouse-target-cgu1,target=/lighthouse/target,sharing=locked cargo check --locked --release -p lighthouse --features portable,spec-minimal --message-format=short:
+0.697     Checking beacon_chain v0.2.0 (/lighthouse/beacon_node/beacon_chain)
+4.950 beacon_node/beacon_chain/src/payload_bid_verification/native_coverage/ingress.rs:189:15: error[E0599]: no method named `build_all_caches` found for enum `types::BeaconState<E>` in the current scope
+6.440 error: could not compile `beacon_chain` (lib) due to 1 previous error
+------
+CL.pq022-native-coverage-ingress.Dockerfile:6
+--------------------
+   4 |     COPY --exclude=.git . .
+   5 |     RUN printf '%s\n' 'a19e2219dbfc8a5e68fccb3de522264b3bbcb29862ae9f15b1ed70de27ef3e80  beacon_node/beacon_chain/src/inclusion_list_verification/native_package.rs' '17f0220cc9dc6251c61998b738d08b43bf5b868d0af244a94348d0624bd48414  beacon_node/beacon_chain/src/inclusion_list_verification/native_package_tests.rs' 'ad32f3a9a5906945984adeaa0c83591f07e8a176dd3a34755bbd92d8e6fcbf67  beacon_node/beacon_chain/src/payload_bid_verification/gossip_verified_bid.rs' 'da9aae44a4e0a8a031da98b3f7b5f8390eeeb35c255cbd4658d198c88870d011  beacon_node/beacon_chain/src/payload_bid_verification/native_coverage.rs' 'b10228511933d83cb10a0805a9c9bc8679ad5856608a2432d0c3b1dbd5433042  beacon_node/beacon_chain/src/payload_bid_verification/payload_bid_cache.rs' 'd05b51587568b377056991f061646673fbdf13cea1bf9acda40d5c5e2e55a326  beacon_node/beacon_chain/src/payload_bid_verification/native_coverage/ingress.rs' 'd18f2d82f2fd368e1e2e681324465530065e5e3a0cd15e1efac7fbf3bd1f24ef  beacon_node/beacon_chain/src/payload_bid_verification/native_coverage/ingress/tests.rs' | sha256sum --check
+   6 | >>> RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,id=lighthouse-target-cgu1,target=/lighthouse/target,sharing=locked cargo check --locked --release -p lighthouse --features portable,spec-minimal --message-format=short
+   7 |     RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,id=lighthouse-target-cgu1,target=/lighthouse/target,sharing=locked FORK_NAME=heze cargo test --locked --release -p beacon_chain --features portable,spec-minimal --lib native_coverage --message-format=short
+   8 |     
+--------------------
+ERROR: failed to build: failed to solve: process "/bin/sh -c cargo check --locked --release -p lighthouse --features portable,spec-minimal --message-format=short" did not complete successfully: exit code: 101

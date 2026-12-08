@@ -413,4 +413,4 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
 
 #[cfg(test)]
 #[path = "native_package_tests.rs"]
-mod tests;
+pub(crate) mod tests;

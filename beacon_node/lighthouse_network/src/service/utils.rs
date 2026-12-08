@@ -294,6 +294,11 @@ pub(crate) fn create_whitelist_filter(
         add(ExecutionProof);
         if spec.consensus_profile.requires_native_il_materials() && pq {
             add(NativeInclusionPackage);
+            if fork_context.get_fork_from_context_bytes(fork_digest)
+                == Some(&types::ForkName::Pq022)
+            {
+                add(NativeCoverage);
+            }
         } else {
             add(InclusionList);
         }

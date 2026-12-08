@@ -1,0 +1,493 @@
+#0 building with "default" instance using docker driver
+
+#1 [internal] load build definition from CL.pq022-native-coverage-ingress.Dockerfile
+#1 DONE 0.0s
+
+#1 [internal] load build definition from CL.pq022-native-coverage-ingress.Dockerfile
+#1 transferring dockerfile: 5.08kB 0.0s done
+#1 DONE 0.0s
+
+#2 resolve image config for docker-image://docker.io/docker/dockerfile:1@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183
+#2 DONE 0.0s
+
+#3 docker-image://docker.io/docker/dockerfile:1@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183
+#3 resolve docker.io/docker/dockerfile:1@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183 done
+#3 CACHED
+
+#4 [internal] load metadata for docker.io/library/lighthouse:pq022-native-coverage-ingress-transport
+#4 DONE 3.6s
+
+#5 [internal] load .dockerignore
+#5 transferring context: 157B done
+#5 DONE 0.0s
+
+#6 [stage-0  1/11] FROM docker.io/library/lighthouse:pq022-native-coverage-ingress-transport@sha256:c07414f2a5712fefe55ba88dc8bba5f6ec09f9b564a7821ed903ac17e9b53903
+#6 resolve docker.io/library/lighthouse:pq022-native-coverage-ingress-transport@sha256:c07414f2a5712fefe55ba88dc8bba5f6ec09f9b564a7821ed903ac17e9b53903 0.0s done
+#6 ...
+
+#7 [internal] load build context
+#7 transferring context: 325.02kB 0.1s done
+#7 DONE 0.1s
+
+#6 [stage-0  1/11] FROM docker.io/library/lighthouse:pq022-native-coverage-ingress-transport@sha256:c07414f2a5712fefe55ba88dc8bba5f6ec09f9b564a7821ed903ac17e9b53903
+#6 DONE 5.5s
+
+#8 [stage-0  2/11] WORKDIR /lighthouse
+#8 DONE 0.0s
+
+#9 [stage-0  3/11] COPY --exclude=.git . .
+#9 DONE 1.8s
+
+#10 [stage-0  4/11] RUN printf '%s\n' 'a19e2219dbfc8a5e68fccb3de522264b3bbcb29862ae9f15b1ed70de27ef3e80  beacon_node/beacon_chain/src/inclusion_list_verification/native_package.rs' '17f0220cc9dc6251c61998b738d08b43bf5b868d0af244a94348d0624bd48414  beacon_node/beacon_chain/src/inclusion_list_verification/native_package_tests.rs' 'ad32f3a9a5906945984adeaa0c83591f07e8a176dd3a34755bbd92d8e6fcbf67  beacon_node/beacon_chain/src/payload_bid_verification/gossip_verified_bid.rs' 'da9aae44a4e0a8a031da98b3f7b5f8390eeeb35c255cbd4658d198c88870d011  beacon_node/beacon_chain/src/payload_bid_verification/native_coverage.rs' 'b10228511933d83cb10a0805a9c9bc8679ad5856608a2432d0c3b1dbd5433042  beacon_node/beacon_chain/src/payload_bid_verification/payload_bid_cache.rs' '96a2106fb20e81cd0b656c6b519eb7bfc46108b2b8bbb9970c77c97b9a980399  beacon_node/beacon_processor/src/lib.rs' 'ab498869b0ad8f7e0d321c8d27b9b0673e137c0dfe7b2e3a7ed50a287a979b83  beacon_node/http_api/src/lib.rs' '8061f81e65180990eeeec666b9aa6a6fb5ce3bc2f65d9c3b03699ba697c5f0c0  beacon_node/http_api/src/validator/mod.rs' '05fe7a449953b5c2029c88a605dc6ce4968d9c462cc56fb38dc34da521ce6072  beacon_node/http_api/src/validator/native_inclusion_packages.rs' '81952f05fb7d48b511067e6d9ec0304edce6a14e7af044417eebe4d25ed99131  beacon_node/http_api/tests/native_il_tests.rs' 'a6c9f16fec4aa8169439607dc4f6617d66cc72ff70fd2d28e824c4bd7e7efe62  beacon_node/lighthouse_network/src/service/gossip_cache.rs' '00acfdf950d88a89985006df49cfb47419d5836272ebedab127e7afdcea05e8c  beacon_node/lighthouse_network/src/service/utils.rs' 'f33539855dfc6485f6f8219da77c3706095936b3f75cb80ef46b8073dc34eef3  beacon_node/lighthouse_network/src/types/pubsub.rs' '618470546c84aa74a081ee1a065190ea889e553f13a5439e41c6bb83b9606a53  beacon_node/lighthouse_network/src/types/topics.rs' '1c4231c695f122eccbb25635d304d1ec204f348b4dfe345104a0a4d17bec78a0  beacon_node/network/src/network_beacon_processor/gossip_methods.rs' '7f6b4fdaf2465faf22a20d28e72656c41663c1f7a2035dec9043447364ead9f5  beacon_node/network/src/network_beacon_processor/mod.rs' 'fdc7b7d5457a68e8f3e0b208df04bf6eb12e8d49ce09ece4937f411fc3762193  beacon_node/network/src/service.rs' '916a9158782c50f90df946e3f4d66b0c353cde103a466c46eaef85df95b53766  beacon_node/network/src/service/native_il_cold_tests.rs' '0d8ca62a778b58f26749e435454aa2eba41108ad30e70b9090ab0c8141a40f92  beacon_node/beacon_chain/src/payload_bid_verification/native_coverage/ingress.rs' 'd18f2d82f2fd368e1e2e681324465530065e5e3a0cd15e1efac7fbf3bd1f24ef  beacon_node/beacon_chain/src/payload_bid_verification/native_coverage/ingress/tests.rs' '8f0b9b63f112951f834e0339b97f66515f56f1fc0982f8c915db4b61b22587d4  beacon_node/http_api/src/native_body.rs' '34262c9a0bbb20c66e88d1cdfadaea8e92c1c1079f11c72fce662b5531d8140b  beacon_node/http_api/src/validator/native_coverage.rs' | sha256sum --check
+#10 0.135 beacon_node/beacon_chain/src/inclusion_list_verification/native_package.rs: OK
+#10 0.136 beacon_node/beacon_chain/src/inclusion_list_verification/native_package_tests.rs: OK
+#10 0.136 beacon_node/beacon_chain/src/payload_bid_verification/gossip_verified_bid.rs: OK
+#10 0.136 beacon_node/beacon_chain/src/payload_bid_verification/native_coverage.rs: OK
+#10 0.136 beacon_node/beacon_chain/src/payload_bid_verification/payload_bid_cache.rs: OK
+#10 0.137 beacon_node/beacon_processor/src/lib.rs: OK
+#10 0.138 beacon_node/http_api/src/lib.rs: OK
+#10 0.138 beacon_node/http_api/src/validator/mod.rs: OK
+#10 0.138 beacon_node/http_api/src/validator/native_inclusion_packages.rs: OK
+#10 0.138 beacon_node/http_api/tests/native_il_tests.rs: OK
+#10 0.139 beacon_node/lighthouse_network/src/service/gossip_cache.rs: OK
+#10 0.141 beacon_node/lighthouse_network/src/service/utils.rs: OK
+#10 0.141 beacon_node/lighthouse_network/src/types/pubsub.rs: OK
+#10 0.141 beacon_node/lighthouse_network/src/types/topics.rs: OK
+#10 0.141 beacon_node/network/src/network_beacon_processor/gossip_methods.rs: OK
+#10 0.141 beacon_node/network/src/network_beacon_processor/mod.rs: OK
+#10 0.141 beacon_node/network/src/service.rs: OK
+#10 0.141 beacon_node/network/src/service/native_il_cold_tests.rs: OK
+#10 0.142 beacon_node/beacon_chain/src/payload_bid_verification/native_coverage/ingress.rs: OK
+#10 0.142 beacon_node/beacon_chain/src/payload_bid_verification/native_coverage/ingress/tests.rs: OK
+#10 0.142 beacon_node/http_api/src/native_body.rs: OK
+#10 0.142 beacon_node/http_api/src/validator/native_coverage.rs: OK
+#10 DONE 0.1s
+
+#11 [stage-0  5/11] RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,id=lighthouse-target-cgu1,target=/lighthouse/target,sharing=locked cargo check --locked --release -p lighthouse --features portable,spec-minimal --message-format=short
+#11 1.576     Checking lighthouse_network v0.2.0 (/lighthouse/beacon_node/lighthouse_network)
+#11 2.257     Checking system_health v0.1.0 (/lighthouse/common/system_health)
+#11 2.257     Checking beacon_processor v0.1.0 (/lighthouse/beacon_node/beacon_processor)
+#11 2.368     Checking http_metrics v0.1.0 (/lighthouse/beacon_node/http_metrics)
+#11 2.501     Checking network v0.2.0 (/lighthouse/beacon_node/network)
+#11 2.569     Checking validator_http_api v0.1.0 (/lighthouse/validator_client/http_api)
+#11 3.623     Checking slasher_service v0.1.0 (/lighthouse/slasher/service)
+#11 3.706     Checking http_api v0.1.0 (/lighthouse/beacon_node/http_api)
+#11 4.170     Checking client v0.2.0 (/lighthouse/beacon_node/client)
+#11 4.458     Checking beacon_node v8.4.0-rc.0 (/lighthouse/beacon_node)
+#11 4.663     Checking database_manager v0.1.0 (/lighthouse/database_manager)
+#11 4.788     Checking boot_node v8.4.0-rc.0 (/lighthouse/boot_node)
+#11 4.953     Checking validator_client v8.4.0-rc.0 (/lighthouse/validator_client)
+#11 5.138     Checking lighthouse v8.4.0-rc.0 (/lighthouse/lighthouse)
+#11 5.243     Finished `release` profile [optimized] target(s) in 5.10s
+#11 DONE 5.4s
+
+#12 [stage-0  6/11] RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,id=lighthouse-target-cgu1,target=/lighthouse/target,sharing=locked cargo test --locked --release -p lighthouse_network --features types/portable --lib native_coverage --message-format=short
+#12 0.391    Compiling zeroize v1.9.1
+#12 0.393    Compiling smallvec v1.16.2
+#12 0.450    Compiling hybrid-array v0.4.15
+#12 0.463    Compiling tokio v1.53.2
+#12 0.602    Compiling crypto-common v0.2.2
+#12 0.909    Compiling block-buffer v0.12.1
+#12 0.967    Compiling digest v0.11.3
+#12 1.047    Compiling either v1.19.0
+#12 1.148    Compiling parking_lot_core v0.9.12
+#12 1.240    Compiling icu_normalizer v2.3.0
+#12 1.649    Compiling idna_adapter v1.2.2
+#12 1.680    Compiling parking_lot v0.12.5
+#12 1.949    Compiling tokio-util v0.7.19
+#12 2.628    Compiling idna v1.1.0
+#12 3.301    Compiling url v2.5.9
+#12 4.029    Compiling serde_json v1.0.151
+#12 4.040    Compiling crypto-bigint v0.7.11
+#12 4.768    Compiling der v0.8.2
+#12 5.015    Compiling alloy-rlp v0.3.16
+#12 5.078    Compiling spki v0.8.1
+#12 5.146    Compiling sec1 v0.8.1
+#12 5.346    Compiling pkcs8 v0.11.0
+#12 5.580    Compiling hmac v0.13.0
+#12 5.596    Compiling signature v3.0.0
+#12 5.617    Compiling rustls-pki-types v1.15.1
+#12 5.628    Compiling aws-lc-rs v1.18.1
+#12 5.697    Compiling elliptic-curve v0.14.1
+#12 5.815    Compiling primefield v0.14.0
+#12 5.853    Compiling curve25519-dalek v5.1.0
+#12 5.866    Compiling wnaf v0.14.1
+#12 5.907    Compiling rfc6979 v0.6.0
+#12 5.935    Compiling ruint v1.20.1
+#12 6.124    Compiling sha3 v0.11.0
+#12 6.225    Compiling itertools v0.14.0
+#12 6.641    Compiling sha2 v0.11.0
+#12 6.698    Compiling alloy-primitives v1.7.3
+#12 7.121    Compiling blst v0.3.17
+#12 8.354    Compiling ecdsa v0.17.0
+#12 8.370    Compiling primeorder v0.14.0
+#12 8.491    Compiling ed25519 v3.0.0
+#12 8.520    Compiling rustls v0.23.46
+#12 8.524    Compiling ed25519-dalek v3.0.0
+#12 8.542    Compiling k256 v0.14.0
+#12 8.620    Compiling rustls-webpki v0.103.16
+#12 9.370    Compiling unsigned-varint v0.8.0
+#12 9.886    Compiling ff v0.13.1
+#12 9.923    Compiling h2 v0.4.20
+#12 12.52    Compiling group v0.13.0
+#12 12.59    Compiling ethereum_serde_utils v0.8.1
+#12 12.68    Compiling hyper v1.12.0
+#12 14.11    Compiling ethereum_ssz v0.10.4 (https://github.com/sigp/ethereum_ssz?rev=974f78f421fbf70cba4e8f84e0fa28c23ad54f34#974f78f4)
+#12 14.34    Compiling pairing v0.23.0
+#12 14.36    Compiling blstrs v0.7.1
+#12 14.79    Compiling tree_hash v0.12.1 (https://github.com/sigp/tree_hash?rev=e5ea1875edddf12438506c3751cbb313f9c52d08#e5ea1875)
+#12 14.93    Compiling hyper-util v0.1.21
+#12 15.77    Compiling multihash v0.19.5
+#12 15.81    Compiling hkdf v0.13.0
+#12 15.84    Compiling libp2p-identity v0.3.1
+#12 16.39    Compiling ekzg-bls12-381 v0.9.1
+#12 16.57    Compiling flate2 v1.1.10
+#12 16.62    Compiling multiaddr v0.19.1
+#12 16.72    Compiling multistream-select v0.14.0 (https://github.com/fyInALT/rust-libp2p?rev=3bf763f9978627d96ef45f9902cd1fcaec103879#3bf763f9)
+#12 16.89    Compiling ekzg-polynomial v0.9.1
+#12 17.08    Compiling fixed_bytes v0.1.0 (/lighthouse/consensus/fixed_bytes)
+#12 17.12    Compiling libp2p-core v0.44.0 (https://github.com/fyInALT/rust-libp2p?rev=3bf763f9978627d96ef45f9902cd1fcaec103879#3bf763f9)
+#12 17.27    Compiling metastruct_macro v0.1.4
+#12 17.59    Compiling tower v0.5.3
+#12 17.70    Compiling rustls-native-certs v0.8.4
+#12 17.90    Compiling ekzg-serialization v0.9.1
+#12 17.92    Compiling tokio-rustls v0.26.6
+#12 17.98    Compiling superstruct v0.10.1
+#12 18.00    Compiling compression-codecs v0.4.45
+#12 18.09    Compiling ekzg-trusted-setup v0.9.1
+#12 18.31    Compiling rayon v1.12.0
+#12 18.34    Compiling bls v0.2.0 (/lighthouse/crypto/bls)
+#12 18.64    Compiling ekzg-single-open v0.9.1
+#12 18.72    Compiling eip4844 v0.9.1
+#12 18.91    Compiling async-compression v0.4.50
+#12 18.96    Compiling ekzg-erasure-codes v0.9.1
+#12 19.02    Compiling ekzg-multi-open v0.9.1
+#12 19.04    Compiling webpki-roots v1.0.10
+#12 19.06    Compiling hyper-rustls v0.27.10
+#12 19.25    Compiling rust_eth_kzg v0.9.1
+#12 19.41    Compiling tower-http v0.6.11
+#12 19.44    Compiling xmss v0.1.0 (/lighthouse/crypto/xmss)
+#12 19.62    Compiling itertools v0.13.0
+#12 19.73    Compiling reqwest v0.12.28
+#12 20.04    Compiling milhouse v0.9.0 (https://github.com/sigp/milhouse?rev=d67aabd2a7c405b3c16f4aaff159b137dc5b5e38#d67aabd2)
+#12 20.24    Compiling kzg v0.1.0 (/lighthouse/crypto/kzg)
+#12 20.96    Compiling eth2_interop_keypairs v0.2.0 (/lighthouse/common/eth2_interop_keypairs)
+#12 21.27    Compiling compare_fields v0.1.1
+#12 21.29    Compiling metastruct v0.1.4
+#12 21.31    Compiling merkle_proof v0.2.0 (/lighthouse/consensus/merkle_proof)
+#12 21.50    Compiling swap_or_not_shuffle v0.2.0 (/lighthouse/consensus/swap_or_not_shuffle)
+#12 21.56    Compiling ssz_types v0.14.1 (https://github.com/sigp/ssz_types?rev=8955d22edc7633f26fe3b5ac933facb5121d717a#8955d22e)
+#12 21.65    Compiling types v0.2.1 (/lighthouse/consensus/types)
+#12 26.22    Compiling libp2p-swarm v0.49.0 (https://github.com/fyInALT/rust-libp2p?rev=3bf763f9978627d96ef45f9902cd1fcaec103879#3bf763f9)
+#12 27.36    Compiling prometheus v0.13.4
+#12 28.60    Compiling axum v0.8.9
+#12 30.17    Compiling metrics v0.2.0 (/lighthouse/common/metrics)
+#12 30.60    Compiling hyper-timeout v0.5.2
+#12 30.65    Compiling netlink-sys v0.8.8
+#12 30.75    Compiling tokio-stream v0.1.19
+#12 31.02    Compiling tonic v0.13.1
+#12 35.53    Compiling netlink-proto v0.12.2
+#12 35.82    Compiling opentelemetry_sdk v0.30.0
+#12 38.29    Compiling prefix-trie v0.8.4
+#12 38.47    Compiling inout v0.2.2
+#12 40.63    Compiling sha3 v0.12.0
+#12 40.80    Compiling hickory-proto v0.26.3
+#12 43.88    Compiling rtnetlink v0.20.0
+#12 45.40    Compiling opentelemetry-proto v0.30.0
+#12 46.75    Compiling opentelemetry-http v0.30.0
+#12 47.26    Compiling prost-codec v0.5.0 (https://github.com/fyInALT/rust-libp2p?rev=3bf763f9978627d96ef45f9902cd1fcaec103879#3bf763f9)
+#12 47.32    Compiling sensitive_url v0.1.0
+#12 47.36    Compiling prettyplease v0.2.37
+#12 47.41    Compiling quinn-proto v0.11.19
+#12 49.02    Compiling eth2_config v0.2.0 (/lighthouse/common/eth2_config)
+#12 49.07    Compiling prometheus-client v0.25.1
+#12 49.42    Compiling moka v0.12.16
+#12 49.80    Compiling rcgen v0.13.2
+#12 51.59    Compiling opentelemetry-otlp v0.30.0
+#12 51.94    Compiling if-watch v3.2.2
+#12 52.02    Compiling hickory-net v0.26.3
+#12 52.88    Compiling enr v0.14.0
+#12 52.89    Compiling cipher v0.5.2
+#12 52.95    Compiling futures-rustls v0.26.0
+#12 53.01    Compiling universal-hash v0.6.1
+#12 53.03    Compiling tracing-subscriber v0.3.23
+#12 53.57    Compiling hickory-resolver v0.26.3
+#12 55.14    Compiling libp2p-gossipsub v0.51.0 (https://github.com/fyInALT/rust-libp2p?rev=3bf763f9978627d96ef45f9902cd1fcaec103879#3bf763f9)
+#12 56.30    Compiling libp2p-tls v0.7.0 (https://github.com/fyInALT/rust-libp2p?rev=3bf763f9978627d96ef45f9902cd1fcaec103879#3bf763f9)
+#12 56.73    Compiling polyval v0.7.3
+#12 56.80    Compiling libp2p-identify v0.49.0 (https://github.com/fyInALT/rust-libp2p?rev=3bf763f9978627d96ef45f9902cd1fcaec103879#3bf763f9)
+#12 58.05    Compiling quinn v0.11.12
+#12 59.13    Compiling pq_measurement v0.1.0 (/lighthouse/common/pq_measurement)
+#12 59.25    Compiling igd-next v0.18.0
+#12 61.68    Compiling eth2_network_config v0.2.0 (/lighthouse/common/eth2_network_config)
+#12 62.25    Compiling yamux v0.14.1
+#12 62.54    Compiling pretty_reqwest_error v0.1.0 (/lighthouse/common/pretty_reqwest_error)
+#12 62.58    Compiling x25519-dalek v3.0.0
+#12 62.61    Compiling tracing-appender v0.2.5
+#12 63.60    Compiling prost-build v0.14.4
+#12 63.89    Compiling libp2p-noise v0.47.0 (https://github.com/fyInALT/rust-libp2p?rev=3bf763f9978627d96ef45f9902cd1fcaec103879#3bf763f9)
+#12 64.37    Compiling num-bigint-dig v0.8.6
+#12 65.57    Compiling libp2p-yamux v0.48.0 (https://github.com/fyInALT/rust-libp2p?rev=3bf763f9978627d96ef45f9902cd1fcaec103879#3bf763f9)
+#12 65.64    Compiling pq_prover v0.1.0 (/lighthouse/beacon_node/pq_prover)
+#12 66.08    Compiling libp2p-upnp v0.8.0 (https://github.com/fyInALT/rust-libp2p?rev=3bf763f9978627d96ef45f9902cd1fcaec103879#3bf763f9)
+#12 66.86    Compiling libp2p-quic v0.14.0 (https://github.com/fyInALT/rust-libp2p?rev=3bf763f9978627d96ef45f9902cd1fcaec103879#3bf763f9)
+#12 68.34    Compiling libp2p-metrics v0.19.0 (https://github.com/fyInALT/rust-libp2p?rev=3bf763f9978627d96ef45f9902cd1fcaec103879#3bf763f9)
+#12 69.05    Compiling ghash v0.6.0
+#12 69.07    Compiling logroller v0.1.12
+#12 70.00    Compiling libp2p-dns v0.45.1 (https://github.com/fyInALT/rust-libp2p?rev=3bf763f9978627d96ef45f9902cd1fcaec103879#3bf763f9)
+#12 70.10    Compiling ctr v0.10.1
+#12 70.14    Compiling aes v0.9.3
+#12 70.27    Compiling libp2p-tcp v0.45.0 (https://github.com/fyInALT/rust-libp2p?rev=3bf763f9978627d96ef45f9902cd1fcaec103879#3bf763f9)
+#12 71.22    Compiling aead v0.6.1
+#12 71.31    Compiling libp2p-allow-block-list v0.8.0 (https://github.com/fyInALT/rust-libp2p?rev=3bf763f9978627d96ef45f9902cd1fcaec103879#3bf763f9)
+#12 71.41    Compiling libp2p-connection-limits v0.8.0 (https://github.com/fyInALT/rust-libp2p?rev=3bf763f9978627d96ef45f9902cd1fcaec103879#3bf763f9)
+#12 71.63    Compiling state_processing v0.2.0 (/lighthouse/consensus/state_processing)
+#12 71.64    Compiling libp2p v0.58.0 (https://github.com/fyInALT/rust-libp2p?rev=3bf763f9978627d96ef45f9902cd1fcaec103879#3bf763f9)
+#12 73.61    Compiling aes-gcm v0.11.1
+#12 73.65    Compiling logging v0.2.0 (/lighthouse/common/logging)
+#12 74.05    Compiling waggle v0.1.0 (https://github.com/dknopik/waggle?rev=b9181c6ae67b6c4d2fc843892feb4d3a1b36b6fd#b9181c6a)
+#12 74.48    Compiling eth2_key_derivation v0.1.0 (/lighthouse/crypto/eth2_key_derivation)
+#12 74.68    Compiling proto_array v0.2.0 (/lighthouse/consensus/proto_array)
+#12 75.40    Compiling delay_map v0.4.1
+#12 75.43    Compiling wait-timeout v0.2.1
+#12 75.56    Compiling bit-vec v0.8.0
+#12 75.63    Compiling quick-error v1.2.3
+#12 75.65    Compiling discv5 v0.12.0
+#12 77.42    Compiling rusty-fork v0.3.1
+#12 77.64    Compiling bit-set v0.8.0
+#12 77.67    Compiling eth2_keystore v0.1.0 (/lighthouse/crypto/eth2_keystore)
+#12 79.46    Compiling fork_choice v0.1.0 (/lighthouse/consensus/fork_choice)
+#12 79.87    Compiling clap_utils v0.1.0 (/lighthouse/common/clap_utils)
+#12 79.97    Compiling builder_types v0.1.0 (/lighthouse/common/builder_types)
+#12 80.51    Compiling eip_3076 v0.1.0 (/lighthouse/common/eip_3076)
+#12 80.56    Compiling proptest v1.11.0
+#12 80.79    Compiling eth2 v0.1.0 (/lighthouse/common/eth2)
+#12 83.31    Compiling network_utils v0.1.0 (/lighthouse/common/network_utils)
+#12 83.73    Compiling directory v0.1.0 (/lighthouse/common/directory)
+#12 83.89    Compiling libp2p-mplex v0.44.0 (https://github.com/fyInALT/rust-libp2p?rev=3bf763f9978627d96ef45f9902cd1fcaec103879#3bf763f9)
+#12 84.15    Compiling task_executor v0.1.0 (/lighthouse/common/task_executor)
+#12 84.65    Compiling lighthouse_network v0.2.0 (/lighthouse/beacon_node/lighthouse_network)
+#12 104.0     Finished `release` profile [optimized] target(s) in 1m 43s
+#12 104.0      Running unittests src/lib.rs (target/release/deps/lighthouse_network-a5bf8c8c989b9652)
+#12 104.0 
+#12 104.0 running 1 test
+#12 104.0 test types::pubsub::pq022_wire_tests::native_coverage_topic_is_private_bounded_and_preserves_exact_wire ... ok
+#12 104.0 
+#12 104.0 test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 162 filtered out; finished in 0.00s
+#12 104.0 
+#12 DONE 104.3s
+
+#13 [stage-0  7/11] RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,id=lighthouse-target-cgu1,target=/lighthouse/target,sharing=locked FORK_NAME=heze cargo test --locked --release -p beacon_chain --features portable,spec-minimal --lib native_coverage --message-format=short
+#13 0.707     Finished `release` profile [optimized] target(s) in 0.59s
+#13 0.720      Running unittests src/lib.rs (target/release/deps/beacon_chain-3ff19f34bf906926)
+#13 0.728 
+#13 0.728 running 7 tests
+#13 0.793 test payload_bid_verification::native_coverage::tests::native_il_coverage_bid_binding_rechecks_real_signature_balance_and_branch ... ok
+#13 0.824 test payload_bid_verification::native_coverage::tests::native_il_coverage_direct_builder_path_uses_real_native_signature ... ok
+#13 0.899 test payload_bid_verification::native_coverage::tests::native_il_coverage_real_carried_leaf_roles_scope_and_chain ... ok
+#13 0.902 test payload_bid_verification::payload_bid_cache::tests::native_coverage_history_preserves_earlier_bids_without_relaxing_highest_gossip ... ok
+#13 5.494 test payload_bid_verification::native_coverage::tests::native_il_coverage_cache_bounds_authentic_claims_without_overwrite_or_replay ... ok
+#13 15.79 test payload_bid_verification::native_coverage::ingress::tests::native_coverage_gateway_bounds_queue_and_rechecks_clock_after_wait ... ok
+#13 22.07 test payload_bid_verification::native_coverage::ingress::tests::native_coverage_gateway_resolves_stored_parent_and_keeps_assertions_separate ... ok
+#13 22.07 
+#13 22.07 test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 464 filtered out; finished in 21.34s
+#13 22.07 
+#13 DONE 22.1s
+
+#14 [stage-0  8/11] RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,id=lighthouse-target-cgu1,target=/lighthouse/target,sharing=locked cargo test --locked --release -p network --features portable,spec-minimal --lib native_complete_il_cold --message-format=short
+#14 0.344    Compiling tokio v1.53.2
+#14 0.345    Compiling rand_chacha v0.9.0
+#14 0.754    Compiling rand v0.9.5
+#14 0.930    Compiling proptest v1.11.0
+#14 3.509    Compiling tokio-util v0.7.19
+#14 3.545    Compiling ruint v1.20.1
+#14 3.735    Compiling alloy-primitives v1.7.3
+#14 4.192    Compiling rand_chacha v0.3.1
+#14 4.583    Compiling rand v0.8.8
+#14 4.586    Compiling h2 v0.4.20
+#14 4.875    Compiling group v0.13.0
+#14 4.934    Compiling ethereum_serde_utils v0.8.1
+#14 5.026    Compiling ethereum_ssz v0.10.4 (https://github.com/sigp/ethereum_ssz?rev=974f78f421fbf70cba4e8f84e0fa28c23ad54f34#974f78f4)
+#14 5.262    Compiling pairing v0.23.0
+#14 5.279    Compiling blstrs v0.7.1
+#14 5.715    Compiling hyper v1.12.0
+#14 7.142    Compiling hyper-util v0.1.21
+#14 7.179    Compiling tree_hash v0.12.1 (https://github.com/sigp/tree_hash?rev=e5ea1875edddf12438506c3751cbb313f9c52d08#e5ea1875)
+#14 7.306    Compiling ekzg-bls12-381 v0.9.1
+#14 7.530    Compiling unsigned-varint v0.8.0
+#14 7.605    Compiling fixed_bytes v0.1.0 (/lighthouse/consensus/fixed_bytes)
+#14 7.640    Compiling ekzg-polynomial v0.9.1
+#14 7.839    Compiling multihash v0.19.5
+#14 7.875    Compiling ekzg-serialization v0.9.1
+#14 7.970    Compiling libp2p-identity v0.3.1
+#14 8.011    Compiling ekzg-trusted-setup v0.9.1
+#14 8.227    Compiling tower v0.5.3
+#14 8.536    Compiling ekzg-single-open v0.9.1
+#14 8.615    Compiling bls v0.2.0 (/lighthouse/crypto/bls)
+#14 8.631    Compiling tokio-rustls v0.26.6
+#14 8.702    Compiling eip4844 v0.9.1
+#14 8.877    Compiling multiaddr v0.19.1
+#14 8.911    Compiling ekzg-erasure-codes v0.9.1
+#14 8.994    Compiling ekzg-multi-open v0.9.1
+#14 9.382    Compiling rust_eth_kzg v0.9.1
+#14 9.514    Compiling xmss v0.1.0 (/lighthouse/crypto/xmss)
+#14 9.583    Compiling multistream-select v0.14.0 (https://github.com/fyInALT/rust-libp2p?rev=3bf763f9978627d96ef45f9902cd1fcaec103879#3bf763f9)
+#14 9.754    Compiling milhouse v0.9.0 (https://github.com/sigp/milhouse?rev=d67aabd2a7c405b3c16f4aaff159b137dc5b5e38#d67aabd2)
+#14 9.817    Compiling libp2p-core v0.44.0 (https://github.com/fyInALT/rust-libp2p?rev=3bf763f9978627d96ef45f9902cd1fcaec103879#3bf763f9)
+#14 10.00    Compiling kzg v0.1.0 (/lighthouse/crypto/kzg)
+#14 10.40    Compiling eth2_interop_keypairs v0.2.0 (/lighthouse/common/eth2_interop_keypairs)
+#14 10.69    Compiling async-compression v0.4.50
+#14 10.71    Compiling merkle_proof v0.2.0 (/lighthouse/consensus/merkle_proof)
+#14 10.80    Compiling swap_or_not_shuffle v0.2.0 (/lighthouse/consensus/swap_or_not_shuffle)
+#14 10.86    Compiling ssz_types v0.14.1 (https://github.com/sigp/ssz_types?rev=8955d22edc7633f26fe3b5ac933facb5121d717a#8955d22e)
+#14 10.90    Compiling hyper-rustls v0.27.10
+#14 10.96    Compiling types v0.2.1 (/lighthouse/consensus/types)
+#14 11.09    Compiling tower-http v0.6.11
+#14 11.30    Compiling reqwest v0.12.28
+#14 17.87    Compiling axum v0.8.9
+#14 19.33    Compiling opentelemetry_sdk v0.30.0
+#14 24.38    Compiling hyper-timeout v0.5.2
+#14 24.43    Compiling tokio-stream v0.1.19
+#14 24.56    Compiling tonic v0.13.1
+#14 29.18    Compiling libp2p-swarm v0.49.0 (https://github.com/fyInALT/rust-libp2p?rev=3bf763f9978627d96ef45f9902cd1fcaec103879#3bf763f9)
+#14 30.29    Compiling opentelemetry-proto v0.30.0
+#14 30.61    Compiling opentelemetry-http v0.30.0
+#14 31.13    Compiling netlink-sys v0.8.8
+#14 31.24    Compiling netlink-proto v0.12.2
+#14 31.30    Compiling opentelemetry-otlp v0.30.0
+#14 31.70    Compiling enr v0.14.0
+#14 32.39    Compiling rtnetlink v0.20.0
+#14 32.64    Compiling pq_measurement v0.1.0 (/lighthouse/common/pq_measurement)
+#14 33.97    Compiling prost-codec v0.5.0 (https://github.com/fyInALT/rust-libp2p?rev=3bf763f9978627d96ef45f9902cd1fcaec103879#3bf763f9)
+#14 34.02    Compiling if-watch v3.2.2
+#14 34.10    Compiling pq_prover v0.1.0 (/lighthouse/beacon_node/pq_prover)
+#14 35.37    Compiling hickory-net v0.26.3
+#14 36.27    Compiling pretty_reqwest_error v0.1.0 (/lighthouse/common/pretty_reqwest_error)
+#14 36.31    Compiling hickory-resolver v0.26.3
+#14 39.19    Compiling libp2p-gossipsub v0.51.0 (https://github.com/fyInALT/rust-libp2p?rev=3bf763f9978627d96ef45f9902cd1fcaec103879#3bf763f9)
+#14 39.89    Compiling libp2p-tls v0.7.0 (https://github.com/fyInALT/rust-libp2p?rev=3bf763f9978627d96ef45f9902cd1fcaec103879#3bf763f9)
+#14 40.34    Compiling state_processing v0.2.0 (/lighthouse/consensus/state_processing)
+#14 42.37    Compiling libp2p-identify v0.49.0 (https://github.com/fyInALT/rust-libp2p?rev=3bf763f9978627d96ef45f9902cd1fcaec103879#3bf763f9)
+#14 43.41    Compiling quinn v0.11.12
+#14 43.70    Compiling igd-next v0.18.0
+#14 44.70    Compiling libp2p-noise v0.47.0 (https://github.com/fyInALT/rust-libp2p?rev=3bf763f9978627d96ef45f9902cd1fcaec103879#3bf763f9)
+#14 45.20    Compiling libp2p-upnp v0.8.0 (https://github.com/fyInALT/rust-libp2p?rev=3bf763f9978627d96ef45f9902cd1fcaec103879#3bf763f9)
+#14 46.03    Compiling libp2p-yamux v0.48.0 (https://github.com/fyInALT/rust-libp2p?rev=3bf763f9978627d96ef45f9902cd1fcaec103879#3bf763f9)
+#14 46.10    Compiling logging v0.2.0 (/lighthouse/common/logging)
+#14 47.95    Compiling libp2p-quic v0.14.0 (https://github.com/fyInALT/rust-libp2p?rev=3bf763f9978627d96ef45f9902cd1fcaec103879#3bf763f9)
+#14 49.44    Compiling libp2p-metrics v0.19.0 (https://github.com/fyInALT/rust-libp2p?rev=3bf763f9978627d96ef45f9902cd1fcaec103879#3bf763f9)
+#14 50.14    Compiling libp2p-dns v0.45.1 (https://github.com/fyInALT/rust-libp2p?rev=3bf763f9978627d96ef45f9902cd1fcaec103879#3bf763f9)
+#14 50.24    Compiling libp2p-tcp v0.45.0 (https://github.com/fyInALT/rust-libp2p?rev=3bf763f9978627d96ef45f9902cd1fcaec103879#3bf763f9)
+#14 50.91    Compiling libp2p-allow-block-list v0.8.0 (https://github.com/fyInALT/rust-libp2p?rev=3bf763f9978627d96ef45f9902cd1fcaec103879#3bf763f9)
+#14 51.00    Compiling libp2p-connection-limits v0.8.0 (https://github.com/fyInALT/rust-libp2p?rev=3bf763f9978627d96ef45f9902cd1fcaec103879#3bf763f9)
+#14 51.20    Compiling num-bigint-dig v0.8.6
+#14 51.23    Compiling libp2p v0.58.0 (https://github.com/fyInALT/rust-libp2p?rev=3bf763f9978627d96ef45f9902cd1fcaec103879#3bf763f9)
+#14 51.57    Compiling eth2_config v0.2.0 (/lighthouse/common/eth2_config)
+#14 51.63    Compiling proto_array v0.2.0 (/lighthouse/consensus/proto_array)
+#14 52.32    Compiling eth2_network_config v0.2.0 (/lighthouse/common/eth2_network_config)
+#14 54.32    Compiling eth2_key_derivation v0.1.0 (/lighthouse/crypto/eth2_key_derivation)
+#14 54.32    Compiling alloy-eip2124 v0.2.0
+#14 54.48    Compiling alloy-eip7702 v0.6.3
+#14 54.53    Compiling alloy-eip2930 v0.2.4
+#14 54.60    Compiling alloy-serde v1.8.3
+#14 54.63    Compiling alloy-eip7928 v0.3.7
+#14 54.82    Compiling nybbles v0.4.8
+#14 54.90    Compiling alloy-eips v1.8.3
+#14 55.16    Compiling eth2_keystore v0.1.0 (/lighthouse/crypto/eth2_keystore)
+#14 55.59    Compiling alloy-trie v0.9.8
+#14 56.55    Compiling reqwest-eventsource v0.6.0
+#14 56.82    Compiling clap_utils v0.1.0 (/lighthouse/common/clap_utils)
+#14 56.93    Compiling fork_choice v0.1.0 (/lighthouse/consensus/fork_choice)
+#14 57.02    Compiling builder_types v0.1.0 (/lighthouse/common/builder_types)
+#14 57.34    Compiling eip_3076 v0.1.0 (/lighthouse/common/eip_3076)
+#14 57.55    Compiling eth2 v0.1.0 (/lighthouse/common/eth2)
+#14 57.61    Compiling alloy-consensus v1.8.3
+#14 58.98    Compiling directory v0.1.0 (/lighthouse/common/directory)
+#14 59.06    Compiling task_executor v0.1.0 (/lighthouse/common/task_executor)
+#14 59.47    Compiling tungstenite v0.28.0
+#14 60.67    Compiling slot_clock v0.2.0 (/lighthouse/common/slot_clock)
+#14 60.75    Compiling delay_map v0.4.1
+#14 60.79    Compiling discv5 v0.12.0
+#14 61.04    Compiling alloy-sol-types v1.7.3
+#14 61.83    Compiling tokio-tungstenite v0.28.0
+#14 61.91    Compiling alloy-consensus-any v1.8.3
+#14 62.03    Compiling alloy-network-primitives v1.8.3
+#14 62.09    Compiling warp v0.4.2 (https://github.com/macladson/warp?rev=6f5f21beab6a240e59470caaab56afd46d46b709#6f5f21be)
+#14 63.05    Compiling network_utils v0.1.0 (/lighthouse/common/network_utils)
+#14 63.45    Compiling alloy-rpc-types-eth v1.8.3
+#14 65.01    Compiling builder_client v0.1.0 (/lighthouse/beacon_node/builder_client)
+#14 65.69    Compiling store v0.2.0 (/lighthouse/beacon_node/store)
+#14 66.03    Compiling waggle v0.1.0 (https://github.com/dknopik/waggle?rev=b9181c6ae67b6c4d2fc843892feb4d3a1b36b6fd#b9181c6a)
+#14 66.89    Compiling libp2p-mplex v0.44.0 (https://github.com/fyInALT/rust-libp2p?rev=3bf763f9978627d96ef45f9902cd1fcaec103879#3bf763f9)
+#14 67.15    Compiling tracing-opentelemetry v0.31.0
+#14 67.59    Compiling slasher v0.1.0 (/lighthouse/slasher)
+#14 67.84    Compiling lighthouse_network v0.2.0 (/lighthouse/beacon_node/lighthouse_network)
+#14 68.31    Compiling execution_layer v0.1.0 (/lighthouse/beacon_node/execution_layer)
+#14 73.29    Compiling operation_pool v0.2.0 (/lighthouse/beacon_node/operation_pool)
+#14 73.62    Compiling fast_confirmation v0.1.0 (/lighthouse/consensus/fast_confirmation)
+#14 74.06    Compiling genesis v0.2.0 (/lighthouse/beacon_node/genesis)
+#14 74.59    Compiling proof_engine v0.1.0 (/lighthouse/beacon_node/proof_engine)
+#14 74.67    Compiling beacon_chain v0.2.0 (/lighthouse/beacon_node/beacon_chain)
+#14 80.75    Compiling igd-next v0.17.1
+#14 83.33    Compiling beacon_processor v0.1.0 (/lighthouse/beacon_node/beacon_processor)
+#14 83.84    Compiling matches v0.1.10
+#14 84.72    Compiling network v0.2.0 (/lighthouse/beacon_node/network)
+#14 178.8     Finished `release` profile [optimized] target(s) in 2m 58s
+#14 178.8      Running unittests src/lib.rs (target/release/deps/network-20e822b764cd0a1e)
+#14 178.9 
+#14 178.9 running 1 test
+#14 187.1 test service::native_il_cold::tests::native_complete_il_cold_authentication_eof_capacity_timeout_and_serving ... ok
+#14 187.1 
+#14 187.1 test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 244 filtered out; finished in 8.28s
+#14 187.1 
+#14 DONE 187.2s
+
+#15 [stage-0  9/11] RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,id=lighthouse-target-cgu1,target=/lighthouse/target,sharing=locked cargo test --locked --release -p http_api --features types/portable,spec-minimal --lib native_partial_body --message-format=short
+#15 0.856    Compiling lighthouse_network v0.2.0 (/lighthouse/beacon_node/lighthouse_network)
+#15 1.950    Compiling beacon_processor v0.1.0 (/lighthouse/beacon_node/beacon_processor)
+#15 2.256    Compiling network v0.2.0 (/lighthouse/beacon_node/network)
+#15 5.807    Compiling system_health v0.1.0 (/lighthouse/common/system_health)
+#15 7.989    Compiling http_api v0.1.0 (/lighthouse/beacon_node/http_api)
+#15 21.22     Finished `release` profile [optimized] target(s) in 21.13s
+#15 21.24      Running unittests src/lib.rs (target/release/deps/http_api-c70e6db6de29b2fd)
+#15 21.25 
+#15 21.25 running 1 test
+#15 29.27 test native_body::tests::native_partial_body_deadline_releases_admission_on_real_http ... ok
+#15 29.27 
+#15 29.27 test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 4 filtered out; finished in 8.03s
+#15 29.27 
+#15 DONE 29.4s
+
+#16 [stage-0 10/11] RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,id=lighthouse-target-cgu1,target=/lighthouse/target,sharing=locked cargo test --locked --release -p http_api --features types/portable,spec-minimal --test bn_http_api_spec_minimal_tests native_coverage --message-format=short
+#16 0.361    Compiling http_api v0.1.0 (/lighthouse/beacon_node/http_api)
+#16 120.2     Finished `release` profile [optimized] target(s) in 2m 00s
+#16 120.2      Running tests/spec_minimal.rs (target/release/deps/bn_http_api_spec_minimal_tests-ae8c649d0c35131a)
+#16 120.2 
+#16 120.2 running 1 test
+#16 128.4 test native_il_tests::native_coverage_http_json_ssz_authentication_publication_and_capacity ... ok
+#16 128.4 
+#16 128.4 test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 42 filtered out; finished in 8.24s
+#16 128.4 
+#16 DONE 128.6s
+
+#17 [stage-0 11/11] RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,id=lighthouse-target-cgu1,target=/lighthouse/target,sharing=locked cargo test --locked --release -p http_api --features types/portable,spec-minimal --test bn_http_api_spec_minimal_tests native_complete_il_http_producer_json_ssz_errors_events_and_gossip --message-format=short
+#17 0.948     Finished `release` profile [optimized] target(s) in 0.84s
+#17 0.962      Running tests/spec_minimal.rs (target/release/deps/bn_http_api_spec_minimal_tests-ae8c649d0c35131a)
+#17 0.964 
+#17 0.964 running 1 test
+#17 9.854 test native_il_tests::native_complete_il_http_producer_json_ssz_errors_events_and_gossip ... ok
+#17 9.854 
+#17 9.854 test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 42 filtered out; finished in 8.89s
+#17 9.854 
+#17 DONE 9.9s
+
+#18 exporting to image
+#18 exporting layers
+#18 exporting layers 0.2s done
+#18 exporting manifest sha256:7c77942e70d47a4e9215de9f94928e7e6e4b312c9d6ddf0f54314553e783dd71 done
+#18 exporting config sha256:43ecd8109bb1938897a588f873033d62f000718c7bd99045bdb49a4582b916c9 done
+#18 exporting attestation manifest sha256:4c76da7f21515af94392bd1b78c73537c2aa5743dce6196a73a6cda0dfc4af6a done
+#18 exporting manifest list sha256:b50baf89ae2d96a3cef61920c0daf0c2348b0b956c5c1f6e7b65b8f503dfc954 done
+#18 naming to docker.io/library/lighthouse:pq022-native-coverage-ingress-transport done
+#18 unpacking to docker.io/library/lighthouse:pq022-native-coverage-ingress-transport 0.1s done
+#18 DONE 0.4s

@@ -34,12 +34,17 @@ impl BidParent {
 /// `split_off`), then by the [`BidParent`] the bid builds on.
 type HighestBidMap<E> = BTreeMap<Slot, HashMap<BidParent, GossipVerifiedPayloadBid<E>>>;
 
+/// Auxiliary history, not a relaxation of normative highest-only gossip.
+/// Keep earlier verified bids when an uncovered higher bid supersedes them.
+const MAX_RETAINED_NATIVE_BIDS: usize = 64;
+
 /// The mutable state guarded by the cache's lock.
 #[derive(Educe)]
 #[educe(Default(bound = "E: EthSpec"))]
 pub struct GossipBidCacheInner<E: EthSpec> {
     /// The current best bid for each `(slot, BidParent)`.
     highest_bid: HighestBidMap<E>,
+    native_candidates: BTreeMap<Slot, HashMap<types::Hash256, GossipVerifiedPayloadBid<E>>>,
     /// Accepted gossip bid counts, separately for each slot, parent and builder.
     bid_counts: BTreeMap<Slot, HashMap<(BidParent, BuilderIndex), u64>>,
 }
@@ -124,6 +129,90 @@ impl<E: EthSpec> GossipVerifiedPayloadBidCache<E> {
         self.observe_bid_with_limit(bid, u64::MAX).is_ok()
     }
 
+    /// Called only after ordinary gossip verification and atomic observation
+    /// succeed, under the explicit material profile. The cap never evicts an
+    /// earlier candidate on behalf of a later, potentially uncovered bid.
+    pub(crate) fn retain_native_candidate(&self, bid: GossipVerifiedPayloadBid<E>) -> bool {
+        use tree_hash::TreeHash;
+        if !matches!(bid.signed_bid.as_ref(), SignedExecutionPayloadBid::Pq022(_)) {
+            return false;
+        }
+        let root = bid.signed_bid.message().tree_hash_root();
+        let slot = bid.signed_bid.message().slot();
+        let mut inner = self.inner.write();
+        if inner
+            .native_candidates
+            .get(&slot)
+            .is_some_and(|entries| entries.contains_key(&root))
+        {
+            return true;
+        }
+        let retained = inner
+            .native_candidates
+            .values()
+            .map(HashMap::len)
+            .sum::<usize>();
+        if retained >= MAX_RETAINED_NATIVE_BIDS {
+            return false;
+        }
+        inner
+            .native_candidates
+            .entry(slot)
+            .or_default()
+            .insert(root, bid);
+        true
+    }
+
+    /// Highest-value-first *retained* candidates for the exact selected parent.
+    /// Selection must independently validate current coverage/state/availability.
+    /// The canonical highest bid remains available even when history is full.
+    pub fn native_candidates(
+        &self,
+        slot: Slot,
+        parent: BidParent,
+    ) -> Vec<Arc<SignedExecutionPayloadBid<E>>> {
+        use tree_hash::TreeHash;
+        let (mut candidates, highest) = {
+            let inner = self.inner.read();
+            let candidates = inner
+                .native_candidates
+                .get(&slot)
+                .into_iter()
+                .flat_map(|entries| entries.iter())
+                .filter(|(_, candidate)| {
+                    BidParent::from_bid(candidate.signed_bid.message()) == parent
+                })
+                .map(|(root, candidate)| (*root, candidate.signed_bid.clone()))
+                .collect::<Vec<_>>();
+            let highest = inner
+                .highest_bid
+                .get(&slot)
+                .and_then(|entries| entries.get(&parent))
+                .map(|bid| bid.signed_bid.clone());
+            (candidates, highest)
+        };
+        // Never hash a potentially large blob commitment list under the cache lock.
+        if let Some(highest) = highest
+            && matches!(highest.as_ref(), SignedExecutionPayloadBid::Pq022(_))
+        {
+            let root = highest.message().tree_hash_root();
+            if !candidates
+                .iter()
+                .any(|(candidate_root, _)| *candidate_root == root)
+            {
+                candidates.push((root, highest));
+            }
+        }
+        candidates.sort_by_key(|(root, candidate)| {
+            (std::cmp::Reverse(candidate.message().value()), *root)
+        });
+        let candidates = candidates
+            .into_iter()
+            .map(|(_, candidate)| candidate)
+            .collect();
+        candidates
+    }
+
     pub fn builder_bid_count(
         &self,
         slot: &Slot,
@@ -155,6 +244,7 @@ impl<E: EthSpec> GossipVerifiedPayloadBidCache<E> {
     pub fn prune(&self, current_slot: Slot) {
         let mut inner = self.inner.write();
         inner.highest_bid = inner.highest_bid.split_off(&current_slot);
+        inner.native_candidates = inner.native_candidates.split_off(&current_slot);
         inner.bid_counts = inner.bid_counts.split_off(&current_slot);
     }
 }
@@ -364,5 +454,61 @@ mod tests {
         );
         assert_eq!(fresh.builder_bid_count(&slot, parent, 0), 0);
         assert!(fresh.get_highest_bid(slot, parent).is_none());
+    }
+    #[test]
+    fn native_coverage_history_preserves_earlier_bids_without_relaxing_highest_gossip() {
+        use super::MAX_RETAINED_NATIVE_BIDS;
+        let cache = GossipVerifiedPayloadBidCache::<E>::default();
+        let slot = Slot::new(1);
+        let parent = BidParent {
+            parent_block_hash: ExecutionBlockHash::zero(),
+            parent_block_root: Hash256::repeat_byte(1),
+        };
+        // Explicit cache-policy doubles; native SDK authority is tested at the
+        // actual gateway and direct verifier, not granted by this constructor.
+        let make = |value| GossipVerifiedPayloadBid {
+            signed_bid: Arc::new(SignedExecutionPayloadBid::Pq022(
+                types::SignedExecutionPayloadBidPq022 {
+                    message: ExecutionPayloadBidGloas::<E> {
+                        slot,
+                        parent_block_hash: parent.parent_block_hash,
+                        parent_block_root: parent.parent_block_root,
+                        builder_index: 0,
+                        value,
+                        ..Default::default()
+                    },
+                    signature: types::XmssSignatureV022::empty(),
+                },
+            )),
+        };
+        for value in 1..=MAX_RETAINED_NATIVE_BIDS as u64 + 8 {
+            let verified = make(value);
+            cache.observe_bid_with_limit(verified.clone(), 100).unwrap();
+            assert_eq!(
+                cache.retain_native_candidate(verified),
+                value <= MAX_RETAINED_NATIVE_BIDS as u64
+            );
+        }
+        let candidates = cache.native_candidates(slot, parent);
+        assert_eq!(candidates.len(), MAX_RETAINED_NATIVE_BIDS + 1);
+        assert_eq!(
+            candidates.first().unwrap().message().value(),
+            MAX_RETAINED_NATIVE_BIDS as u64 + 8
+        );
+        assert_eq!(candidates.last().unwrap().message().value(), 1);
+        assert!(cache.observe_bid_with_limit(make(1), 100).is_err());
+        assert_eq!(
+            cache.builder_bid_count(&slot, parent, 0),
+            MAX_RETAINED_NATIVE_BIDS as u64 + 8
+        );
+        let other = BidParent {
+            parent_block_root: Hash256::repeat_byte(2),
+            ..parent
+        };
+        assert!(cache.native_candidates(slot, other).is_empty());
+        assert!(cache.native_candidates(Slot::new(2), parent).is_empty());
+        cache.prune(Slot::new(2));
+        assert!(cache.native_candidates(slot, parent).is_empty());
+        assert_eq!(cache.builder_bid_count(&slot, parent, 0), 0);
     }
 }

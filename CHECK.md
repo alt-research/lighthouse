@@ -1,3 +1,12 @@
+## 2026-12-08: Native coverage runtime ingress and retained candidates
+
+- [x] Resolve actual imported parent/branch state, advance to the duty slot, independently derive committee/dependency and verify through bounded blocking work.
+- [x] Freeze original arrival, recheck clock/branch after asynchronous work and admit only authenticated claims into the node-scoped cache.
+- [x] Retain bounded already-authenticated native bid history after ordinary highest-only gossip acceptance; keep lower candidates available for coverage selection.
+- [x] Connect bounded private HTTP/gossip publication and ensure body/queue deadlines cannot indefinitely hold shared IL admission.
+- [ ] Connect coverage-triggered cold-root consumers and actual covered-candidate selection; the transport gateway alone does not close these gates.
+- [x] Exercise stored-parent SDK authority, HTTP/gossip admission, expiry/cancellation, retained candidate shadowing and preserved baseline checks; full live reorg remains in end-to-end acceptance.
+
 ## 2026-12-08: Source-pinned native PQ network metadata
 
 - [x] Add metadata v4 with exact 24-byte layout, empty request, fork-gated negotiation and strict inactive-attnet rejection.
@@ -10,9 +19,9 @@
 
 - [x] Pin the unchanged native bid/block rules and define a separately named private coverage sidecar/domain with exact unsigned IL roots.
 - [x] Qualify prepared-state coverage authority, bounded chain-bound cache, atomic unsigned-root/material builder view, native direct bid SDK dispatch and durable coverage duty12.
-- [ ] Connect actual parent/committee/state resolution and bounded asynchronous HTTP/gossip admission; the prepared-state verifier is not a network gateway.
-- [ ] Verify carried-leaf SDK signatures, real parent/proposer/builder state and branch/slot/root bindings before bounded coverage storage.
-- [ ] Preserve lower authenticated covered candidates when a higher uncovered bid arrives; keep normative bid gossip verification unchanged.
+- [x] Connect actual parent/committee/state resolution and bounded asynchronous HTTP/gossip admission; the prepared-state verifier is not a network gateway.
+- [x] Verify carried-leaf SDK signatures, real parent/proposer/builder state and branch/slot/root bindings before bounded coverage storage.
+- [x] Retain bounded lower authenticated candidates when a higher bid arrives; keep normative bid gossip verification unchanged. Actual covered selection remains open.
 - [ ] Recover unknown complete IL roots through the bounded private cold protocol and re-evaluate current coverage/branch after completion.
 - [ ] Connect proposer external-bid construction, bare-block HTTP/VC publication and actual builder envelope production without requiring local self-build success.
 - [ ] Share durable builder bid/envelope/coverage counter/fence and complete recovery history, including explicit role/chain/preregistration bindings.

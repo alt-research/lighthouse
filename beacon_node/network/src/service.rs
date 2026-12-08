@@ -2073,6 +2073,14 @@ impl<T: BeaconChainTypes> NetworkService<T> {
                     self.network_beacon_processor
                         .send_gossip_proposer_preferences_pq022(message_id, peer_id, preferences),
                 ),
+            PubsubMessage::NativeCoverage(signed) => self.handle_beacon_processor_send_result(
+                self.network_beacon_processor.send_gossip_native_coverage(
+                    message_id,
+                    peer_id,
+                    signed,
+                    seen_timestamp,
+                ),
+            ),
             PubsubMessage::NativeInclusionPackage(package) => self
                 .handle_beacon_processor_send_result(
                     self.network_beacon_processor

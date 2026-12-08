@@ -208,6 +208,22 @@ jobs:
             rg -Fq "$case ... ok" woof-test-results/native-builder-coverage-auth.log
           done
           rg -Fq 'test result: ok. 6 passed; 0 failed; 0 ignored;' woof-test-results/native-builder-coverage-auth.log
+      - name: Check native coverage runtime admission and private transports
+        run: |
+          FORK_NAME=heze cargo test --locked --release -p beacon_chain --features spec-minimal --lib native_coverage 2>&1 | tee woof-test-results/native-coverage-ingress.log
+          for case in native_coverage_gateway_resolves_stored_parent_and_keeps_assertions_separate native_coverage_gateway_bounds_queue_and_rechecks_clock_after_wait native_coverage_history_preserves_earlier_bids_without_relaxing_highest_gossip; do
+            rg -Fq "$case ... ok" woof-test-results/native-coverage-ingress.log
+          done
+          rg -Fq 'test result: ok. 7 passed; 0 failed; 0 ignored;' woof-test-results/native-coverage-ingress.log
+          cargo test --locked --release -p lighthouse_network --lib native_coverage 2>&1 | tee woof-test-results/native-coverage-topic.log
+          rg -Fq 'native_coverage_topic_is_private_bounded_and_preserves_exact_wire ... ok' woof-test-results/native-coverage-topic.log
+          rg -Fq 'test result: ok. 1 passed; 0 failed; 0 ignored;' woof-test-results/native-coverage-topic.log
+          cargo test --locked --release -p http_api --features spec-minimal --lib native_partial_body 2>&1 | tee woof-test-results/native-body-deadline.log
+          rg -Fq 'native_partial_body_deadline_releases_admission_on_real_http ... ok' woof-test-results/native-body-deadline.log
+          rg -Fq 'test result: ok. 1 passed; 0 failed; 0 ignored;' woof-test-results/native-body-deadline.log
+          cargo test --locked --release -p http_api --features spec-minimal --test bn_http_api_spec_minimal_tests native_coverage 2>&1 | tee woof-test-results/native-coverage-http.log
+          rg -Fq 'native_coverage_http_json_ssz_authentication_publication_and_capacity ... ok' woof-test-results/native-coverage-http.log
+          rg -Fq 'test result: ok. 1 passed; 0 failed; 0 ignored;' woof-test-results/native-coverage-http.log
       - name: Check native PQ metadata persistence and encrypted peer negotiation
         run: |
           cargo test --locked --release -p lighthouse_network --lib native_pq_metadata 2>&1 | tee woof-test-results/native-pq-metadata.log

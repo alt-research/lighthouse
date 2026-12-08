@@ -13,7 +13,7 @@ use types::{
 
 type E = MinimalEthSpec;
 type Harness = BeaconChainHarness<EphemeralHarnessType<E>>;
-fn setup(full: bool) -> (Harness, Vec<xmss::v022::XmssSecretKey>, Arc<ChainSpec>) {
+pub(crate) fn setup(full: bool) -> (Harness, Vec<xmss::v022::XmssSecretKey>, Arc<ChainSpec>) {
     let mut spec = ForkName::Pq022.make_genesis_spec(ChainSpec::minimal());
     if full {
         spec.consensus_profile = ConsensusProfile::Dependency8288Pq022Material;

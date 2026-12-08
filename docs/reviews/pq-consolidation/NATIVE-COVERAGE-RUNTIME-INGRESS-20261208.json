@@ -1,0 +1,99 @@
+{
+  "date": "2026-12-08",
+  "parent": "ba60c7155c38821a934501b0f348101559824cef",
+  "scope": "Actual-parent native coverage admission, private HTTP/gossip transport and bounded authenticated bid history. Cold consumers and actual external selection remain open.",
+  "checks": {
+    "locked_shipping_release_check": true,
+    "real_lighthouse_network_library": 163,
+    "real_beacon_chain_library": 469,
+    "original_isolated_cases_executed_explicitly": 2,
+    "beacon_processor_library": 33,
+    "http_api_library": 5,
+    "http_native_integration": 3,
+    "canonical_fake_bls_network_library": 245,
+    "subnet_peer_cases": 7,
+    "maximum_package_tcp_quic_case": 1,
+    "unique_cases": 928,
+    "additional_real_network_cold_and_coverage_execution": 1,
+    "failed": 0,
+    "new_skips": 0,
+    "unexecuted_existing_ignored_cases": 0,
+    "private_wire_oracle": "unchanged",
+    "source_pinned_native_vectors": 52,
+    "presets": 2,
+    "frozen_expected_roots": "unchanged"
+  },
+  "authority": {
+    "runtime": "Imported actual parent state, real committee/dependency and proposer/active builder identity resolved before SDK authentication on bounded blocking workers; original arrival and current branch/window rechecked.",
+    "gossip": "Strict private profile/fork/topic/2198-byte limits; reserve before queue; invalid signatures rejected and penalized, capacity/local unavailability ignored without penalty.",
+    "http": "Private POST inclusion_list_coverage JSON/SSZ; 8192-byte limit before body/queue; authenticates before cache/publication. Shared IL body reads have an actual8-second production deadline, exercised on real incomplete TCP requests.",
+    "history": "Retain at most64 previously fully gossip-authenticated native candidates plus current highest. Ordinary highest-only/count gossip rules unchanged. This is not actual covered-bid selection.",
+    "fixtures": "Runtime and HTTP/processor positive coverage uses genuine SDK self-proposer signatures and stored parent; this does not qualify actual external registered-builder lifecycle or full reorg network acceptance."
+  },
+  "source_sha256": {
+    ".github/workflows/woof-protocol-components.yml": "97d5cd57d00f3e9bcc671c91301f5f7e549419fb07e7efb98029f384a1b4bc03",
+    "beacon_node/beacon_chain/src/inclusion_list_verification/native_package.rs": "a19e2219dbfc8a5e68fccb3de522264b3bbcb29862ae9f15b1ed70de27ef3e80",
+    "beacon_node/beacon_chain/src/inclusion_list_verification/native_package_tests.rs": "17f0220cc9dc6251c61998b738d08b43bf5b868d0af244a94348d0624bd48414",
+    "beacon_node/beacon_chain/src/payload_bid_verification/gossip_verified_bid.rs": "ad32f3a9a5906945984adeaa0c83591f07e8a176dd3a34755bbd92d8e6fcbf67",
+    "beacon_node/beacon_chain/src/payload_bid_verification/native_coverage.rs": "da9aae44a4e0a8a031da98b3f7b5f8390eeeb35c255cbd4658d198c88870d011",
+    "beacon_node/beacon_chain/src/payload_bid_verification/payload_bid_cache.rs": "b10228511933d83cb10a0805a9c9bc8679ad5856608a2432d0c3b1dbd5433042",
+    "beacon_node/beacon_processor/src/lib.rs": "96a2106fb20e81cd0b656c6b519eb7bfc46108b2b8bbb9970c77c97b9a980399",
+    "beacon_node/http_api/src/lib.rs": "ab498869b0ad8f7e0d321c8d27b9b0673e137c0dfe7b2e3a7ed50a287a979b83",
+    "beacon_node/http_api/src/validator/mod.rs": "8061f81e65180990eeeec666b9aa6a6fb5ce3bc2f65d9c3b03699ba697c5f0c0",
+    "beacon_node/http_api/src/validator/native_inclusion_packages.rs": "05fe7a449953b5c2029c88a605dc6ce4968d9c462cc56fb38dc34da521ce6072",
+    "beacon_node/http_api/tests/native_il_tests.rs": "81952f05fb7d48b511067e6d9ec0304edce6a14e7af044417eebe4d25ed99131",
+    "beacon_node/lighthouse_network/src/service/gossip_cache.rs": "a6c9f16fec4aa8169439607dc4f6617d66cc72ff70fd2d28e824c4bd7e7efe62",
+    "beacon_node/lighthouse_network/src/service/utils.rs": "00acfdf950d88a89985006df49cfb47419d5836272ebedab127e7afdcea05e8c",
+    "beacon_node/lighthouse_network/src/types/pubsub.rs": "f33539855dfc6485f6f8219da77c3706095936b3f75cb80ef46b8073dc34eef3",
+    "beacon_node/lighthouse_network/src/types/topics.rs": "618470546c84aa74a081ee1a065190ea889e553f13a5439e41c6bb83b9606a53",
+    "beacon_node/network/src/network_beacon_processor/gossip_methods.rs": "1c4231c695f122eccbb25635d304d1ec204f348b4dfe345104a0a4d17bec78a0",
+    "beacon_node/network/src/network_beacon_processor/mod.rs": "7f6b4fdaf2465faf22a20d28e72656c41663c1f7a2035dec9043447364ead9f5",
+    "beacon_node/network/src/service.rs": "fdc7b7d5457a68e8f3e0b208df04bf6eb12e8d49ce09ece4937f411fc3762193",
+    "beacon_node/network/src/service/native_il_cold_tests.rs": "e3ba545f05213246bab60454eaea75292f3f160870045f715281698047babbe3",
+    "beacon_node/beacon_chain/src/payload_bid_verification/native_coverage/ingress.rs": "0d8ca62a778b58f26749e435454aa2eba41108ad30e70b9090ab0c8141a40f92",
+    "beacon_node/beacon_chain/src/payload_bid_verification/native_coverage/ingress/tests.rs": "d18f2d82f2fd368e1e2e681324465530065e5e3a0cd15e1efac7fbf3bd1f24ef",
+    "beacon_node/http_api/src/native_body.rs": "8f0b9b63f112951f834e0339b97f66515f56f1fc0982f8c915db4b61b22587d4",
+    "beacon_node/http_api/src/validator/native_coverage.rs": "34262c9a0bbb20c66e88d1cdfadaea8e92c1c1079f11c72fce662b5531d8140b"
+  },
+  "component_image": {
+    "tag": "lighthouse:pq022-native-coverage-ingress-transport",
+    "manifest_list": "sha256:821e0aa0400b19773fb945136e5441900e98c729cdf078dff7aff2ff481172a4",
+    "deployment_qualified": false,
+    "note": "Ancestor release executable is inherited; shipping check is current-source but a new shipping executable still needs linking."
+  },
+  "attempts": {
+    "first": "Compile failed: missing AllCaches trait; corrected import.",
+    "second": "Shipping/gateway/history/body deadline and original complete-IL HTTP passed.",
+    "third": "Shipping and affected network/HTTP targets checked.",
+    "fourth": "12 focused executions passed including genuine SDK/HTTP/processor boundaries.",
+    "fifth": "Complete selected regressions passed including explicit original ignored cases; added peer-penalty/capacity assertions."
+  },
+  "remaining": [
+    "Coverage-triggered bounded cold consumers and fresh authenticated material comparison",
+    "Actual covered-candidate selection and external bare-block producer/VC/publication",
+    "Actual role-bound builder process and durable counters, full request/VRF/key lifecycle",
+    "EL scheduling/performance/latest8141 audit, exact shipping release images, Dora, own full devnet and hosted CI"
+  ],
+  "logs": {
+    "docs/reviews/pq-consolidation/native-coverage-runtime-ingress/first.log": {
+      "sha256": "9208df9a7a09ec9e0305a76edbdeb5023f5f720dd3f5d526c55ecb9e53c7a815",
+      "bytes": 6591
+    },
+    "docs/reviews/pq-consolidation/native-coverage-runtime-ingress/second.log": {
+      "sha256": "27b800d2b2e3cf2a88d43e5f3a1cc0380aaaa0338be7a93501560a26ad4b594e",
+      "bytes": 20661
+    },
+    "docs/reviews/pq-consolidation/native-coverage-runtime-ingress/third.log": {
+      "sha256": "88f06f6164d007922f8b73f7aaba89b1c43a206d2ce09265c96693e8204d52ee",
+      "bytes": 19737
+    },
+    "docs/reviews/pq-consolidation/native-coverage-runtime-ingress/fourth.log": {
+      "sha256": "0114869cb4cdc22090835f1f4448a5c7453a03834071452dcbb0708748f265ac",
+      "bytes": 34699
+    },
+    "docs/reviews/pq-consolidation/native-coverage-runtime-ingress/fifth.log": {
+      "sha256": "4687929f6aa157b3080bbafec7fef70cf2499083085c2df59b287ef39150f30a",
+      "bytes": 114317
+    }
+  }
+}

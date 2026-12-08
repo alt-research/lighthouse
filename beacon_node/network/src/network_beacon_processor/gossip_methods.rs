@@ -5316,6 +5316,34 @@ impl<T: BeaconChainTypes> NetworkBeaconProcessor<T> {
         }
     }
 
+    pub(super) fn process_native_coverage_error(
+        &self,
+        message_id: MessageId,
+        peer_id: PeerId,
+        error:beacon_chain::payload_bid_verification::native_coverage::ingress::NativeCoverageIngressError,
+    ) {
+        use beacon_chain::payload_bid_verification::native_coverage::{
+            NativeCoverageError as A, ingress::NativeCoverageIngressError as E,
+        };
+        let reject = matches!(error, E::Authentication(A::Scope(_) | A::InvalidSignature));
+        self.propagate_validation_result(
+            message_id,
+            peer_id,
+            if reject {
+                MessageAcceptance::Reject
+            } else {
+                MessageAcceptance::Ignore
+            },
+        );
+        if reject {
+            self.gossip_penalize_peer(
+                peer_id,
+                PeerAction::LowToleranceError,
+                "invalid_native_coverage",
+            );
+        }
+    }
+
     pub async fn process_gossip_native_inclusion_package(
         self: &Arc<Self>,
         message_id: MessageId,

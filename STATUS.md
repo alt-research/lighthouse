@@ -1,3 +1,31 @@
+## 2026-12-08: Native coverage runtime gateway and bounded transport
+
+Actual imported parent state, branch committee/dependency and current proposer/
+builder authority now feed the genuine SDK verifier on bounded blocking workers.
+Original arrival is frozen before queuing and clock/branch eligibility is checked
+again before cache import. Authentication never creates IL material or a valid bid.
+
+Private profile4 coverage gossip has exact2198-byte pre-decompression bounds and
+shares the bounded IL processor admission. Invalid signatures reject/penalize;
+local capacity/availability ignore without penalty. Private HTTP JSON/SSZ ingress
+reserves before the body and publishes only authenticated new claims. Shared
+private IL HTTP bodies now release admission after an8-second incomplete-read
+deadline, verified using actual partial TCP requests. Previously accepted lower
+native gossip candidates remain in bounded64-entry history, independently of
+unchanged canonical highest-only bid rules; the current highest remains visible.
+
+Current-source locked shipping cargo check and928 unique cases pass, with an
+additional real-crypto processor execution. Both original isolated beacon tests
+ran explicitly; no new skips, no unexecuted original ignored cases, no frozen
+root changes. All52 official native vectors and the independent private oracle
+remain unchanged. NATIVE-COVERAGE-RUNTIME-INGRESS-20261208.json retains exact
+source hashes and all five attempts. The image is a component qualification,
+not a newly linked shipping executable.
+
+Cold-root consumers, actual covered selection, external bare-block production,
+builder process/lifecycle, EL scheduling/performance, Dora, own full network and
+hosted CI remain open. No new full devnet has started.
+
 ## 2026-12-08: Native builder coverage authority foundation
 
 A private642-byte coverage message and2198-byte signed sidecar bind the complete

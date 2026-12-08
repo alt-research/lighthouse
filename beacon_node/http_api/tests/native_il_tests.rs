@@ -602,3 +602,174 @@ async fn native_complete_il_http_producer_json_ssz_errors_events_and_gossip() {
     assert_eq!(snapshot.transactions.len(), 1);
     assert_eq!(snapshot.materials, vec![material]);
 }
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn native_coverage_http_json_ssz_authentication_publication_and_capacity() {
+    use beacon_chain::{chain_config::PqProverConfig, test_utils::HARNESS_GENESIS_TIME};
+    use ssz::Encode;
+    use state_processing::AllCaches;
+    let mut spec = ForkName::Pq022.make_genesis_spec(ChainSpec::minimal());
+    spec.consensus_profile = types::ConsensusProfile::Dependency8288Pq022Material;
+    spec.pq_fork_version = [0x82, 0x88, 0, 4];
+    spec.x_committee_counts = vec![1];
+    spec.min_genesis_active_validator_count = 16;
+    spec.min_genesis_time = 0;
+    let keys: Vec<_> = (1..=16)
+        .map(|i| xmss::v022::XmssSecretKey::from_pruned_seed(&[i + 0x30; 32], 321..=340).unwrap())
+        .collect();
+    // No VRF proposal is produced here; genuine VRF production has its own gate.
+    let validators = keys
+        .iter()
+        .map(|key| state_processing::genesis::PqGenesisValidator {
+            pubkey: key.public_key(),
+            vrf_root: Hash256::repeat_byte(9),
+            withdrawal_credentials: Hash256::repeat_byte(4),
+            balance: 32_000_000_000,
+        })
+        .collect();
+    let header = execution_layer::test_utils::generate_genesis_header::<E>(&spec).unwrap();
+    let state = state_processing::genesis::initialize_pq_genesis(
+        header.block_hash().0,
+        HARNESS_GENESIS_TIME,
+        validators,
+        Some(header),
+        &spec,
+    )
+    .unwrap();
+    let mut tester =
+        http_api::test_utils::InteractiveTester::<E>::new_with_initializer_and_mutator(
+            Some(spec.clone()),
+            16,
+            Some(Box::new(move |builder| {
+                builder
+                    .deterministic_keypairs(16)
+                    .chain_config(ChainConfig {
+                        pq_prover: Some(PqProverConfig::InProcess {
+                            threads: 2,
+                            allow_unbound_leaves: false,
+                        }),
+                        verify_envelope_payload_hash_on_cl: false,
+                        ..Default::default()
+                    })
+                    .genesis_state_ephemeral_store(state)
+                    .mock_execution_layer_with_profile()
+            })),
+            None,
+            http_api::Config::default(),
+            false,
+            NodeCustodyType::Fullnode,
+        )
+        .await;
+    let slot = Slot::new(1);
+    tester.harness.set_current_slot(slot);
+    let chain = &tester.harness.chain;
+    let head = chain.canonical_head.cached_head();
+    let parent = head.head_block_root();
+    let (_, dependent_root) = chain
+        .inclusion_list_committee(parent, Slot::new(0))
+        .unwrap();
+    let mut state = head.snapshot.beacon_state.clone();
+    state.build_all_caches(&spec).unwrap();
+    state_processing::state_advance::complete_state_advance(&mut state, None, slot, None, &spec)
+        .unwrap();
+    let proposer = state.get_beacon_proposer_index(slot, &spec).unwrap();
+    let make = |bid: u8, leaf: u32| {
+        let message = types::NativeILCoverage8288 {
+            slot,
+            proposer_index: proposer as u64,
+            builder_index: types::consts::gloas::BUILDER_INDEX_SELF_BUILD,
+            parent_block_root: parent,
+            bid_root: Hash256::repeat_byte(bid),
+            inclusion_list_slot: Slot::new(0),
+            dependent_root,
+            committee_bits: Default::default(),
+            inclusion_list_roots: Default::default(),
+        };
+        let root = message.private_signing_root(
+            state.fork().current_version,
+            state.genesis_validators_root(),
+        );
+        types::SignedNativeILCoverage8288 {
+            message,
+            signature: keys[proposer].sign(&root.0, leaf).unwrap(),
+        }
+    };
+    let mut url = tester.client.server().expose_full().clone();
+    url.set_path("/eth/v1/validator/inclusion_list_coverage");
+    let client = reqwest::Client::new();
+    let signed = make(33, 321);
+    let mut invalid = signed.clone();
+    invalid.signature = types::XmssSignatureV022::empty();
+    let request = |body| {
+        client
+            .post(url.clone())
+            .header(eth2::CONSENSUS_VERSION_HEADER, "pq")
+            .json(&serde_json::json!({"data":body}))
+    };
+    let rejected = request(&invalid).send().await.unwrap();
+    assert_eq!(rejected.status(), StatusCode::BAD_REQUEST);
+    assert!(
+        chain
+            .native_il_coverage_cache
+            .get(slot, parent, signed.message.bid_root)
+            .is_none()
+    );
+    let response = request(&signed).send().await.unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
+    assert_eq!(
+        response.json::<serde_json::Value>().await.unwrap()["data"],
+        true
+    );
+    let publication = tester.network_rx.network_recv.recv().await.unwrap();
+    assert!(
+        matches!(publication,network::NetworkMessage::Publish { messages } if messages.iter().any(|value| matches!(value,lighthouse_network::PubsubMessage::NativeCoverage(value) if **value==signed)))
+    );
+    let duplicate = request(&signed).send().await.unwrap();
+    assert_eq!(
+        duplicate.json::<serde_json::Value>().await.unwrap()["data"],
+        false
+    );
+    let ssz = make(34, 322);
+    let response = client
+        .post(url.clone())
+        .header(eth2::CONSENSUS_VERSION_HEADER, "pq")
+        .header(eth2::CONTENT_TYPE_HEADER, eth2::SSZ_CONTENT_TYPE_HEADER)
+        .body(ssz.as_ssz_bytes())
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
+    assert_eq!(
+        chain
+            .native_il_coverage_cache
+            .get(slot, parent, ssz.message.bid_root)
+            .unwrap()
+            .signed()
+            .as_ref(),
+        &ssz
+    );
+    let _publication = tester.network_rx.network_recv.recv().await.unwrap();
+    let held = (0..16)
+        .map(|_| chain.reserve_native_coverage_ingress().unwrap())
+        .collect::<Vec<_>>();
+    assert_eq!(
+        request(&make(35, 323)).send().await.unwrap().status(),
+        StatusCode::INTERNAL_SERVER_ERROR
+    );
+    drop(held);
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    let early=tokio::time::timeout(Duration::from_secs(3),async {
+        let mut socket=tokio::net::TcpStream::connect((url.host_str().unwrap(),url.port_or_known_default().unwrap())).await.unwrap();
+        socket.write_all(b"POST /eth/v1/validator/inclusion_list_coverage HTTP/1.1\r\nHost: localhost\r\nEth-Consensus-Version: pq\r\nContent-Type: application/json\r\nContent-Length: 8193\r\nConnection: close\r\n\r\n").await.unwrap();
+        let mut response=Vec::new();socket.read_to_end(&mut response).await.unwrap();String::from_utf8(response).unwrap()
+    }).await.unwrap();
+    assert!(early.starts_with("HTTP/1.1 413"), "{early}");
+    assert!(
+        chain
+            .native_builder_inclusion_view(parent, slot)
+            .unwrap()
+            .material
+            .materials
+            .is_empty()
+    );
+}

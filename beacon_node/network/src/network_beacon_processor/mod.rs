@@ -924,6 +924,50 @@ impl<T: BeaconChainTypes> NetworkBeaconProcessor<T> {
         })
     }
 
+    pub fn send_gossip_native_coverage(
+        self: &Arc<Self>,
+        message_id: MessageId,
+        peer_id: PeerId,
+        signed: Arc<types::SignedNativeILCoverage8288>,
+        seen: Duration,
+    ) -> Result<(), Error<T::EthSpec>> {
+        let pending = self
+            .chain
+            .reserve_native_coverage_ingress()
+            .and_then(|ingress| self.chain.admit_native_coverage(signed, seen, ingress));
+        let pending = match pending {
+            Ok(pending) => pending,
+            Err(error) => {
+                self.process_native_coverage_error(message_id, peer_id, error);
+                return Ok(());
+            }
+        };
+        let processor = self.clone();
+        self.try_send(BeaconWorkEvent {
+            drop_during_sync: true,
+            work: Work::GossipNativeCoverage(Box::pin(async move {
+                match processor
+                    .chain
+                    .verify_and_import_native_coverage(pending)
+                    .await
+                {
+                    Ok(changed) => processor.propagate_validation_result(
+                        message_id,
+                        peer_id,
+                        if changed {
+                            lighthouse_network::MessageAcceptance::Accept
+                        } else {
+                            lighthouse_network::MessageAcceptance::Ignore
+                        },
+                    ),
+                    Err(error) => {
+                        processor.process_native_coverage_error(message_id, peer_id, error)
+                    }
+                }
+            })),
+        })
+    }
+
     /// Reserve complete-packet memory before the processor queue owns it.
     pub fn send_gossip_native_inclusion_package(
         self: &Arc<Self>,

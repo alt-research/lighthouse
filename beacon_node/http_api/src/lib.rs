@@ -19,6 +19,7 @@ mod database;
 mod inclusion_list_view;
 mod light_client;
 mod metrics;
+mod native_body;
 mod peer;
 mod produce_block;
 mod proposer_duties;
@@ -2105,6 +2106,13 @@ pub async fn serve<T: BeaconChainTypes>(
         task_spawner_filter.clone(),
         chain_filter.clone(),
     );
+    let post_native_coverage = validator::native_coverage::post(
+        eth_v1.clone(),
+        not_while_syncing_filter.clone(),
+        task_spawner_filter.clone(),
+        chain_filter.clone(),
+        network_tx_filter.clone(),
+    );
     let post_native_inclusion_package = validator::native_inclusion_packages::post(
         eth_v1.clone(),
         not_while_syncing_filter.clone(),
@@ -3776,7 +3784,8 @@ pub async fn serve<T: BeaconChainTypes>(
                             .uor(post_beacon_execution_proofs)
                             .uor(post_validator_proposer_preferences_ssz)
                             .uor(post_validator_inclusion_list_ssz)
-                            .uor(post_native_inclusion_package.clone()),
+                            .uor(post_native_inclusion_package.clone())
+                            .uor(post_native_coverage.clone()),
                     )
                     .uor(post_beacon_blocks)
                     .uor(post_beacon_blinded_blocks)
@@ -3792,6 +3801,7 @@ pub async fn serve<T: BeaconChainTypes>(
                     .uor(post_validator_proposer_preferences)
                     .uor(post_validator_inclusion_list)
                     .uor(post_native_inclusion_package)
+                    .uor(post_native_coverage)
                     .uor(post_beacon_execution_payload_envelopes)
                     .uor(post_beacon_execution_payload_bids)
                     .uor(post_beacon_state_validators)

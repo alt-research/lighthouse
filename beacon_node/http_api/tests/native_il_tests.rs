@@ -353,12 +353,11 @@ async fn native_builder_inputs_http_uses_real_preferences_and_reports_inactive_r
         &spec.fork_at_epoch(slot.epoch(E::slots_per_epoch())),
         chain.genesis_validators_root,
     );
+    let block = types::BeaconBlock::Pq022(contents.block);
     let signature = keys[proposer]
-        .sign(&contents.block.signing_root(domain).0, 322)
+        .sign(&block.signing_root(domain).0, 322)
         .unwrap();
-    let signed =
-        types::SignedBeaconBlock::from_block(types::BeaconBlock::Pq022(contents.block), signature)
-            .unwrap();
+    let signed = types::SignedBeaconBlock::from_block(block, signature).unwrap();
     let root = signed.canonical_root();
     for unknown_index in [false, true] {
         let mut bad = signed.clone();

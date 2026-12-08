@@ -1,0 +1,237 @@
+#0 building with "default" instance using docker driver
+
+#1 [internal] load build definition from CL.native-builder-journal-store.Dockerfile
+#1 transferring dockerfile: 1.41kB done
+#1 DONE 0.0s
+
+#2 resolve image config for docker-image://docker.io/docker/dockerfile:1@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183
+#2 DONE 0.0s
+
+#3 docker-image://docker.io/docker/dockerfile:1@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183
+#3 resolve docker.io/docker/dockerfile:1@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183 done
+#3 CACHED
+
+#4 [internal] load metadata for docker.io/library/lighthouse:pq022-native-builder-journal-binding-lcli
+#4 DONE 3.5s
+
+#5 [internal] load .dockerignore
+#5 transferring context: 157B done
+#5 DONE 0.0s
+
+#6 [stage-0 1/5] FROM docker.io/library/lighthouse:pq022-native-builder-journal-binding-lcli@sha256:16ee92478a6bf3ccdc607a1170a9845bbf2b04729fcc4af927bee07903ca3258
+#6 resolve docker.io/library/lighthouse:pq022-native-builder-journal-binding-lcli@sha256:16ee92478a6bf3ccdc607a1170a9845bbf2b04729fcc4af927bee07903ca3258 0.0s done
+#6 DONE 0.0s
+
+#7 [internal] load build context
+#7 transferring context: 238.01kB 0.1s done
+#7 DONE 0.1s
+
+#8 [stage-0 2/5] WORKDIR /lighthouse
+#8 CACHED
+
+#9 [stage-0 3/5] COPY --exclude=.git . .
+#9 DONE 0.7s
+
+#10 [stage-0 4/5] RUN printf '%s\n' '701152889d4a1dcaacb5ce4959a77047c97170f8c6fee13aa2182ff6b57d4520  validator_client/slashing_protection/src/lib.rs' 'b80e39f6643de0f89de1750fd163ba0f5c4c6e9ee95e6371c8403cda30099efd  validator_client/slashing_protection/src/xmss_signer_v022.rs' '9d061a9cb5ea0a6c0dfc450564a80acf62756515ac7e496b04800cdbc31ba57c  validator_client/slashing_protection/src/xmss_builder_journal_v022.rs' 'e00c72c8b7e38264ecc861849aa483916351e88fe43952acb1af92f3ef2cc413  validator_client/slashing_protection/src/xmss_builder_journal_v022/tests.rs' | sha256sum --check
+#10 0.156 validator_client/slashing_protection/src/lib.rs: OK
+#10 0.156 validator_client/slashing_protection/src/xmss_signer_v022.rs: OK
+#10 0.156 validator_client/slashing_protection/src/xmss_builder_journal_v022.rs: OK
+#10 0.156 validator_client/slashing_protection/src/xmss_builder_journal_v022/tests.rs: OK
+#10 DONE 0.2s
+
+#11 [stage-0 5/5] RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,id=lighthouse-target-cgu1,target=/lighthouse/target,sharing=locked test -n "native-builder-journal-store-second" && find . -path ./refs -prune -o -path ./target -prune -o -path ./.git -prune -o -type f \( -name '*.rs' -o -name Cargo.toml -o -name Cargo.lock \) -exec touch {} + && cargo check --locked --release -p lighthouse -p lcli --features portable,spec-minimal --message-format=short && cargo test --locked --release -p slashing_protection --lib --features types/portable --message-format=short
+#11 3.192     Checking fixed_bytes v0.1.0 (/lighthouse/consensus/fixed_bytes)
+#11 3.195     Checking xmss v0.1.0 (/lighthouse/crypto/xmss)
+#11 3.217     Checking bls v0.2.0 (/lighthouse/crypto/bls)
+#11 3.227     Checking merkle_proof v0.2.0 (/lighthouse/consensus/merkle_proof)
+#11 3.248     Checking swap_or_not_shuffle v0.2.0 (/lighthouse/consensus/swap_or_not_shuffle)
+#11 3.258     Checking eth2_interop_keypairs v0.2.0 (/lighthouse/common/eth2_interop_keypairs)
+#11 3.265     Checking kzg v0.1.0 (/lighthouse/crypto/kzg)
+#11 3.279     Checking int_to_bytes v0.2.0 (/lighthouse/consensus/int_to_bytes)
+#11 3.293     Checking metrics v0.2.0 (/lighthouse/common/metrics)
+#11 3.305     Checking types v0.2.1 (/lighthouse/consensus/types)
+#11 3.314     Checking eth2_key_derivation v0.1.0 (/lighthouse/crypto/eth2_key_derivation)
+#11 3.340     Checking eth2_keystore v0.1.0 (/lighthouse/crypto/eth2_keystore)
+#11 3.408    Compiling pq_prover v0.1.0 (/lighthouse/beacon_node/pq_prover)
+#11 3.551     Checking pq_measurement v0.1.0 (/lighthouse/common/pq_measurement)
+#11 3.673     Checking pretty_reqwest_error v0.1.0 (/lighthouse/common/pretty_reqwest_error)
+#11 3.732    Compiling workspace_members v0.1.0 (/lighthouse/common/workspace_members)
+#11 3.843     Checking logging v0.2.0 (/lighthouse/common/logging)
+#11 4.168    Compiling lighthouse_version v8.4.0-rc.0 (/lighthouse/common/lighthouse_version)
+#11 7.186     Checking state_processing v0.2.0 (/lighthouse/consensus/state_processing)
+#11 7.395     Checking builder_types v0.1.0 (/lighthouse/common/builder_types)
+#11 7.471     Checking proto_array v0.2.0 (/lighthouse/consensus/proto_array)
+#11 7.624     Checking eip_3076 v0.1.0 (/lighthouse/common/eip_3076)
+#11 7.662     Checking fork_choice v0.1.0 (/lighthouse/consensus/fork_choice)
+#11 7.750     Checking eth2 v0.1.0 (/lighthouse/common/eth2)
+#11 8.496    Compiling eth2_config v0.2.0 (/lighthouse/common/eth2_config)
+#11 8.574     Checking task_executor v0.1.0 (/lighthouse/common/task_executor)
+#11 8.675     Checking filesystem v0.1.0 (/lighthouse/common/filesystem)
+#11 8.696     Checking slot_clock v0.2.0 (/lighthouse/common/slot_clock)
+#11 8.703    Compiling eth2_network_config v0.2.0 (/lighthouse/common/eth2_network_config)
+#11 8.743    Compiling deposit_contract v0.2.0 (/lighthouse/common/deposit_contract)
+#11 9.269     Checking lockfile v0.1.0 (/lighthouse/common/lockfile)
+#11 9.322     Checking eth2_wallet v0.1.0 (/lighthouse/crypto/eth2_wallet)
+#11 9.330     Checking clap_utils v0.1.0 (/lighthouse/common/clap_utils)
+#11 9.349     Checking genesis v0.2.0 (/lighthouse/beacon_node/genesis)
+#11 9.362     Checking directory v0.1.0 (/lighthouse/common/directory)
+#11 9.387     Checking lru_cache v0.1.0 (/lighthouse/common/lru_cache)
+#11 9.402     Checking network_utils v0.1.0 (/lighthouse/common/network_utils)
+#11 9.405     Checking validator_dir v0.1.0 (/lighthouse/common/validator_dir)
+#11 9.439     Checking lighthouse_network v0.2.0 (/lighthouse/beacon_node/lighthouse_network)
+#11 9.441     Checking account_utils v0.1.0 (/lighthouse/common/account_utils)
+#11 9.507     Checking store v0.2.0 (/lighthouse/beacon_node/store)
+#11 9.737     Checking builder_client v0.1.0 (/lighthouse/beacon_node/builder_client)
+#11 9.867     Checking environment v0.1.2 (/lighthouse/lighthouse/environment)
+#11 9.929     Checking execution_layer v0.1.0 (/lighthouse/beacon_node/execution_layer)
+#11 10.01     Checking slasher v0.1.0 (/lighthouse/slasher)
+#11 10.09     Checking health_metrics v0.1.0 (/lighthouse/common/health_metrics)
+#11 10.13     Checking operation_pool v0.2.0 (/lighthouse/beacon_node/operation_pool)
+#11 10.23     Checking fast_confirmation v0.1.0 (/lighthouse/consensus/fast_confirmation)
+#11 10.29     Checking proof_engine v0.1.0 (/lighthouse/beacon_node/proof_engine)
+#11 10.32     Checking oneshot_broadcast v0.1.0 (/lighthouse/common/oneshot_broadcast)
+#11 10.34     Checking slashing_protection v0.1.0 (/lighthouse/validator_client/slashing_protection)
+#11 10.43     Checking axum_utils v0.1.0 (/lighthouse/common/axum_utils)
+#11 10.46     Checking validator_metrics v0.1.0 (/lighthouse/validator_client/validator_metrics)
+#11 10.47     Checking malloc_utils v0.1.0 (/lighthouse/common/malloc_utils)
+#11 10.49     Checking system_health v0.1.0 (/lighthouse/common/system_health)
+#11 10.55     Checking beacon_chain v0.2.0 (/lighthouse/beacon_node/beacon_chain)
+#11 10.57     Checking warp_utils v0.1.0 (/lighthouse/common/warp_utils)
+#11 10.63     Checking beacon_processor v0.1.0 (/lighthouse/beacon_node/beacon_processor)
+#11 10.79     Checking beacon_node_fallback v0.1.0 (/lighthouse/validator_client/beacon_node_fallback)
+#11 10.92     Checking validator_store v0.1.0 (/lighthouse/validator_client/validator_store)
+#11 10.97     Checking signing_method v0.1.0 (/lighthouse/validator_client/signing_method)
+#11 11.03     Checking monitoring_api v0.1.0 (/lighthouse/common/monitoring_api)
+#11 11.11     Checking initialized_validators v0.1.0 (/lighthouse/validator_client/initialized_validators)
+#11 11.20     Checking doppelganger_service v0.1.0 (/lighthouse/validator_client/doppelganger_service)
+#11 11.28     Checking builder_store v0.1.0 (/lighthouse/validator_client/builder_store)
+#11 11.34     Checking graffiti_file v0.1.0 (/lighthouse/validator_client/graffiti_file)
+#11 11.37     Checking validator_services v0.1.0 (/lighthouse/validator_client/validator_services)
+#11 11.86     Checking network v0.2.0 (/lighthouse/beacon_node/network)
+#11 11.91     Checking http_metrics v0.1.0 (/lighthouse/beacon_node/http_metrics)
+#11 12.02     Checking timer v0.2.0 (/lighthouse/beacon_node/timer)
+#11 12.08     Checking lighthouse_validator_store v0.1.0 (/lighthouse/validator_client/lighthouse_validator_store)
+#11 12.30     Checking validator_http_api v0.1.0 (/lighthouse/validator_client/http_api)
+#11 12.83     Checking http_api v0.1.0 (/lighthouse/beacon_node/http_api)
+#11 13.29     Checking slasher_service v0.1.0 (/lighthouse/slasher/service)
+#11 13.37     Checking client v0.2.0 (/lighthouse/beacon_node/client)
+#11 13.61     Checking beacon_node v8.4.0-rc.0 (/lighthouse/beacon_node)
+#11 13.76     Checking validator_http_metrics v0.1.0 (/lighthouse/validator_client/http_metrics)
+#11 13.84     Checking eth2_wallet_manager v0.1.0 (/lighthouse/common/eth2_wallet_manager)
+#11 13.86    Compiling lighthouse v8.4.0-rc.0 (/lighthouse/lighthouse)
+#11 13.90     Checking account_manager v8.4.0-rc.0 (/lighthouse/account_manager)
+#11 13.99     Checking boot_node v8.4.0-rc.0 (/lighthouse/boot_node)
+#11 14.09     Checking database_manager v0.1.0 (/lighthouse/database_manager)
+#11 14.22     Checking validator_manager v0.1.0 (/lighthouse/validator_manager)
+#11 14.34     Checking tracing_samplers v0.1.0 (/lighthouse/common/tracing_samplers)
+#11 14.35     Checking lcli v8.4.0-rc.0 (/lighthouse/lcli)
+#11 14.48     Checking validator_client v8.4.0-rc.0 (/lighthouse/validator_client)
+#11 14.78     Finished `release` profile [optimized] target(s) in 12.34s
+#11 15.00    Compiling fixed_bytes v0.1.0 (/lighthouse/consensus/fixed_bytes)
+#11 15.00    Compiling kzg v0.1.0 (/lighthouse/crypto/kzg)
+#11 15.02    Compiling bls v0.2.0 (/lighthouse/crypto/bls)
+#11 15.05    Compiling eth2_interop_keypairs v0.2.0 (/lighthouse/common/eth2_interop_keypairs)
+#11 15.06    Compiling merkle_proof v0.2.0 (/lighthouse/consensus/merkle_proof)
+#11 15.08    Compiling swap_or_not_shuffle v0.2.0 (/lighthouse/consensus/swap_or_not_shuffle)
+#11 15.09    Compiling xmss v0.1.0 (/lighthouse/crypto/xmss)
+#11 15.10    Compiling int_to_bytes v0.2.0 (/lighthouse/consensus/int_to_bytes)
+#11 15.12    Compiling types v0.2.1 (/lighthouse/consensus/types)
+#11 15.12    Compiling filesystem v0.1.0 (/lighthouse/common/filesystem)
+#11 18.72    Compiling eip_3076 v0.1.0 (/lighthouse/common/eip_3076)
+#11 19.17    Compiling slashing_protection v0.1.0 (/lighthouse/validator_client/slashing_protection)
+#11 22.08     Finished `release` profile [optimized] target(s) in 7.26s
+#11 22.10      Running unittests src/lib.rs (target/release/deps/slashing_protection-72afc4452c816ee2)
+#11 22.10 
+#11 22.10 running 76 tests
+#11 22.31 test attestation_tests::invalid_double_vote_diff_domain ... ok
+#11 22.31 test attestation_tests::invalid_double_vote_diff_source ... ok
+#11 22.31 test attestation_tests::invalid_double_vote_diff_data ... ok
+#11 22.32 test attestation_tests::invalid_double_vote_diff_source_multi ... ok
+#11 22.38 test attestation_tests::invalid_double_vote_diff_target ... ok
+#11 22.39 test attestation_tests::invalid_prev_surrounds_new ... ok
+#11 22.39 test attestation_tests::invalid_source_exceeds_target ... ok
+#11 22.40 test attestation_tests::invalid_prev_surrounds_new_multiple ... ok
+#11 22.48 test attestation_tests::invalid_unregistered_validator ... ok
+#11 22.50 test attestation_tests::invalid_surrounding_from_first_source ... ok
+#11 22.51 test attestation_tests::invalid_surrounding_multiple_votes ... ok
+#11 22.51 test attestation_tests::invalid_surrounding_single ... ok
+#11 22.57 test attestation_tests::valid_empty_history ... ok
+#11 22.59 test attestation_tests::valid_genesis ... ok
+#11 22.61 test attestation_tests::valid_multiple_validators_double_vote ... ok
+#11 22.62 test attestation_tests::valid_multiple_validators_not_surrounding ... ok
+#11 22.67 test attestation_tests::valid_out_of_order_attestation ... ok
+#11 22.68 test attestation_tests::valid_repeat_attestation ... ok
+#11 22.70 test attestation_tests::valid_source_from_first_entry ... ok
+#11 22.71 test attestation_tests::valid_vote_chain_repeat_first ... ok
+#11 22.75 test block_tests::invalid_double_block_proposal ... ok
+#11 22.75 test block_tests::invalid_double_block_proposal_diff_domain ... ok
+#11 22.77 test attestation_tests::valid_vote_chain_repeat_last ... ok
+#11 22.78 test attestation_tests::valid_vote_chain_repeat_middle ... ok
+#11 22.78 test block_tests::invalid_unregistered_validator ... ok
+#11 22.81 test block_tests::valid_blocks ... ok
+#11 22.81 test block_tests::valid_empty_history ... ok
+#11 22.82 test block_tests::valid_same_block ... ok
+#11 22.83 test block_tests::valid_same_block_different_validator ... ok
+#11 22.83 test extra_interchange_tests::export_non_existent_key ... ok
+#11 22.84 test extra_interchange_tests::export_same_key_twice ... ok
+#11 22.86 test parallel_tests::attestation_surround_fest ... ok
+#11 22.86 test parallel_tests::attestation_same_target ... ok
+#11 22.86 test block_tests::valid_same_slot_different_validator ... ok
+#11 22.87 test parallel_tests::block_same_slot ... ok
+#11 22.88 test registration_tests::reregister_validator ... ok
+#11 22.88 test slashing_database::tests::connection_settings_applied ... ok
+#11 22.88 test parallel_tests::xmss_leaf_reservations_survive_races_and_restarts ... ok
+#11 22.88 test registration_tests::double_register_validators ... ok
+#11 22.90 test slashing_database::tests::double_create_error ... ok
+#11 22.90 test test::signing_root_partial_eq ... ok
+#11 23.10 test xmss_builder_journal_v022::tests::journal_bounds_live_plans_and_prunes_only_after_monotonic_finalized_checkpoint ... ok
+#11 23.22 test xmss_builder_journal_v022::tests::journal_commits_before_signing_and_restores_all_shared_builder_duties ... ok
+#11 23.26 test xmss_builder_journal_v022::tests::journal_restore_refuses_missing_corrupt_or_wrong_scope_without_resetting_history ... ok
+#11 23.27 test xmss_counter_v022::tests::builder_journal_checkpoint_is_chain_bound_cas_without_consuming_a_leaf ... ok
+#11 23.28 test xmss_counter_v022::tests::builder_journal_checkpoint_survives_complete_db_restore_and_bounds_competing_updates ... ok
+#11 23.33 test xmss_counter_v022::tests::builder_journal_missing_used_history_binding_cannot_be_reinitialized ... ok
+#11 23.34 test xmss_counter_v022::tests::complete_counter_restore_requires_readiness_and_external_high_water ... ok
+#11 23.38 test xmss_counter_v022::tests::concurrent_counter_reservations_never_reuse_a_leaf ... ok
+#11 23.39 test xmss_counter_v022::tests::counter_commits_before_signing_and_retries_exact_request_only ... ok
+#11 23.41 test xmss_counter_v022::tests::counter_refuses_partial_history_and_legacy_allocator ... ok
+#11 23.42 test xmss_counter_v022::tests::counter_sdk_u32_boundary_exhaustion_and_retry ... ok
+#11 23.45 test xmss_counter_v022::tests::keystore_or_legacy_history_does_not_initialize_latest_counter ... ok
+#11 23.48 test xmss_fence_v022::tests::fenced_real_signing_detects_complete_database_rollback ... ok
+#11 23.50 test xmss_fence_v022::tests::missing_corrupt_and_used_key_fences_are_never_initialized_implicitly ... ok
+#11 23.53 test xmss_fence_v022::tests::retained_fence_is_monotone_identity_bound_and_exclusively_locked ... ok
+#11 23.54 test xmss_history::tests::fresh_initialization_cannot_erase_existing_history_or_partially_commit ... ok
+#11 23.54 test xmss_history::tests::full_offline_database_restore_preserves_network_and_leaf_protection ... ok
+#11 23.56 test xmss_history::tests::keystore_only_or_bls_interchange_cannot_grant_xmss_history ... ok
+#11 23.58 test xmss_material_v022::tests::actual_sdk_last_u32_leaf_survives_material_restore_and_verifies ... ok
+#11 23.58 test xmss_material_v022::tests::authenticated_descriptor_cannot_change_profile_sdk_identity_or_leaf_range ... ok
+#11 23.58 test xmss_material_v022::tests::missing_malformed_or_historical_material_never_generates_a_key ... ok
+#11 23.58 test xmss_material_v022::tests::native_material_authenticates_exact_seed_key_range_and_refuses_overwrite ... ok
+#11 23.59 test xmss_provision_v022::tests::disabled_key_is_never_reenabled_by_initialization ... ok
+#11 23.61 test xmss_provision_v022::tests::unused_init_is_restartable_but_never_resets_used_history_or_fence ... ok
+#11 23.62 test xmss_signer_v022::tests::fence_write_failure_burns_reservation_without_reaching_crypto ... ok
+#11 23.65 test xmss_signer_v022::tests::independent_fence_commits_after_sql_and_before_any_sdk_call ... ok
+#11 23.85 test xmss_signer_v022::tests::native_il_coverage_shares_builder_counter_and_complete_recovery ... ok
+#11 23.88 test slashing_database::tests::open_non_existent_error ... ok
+#11 23.90 test slashing_database::tests::test_transaction_failure ... ok
+#11 23.92 test xmss_signer_v022::tests::owned_fenced_session_shares_one_real_counter_across_concurrent_duties ... ok
+#11 23.95 test xmss_signer_v022::tests::real_counter_signer_restore_requires_complete_history_range_and_external_fence ... ok
+#11 23.96 test xmss_signer_v022::tests::real_counter_signer_commits_before_crypto_and_burns_failed_reservations ... ok
+#11 24.01 test xmss_signer_v022::tests::real_counter_signer_block_and_attestation_slashability_and_shared_counter ... ok
+#11 24.09 test xmss_signer_v022::tests::real_counter_signer_serializes_concurrent_duties_and_refuses_exhaustion ... ok
+#11 28.20 test slashing_database::tests::double_open_error ... ok
+#11 28.20 
+#11 28.20 test result: ok. 76 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 6.10s
+#11 28.20 
+#11 DONE 28.4s
+
+#12 exporting to image
+#12 exporting layers
+#12 exporting layers 0.5s done
+#12 exporting manifest sha256:3ba407f2d46c465e6229c6acee0d86fb7b50d485a5d11a590be043d181885a7e done
+#12 exporting config sha256:36caeb3a6502e96bbe8f01e9c2096690d7617ee51687a7fbd0f77f49607d5051 done
+#12 exporting attestation manifest sha256:b87e814883283b7e679c8470ed21313c0b11650cc50aad853891b4edf7817576 done
+#12 exporting manifest list sha256:13886dcc0a3dec250713a5817574ed195b7ec0dcdbb2e48ea07d05130127e22d done
+#12 naming to docker.io/library/lighthouse:pq022-native-builder-journal-store done
+#12 unpacking to docker.io/library/lighthouse:pq022-native-builder-journal-store
+#12 unpacking to docker.io/library/lighthouse:pq022-native-builder-journal-store 0.2s done
+#12 DONE 0.9s

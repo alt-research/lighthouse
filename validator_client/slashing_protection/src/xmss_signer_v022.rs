@@ -278,6 +278,9 @@ impl FencedXmssSigner {
     pub fn public_key(&self) -> types::XmssPublicKey {
         self.key.public_key()
     }
+    pub fn genesis_validators_root(&self) -> Hash256 {
+        self.genesis
+    }
     pub fn leaf_range(&self) -> std::ops::RangeInclusive<u32> {
         self.key.leaf_range()
     }

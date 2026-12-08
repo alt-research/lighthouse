@@ -1809,3 +1809,22 @@ failed attempts, exact sources and test-profile rationale.
 External builder coverage/selection/cold consumers and process, genuine paired EL
 proof acceptance, native lifecycle and performance, exact release artifacts and
 whole own-network/CI acceptance remain open. No persistent devnet or PR started.
+
+
+## 2026-12-09: Durable native builder public-plan recovery
+
+Native builder candidates and selected envelopes now have a bounded immutable
+public-data journal. Fsynced bodies/manifests are checkpointed in the existing
+complete signing DB before any associated signature; missing or corrupt restore
+material refuses startup. All bid, coverage and envelope signatures use the
+same genuine SDK022 key-global counter and independent recovery fence. Finalized
+cache pruning never deletes signing history. This is a storage primitive; the
+actual external builder process and typed plan authority remain open.
+
+Shipping lighthouse/lcli check, all76 slashing library cases, unchanged old BLS
+v0 migration and original official interchange integration pass:78 top-level
+cases, zero failures or skips (38 interchange files run normal and minified).
+No expected roots or old fixtures changed. See NATIVE-BUILDER-JOURNAL-STORE-20261209.json.
+Parent execution gas recovery, builder activation/lifecycle, exact deployment
+artifacts, remaining EL/Dora work and whole own-network/hosted CI gates remain.
+No fresh devnet or review-ready PR is claimed.

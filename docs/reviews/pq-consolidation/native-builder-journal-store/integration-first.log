@@ -1,0 +1,98 @@
+#0 building with "default" instance using docker driver
+
+#1 [internal] load build definition from CL.native-builder-journal-store-integration.Dockerfile
+#1 transferring dockerfile: 2.15kB 0.0s done
+#1 DONE 0.0s
+
+#2 resolve image config for docker-image://docker.io/docker/dockerfile:1@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183
+#2 DONE 6.2s
+
+#3 docker-image://docker.io/docker/dockerfile:1@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183
+#3 resolve docker.io/docker/dockerfile:1@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183 done
+#3 CACHED
+
+#4 [context interchange] load .dockerignore
+#4 transferring interchange: 2B done
+#4 DONE 0.0s
+
+#5 [internal] load metadata for docker.io/library/lighthouse:pq022-native-builder-journal-store
+#5 DONE 3.0s
+
+#6 [internal] load .dockerignore
+#6 transferring context: 157B done
+#6 DONE 0.0s
+
+#7 [context interchange] load from client
+#7 transferring interchange: 7.93kB done
+#7 DONE 0.0s
+
+#8 [stage-0 1/7] FROM docker.io/library/lighthouse:pq022-native-builder-journal-store@sha256:13886dcc0a3dec250713a5817574ed195b7ec0dcdbb2e48ea07d05130127e22d
+#8 resolve docker.io/library/lighthouse:pq022-native-builder-journal-store@sha256:13886dcc0a3dec250713a5817574ed195b7ec0dcdbb2e48ea07d05130127e22d 0.0s done
+#8 ...
+
+#9 [internal] load build context
+#9 transferring context: 293.25kB 0.1s done
+#9 DONE 0.1s
+
+#8 [stage-0 1/7] FROM docker.io/library/lighthouse:pq022-native-builder-journal-store@sha256:13886dcc0a3dec250713a5817574ed195b7ec0dcdbb2e48ea07d05130127e22d
+#8 DONE 10.9s
+
+#10 [stage-0 2/7] WORKDIR /lighthouse
+#10 DONE 0.0s
+
+#11 [stage-0 3/7] COPY --exclude=.git . .
+#11 DONE 0.8s
+
+#12 [stage-0 4/7] COPY --from=interchange /interchange-tests-v5.3.0.tar.gz /lighthouse/validator_client/slashing_protection/interchange-tests-v5.3.0.tar.gz
+#12 DONE 0.0s
+
+#13 [stage-0 5/7] RUN printf '%s\n' '701152889d4a1dcaacb5ce4959a77047c97170f8c6fee13aa2182ff6b57d4520  validator_client/slashing_protection/src/lib.rs' 'b80e39f6643de0f89de1750fd163ba0f5c4c6e9ee95e6371c8403cda30099efd  validator_client/slashing_protection/src/xmss_signer_v022.rs' '9d061a9cb5ea0a6c0dfc450564a80acf62756515ac7e496b04800cdbc31ba57c  validator_client/slashing_protection/src/xmss_builder_journal_v022.rs' 'e00c72c8b7e38264ecc861849aa483916351e88fe43952acb1af92f3ef2cc413  validator_client/slashing_protection/src/xmss_builder_journal_v022/tests.rs' '98da87077a37d7a2b220334b765359d0e2b20585e56b9d17e856334a66af8475  validator_client/slashing_protection/Makefile' 'd6b329f53c7082da044c10c962ab0c6711980deb1a246587733135ddb5e58592  validator_client/slashing_protection/tests/migration.rs' 'ea91dfb50014c15463942cf139067a081cc7e84d13f7b6dbb03a33f4c6326c73  validator_client/slashing_protection/tests/interop.rs' '6fd1b78cb1ece9f9784249108a8c6002ff22568bfba98434e760dd15362d9cff  validator_client/slashing_protection/migration-tests/v0_no_enabled_column.sqlite' | sha256sum --check
+#13 0.118 validator_client/slashing_protection/src/lib.rs: OK
+#13 0.118 validator_client/slashing_protection/src/xmss_signer_v022.rs: OK
+#13 0.119 validator_client/slashing_protection/src/xmss_builder_journal_v022.rs: OK
+#13 0.119 validator_client/slashing_protection/src/xmss_builder_journal_v022/tests.rs: OK
+#13 0.119 validator_client/slashing_protection/Makefile: OK
+#13 0.119 validator_client/slashing_protection/tests/migration.rs: OK
+#13 0.119 validator_client/slashing_protection/tests/interop.rs: OK
+#13 0.119 validator_client/slashing_protection/migration-tests/v0_no_enabled_column.sqlite: OK
+#13 DONE 0.1s
+
+#14 [stage-0 6/7] RUN printf '%s\n' 'f59908e927db1e5ceefec3a4d224cc6434b1a0e24eb5a57c8f31fc1b157cbfaf  validator_client/slashing_protection/interchange-tests-v5.3.0.tar.gz' | sha256sum --check
+#14 0.109 validator_client/slashing_protection/interchange-tests-v5.3.0.tar.gz: OK
+#14 DONE 0.1s
+
+#15 [stage-0 7/7] RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,id=lighthouse-target-cgu1,target=/lighthouse/target,sharing=locked test -n "native-builder-journal-store-integration-first" && find . -path ./refs -prune -o -path ./target -prune -o -path ./.git -prune -o -type f \( -name '*.rs' -o -name Cargo.toml -o -name Cargo.lock \) -exec touch {} + && cargo test --locked --release -p slashing_protection --test slashing_protection_tests --features types/portable --message-format=short
+#15 1.482    Compiling fixed_bytes v0.1.0 (/lighthouse/consensus/fixed_bytes)
+#15 1.484    Compiling kzg v0.1.0 (/lighthouse/crypto/kzg)
+#15 1.521    Compiling bls v0.2.0 (/lighthouse/crypto/bls)
+#15 1.586    Compiling eth2_interop_keypairs v0.2.0 (/lighthouse/common/eth2_interop_keypairs)
+#15 1.589    Compiling merkle_proof v0.2.0 (/lighthouse/consensus/merkle_proof)
+#15 1.620    Compiling swap_or_not_shuffle v0.2.0 (/lighthouse/consensus/swap_or_not_shuffle)
+#15 1.621    Compiling xmss v0.1.0 (/lighthouse/crypto/xmss)
+#15 1.645    Compiling int_to_bytes v0.2.0 (/lighthouse/consensus/int_to_bytes)
+#15 1.660    Compiling types v0.2.1 (/lighthouse/consensus/types)
+#15 1.661    Compiling filesystem v0.1.0 (/lighthouse/common/filesystem)
+#15 5.338    Compiling eip_3076 v0.1.0 (/lighthouse/common/eip_3076)
+#15 5.422    Compiling slashing_protection v0.1.0 (/lighthouse/validator_client/slashing_protection)
+#15 8.117     Finished `release` profile [optimized] target(s) in 6.98s
+#15 8.128      Running tests/main.rs (target/release/deps/slashing_protection_tests-b238330164ab0047)
+#15 8.129 
+#15 8.129 running 2 tests
+#15 8.134 test migration::add_enabled_column ... ok
+#15 8.826 test interop::generated_and_with_minification ... ok
+#15 8.826 
+#15 8.826 test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.70s
+#15 8.826 
+#15 DONE 9.0s
+
+#16 exporting to image
+#16 exporting layers
+#16 exporting layers 0.5s done
+#16 exporting manifest sha256:8626275f00d487bedad686c7e1b1e3d3457cc72bc04e6e2295dde3445d8b4b14 done
+#16 exporting config sha256:355f8e7e760abbbeb820b556630a447e2aa76479a8f78fcee6a48dd60f635949 done
+#16 exporting attestation manifest sha256:8b336d9e65f85bcb900910245d5abde605d90837b39ae43298422753834441ba done
+#16 exporting manifest list sha256:7e9ec057629b1e807794864371203ece44171b01933023ebcff1607476d5e427 done
+#16 naming to docker.io/library/lighthouse:pq022-native-builder-journal-store-integration done
+#16 unpacking to docker.io/library/lighthouse:pq022-native-builder-journal-store-integration
+#16 unpacking to docker.io/library/lighthouse:pq022-native-builder-journal-store-integration 0.2s done
+#16 DONE 0.9s

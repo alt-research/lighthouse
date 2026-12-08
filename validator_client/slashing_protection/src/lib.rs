@@ -8,6 +8,7 @@ mod signed_attestation;
 mod signed_block;
 mod slashing_database;
 pub mod test_utils;
+pub mod xmss_builder_journal_v022;
 mod xmss_counter_v022;
 pub mod xmss_fence_v022;
 mod xmss_history;

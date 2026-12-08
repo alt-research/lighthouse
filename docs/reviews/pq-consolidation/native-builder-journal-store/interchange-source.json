@@ -1,0 +1,8 @@
+{
+  "repository": "eth-clients/slashing-protection-interchange-tests",
+  "tag": "v5.3.0",
+  "revision": "bb7900688eecd287d8723154faac6addb5e63336",
+  "archive_sha256": "f59908e927db1e5ceefec3a4d224cc6434b1a0e24eb5a57c8f31fc1b157cbfaf",
+  "bytes": 7867,
+  "url": "https://codeload.github.com/eth-clients/slashing-protection-interchange-tests/tar.gz/bb7900688eecd287d8723154faac6addb5e63336"
+}

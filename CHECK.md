@@ -7,6 +7,7 @@
 - [ ] Refuse missing/corrupt/mismatched manifests or plan bodies after restore; never start an empty journal over previously used builder bid/envelope/coverage history.
 - [ ] Bound live plans and payload bytes, retain candidates until real finalization, and prune only this process's own finalized cache records while retaining all signing history/fences.
 - [ ] Reuse the existing exclusive ERC8517 builder-role session and independent fence for every bid, private coverage claim and selected envelope; keep duty IDs independent of signing roots.
+- [ ] On first startup bind a new journal only after actual finalized builder activation and index/pubkey resolution; unfinalized registration may reorg/reindex. On restart restore an existing valid journal before waiting for new proposer preferences so retained selected payloads remain publishable.
 - [ ] Run the standalone process on its dedicated main task with native Engine capabilities, actual parent/preference/IL refresh and unchanged previous-slot PTC publication gates.
 - [ ] Preserve a pending Engine payload ID while proving; a polling retry must not reset a long-running payload job. Retain submitted candidate bodies before publication.
 - [ ] Publish an envelope only after observing its actual imported native block with the exact whole signed bid; VC never owns the builder key. Exercise real registered/finalized activation, reorg and complete recovery before the whole network.
@@ -725,3 +726,12 @@ starts at PQ genesis and uses a distinct private PQ fork version 0x82880001.
 - [x] Bind native public window records to the registered immutable root, requested aligned window and seed before readiness.
 - [x] Connect bounded current/next window preparation to the existing shared CPU/deadline scheduler; refuse expired/missing/invalid material.
 - [x] Test transition at2^20, final31-bit slot, wrong root/seed/window/path, recovery and finite-prefix exhaustion; preserve frozen roots.
+
+
+### Native external builder durable lifecycle
+
+- [x] Bind a bounded fsynced public plan journal to the complete key-global signing DB; test genuine SDK bid/coverage/envelope restart, corruption, cache limits and finalization without deleting history.
+- [x] Run all76 slashing library cases and original BLS migration/interchange integrations without skips or fixture changes.
+- [ ] Recover actual parent execution gas across EMPTY heads and retained startup; preserve gossip observation semantics.
+- [ ] Connect the real external builder process after stable finalized registration, including selected-block observation and builder-owned native envelope publication.
+- [ ] Qualify exact deployment builds, remaining EL/Dora and lifecycle work before the full independent devnet and final hosted CI/PR gates.

@@ -1,0 +1,70 @@
+{
+  "scope": "Bounded durable public native builder candidate/envelope journal, tied to the complete key-global signing DB and independent fence. Typed plan validation and the actual external builder process remain separate work.",
+  "base_cl_commit": "cbaba5042be12b2048d36d5fcb7b09e232713e76",
+  "consensus_source": "780d3d1f6f2d70e54adf277ae124a53b95011bc2",
+  "rules": [
+    "PQ validator protection best practices: preserve every key-global leaf reservation, including preregistration; move complete history with the key.",
+    "Operational journal format is private; it is not a consensus schema, EL verdict or validation seal."
+  ],
+  "source_sha256": {
+    "validator_client/slashing_protection/src/lib.rs": "701152889d4a1dcaacb5ce4959a77047c97170f8c6fee13aa2182ff6b57d4520",
+    "validator_client/slashing_protection/src/xmss_signer_v022.rs": "b80e39f6643de0f89de1750fd163ba0f5c4c6e9ee95e6371c8403cda30099efd",
+    "validator_client/slashing_protection/src/xmss_builder_journal_v022.rs": "9d061a9cb5ea0a6c0dfc450564a80acf62756515ac7e496b04800cdbc31ba57c",
+    "validator_client/slashing_protection/src/xmss_builder_journal_v022/tests.rs": "e00c72c8b7e38264ecc861849aa483916351e88fe43952acb1af92f3ef2cc413",
+    "validator_client/slashing_protection/Makefile": "98da87077a37d7a2b220334b765359d0e2b20585e56b9d17e856334a66af8475",
+    "validator_client/slashing_protection/tests/migration.rs": "d6b329f53c7082da044c10c962ab0c6711980deb1a246587733135ddb5e58592",
+    "validator_client/slashing_protection/tests/interop.rs": "ea91dfb50014c15463942cf139067a081cc7e84d13f7b6dbb03a33f4c6326c73",
+    "validator_client/slashing_protection/migration-tests/v0_no_enabled_column.sqlite": "6fd1b78cb1ece9f9784249108a8c6002ff22568bfba98434e760dd15362d9cff"
+  },
+  "results": {
+    "shipping_lighthouse_and_lcli_check": "passed",
+    "slashing_library_cases": 76,
+    "original_slashing_integration_cases": 2,
+    "official_interchange_generated_files": 38,
+    "official_interchange_executions": 76,
+    "unique_top_level_cases_executed": 78,
+    "failures": 0,
+    "skips": 0
+  },
+  "controls": [
+    "Immutable fsynced plan/body and manifest before SQLite CAS checkpoint, before signing",
+    "Genuine SDK022 preregistration/bid/coverage/envelope share one persisted counter; exact complete-history restart reuses signatures and leaves",
+    "Missing/corrupt/oversized bodies or manifests, wrong chain/key/fork/index, stale checkpoints and incompatible duties refuse without resetting history",
+    "Live-plan and total-byte limits, monotonic finalization, retired-token refusal and bounded physical cache cleanup preserve all SQL/fence history",
+    "Unmodified old BLS v0 migration plus official v5.3.0 interchange fixtures, both normal and minified"
+  ],
+  "attempt_notes": {
+    "first": "New test lacked the FixedBytesExtended trait import; compilation failed before test execution.",
+    "second": "Fixed only the test trait import; shipping check and all76 library cases passed.",
+    "integration-first": "Both original integration top-level cases passed; interchange archive was pinned and preloaded for the original Makefile."
+  },
+  "qualification_image": "lighthouse:pq022-native-builder-journal-store-integration",
+  "manifest_list_sha256": "7e9ec057629b1e807794864371203ece44171b01933023ebcff1607476d5e427",
+  "remaining": "Actual native builder process, stable activation/index binding, parent execution gas recovery, shipping release artifacts, remaining EL work, Dora, own full devnet and hosted CI. Component images inherit an older executable and are not deployment artifacts.",
+  "artifacts": {
+    "Qualification.Dockerfile": {
+      "sha256": "517f949a6cef6910b4b36a6e61850d9f56af9fd6d045cdb5f58064bcaa9bc0e4",
+      "bytes": 1339
+    },
+    "Integration.Dockerfile": {
+      "sha256": "b8b68a82be2d1d7502eaa579db2a10d3804e91d8024e59186c2947a2b150d3bd",
+      "bytes": 2069
+    },
+    "first.log": {
+      "sha256": "3a9d675c3b8982bd90a6e4afc2a033c9b62e49480990e0bf311b4b58e8e48f7f",
+      "bytes": 15304
+    },
+    "second.log": {
+      "sha256": "fa6e9ed14d9a70b65be7d1d3aef712780677a9302a142ddef54c971fa7d29ee5",
+      "bytes": 18589
+    },
+    "integration-first.log": {
+      "sha256": "60fdca2409352c328a39f70c4d0e55c289f049f22bd7be2d3440a9d22439c22d",
+      "bytes": 6571
+    },
+    "interchange-source.json": {
+      "sha256": "07bceb6174a6b287408eeb36f2bea5dc844e3772f9999ad7022b580aa45c229c",
+      "bytes": 392
+    }
+  }
+}

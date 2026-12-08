@@ -2324,7 +2324,7 @@ mod tests {
     #[test]
     fn inclusion_list_duty_keeps_native_and_legacy_identities() {
         let native = XmssPublicKey::from([0x21; 32]);
-        let legacy = types::SecretKey::deserialize(&[1; 32])
+        let legacy = bls::SecretKey::deserialize(&[1; 32])
             .unwrap()
             .public_key()
             .compress();

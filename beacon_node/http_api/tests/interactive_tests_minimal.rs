@@ -31,6 +31,11 @@ async fn state_by_root_pruned_from_fork_choice_current_eip8483() {
     check_state_by_root_pruned_from_fork_choice(ForkName::Eip8483Current).await;
 }
 
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn state_by_root_pruned_from_fork_choice_current_pq() {
+    check_state_by_root_pruned_from_fork_choice(ForkName::PqCurrent).await;
+}
+
 async fn check_state_by_root_pruned_from_fork_choice(fork: ForkName) {
     let validator_count = 24;
     let spec = fork.make_genesis_spec(E::default_spec());

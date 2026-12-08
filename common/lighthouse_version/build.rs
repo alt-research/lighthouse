@@ -1,3 +1,5 @@
+mod build_metadata;
+
 use std::env;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -7,6 +9,21 @@ const CLIENT_NAME: &str = "Lighthouse";
 
 fn main() {
     println!("cargo:rerun-if-changed=build.rs");
+    println!("cargo:rerun-if-changed=build_metadata.rs");
+    println!("cargo:rerun-if-env-changed=LIGHTHOUSE_SOURCE_REVISION");
+    let supplied_revision = match env::var("LIGHTHOUSE_SOURCE_REVISION") {
+        Ok(value) => Some(value),
+        Err(env::VarError::NotPresent) => None,
+        Err(env::VarError::NotUnicode(_)) => panic!("LIGHTHOUSE_SOURCE_REVISION is not Unicode"),
+    };
+    let supplied_revision = build_metadata::source_revision(supplied_revision.as_deref())
+        .unwrap_or_else(|error| panic!("{error}"));
+    let commit = |length| {
+        supplied_revision
+            .as_ref()
+            .map(|revision| revision[..length].to_owned())
+            .unwrap_or_else(|| get_git_hash(length))
+    };
 
     let manifest_dir = env::var("CARGO_MANIFEST_DIR").unwrap();
     let manifest_path = Path::new(&manifest_dir);
@@ -36,8 +53,8 @@ fn main() {
     // Construct Lighthouse version string without commit hash.
     let base_version = format!("{}/v{}", CLIENT_NAME, semantic_version);
 
-    let commit_hash = get_git_hash(7);
-    let commit_prefix = get_git_hash(8);
+    let commit_hash = commit(7);
+    let commit_prefix = commit(8);
 
     // If commit hash is valid, construct the full version string.
     let version = if !commit_hash.is_empty() && commit_hash.len() >= 7 {
@@ -48,7 +65,7 @@ fn main() {
 
     println!("cargo:rustc-env=GIT_VERSION={}", version);
     println!("cargo:rustc-env=GIT_COMMIT_PREFIX={}", commit_prefix);
-    println!("cargo:rustc-env=GIT_COMMIT_FULL={}", get_git_hash(40));
+    println!("cargo:rustc-env=GIT_COMMIT_FULL={}", commit(40));
     println!("cargo:rustc-env=CLIENT_NAME={}", CLIENT_NAME);
     println!("cargo:rustc-env=SEMANTIC_VERSION={}", semantic_version);
 }

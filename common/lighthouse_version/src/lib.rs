@@ -1,5 +1,9 @@
 use std::env::consts;
 
+#[cfg(test)]
+#[path = "../build_metadata.rs"]
+mod build_metadata;
+
 /// Returns the current version of this build of Lighthouse.
 ///
 /// Commit hash is omitted if the sources don't include git information.

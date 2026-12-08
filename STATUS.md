@@ -1851,3 +1851,15 @@ registered/finalized activation, selected envelopes, retained EMPTY-head network
 restart/performance, exact linked deployment artifacts, remaining EL/Dora work
 and full independent-network/hosted-CI acceptance remain open. No persistent fresh
 devnet or review-ready PR has started.
+
+## Native builder deployment packaging (qualification in progress)
+
+The shipping Dockerfile now installs both lighthouse and lcli, retains the
+historical and SDK022 revision artifacts, and serializes the shared target cache.
+Local Rust/Cargo inputs are refreshed inside that same locked build step so an
+archived checkout cannot reuse a newer artifact from different source bytes.
+Archived/worktree builds can supply a validated full SOURCE_REVISION; unrelated
+host Git metadata is excluded. Three metadata unit controls, actual standalone
+archive-version execution controls and Docker BuildKit's static check pass.
+Full exact-committed-source release linking/startup remains required before any
+of these artifacts can be deployed; no fresh own-network campaign has started.

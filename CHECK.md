@@ -744,3 +744,12 @@ starts at PQ genesis and uses a distinct private PQ fork version 0x82880001.
 - [ ] Verify cancellation/reorg task identity and CPU/memory bounds, plus publication freshness across fsync/sign/network delays.
 - [ ] Audit native envelope ancestor-gas lookup after long EMPTY runs and the maximum combined payload/material/IL/BAL/request transport bounds.
 - [ ] Finish every implementation gate before the complete fresh own-network, retained-startup/Dora audit and exact-head CI/PR gates.
+
+- [ ] Close inherited native container/PTC/Engine Clippy failures using the unchanged CI rules; rerun complete affected type/state/Engine libraries and independent vectors without root edits.
+
+### Native builder shipping artifacts
+
+- [x] Ship both lighthouse and lcli in the Docker recipe, retaining both SDK revision artifacts; runtime qualification remains below.
+- [x] Serialize shared target-cache access and refresh local Cargo inputs inside the locked build step.
+- [x] Support validated explicit source revision for archived/worktree builds; never inherit unrelated Git metadata.
+- [ ] Test invalid revision controls, link and start exact committed-source binaries before deployment.

@@ -3,3 +3,6 @@ testing/execution_engine_integration/execution_clients
 target/
 *.data
 *.tar.gz
+
+# Archived and worktree builds supply SOURCE_REVISION explicitly.
+.git

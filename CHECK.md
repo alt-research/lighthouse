@@ -2,8 +2,9 @@
 
 - [x] Reproduce the native BLS-registry lookup failure without synthetic BLS keys.
 - [x] Resolve IL duty identities by requested epoch through the existing native-aware duty API; retain legacy BLS behavior.
-- [ ] Add original/native/unknown-index endpoint, native PTC8/32 JSON/SSZ and fresh-genesis VRF production regressions; preserve every expected root and frozen fixture.
-- [ ] Run cargo check, focused/full relevant tests and lint; rebuild exact shipping source and resume the owned genesis without resetting histories/fences.
+- [x] Add original/native/unknown-index endpoint, native PTC8/32 JSON/SSZ and fresh-genesis VRF production regressions; preserve every expected root and frozen fixture.
+- [x] Pass complete Lighthouse/LCLI/API cargo check, strict API lint and all79 unique relevant tests with zero ignored, including genuine native64-block finality and historical state-root queries.
+- [ ] Rebuild and verify exact shipping source, then resume the owned genesis without resetting histories/fences.
 - [ ] Accept actual native IL producer/complete material/builder behavior on the live independent network.
 
 ## 2026-12-08: Native builder build inputs and role-bound process

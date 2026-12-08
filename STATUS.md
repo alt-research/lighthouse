@@ -1969,3 +1969,22 @@ requests. Scope local error conversion strictly inside the fully matched private
 route. Preserve native body/capacity/deadline/authentication behavior and all roots.
 Remove temporary aggregate diagnostics; full regression/lint/shipping and the
 owned network resume still require validation.
+
+## 2026-12-09: Native HTTP, finalized history and complete compile qualification
+
+Source34afe6020701719e38b464f0d23d54da0ec5c0f9 passes release cargo check
+for Lighthouse, lcli, http_api, eth2 and warp_utils including tests. Strict all-test
+Clippy for the three API crates passes. All29 client,5 Warp and45 full minimal HTTP
+cases pass, with zero ignored tests. Focused v2 aggregate/v4 native production
+rechecks also pass. Full verbose stdout exceeded BuildKit's2MiB cap; the successful
+complete RUN and identical cached executable's45/zero-ignored inventory are retained.
+
+The native history fixture genuinely imports64 SDK022-signed/proven EMPTY-branch
+blocks over eight epochs, reaches unchanged expected finalized epoch6, and passes
+all original pruned-fork-choice state-root queries. It never injects checkpoints
+or accepts a reference native proof. An explicit legacy PQ control is retained.
+No consensus/crypto/prover/revision/frozen native oracle file changed relative
+to03c95916, and no expected root was edited. Evidence is in
+`docs/reviews/native-http-20261209/component.json`. This is component qualification;
+the actual source-bound shipping image, retained network resume and full native
+EL/CL/builder/mandatory aggregator/Dora acceptance remain open.

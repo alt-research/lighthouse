@@ -1,0 +1,56 @@
+{
+  "source": "34afe6020701719e38b464f0d23d54da0ec5c0f9",
+  "archive": {
+    "revision": "34afe6020701719e38b464f0d23d54da0ec5c0f9",
+    "context": "/Users/fy/Projects/.eth2030-mode5-sdk-build/native-http-genesis-34afe6020701",
+    "dockerfile": "/Users/fy/Projects/.eth2030-mode5-sdk-build/CL.native-http-tenth.Dockerfile",
+    "archive_sha256": "bd093eb192dd8cef64afd582a2dbf5a6c78ef9869797d5ac44974c663ef9a6a9"
+  },
+  "scope": "Native IL identities, exact native PTC response widths, private route recovery boundaries, v2 aggregates/v4 production, genuine native finalized-state lookup",
+  "qualification_exit_code": 0,
+  "cargo_check": {
+    "profile": "release",
+    "tests": true,
+    "packages": [
+      "lighthouse",
+      "lcli",
+      "http_api",
+      "eth2",
+      "warp_utils"
+    ]
+  },
+  "strict_clippy": {
+    "packages": [
+      "http_api",
+      "eth2",
+      "warp_utils"
+    ],
+    "tests": true,
+    "warnings": "denied"
+  },
+  "tests": {
+    "eth2": 29,
+    "warp_utils": 5,
+    "minimal_http": 45,
+    "ignored": 0,
+    "focused_rechecks": 2
+  },
+  "stdout_note": "Full Cargo qualification RUN succeeded. Verbose full-suite stdout was clipped at the BuildKit 2MiB cap; exact cached executable inventory confirms45 cases and zero ignored. No tests were rerun or disabled to make the inventory.",
+  "native_finality": {
+    "blocks": 64,
+    "epochs": 8,
+    "expected_finalized_epoch": 6,
+    "checkpoints_injected": false,
+    "proof_backend": "genuine SDK022 protocol5",
+    "root_assertions": "all original finalized historical state queries retained",
+    "execution_scope": "EMPTY branch with controlled mock EL, not full devnet acceptance"
+  },
+  "preserved": "No consensus, crypto, SDK revision, prover, or frozen native oracle file changed relative to03c95916; all expected roots unchanged",
+  "live_network_status": "stopped with used histories/fences and complete backup preserved; shipping/resume and full native EL/CL/builder/aggregator/Dora acceptance remain pending",
+  "artifacts": {
+    "qualification.log.gz": "5052d73ce05f8f00cc404cd641d51f540219e681aed3c873748ae21881c7c912",
+    "inventory-build.log.gz": "6d4a84b41b96e0c4399981189c546c8738184f1be87d77385cd86e1c8e6d544e",
+    "http-inventory.txt": "6fb8198a185dd4e93800aa619852a7112ff93dd825c2223c50c5a0c5fe75b261",
+    "http-ignored.txt": "414c144fa67f1df75f7b14a69af5641637772e81c4c3fa0a171e3228adbb922e"
+  }
+}

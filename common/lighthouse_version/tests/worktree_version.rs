@@ -33,6 +33,7 @@ fn git(repo: &Path, args: &[&str]) -> String {
 fn version(worktree: &Path, target: &Path) -> String {
     let output = Command::new("cargo")
         .current_dir(worktree.join("common/lighthouse_version"))
+        .env_remove("LIGHTHOUSE_SOURCE_REVISION")
         .env_remove("GIT_DIR")
         .env_remove("GIT_WORK_TREE")
         .env_remove("GIT_COMMON_DIR")
@@ -55,22 +56,7 @@ fn cached_build_version_tracks_a_worktree_branch_commit() {
     let repo = temp.path().join("repo with spaces");
     let worktree = temp.path().join("worktree with spaces");
     let target = temp.path().join("target");
-    fs::create_dir_all(repo.join("common/lighthouse_version/src")).unwrap();
-    fs::write(
-        repo.join("common/lighthouse_version/build.rs"),
-        include_str!("../build.rs"),
-    )
-    .unwrap();
-    fs::write(
-        repo.join("common/lighthouse_version/Cargo.toml"),
-        "[package]\nname=\"version-probe\"\nversion=\"0.1.0\"\nedition=\"2024\"\n",
-    )
-    .unwrap();
-    fs::write(
-        repo.join("common/lighthouse_version/src/main.rs"),
-        "fn main() { println!(\"{}\", env!(\"GIT_VERSION\")); }\n",
-    )
-    .unwrap();
+    prepare_probe(&repo);
     git(&repo, &["init", "-b", "main"]);
     git(&repo, &["add", "common/lighthouse_version"]);
     git(&repo, &["commit", "-m", "first"]);
@@ -117,4 +103,76 @@ fn cached_build_version_tracks_a_worktree_branch_commit() {
     );
     let fourth = git(&worktree, &["rev-parse", "--short=7", "HEAD"]);
     assert!(version(&worktree, &target).ends_with(&fourth));
+}
+
+fn prepare_probe(repo: &Path) {
+    fs::create_dir_all(repo.join("common/lighthouse_version/src")).unwrap();
+    fs::write(
+        repo.join("common/lighthouse_version/build.rs"),
+        include_str!("../build.rs"),
+    )
+    .unwrap();
+    fs::write(
+        repo.join("common/lighthouse_version/build_metadata.rs"),
+        include_str!("../build_metadata.rs"),
+    )
+    .unwrap();
+    fs::write(
+        repo.join("common/lighthouse_version/Cargo.toml"),
+        "[package]\nname=\"version-probe\"\nversion=\"0.1.0\"\nedition=\"2024\"\n",
+    )
+    .unwrap();
+    fs::write(
+        repo.join("common/lighthouse_version/src/main.rs"),
+        "fn main() { println!(\"{}\", env!(\"GIT_VERSION\")); }\n",
+    )
+    .unwrap();
+}
+
+#[test]
+fn cached_archive_version_tracks_explicit_revision_and_rejects_bad_identity() {
+    let temp = tempfile::tempdir().unwrap();
+    let repo = temp.path().join("source archive with spaces");
+    let target = temp.path().join("target");
+    prepare_probe(&repo);
+    fs::write(repo.join("common/lighthouse_version/src/main.rs"),
+        "fn main() { println!(\"{} {} {}\", env!(\"GIT_VERSION\"), env!(\"GIT_COMMIT_PREFIX\"), env!(\"GIT_COMMIT_FULL\")); }\n").unwrap();
+    assert!(!repo.join(".git").exists());
+    for revision in [
+        "ABCDEF0123456789abcdef0123456789ABCDEF01",
+        "1234567890abcdef1234567890abcdef12345678",
+        "partial",
+    ] {
+        let output = Command::new("cargo")
+            .current_dir(repo.join("common/lighthouse_version"))
+            .env_remove("GIT_DIR")
+            .env_remove("GIT_WORK_TREE")
+            .env_remove("GIT_COMMON_DIR")
+            .env_remove("GIT_INDEX_FILE")
+            .env("LIGHTHOUSE_SOURCE_REVISION", revision)
+            .env("CARGO_TARGET_DIR", &target)
+            .args(["run", "--quiet", "--offline"])
+            .output()
+            .unwrap();
+        if revision == "partial" {
+            assert!(!output.status.success());
+            assert!(String::from_utf8_lossy(&output.stderr).contains("full 40-character"));
+        } else {
+            assert!(
+                output.status.success(),
+                "{}",
+                String::from_utf8_lossy(&output.stderr)
+            );
+            let revision = revision.to_ascii_lowercase();
+            assert_eq!(
+                String::from_utf8(output.stdout).unwrap().trim(),
+                format!(
+                    "Lighthouse/v0.1.0-{} {} {}",
+                    &revision[..7],
+                    &revision[..8],
+                    revision
+                )
+            );
+        }
+    }
 }

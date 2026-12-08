@@ -1888,3 +1888,16 @@ finalized native activation. Those lifecycle checks, exact linked deployment
 artifacts, response/combined transport bounds, EL scheduling/performance, Dora,
 our updated private launch path and full own-network/hosted CI remain required.
 No fresh persistent devnet or review-ready PR has started.
+
+## Native builder bounded Engine replies and archive identity controls
+
+The explicit material profile now streams builder/IL replies within a64-MiB local
+transport budget before JSON Value allocation, including unknown/chunked lengths.
+Oversize, truncation and timeout remain unavailable transport, with no fabricated
+execution/IL verdict. Old profiles and historical bulk-body/blob methods retain
+their transports. Actual TCP boundary/negative cases, full Engine79, lcli24 and
+source-version7+2 integrations pass:112 executed, zero ignored/failures. CI lint
+rules and workspace format pass. The original worktree version probe now copies
+its real helper module, preserving every Git-cache assertion; a new archive case
+checks explicit metadata/cache invalidation. See NATIVE-BUILDER-RESPONSE-BOUNDS-20261209.json.
+Exact release linking/startup and complete combined-request dimensions remain open.

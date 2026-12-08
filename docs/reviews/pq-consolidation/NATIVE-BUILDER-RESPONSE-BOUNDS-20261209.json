@@ -1,0 +1,65 @@
+{
+  "scope": "Native material-profile builder/IL Engine response streaming limits and archive/worktree source identity regression; not full combined worst-case request sizing or final deployment qualification.",
+  "base_cl_commit": "6bddf4603",
+  "source_sha256": {
+    "beacon_node/execution_layer/src/engine_api/http.rs": "00aea243c6871fde8aa5767cbbdc697ea89fc29882f7dcae4472e96ce6e0c569",
+    "beacon_node/execution_layer/src/engine_api/http/native_response_tests.rs": "331e69fce4de24bfd3d04d75dca2473eb22b793b5ab29c86019bde9c344837fb",
+    "common/lighthouse_version/build.rs": "d3734ecbc80a30ed0dbc2bce25b588f8a8df5b461cb8a4315eed05fb079a3cfb",
+    "common/lighthouse_version/build_metadata.rs": "bcab310c53af2cdbf57745ab5eb7e54b346568df75c96b9b53f182aca9f5082d",
+    "common/lighthouse_version/src/lib.rs": "7edfd880d3f0ae5ac242de45f5471ec40c287d2ca13f8038afa0b5b6bdf710bf",
+    "common/lighthouse_version/tests/worktree_version.rs": "7f03c1db161a8e5424bdbfe04251bd754663710eb821ae2e6856f70bd6b39919"
+  },
+  "results": {
+    "execution_layer_library": 79,
+    "lcli": 24,
+    "lighthouse_version_library": 7,
+    "archive_and_original_worktree_version_integrations": 2,
+    "actually_executed": 112,
+    "failed": 0,
+    "ignored": 0,
+    "workspace_format": "passed",
+    "ci_clippy_rules_three_affected_crates": "passed",
+    "shipping_recipe_static_check": "passed"
+  },
+  "controls": [
+    "64-MiB operational response budget scoped to explicit material profile and six builder/IL methods; historical bulk-body/blob and old profiles retain their original transport.",
+    "Actual TCP exact/+1 declared, close-delimited and chunked bodies; huge declared length rejected before body allocation; complete JSON in truncated HTTP body rejected; stalled body preserves request timeout.",
+    "Over-budget/error transport yields BadResponse/HttpClient, never a fabricated execution INVALID or successful IL verdict.",
+    "Original primary/worktree/packed/detached Git commit cache assertions remain; probe now includes the real build_metadata module. Explicit source override isolated from Git-discovery test context.",
+    "New archive integration verifies full/8/7-character metadata across cached source-revision changes and refuses malformed override.",
+    "Shipping recipe now retains Git dependency cache outside the image and accepts a bounded build-job setting; runtime linking/startup remains next."
+  ],
+  "failed_attempts": {
+    "first": "Original worktree probe copied only build.rs and therefore omitted its new build_metadata module. Added the module to actual probe source without changing any original assertion; added a separate archive identity/cache test."
+  },
+  "qualification_image": "lighthouse:pq022-native-builder-response-bounds",
+  "manifest_list_sha256": "3d90eb37be38796f2221b8e90e8da4202c3858779f97325b0acd34a6602aeeb7",
+  "shipping_recipe_sha256": "e96e55b0470706dade1b967009fc9dab58a374dda11afe20b0c11e0fb7d17380",
+  "remaining": "Exact committed-source shipping image link/start; combined payload/material/IL/BAL/request sizing; genuine native builder registration/finality/envelope lifecycle and remaining full-network/CI gates. This component image inherits older installed executables and must not be deployed.",
+  "artifacts": {
+    "CL.native-builder-response-bounds.Dockerfile": {
+      "sha256": "f47bfd0b63aa3a4077b9c5d5c570e687aa963af45d23a7d76c0c0bb3dbe990e3",
+      "bytes": 2122
+    },
+    "eth2030-cl-native-builder-response-bounds-first.log.gz": {
+      "sha256": "83a178e0ea1a3d60d62caccbae487e591669b822d04b597ded26151ce156908e",
+      "bytes": 16911
+    },
+    "eth2030-cl-native-builder-response-bounds-second.log.gz": {
+      "sha256": "9c8aab3d826049f534a03dc8e0a27dfbd06d257d19f80a1d15a3821595e1ce40",
+      "bytes": 12829
+    },
+    "eth2030-cl-native-shipping-docker-check-second.log.gz": {
+      "sha256": "a067180023ed2807d0faa5517536427c3e6a1923a213ba6c23e39861d5a1a179",
+      "bytes": 254
+    },
+    "native-builder-response-bounds-first-source-hashes.json": {
+      "sha256": "c278fdc5f972251a3a0c78ecf9a2f22796ad21ee5e955dc8fa52ddd32f682a31",
+      "bytes": 608
+    },
+    "native-builder-response-bounds-second-source-hashes.json": {
+      "sha256": "bae8daae847e07d6e4491ea2ded36c945aea5d85fe616ae6842a6504f6ebeb1a",
+      "bytes": 733
+    }
+  }
+}

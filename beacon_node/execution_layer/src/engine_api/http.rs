@@ -87,6 +87,13 @@ pub const ENGINE_GET_INCLUSION_LIST_TIMEOUT: Duration = Duration::from_secs(1);
 // independently enforced by the caller; this is not aggregation SLA evidence.
 pub const ENGINE_NATIVE_IL_MATERIAL_TIMEOUT: Duration = Duration::from_secs(8);
 
+// Local transport budget for our material-profile builder, not a consensus
+// validity rule. It covers the complete response before serde builds a Value.
+const NATIVE_BUILDER_MAX_RESPONSE_BYTES: usize = 64 * 1024 * 1024;
+
+#[cfg(test)]
+mod native_response_tests;
+
 /// This error is returned during a `chainId` call by Geth.
 pub const EIP155_ERROR_STR: &str = "chain not synced beyond EIP-155 replay-protection fork block";
 /// This code is returned by all clients when a method is not supported
@@ -705,6 +712,20 @@ impl HttpJsonRpc {
         self
     }
 
+    fn native_builder_response_limit(&self, method: &str) -> Option<usize> {
+        (self.native_pq_material
+            && matches!(
+                method,
+                ENGINE_GET_PAYLOAD_V8
+                    | ENGINE_NEW_PAYLOAD_PQ_IL_V2
+                    | ENGINE_FORKCHOICE_UPDATED_V5
+                    | ENGINE_GET_INCLUSION_LIST_PQ_V1
+                    | ENGINE_VERIFY_INCLUSION_LIST_PQ_V1
+                    | ENGINE_EXCHANGE_CAPABILITIES
+            ))
+        .then_some(NATIVE_BUILDER_MAX_RESPONSE_BYTES)
+    }
+
     pub async fn rpc_request<D: DeserializeOwned>(
         &self,
         method: &str,
@@ -738,7 +759,13 @@ impl HttpJsonRpc {
         });
         request = request.headers(headers);
 
-        let body: JsonResponseBody = request.send().await?.error_for_status()?.json().await?;
+        let response = request.send().await?.error_for_status()?;
+        let body: JsonResponseBody = if let Some(limit) = self.native_builder_response_limit(method)
+        {
+            read_bounded_json_response(response, limit).await?
+        } else {
+            response.json().await?
+        };
 
         match (body.result, body.error) {
             (result, None) => serde_json::from_value(result).map_err(Into::into),
@@ -754,6 +781,30 @@ impl HttpJsonRpc {
             }
         }
     }
+}
+
+// Read errors, truncation and local budget exhaustion remain transport errors.
+// In particular they cannot manufacture an execution INVALID or IL verdict.
+async fn read_bounded_json_response(
+    mut response: reqwest::Response,
+    limit: usize,
+) -> Result<JsonResponseBody, Error> {
+    let too_large =
+        || Error::BadResponse("native builder Engine response exceeds local byte budget".into());
+    if response
+        .content_length()
+        .is_some_and(|length| length > limit as u64)
+    {
+        return Err(too_large());
+    }
+    let mut bytes = Vec::new();
+    while let Some(chunk) = response.chunk().await? {
+        if chunk.len() > limit.saturating_sub(bytes.len()) {
+            return Err(too_large());
+        }
+        bytes.extend_from_slice(&chunk);
+    }
+    serde_json::from_slice(&bytes).map_err(Into::into)
 }
 
 impl std::fmt::Display for HttpJsonRpc {

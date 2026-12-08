@@ -755,3 +755,9 @@ starts at PQ genesis and uses a distinct private PQ fork version 0x82880001.
 - [ ] Test invalid revision controls, link and start exact committed-source binaries before deployment.
 
 - [ ] Qualify actual native preregistration/deposit/finalized activation, selected-block/envelope and exit/expiry lifecycle with the paired EL.
+
+### Native builder Engine response budgets
+
+- [x] Bound latest material-profile build/IL responses while streaming, including unknown/chunked lengths; over-budget transport remains unavailable, never an INVALID execution verdict.
+- [x] Preserve legacy and historical bulk-body transports, and test exact limits, limit+1, declared oversize, truncation and timeout over actual TCP.
+- [ ] Run affected Engine/builder/client regressions and unchanged lint rules, then qualify exact linked shipping artifacts.

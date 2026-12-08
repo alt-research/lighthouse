@@ -6,6 +6,7 @@ ARG FEATURES
 ARG LCLI_FEATURES=portable
 ARG PROFILE=release
 ARG CARGO_USE_GIT_CLI=true
+ARG CARGO_BUILD_JOBS=2
 # Isolate targets compiled before the CPU-tier codegen policy change.
 ARG TARGET_CACHE_ID=lighthouse-target-cgu1
 ENV LIGHTHOUSE_SOURCE_REVISION=$SOURCE_REVISION
@@ -13,11 +14,13 @@ ENV FEATURES=$FEATURES
 ENV PROFILE=$PROFILE
 ENV CARGO_NET_GIT_FETCH_WITH_CLI=$CARGO_USE_GIT_CLI
 ENV CARGO_INCREMENTAL=1
+ENV CARGO_BUILD_JOBS=$CARGO_BUILD_JOBS
 
 WORKDIR /lighthouse
 COPY . .
 # Persist the registry and target file across builds. See: https://docs.docker.com/build/cache/optimize/#use-cache-mounts
 RUN --mount=type=cache,target=/usr/local/cargo/registry \
+    --mount=type=cache,id=lighthouse-git,target=/usr/local/cargo/git \
     --mount=type=cache,id=${TARGET_CACHE_ID},target=/lighthouse/target,sharing=locked \
     find . -path ./refs -prune -o -path ./target -prune -o -path ./.git -prune -o \
       -type f \( -name '*.rs' -o -name Cargo.toml -o -name Cargo.lock \) -exec touch {} + \

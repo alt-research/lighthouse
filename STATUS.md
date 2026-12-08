@@ -1934,3 +1934,11 @@ legacy types/JSON/SSZ remain unchanged. Added both-preset codec controls and rea
 native HTTP current/lookahead JSON/SSZ checks; validation remains pending.
 The native header test now uses the SDK's1556-byte constant and canonical `pq`
 wire name; no frozen root or fixture is changed.
+
+Native HTTP qualification confirms current/next IL duties and native PTC JSON/SSZ
+now pass through the real server. The real-VRF production regression reached the
+Engine gate and correctly failed because its mock did not advertise the required
+private native IL method. Keep that failure as an explicit negative check, then
+advertise actual mock capabilities before the positive production path. Do not
+weaken the production capability gate. The live network still requires a rebuilt
+CL and runtime acceptance.

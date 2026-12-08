@@ -182,8 +182,42 @@ async fn native_builder_inputs_http_uses_real_preferences_and_reports_inactive_r
     assert_eq!(invalid.status(), StatusCode::BAD_REQUEST);
     let invalid: serde_json::Value = invalid.json().await.unwrap();
     assert_eq!(invalid["message"], "BAD_REQUEST: invalid PQ RANDAO proof");
-    // Exercise actual fresh-genesis production before any envelope is published.
+    // Missing required Engine capabilities must remain a production failure.
+    // The old route ordering hid this behind "Unsupported endpoint version: v4".
     let reveal = vrf.proof(Slot::new(1)).unwrap();
+    let error = tester
+        .client
+        .post_validator_blocks_pq022_proposal::<E>(Slot::new(1), &reveal, None)
+        .await
+        .err()
+        .expect("missing native IL Engine capability must fail");
+    let message = format!("{error:?}");
+    assert!(message.contains("engine_newPayloadPqIlV2"), "{message}");
+    assert!(
+        !message.contains("Unsupported endpoint version"),
+        "{message}"
+    );
+    let mut capabilities = execution_layer::test_utils::DEFAULT_ENGINE_CAPABILITIES;
+    capabilities.new_payload_pq_il_v2 = true;
+    capabilities.get_payload_v8 = true;
+    capabilities.get_inclusion_list_pq_v1 = true;
+    capabilities.verify_inclusion_list_pq_v1 = true;
+    tester
+        .harness
+        .mock_execution_layer
+        .as_ref()
+        .unwrap()
+        .server
+        .set_engine_capabilities(capabilities);
+    chain
+        .execution_layer
+        .as_ref()
+        .unwrap()
+        .get_engine_capabilities(Some(Duration::ZERO))
+        .await
+        .unwrap();
+    // Exercise actual fresh-genesis production before any envelope is published.
+
     chain
         .produce_block_pq(
             Slot::new(1),

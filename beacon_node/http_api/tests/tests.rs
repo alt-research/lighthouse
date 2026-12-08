@@ -11625,7 +11625,7 @@ async fn assert_beacon_header_response(
         response.headers()[CONSENSUS_VERSION_HEADER]
             .to_str()
             .unwrap(),
-        block.fork_name_unchecked().to_string(),
+        block.fork_name_unchecked().wire_name(),
     );
     let body: serde_json::Value = response.json().await.unwrap();
     assert_eq!(body["execution_optimistic"], false);
@@ -11642,7 +11642,10 @@ async fn assert_beacon_header_response(
             (96, SignatureBytes::from(header.signature).to_string())
         }
         SignedBeaconBlockHeader::Pq(header) => (2404, header.signature.to_string()),
-        SignedBeaconBlockHeader::Pq022(header) => (2404, header.signature.to_string()),
+        SignedBeaconBlockHeader::Pq022(header) => (
+            xmss::v022::XMSS_SIGNATURE_BYTES_LEN,
+            header.signature.to_string(),
+        ),
     };
     let signature = data["header"]["signature"].as_str().unwrap();
     assert_eq!(signature.len(), 2 + 2 * signature_len);

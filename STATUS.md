@@ -1,3 +1,21 @@
+## 2026-12-08: Offline native request production
+
+The actual CLI now signs validator/builder preregistration and validator exits
+against the selected local native genesis. It opens existing seed-authenticated
+SDK022 material, complete history and an independent fence under one exclusive
+keystore session. Chain/role metadata, immutable registration binding, exact
+retries and counter sharing with IL/bid duties are enforced. Outputs are new
+0600 files; failures never reset or roll back a reserved leaf.
+
+All 14 lcli tests pass with real SDK signatures and no ignored cases. Three
+independent Go ownership-domain vectors agree; the actual CLI loads an SSZ
+genesis, signs, refuses overwrite and preserves exact retry/recovery. Locked
+shipping check and release link plus command help pass. The source-bound
+SDK022-NATIVE-REQUEST-SIGNER-20261208.json records all attempts and binary hash.
+This remains a component checkpoint: paired native EL/CL lifecycle, complete
+IL material transport and builder selection, own devnet, Dora and final hosted
+CI remain open. No frozen expected root or test exclusion changed.
+
 ## 2026-12-08: Fixed-root native VRF production windows
 
 The native producer can now load later2^20-slot windows under the same registered

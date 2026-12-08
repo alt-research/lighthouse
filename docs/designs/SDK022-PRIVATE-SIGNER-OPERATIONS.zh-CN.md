@@ -158,3 +158,50 @@ IL 服务和职责刷新已使用独立调度条件，不依赖仅选旧 schema 
 将停止该次原生构建。638项组件与真实 release 构建通过，完整整网尚未验收。
 依赖 IL proof 包、外部 builder、生产登记/退出工具和配对 genesis 仍需继续完成；
 不能用当前组件镜像宣告所有8288/PQC行为已覆盖。
+
+## 登记和退出的实际生产签名工具
+
+`pq022-sign-request` 使用本网络的实际本地 `genesis.ssz`，打开已有 keystore、种子认证
+的 SDK 缓存、完整 history 和独立 fence；签名路径不调用 unused 初始化，也不创建缺失
+的 history/fence。keystore 的显式 ERC-8517 路径必须与本网络 chain ID 和所选角色一致。
+路径本身是 keystore 元数据；实际 public key/range 另外通过解密种子和认证材料核对。
+工具采用 EL 的私有 SDK022 Keccak ownership domain，完整绑定 chain、contract role、
+public key、withdrawal credentials 和 validator VRF root，输出可核验的原始 calldata。
+这些地址/域不是上游已分配 ABI。
+
+对仍在线签名的同一 key，先停止其 VC/builder 并保留完整历史，再使用此离线命令。
+为新增验证者创建新 key 后，应先按前文在实际 genesis root 下显式初始化这个**从未使用**
+的 key；已经使用的 key 直接恢复其完整 DB/fence，不能再运行 unused 初始化。
+
+```bash
+./target/release/lcli pq022-sign-request --help
+./target/release/lcli --testnet-dir /srv/pq2030/network pq022-sign-request \
+  --kind validator-preregistration \
+  --keystore /srv/pq2030/material/new-validator/keystore.json \
+  --password-file /srv/pq2030/keys/password.txt \
+  --material-dir /srv/pq2030/material/new-validator \
+  --slashing-protection-db /srv/pq2030/history/new-validator/history.sqlite \
+  --fence-root /srv/pq2030-fence \
+  --withdrawal-credentials "$(jq -r .withdrawal_credentials /srv/pq2030/bootstrap/new-validator.json)" \
+  --vrf-root "$(jq -r .vrf_root /srv/pq2030/material/new-validator/public.json)" \
+  --output /srv/pq2030/bootstrap/new-validator-preregistration.json
+jq -e '
+  .profile == "pq780d3d1f-xmss022-v1" and .request_tag == 7 and
+  .to == "0x00000000000000000000000000000000000081b7" and
+  ((.signature|length)-2)/2 == 1556 and ((.calldata|length)-2)/2 == 1652
+' /srv/pq2030/bootstrap/new-validator-preregistration.json
+jq '{sdk_revision,genesis_validators_root,chain_id,kind,public_key,message,leaf_index}' \
+  /srv/pq2030/bootstrap/new-validator-preregistration.json
+```
+
+builder 使用独立 builder-role key、`--kind builder-preregistration`、credentials，
+不传 VRF；结果 tag8、地址 `0x00000000000000000000000000000000000081b8`、calldata1620字节。
+validator 退出使用其原完整历史、`--kind voluntary-exit`，不传 credentials/VRF；
+结果 tag9、地址 `0x00000000000000000000000000000000000081b9`、calldata1588字节。
+builder 的退出仍走其 withdrawal-address 授权的 builder exit request，不能冒用 validator exit。
+
+每个 key 的 preregistration binding 固定：改 credentials 或 VRF root 会拒签，应生成新 key。
+相同绑定的精确重试可输出同一已预留 leaf/signature，不消耗新叶，也不降低 counter。
+退出、IL、bid 等不同 duty 共用同一个 key 的全局 counter；输出失败仍保留已提交的预留。
+输出文件只允许新建，已存在的 JSON 不覆盖。工具不会自行提交交易；提交、fee 查询、
+CL binding 入状态后再 deposit、expiry/exit eligibility 和完整整网验收仍须按后续计划完成。

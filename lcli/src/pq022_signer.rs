@@ -63,7 +63,7 @@ fn write_new(path: &Path, bytes: &[u8]) -> Result<(), String> {
 }
 
 #[allow(clippy::too_many_arguments)]
-fn create_key(
+pub(super) fn create_key(
     master: &[u8],
     password: &[u8],
     chain_id: u64,

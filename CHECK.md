@@ -1,3 +1,11 @@
+## 2026-12-08: Native production request signing
+
+- [x] Add a real offline CLI for validator/builder preregistration and validator exits using the private EL SDK022 request domain and complete record.
+- [x] Open existing authenticated keystore/material/history/fence under an exclusive session; never create/reset used history during signing.
+- [x] Enforce ERC8517 chain/role and immutable per-key preregistration binding; every new duty shares the durable global counter.
+- [x] Verify real signatures, exact retries, changed bindings, cross-role/chain rejection and retained recovery against independent EL message vectors.
+- [x] Build/test the real CLI, update operations evidence and commit; paired genesis/deposit/exit and whole-network gates remain open.
+
 ## 2026-12-08: Native Engine IL bridge and bid timing
 
 - [x] Carry a native authenticated IL snapshot alongside the unchanged payload/proof/all execution-request lists.

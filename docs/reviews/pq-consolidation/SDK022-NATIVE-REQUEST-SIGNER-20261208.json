@@ -1,0 +1,46 @@
+{
+  "date": "2026-12-08",
+  "parent": "6b5252b08",
+  "scope": "Offline native request signing through the actual CLI, authenticated SDK material and existing durable history/fence. Component only; not paired EL/CL lifecycle or whole-devnet qualification.",
+  "source_sha256": {
+    "Cargo.lock": "9b9939a494f89e517b07975099d6a1227f3b70597dc5d899fd4a2ec5134614c1",
+    "lcli/Cargo.toml": "389f1fdffe50d1e1472e9694e65d7369e31a02e405d6ef4b31234a692828be40",
+    "lcli/src/main.rs": "17794cd7e526f2b2eaa8886571adc1c41e35d5e6b388c7524d67889cfe8d5768",
+    "lcli/src/pq022_signer.rs": "6dd0faf9845d55409735f23360a59fa3745d6f9ffc5b39d321f31d8816743d73",
+    "lcli/src/pq022_requests.rs": "19a01d387958ff788b3fa6ac78599a5a379a2d594842a7415f6663e200348765"
+  },
+  "checks": {
+    "shipping_locked_check": true,
+    "all_lcli_tests": 14,
+    "failed": 0,
+    "ignored": 0,
+    "independent_go_domain_vectors": 3,
+    "shipping_locked_release": true,
+    "actual_cli_help": true,
+    "actual_native_genesis_cli_path": true
+  },
+  "image": {
+    "tag": "lighthouse:pq022-native-request-signer",
+    "manifest": "sha256:9c4d85ab01c2b595d70aa15cfd49fc8610e8f69ee4374c8a8771383bcea8d700",
+    "binary_sha256": "ef11a9a017f5127cd57dcec0acad4e23303548604c70c708ac77b7494f3f097e"
+  },
+  "logs": {
+    "docs/reviews/pq-consolidation/sdk022-native-request-signer-20261208/first.log.gz": {
+      "sha256": "d778f50e0fbcb3b0a2966f68afdc80c7b2863e57c1d40d5a1cbc0a879bbe74c8",
+      "uncompressed_sha256": "88922f58aa67b0435f5b18b868d5507d47190f908da680ad39e66e2a4ca4e358"
+    },
+    "docs/reviews/pq-consolidation/sdk022-native-request-signer-20261208/second.log.gz": {
+      "sha256": "1554ea9f4e6c30d2d7c7881da77e6e6a01dcf9f246fdb07e79ccc64d0efc2371",
+      "uncompressed_sha256": "e4ee62a2db9650140aec4e7d60eaf76095223efe0b9b997cdb6aad31161b4937"
+    },
+    "docs/reviews/pq-consolidation/sdk022-native-request-signer-20261208/third.log.gz": {
+      "sha256": "df071d0abf7552494a985878e99b1e5eefea0543526eb628fdff5f85e52f9abc",
+      "uncompressed_sha256": "8cca974521db69a23682620f5be15b0d91b0d0fcb4565e5842d7f5849e4d0c85"
+    }
+  },
+  "limitations": [
+    "ERC8517 role and chain are configured keystore path metadata, not a new cryptographic path MAC. SDK public key and range are seed-authenticated.",
+    "No history/fence initialization or reset on request signing.",
+    "Paired native genesis, real transaction submission, preregistration/deposit/exit/reorg lifecycle, builder integration, final full regressions and own devnet remain open."
+  ]
+}

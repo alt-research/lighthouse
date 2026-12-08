@@ -6,6 +6,7 @@ mod indexed_attestations;
 mod mnemonic_validators;
 mod mock_el;
 mod parse_ssz;
+mod pq022_requests;
 mod pq022_signer;
 mod pq_bench;
 mod pq_builder_registration_pop;
@@ -668,6 +669,7 @@ fn main() {
         .subcommand(pq_genesis::cli())
         .subcommand(pq022_signer::keygen_cli())
         .subcommand(pq022_signer::init_cli())
+        .subcommand(pq022_requests::cli())
         .subcommand(
             Command::new("pq-bench")
                 .about(
@@ -895,6 +897,9 @@ fn run<E: EthSpec>(env_builder: EnvironmentBuilder<E>, matches: &ArgMatches) -> 
                 .map_err(|e| format!("Failed to run http-sync command: {}", e))
         }
         Some(("pq-builder-registration-pop", matches)) => pq_builder_registration_pop::run(matches),
+        Some(("pq022-sign-request", matches)) => {
+            pq022_requests::run::<E>(get_network_config()?, matches)
+        }
         Some(("pq022-keygen", matches)) => pq022_signer::keygen(matches),
         Some(("pq022-init-signer", matches)) => {
             pq022_signer::init::<E>(get_network_config()?, matches)

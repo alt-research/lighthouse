@@ -6247,6 +6247,7 @@ name = "lcli"
 version = "8.4.0-rc.0"
 dependencies = [
  "account_utils",
+ "alloy-primitives",
  "bls",
  "clap",
  "clap_utils",

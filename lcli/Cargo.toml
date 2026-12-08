@@ -14,6 +14,7 @@ fake_crypto = ['bls/fake_crypto', 'pq_prover/fake_crypto', 'xmss/fake_crypto']
 
 [dependencies]
 account_utils = { workspace = true }
+alloy-primitives = { workspace = true }
 bls = { workspace = true }
 clap = { workspace = true }
 clap_utils = { workspace = true }

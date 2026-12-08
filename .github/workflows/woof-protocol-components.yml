@@ -161,6 +161,13 @@ jobs:
           cargo test --locked --release -p http_api --features spec-minimal --test bn_http_api_spec_minimal_tests native_il_http_json_ssz_events_and_gossip_keep_real_authentication 2>&1 | tee woof-test-results/native-il-http.log
           rg -Fxq 'test native_il_tests::native_il_http_json_ssz_events_and_gossip_keep_real_authentication ... ok' woof-test-results/native-il-http.log
           rg -Fq 'test result: ok. 1 passed; 0 failed; 0 ignored;' woof-test-results/native-il-http.log
+      - name: Check fenced native preregistration and exit production CLI
+        run: |
+          cargo test --locked --release -p lcli --bin lcli pq022_requests:: 2>&1 | tee woof-test-results/native-request-cli.log
+          for case in native_request_messages_match_independent_go_domains_and_all_roles native_request_production_shares_counter_freezes_binding_and_keeps_exact_retries native_request_session_enforces_builder_role_chain_history_and_independent_fence native_request_cli_loads_actual_genesis_and_never_reinitializes_or_overwrites; do
+            rg -Fq "$case ... ok" woof-test-results/native-request-cli.log
+          done
+          rg -Fq 'test result: ok. 4 passed; 0 failed; 0 ignored;' woof-test-results/native-request-cli.log
       - name: Check native IL Engine boundaries and production scheduling
         run: |
           cargo test --locked --release -p execution_layer --lib native_pq_il_engine_tests 2>&1 | tee woof-test-results/native-il-engine.log

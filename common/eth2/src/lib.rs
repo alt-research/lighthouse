@@ -4517,6 +4517,106 @@ impl BeaconNodeHttpClient {
         AttestationData::from_ssz_bytes(&response_bytes).map_err(Error::InvalidSsz)
     }
 
+    /// Private complete statement producer, bounded before JSON allocation.
+    /// The caller supplies its actual remaining IL duty time.
+    pub async fn get_validator_native_inclusion_candidate(
+        &self,
+        slot: Slot,
+        validator_index: u64,
+        dependent_root: Hash256,
+        timeout: Duration,
+    ) -> Result<GenericResponse<types::NativeInclusionCandidate8288>, Error> {
+        let mut path = self.eth_path(V1)?;
+        path.path_segments_mut()
+            .map_err(|()| Error::InvalidUrl(self.server.clone()))?
+            .push("validator")
+            .push("inclusion_list_package")
+            .push(&slot.to_string())
+            .push(&validator_index.to_string())
+            .push(&dependent_root.to_string());
+        let invalid = |message: &str| {
+            Error::InvalidJson(serde_json::Error::io(std::io::Error::new(
+                std::io::ErrorKind::InvalidData,
+                message,
+            )))
+        };
+        let mut response = self
+            .get_response(path, |request| request.timeout(timeout))
+            .await?;
+        let maximum = types::MAX_NATIVE_IL_PACKAGE_JSON_BYTES;
+        if response
+            .content_length()
+            .is_some_and(|length| length > maximum as u64)
+        {
+            return Err(invalid("native IL candidate response exceeds byte budget"));
+        }
+        let mut bytes = Vec::new();
+        while let Some(chunk) = response.chunk().await? {
+            if chunk.len() > maximum.saturating_sub(bytes.len()) {
+                return Err(invalid("native IL candidate response exceeds byte budget"));
+            }
+            bytes.extend_from_slice(&chunk);
+        }
+        tokio::task::spawn_blocking(move || {
+            let candidate: GenericResponse<types::NativeInclusionCandidate8288> =
+                serde_json::from_slice(&bytes).map_err(Error::InvalidJson)?;
+            candidate
+                .data
+                .validate_scope()
+                .map_err(|error| invalid(&error))?;
+            Ok(candidate)
+        })
+        .await
+        .map_err(|_| invalid("native IL candidate decoder unavailable"))?
+    }
+
+    pub async fn post_validator_native_inclusion_package_ssz(
+        &self,
+        package: &types::NativeInclusionPackage8288,
+        timeout: Duration,
+    ) -> Result<(), Error> {
+        package.validate_scope().map_err(|error| {
+            Error::InvalidJson(serde_json::Error::io(std::io::Error::new(
+                std::io::ErrorKind::InvalidData,
+                error,
+            )))
+        })?;
+        let mut path = self.eth_path(V1)?;
+        path.path_segments_mut()
+            .map_err(|()| Error::InvalidUrl(self.server.clone()))?
+            .push("validator")
+            .push("inclusion_list_package");
+        self.post_generic_with_consensus_version_and_ssz_body(
+            path,
+            package.as_ssz_bytes(),
+            Some(timeout),
+            ForkName::Pq022,
+        )
+        .await?;
+        Ok(())
+    }
+
+    pub async fn post_validator_native_inclusion_package(
+        &self,
+        package: &types::NativeInclusionPackage8288,
+    ) -> Result<(), Error> {
+        package.validate_scope().map_err(|error| {
+            Error::InvalidJson(serde_json::Error::io(std::io::Error::new(
+                std::io::ErrorKind::InvalidData,
+                error,
+            )))
+        })?;
+        let mut path = self.eth_path(V1)?;
+        path.path_segments_mut()
+            .map_err(|()| Error::InvalidUrl(self.server.clone()))?
+            .push("validator")
+            .push("inclusion_list_package");
+        let body = serde_json::json!({"data": package});
+        self.post_generic_with_consensus_version(path, &body, None, ForkName::Pq022)
+            .await?;
+        Ok(())
+    }
+
     /// Retrieve an unsigned Heze inclusion list for an assigned duty.
     pub async fn get_validator_inclusion_list(
         &self,

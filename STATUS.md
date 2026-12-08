@@ -1553,3 +1553,27 @@ private omission predicate, external builder, fenced request production, paired
 genesis and complete private network/CI remain open. The common execution mock
 is not native EL crypto acceptance. No persistent devnet or review-ready PR
 started. Evidence: SDK022-NATIVE-ENGINE-IL-20261208.json.
+
+
+## 2026-12-08: Native complete IL producer and live ingress
+
+Profile4 now produces exact complete unsigned candidates against a stable canonical
+head for next-slot execution. The VC validates scope/duty/deadlines before its
+existing durable signing path, then broadcasts the full package. Private gossip,
+HTTP JSON/SSZ and processor queues share bounded admission before expensive work;
+arrival time is retained across asynchronous authentication. Only successful native
+signature, committee/branch and EL verification can import, consume seen budget or
+emit observations/SSE. Historical bare-native and BLS paths remain present.
+
+Actual HTTP exposed early-rejection/backtracking bugs; they are fixed without
+changing the original capacity-status assertion. Shipping locked release check,
+1,308 unique component tests, both existing isolated tests explicitly, and both
+unchanged independent oracle checks pass. The count includes the two isolated
+cases, not the repeated focused gateway/VC/codec tests. See
+SDK022-NATIVE-IL-NETWORK-20261208.json for exact source, all failures and scope.
+
+This component uses genuine SDK signatures with controlled EL verdicts; genuine
+EL material interoperability and encrypted peer delivery are not yet qualified.
+Cold full-package retrieval, external builder coverage/selection/process, proof
+deadline performance and exact release artifacts remain open before the full own
+devnet. No fresh persistent network, hosted CI or PR is claimed.

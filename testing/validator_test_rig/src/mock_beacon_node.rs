@@ -141,6 +141,53 @@ impl<E: EthSpec> MockBeaconNode<E> {
             .create()
     }
 
+    pub fn mock_complete_il_candidate_response(
+        &mut self,
+        slot: Slot,
+        index: u64,
+        root: Hash256,
+        response: String,
+    ) -> Mock {
+        self.server
+            .mock(
+                "GET",
+                format!("/eth/v1/validator/inclusion_list_package/{slot}/{index}/{root}").as_str(),
+            )
+            .with_status(200)
+            .with_header("content-type", "application/json")
+            .with_body(response)
+            .create()
+    }
+
+    /// Service transport double only; native authentication is tested by the BN
+    /// gateway and real fenced validator-store suites, not by this mock server.
+    pub fn mock_complete_il_publication(
+        &mut self,
+        expected: types::NativeInclusionCandidate8288,
+    ) -> Mock {
+        self.server
+            .mock("POST", "/eth/v1/validator/inclusion_list_package")
+            .match_header("content-type", "application/octet-stream")
+            .match_header(CONSENSUS_VERSION_HEADER, "pq")
+            .with_status(200)
+            .with_body_from_request(move |request| {
+                let package =
+                    types::NativeInclusionPackage8288::from_ssz_bytes(request.body().unwrap())
+                        .unwrap();
+                assert_eq!(
+                    package.signed_inclusion_list.message,
+                    expected.inclusion_list
+                );
+                assert_eq!(package.material, expected.material);
+                assert_eq!(
+                    package.signed_inclusion_list.signature.as_bytes().len(),
+                    1556
+                );
+                vec![]
+            })
+            .create()
+    }
+
     /// Run a hook when the HTTP request arrives, to model a slot advancing during submission.
     pub fn mock_pq_endpoint_with_hook<F>(
         &mut self,

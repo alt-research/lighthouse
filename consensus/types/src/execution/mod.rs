@@ -90,5 +90,6 @@ pub use native_inclusion_material::{
 
 mod native_inclusion_package;
 pub use native_inclusion_package::{
-    MAX_NATIVE_IL_PACKAGE_BYTES, MAX_NATIVE_SIGNED_IL_BYTES, NativeInclusionPackage8288,
+    MAX_NATIVE_IL_PACKAGE_BYTES, MAX_NATIVE_IL_PACKAGE_JSON_BYTES, MAX_NATIVE_SIGNED_IL_BYTES,
+    NativeInclusionCandidate8288, NativeInclusionPackage8288,
 };

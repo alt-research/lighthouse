@@ -5316,6 +5316,68 @@ impl<T: BeaconChainTypes> NetworkBeaconProcessor<T> {
         }
     }
 
+    pub async fn process_gossip_native_inclusion_package(
+        self: &Arc<Self>,
+        message_id: MessageId,
+        peer_id: PeerId,
+        pending: beacon_chain::inclusion_list_verification::native_package::PendingNativeILPackage,
+    ) {
+        match self.chain.verify_admitted_native_package(pending).await {
+            Ok(verified) => match self.chain.import_native_package(verified) {
+                Ok(outcome) => {
+                    let acceptance = match outcome {
+                        InsertOutcome::New
+                        | InsertOutcome::SecondSignature
+                        | InsertOutcome::Equivocating => MessageAcceptance::Accept,
+                        _ => MessageAcceptance::Ignore,
+                    };
+                    self.propagate_validation_result(message_id, peer_id, acceptance);
+                }
+                Err(error) => {
+                    self.process_native_inclusion_package_error(message_id, peer_id, error)
+                }
+            },
+            Err(error) => self.process_native_inclusion_package_error(message_id, peer_id, error),
+        }
+    }
+
+    pub(super) fn process_native_inclusion_package_error(
+        &self,
+        message_id: MessageId,
+        peer_id: PeerId,
+        error: beacon_chain::inclusion_list_verification::native_package::NativeILPackageError,
+    ) {
+        use beacon_chain::inclusion_list_verification::native_package::NativeILPackageError as E;
+        let reject = matches!(
+            error,
+            E::Scope(_)
+                | E::InvalidDependencyProof
+                | E::Authentication(
+                    InclusionListVerificationError::InvalidTransactions(_)
+                        | InclusionListVerificationError::DependentRootTooRecent { .. }
+                        | InclusionListVerificationError::NotInCommittee { .. }
+                        | InclusionListVerificationError::UnknownValidatorIndex(_)
+                        | InclusionListVerificationError::InvalidSignature
+                )
+        );
+        self.propagate_validation_result(
+            message_id,
+            peer_id,
+            if reject {
+                MessageAcceptance::Reject
+            } else {
+                MessageAcceptance::Ignore
+            },
+        );
+        if reject {
+            self.gossip_penalize_peer(
+                peer_id,
+                PeerAction::LowToleranceError,
+                "invalid_native_inclusion_package",
+            );
+        }
+    }
+
     #[instrument(
         level = "trace",
         skip_all,

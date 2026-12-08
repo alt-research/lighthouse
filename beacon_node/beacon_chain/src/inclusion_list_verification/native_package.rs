@@ -31,6 +31,19 @@ pub struct VerifiedNativeILPackage {
     genesis_validators_root: types::Hash256,
     profile: types::ConsensusProfile,
 }
+
+/// Bounded ingress ownership, not cryptographic authority. Acquire before
+/// putting a full packet on the beacon processor/HTTP work queue.
+pub struct PendingNativeILPackage {
+    package: NativeInclusionPackage8288,
+    seen: Duration,
+    admission: tokio::sync::OwnedSemaphorePermit,
+}
+
+/// Memory reservation acquired before reading a full HTTP packet body.
+pub struct NativeILIngress {
+    admission: tokio::sync::OwnedSemaphorePermit,
+}
 impl VerifiedNativeILPackage {
     pub(crate) fn into_parts(
         self,
@@ -57,14 +70,15 @@ impl VerifiedNativeILPackage {
 fn verify_arrival<T: BeaconChainTypes>(
     chain: &BeaconChain<T>,
     slot: types::Slot,
+    seen: Duration,
     from_rpc: bool,
 ) -> Result<(), NativeILPackageError> {
+    let arrival_clock = chain.slot_clock.freeze_at(seen);
     if !from_rpc {
-        return verify_propagation_slot_range(&chain.slot_clock, slot, &chain.spec)
+        return verify_propagation_slot_range(&arrival_clock, slot, &chain.spec)
             .map_err(Into::into);
     }
-    let current = chain
-        .slot_clock
+    let current = arrival_clock
         .now()
         .ok_or_else(|| NativeILPackageError::LocalUnavailable("native IL slot clock".into()))?;
     let earliest = current.saturating_sub(chain.spec.min_slots_for_inclusion_lists_requests);
@@ -104,26 +118,161 @@ fn authenticate_existing_arrival<T: BeaconChainTypes>(
 }
 
 impl<T: BeaconChainTypes> BeaconChain<T> {
+    /// Obtain an unchanged unsigned IL and its complete original EL statement.
+    /// No leaf is reserved here: the VC validates scope before its durable duty.
+    pub async fn produce_native_inclusion_candidate(
+        self: &Arc<Self>,
+        slot: types::Slot,
+        validator_index: u64,
+        expected_root: types::Hash256,
+    ) -> Result<types::NativeInclusionCandidate8288, NativeILPackageError> {
+        if !self.spec.consensus_profile.requires_native_il_materials() {
+            return Err(NativeILPackageError::ProfileRequired);
+        }
+        let check_slot = || {
+            let due = self
+                .slot_clock
+                .start_of(slot)
+                .and_then(|start| start.checked_add(self.spec.get_inclusion_list_due()))
+                .ok_or_else(|| {
+                    NativeILPackageError::LocalUnavailable("native IL deadline clock".into())
+                })?;
+            if self.slot_clock.now() != Some(slot)
+                || self.slot_clock.now_duration().is_none_or(|now| now >= due)
+            {
+                return Err(NativeILPackageError::LocalUnavailable(
+                    "native IL producer duty expired".into(),
+                ));
+            }
+            Ok(due)
+        };
+        let due = check_slot()?;
+        let head = self.canonical_head.cached_head();
+        let head_root = head.head_block_root();
+        let parent = head.head_hash().ok_or_else(|| {
+            NativeILPackageError::LocalUnavailable("native IL execution head absent".into())
+        })?;
+        let chain = self.clone();
+        let (committee, dependent_root) = self
+            .spawn_blocking_handle(
+                move || chain.inclusion_list_committee(head_root, slot),
+                "native_il_producer_committee",
+            )
+            .await
+            .map_err(|error| NativeILPackageError::LocalUnavailable(format!("{error:?}")))?
+            .map_err(|error| NativeILPackageError::LocalUnavailable(format!("{error:?}")))?;
+        if expected_root != dependent_root || !committee.contains(&validator_index) {
+            return Err(NativeILPackageError::Scope(
+                "native IL producer duty/committee changed".into(),
+            ));
+        }
+        let timestamp = self.native_il_target_timestamp(slot)?;
+        let execution = self.execution_layer.as_ref().ok_or_else(|| {
+            NativeILPackageError::LocalUnavailable("native IL execution layer absent".into())
+        })?;
+        let remaining = due
+            .checked_sub(
+                self.slot_clock.now_duration().ok_or_else(|| {
+                    NativeILPackageError::LocalUnavailable("native IL clock".into())
+                })?,
+            )
+            .ok_or_else(|| {
+                NativeILPackageError::LocalUnavailable("native IL producer deadline".into())
+            })?;
+        let material = tokio::time::timeout(
+            remaining,
+            execution.get_inclusion_list_pq_v1(parent, timestamp),
+        )
+        .await
+        .map_err(|_| NativeILPackageError::LocalUnavailable("native IL producer deadline".into()))?
+        .map_err(|error| NativeILPackageError::LocalUnavailable(format!("{error:?}")))?;
+        check_slot()?;
+        let current = self.canonical_head.cached_head();
+        if current.head_block_root() != head_root || current.head_hash() != Some(parent) {
+            return Err(NativeILPackageError::LocalUnavailable(
+                "native IL producer head changed".into(),
+            ));
+        }
+        let decoded = material.decode().map_err(NativeILPackageError::Scope)?;
+        let candidate = types::NativeInclusionCandidate8288 {
+            inclusion_list: types::InclusionList {
+                slot,
+                validator_index,
+                dependent_root,
+                transactions: decoded.transactions,
+            },
+            material,
+        };
+        candidate
+            .validate_scope()
+            .map_err(NativeILPackageError::Scope)?;
+        Ok(candidate)
+    }
+
     pub async fn verify_native_package_for_gossip(
         self: &Arc<Self>,
         package: NativeInclusionPackage8288,
         seen: Duration,
     ) -> Result<VerifiedNativeILPackage, NativeILPackageError> {
-        self.verify_native_package(package, seen, false).await
+        let pending = self.admit_native_package_for_gossip(package, seen)?;
+        self.verify_admitted_native_package(pending).await
     }
     pub async fn verify_native_package_from_rpc(
         self: &Arc<Self>,
         package: NativeInclusionPackage8288,
         seen: Duration,
     ) -> Result<VerifiedNativeILPackage, NativeILPackageError> {
-        self.verify_native_package(package, seen, true).await
+        let pending = self.admit_native_package_from_rpc(package, seen)?;
+        self.verify_admitted_native_package(pending).await
     }
-    async fn verify_native_package(
-        self: &Arc<Self>,
+    pub fn admit_native_package_for_gossip(
+        &self,
+        package: NativeInclusionPackage8288,
+        seen: Duration,
+    ) -> Result<PendingNativeILPackage, NativeILPackageError> {
+        self.admit_native_package(package, seen, false)
+    }
+    pub fn reserve_native_il_ingress(&self) -> Result<NativeILIngress, NativeILPackageError> {
+        if !self.spec.consensus_profile.requires_native_il_materials() {
+            return Err(NativeILPackageError::ProfileRequired);
+        }
+        let (admissions, _) = self.inclusion_list_store.read().native_validation_limits();
+        let admission = admissions.try_acquire_owned().map_err(|_| {
+            NativeILPackageError::LocalUnavailable("native IL pending capacity".into())
+        })?;
+        Ok(NativeILIngress { admission })
+    }
+    pub fn admit_reserved_native_package_for_gossip(
+        &self,
+        package: NativeInclusionPackage8288,
+        seen: Duration,
+        ingress: NativeILIngress,
+    ) -> Result<PendingNativeILPackage, NativeILPackageError> {
+        self.admit_reserved_native_package(package, seen, false, ingress)
+    }
+    pub fn admit_native_package_from_rpc(
+        &self,
+        package: NativeInclusionPackage8288,
+        seen: Duration,
+    ) -> Result<PendingNativeILPackage, NativeILPackageError> {
+        self.admit_native_package(package, seen, true)
+    }
+    fn admit_native_package(
+        &self,
         package: NativeInclusionPackage8288,
         seen: Duration,
         from_rpc: bool,
-    ) -> Result<VerifiedNativeILPackage, NativeILPackageError> {
+    ) -> Result<PendingNativeILPackage, NativeILPackageError> {
+        let ingress = self.reserve_native_il_ingress()?;
+        self.admit_reserved_native_package(package, seen, from_rpc, ingress)
+    }
+    fn admit_reserved_native_package(
+        &self,
+        package: NativeInclusionPackage8288,
+        seen: Duration,
+        from_rpc: bool,
+        ingress: NativeILIngress,
+    ) -> Result<PendingNativeILPackage, NativeILPackageError> {
         if !self.spec.consensus_profile.requires_native_il_materials() {
             return Err(NativeILPackageError::ProfileRequired);
         }
@@ -133,11 +282,43 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
         // Check live gossip eligibility before bounded queueing. Post-await
         // checks use retained-window rules so local verification latency cannot
         // erase the original authenticated packet's arrival time.
-        verify_arrival(self, package.signed_inclusion_list.message.slot, from_rpc)?;
+        verify_arrival(
+            self,
+            package.signed_inclusion_list.message.slot,
+            seen,
+            from_rpc,
+        )?;
+        let (admissions, _) = self.inclusion_list_store.read().native_validation_limits();
+        if !Arc::ptr_eq(ingress.admission.semaphore(), &admissions) {
+            return Err(NativeILPackageError::Scope(
+                "native IL ingress belongs to another chain store".into(),
+            ));
+        }
+        let admission = ingress.admission;
+        crate::metrics::inc_counter(&crate::metrics::INCLUSION_LIST_PROCESSING_REQUESTS);
+        Ok(PendingNativeILPackage {
+            package,
+            seen,
+            admission,
+        })
+    }
+    pub async fn verify_admitted_native_package(
+        self: &Arc<Self>,
+        pending: PendingNativeILPackage,
+    ) -> Result<VerifiedNativeILPackage, NativeILPackageError> {
+        let PendingNativeILPackage {
+            package,
+            seen,
+            admission: _admission,
+        } = pending;
         let (admissions, work) = { self.inclusion_list_store.read().native_validation_limits() };
-        let _admission = admissions.try_acquire_owned().map_err(|_| {
-            NativeILPackageError::LocalUnavailable("native IL pending capacity".into())
-        })?;
+        if !self.spec.consensus_profile.requires_native_il_materials()
+            || !Arc::ptr_eq(_admission.semaphore(), &admissions)
+        {
+            return Err(NativeILPackageError::Scope(
+                "native IL ingress belongs to another chain store".into(),
+            ));
+        }
         let work = tokio::time::timeout(Duration::from_secs(8), work.acquire_owned())
             .await
             .map_err(|_| NativeILPackageError::LocalUnavailable("native IL work deadline".into()))?
@@ -164,13 +345,8 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
             }
         };
         let _initial = authenticate(package.signed_inclusion_list.clone()).await?;
-        let timestamp = self
-            .slot_clock
-            .start_of(package.signed_inclusion_list.message.slot)
-            .ok_or_else(|| {
-                NativeILPackageError::LocalUnavailable("native IL slot timestamp".into())
-            })?
-            .as_secs();
+        let timestamp =
+            self.native_il_target_timestamp(package.signed_inclusion_list.message.slot)?;
         let execution = self.execution_layer.as_ref().ok_or_else(|| {
             NativeILPackageError::LocalUnavailable("native IL execution layer absent".into())
         })?;
@@ -184,12 +360,30 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
         // Revalidate mutable branch/committee/retention/seen eligibility after
         // external work. Atomic insertion independently rechecks wire budgets.
         let auth = authenticate(package.signed_inclusion_list).await?;
+        crate::metrics::inc_counter(&crate::metrics::INCLUSION_LIST_PROCESSING_SUCCESSES);
         Ok(VerifiedNativeILPackage {
             auth,
             material: package.material,
             genesis_validators_root: self.genesis_validators_root,
             profile: self.spec.consensus_profile,
         })
+    }
+    /// A list issued during slotN constrains execution at slotN+1.
+    pub fn native_il_target_timestamp(
+        &self,
+        slot: types::Slot,
+    ) -> Result<u64, NativeILPackageError> {
+        let target = slot
+            .as_u64()
+            .checked_add(1)
+            .map(types::Slot::new)
+            .ok_or_else(|| NativeILPackageError::Scope("native IL target slot overflow".into()))?;
+        self.slot_clock
+            .start_of(target)
+            .map(|time| time.as_secs())
+            .ok_or_else(|| {
+                NativeILPackageError::LocalUnavailable("native IL target timestamp".into())
+            })
     }
     pub fn import_native_package(
         &self,
@@ -203,10 +397,17 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
                 "verified native IL package belongs to another genesis/profile".into(),
             ));
         }
-        Ok(self
+        let event = self
+            .event_handler
+            .as_ref()
+            .is_some_and(|handler| handler.has_inclusion_list_subscribers())
+            .then(|| verified.auth.signed_inclusion_list.clone());
+        let outcome = self
             .inclusion_list_store
             .write()
-            .process_native_package(verified))
+            .process_native_package(verified);
+        self.register_native_inclusion_list_import(event, outcome);
+        Ok(outcome)
     }
 }
 

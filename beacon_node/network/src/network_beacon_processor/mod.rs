@@ -924,6 +924,32 @@ impl<T: BeaconChainTypes> NetworkBeaconProcessor<T> {
         })
     }
 
+    /// Reserve complete-packet memory before the processor queue owns it.
+    pub fn send_gossip_native_inclusion_package(
+        self: &Arc<Self>,
+        message_id: MessageId,
+        peer_id: PeerId,
+        package: Box<types::NativeInclusionPackage8288>,
+        seen: Duration,
+    ) -> Result<(), Error<T::EthSpec>> {
+        let pending = match self.chain.admit_native_package_for_gossip(*package, seen) {
+            Ok(pending) => pending,
+            Err(error) => {
+                self.process_native_inclusion_package_error(message_id, peer_id, error);
+                return Ok(());
+            }
+        };
+        let processor = self.clone();
+        self.try_send(BeaconWorkEvent {
+            drop_during_sync: true,
+            work: Work::GossipNativeInclusionPackage(Box::pin(async move {
+                processor
+                    .process_gossip_native_inclusion_package(message_id, peer_id, pending)
+                    .await;
+            })),
+        })
+    }
+
     /// Create a new `Work` event for some inclusion list
     pub fn send_gossip_native_inclusion_list(
         self: &Arc<Self>,

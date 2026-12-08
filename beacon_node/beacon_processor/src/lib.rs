@@ -520,6 +520,7 @@ pub enum Work<E: EthSpec> {
     GossipPayloadAttestation(BlockingFn),
     GossipProposerPreferences(BlockingFn),
     GossipInclusionList(BlockingFn),
+    GossipNativeInclusionPackage(AsyncFn),
     /// Verifies the header of an aggregate, as received with a chunk of its proof over waggle
     /// (EIP-8529).
     WaggleAggregateHeader(BlockingFn),
@@ -634,7 +635,9 @@ impl<E: EthSpec> Work<E> {
             Work::GossipExecutionPayloadBid(_) => WorkType::GossipExecutionPayloadBid,
             Work::GossipPayloadAttestation(_) => WorkType::GossipPayloadAttestation,
             Work::GossipProposerPreferences(_) => WorkType::GossipProposerPreferences,
-            Work::GossipInclusionList(_) => WorkType::GossipInclusionList,
+            Work::GossipInclusionList(_) | Work::GossipNativeInclusionPackage(_) => {
+                WorkType::GossipInclusionList
+            }
             Work::WaggleAggregateHeader(_) => WorkType::WaggleAggregateHeader,
             Work::WaggleAggregate(_) => WorkType::WaggleAggregate,
             Work::RpcBlock { .. } => WorkType::RpcBlock,
@@ -1527,7 +1530,8 @@ impl<E: EthSpec> BeaconProcessor<E> {
                             Work::GossipProposerPreferences { .. } => work_queues
                                 .gossip_proposer_preferences_queue
                                 .push(work, work_id),
-                            Work::GossipInclusionList { .. } => {
+                            Work::GossipInclusionList { .. }
+                            | Work::GossipNativeInclusionPackage { .. } => {
                                 work_queues.gossip_inclusion_list_queue.push(work, work_id)
                             }
                             Work::WaggleAggregateHeader { .. } => work_queues
@@ -1829,7 +1833,8 @@ impl<E: EthSpec> BeaconProcessor<E> {
             | Work::GossipDataColumnSidecar(work)
             | Work::GossipPartialDataColumnSidecar(work)
             | Work::GossipExecutionPayload(work)
-            | Work::GossipExecutionProof(work) => task_spawner.spawn_async(async move {
+            | Work::GossipExecutionProof(work)
+            | Work::GossipNativeInclusionPackage(work) => task_spawner.spawn_async(async move {
                 work.await;
             }),
             Work::InclusionListsRpc(process_fn)

@@ -1,0 +1,116 @@
+{
+  "date": "2026-12-08",
+  "parent": "7a36b136b6c63cd2d6c8ba3e4b07a62ba029a5f3",
+  "scope": "Complete native IL producer, deadline-bound VC candidate validation/signing/publication, private full-package gossip, bounded pre-queue intake and real HTTP JSON/SSZ ingress. Native cold retrieval and external builders remain open.",
+  "source_sha256": {
+    ".github/workflows/woof-protocol-components.yml": "65bb0368c3b1314f860b8e530787a7a02fe1782c8330c48ce27222e09ed62c92",
+    "beacon_node/beacon_chain/src/inclusion_list_verification/gossip_verified_inclusion_list.rs": "d69de569724018a1a8272b63890f4a4a008085c81e4749bdeb0478d5f59926ff",
+    "beacon_node/beacon_chain/src/inclusion_list_verification/native_package.rs": "60cb0d88e283d79e08424609f4bdb33a7bbddb3fb1fe2c5a60237b3d53590097",
+    "beacon_node/beacon_chain/src/inclusion_list_verification/native_package_tests.rs": "b6f07e4d084ec3f5ee4242369b1b2998d823cc0af4ad1f5618e36b3412dd5dc5",
+    "beacon_node/beacon_processor/src/lib.rs": "c4e84f909cd4eb7919d1bd17d61ea497b74dd051c9bafdc457c18312d4ad8690",
+    "beacon_node/execution_layer/src/test_utils/mod.rs": "445ddcd3f58607013e4d3f42995cd9b7bea0c0f37d8cd3dc6bce8153c99b8898",
+    "beacon_node/http_api/src/lib.rs": "b6044d48ce0c348e7fa147f2f0468d453e6ecbe243369e22486d371bbc01646d",
+    "beacon_node/http_api/src/validator/mod.rs": "58ed2f1670697aed4192ce49573af76fc1db7f22313775603fda384b45e6a493",
+    "beacon_node/http_api/src/validator/native_inclusion_packages.rs": "6273c312770246ea296e53993e6082296890aa959f11d5cecc9eafea66a20156",
+    "beacon_node/http_api/tests/native_il_tests.rs": "5be96d7912f07dd94c8fe60ccd13ef03006ed293587216dbb4b1fd87150b7866",
+    "beacon_node/lighthouse_network/src/service/gossip_cache.rs": "8d32be33a397202707f589ab704d344388dcd3ae4e05186117fb18083ad2b8da",
+    "beacon_node/lighthouse_network/src/service/utils.rs": "0c72eef58177038aeb47801e59f8edcf23cab86dc0de62d9b4c9ee09a991cf28",
+    "beacon_node/lighthouse_network/src/types/pubsub.rs": "b3e244fc43c068ff40d19171d7e8fba6d0f23302829033fea100ea61dbc60196",
+    "beacon_node/lighthouse_network/src/types/topics.rs": "213817524613d7d1b8a8b76e34c54e6a53a2118e4db20091ef6ecea025b220b6",
+    "beacon_node/network/src/network_beacon_processor/gossip_methods.rs": "bb97eed56180ecc80f497464dcfe1f1737988649f6b1cc31a1ee1a3a77236e49",
+    "beacon_node/network/src/network_beacon_processor/mod.rs": "291ff1a3ea2d010e32264090f073fa142eca10876a23e5689cbe18000d93fc42",
+    "beacon_node/network/src/service.rs": "307533094ad979a58195e14541a94dce24a80d77f8fa3365a01036c8e7aba4a7",
+    "common/eth2/Cargo.toml": "6b1402daf0baa257611ae716154ecd9a9a9a5b39e827f0b6b28e85413200e87f",
+    "common/eth2/src/lib.rs": "750b10663caef781dbf6ab530f6329f05220a8228032cb83d7e511c3676d7e4a",
+    "consensus/types/src/execution/mod.rs": "e2a1f218a8ae9ac710584037a9a1f1e61738c148bc1fbe4760ab2ede5e115a31",
+    "consensus/types/src/execution/native_inclusion_package.rs": "df5a52299bff25d4ea766a8f313918e783e7a78c827ac61884dbbeb8143cd16d",
+    "testing/validator_test_rig/src/mock_beacon_node.rs": "59baa0d085fa4a6d4827466eab3ed39de94647a72157e2db49b800c07153aeec",
+    "validator_client/validator_services/src/inclusion_list_service.rs": "8c28ed5cdbf9eebedf592ecb45b710fff4c8c162d4abd90d4fc47653e57b1caf",
+    "consensus/types/tests/fixtures/native-il-material/codec.json": "89db3fb213ddc142b804f3d4068d0c1268c27042d03edce129a504c6271ee742"
+  },
+  "checks": {
+    "shipping_locked_release_check": true,
+    "all_types_library": 450,
+    "all_lighthouse_network_library": 155,
+    "all_validator_services_library": 119,
+    "all_beacon_chain_library": 460,
+    "existing_isolated_cases_explicitly_executed": 2,
+    "all_eth2_library": 23,
+    "all_validator_store_library": 25,
+    "all_execution_layer_library": 72,
+    "actual_http_native_tests": 2,
+    "unique_executed_tests": 1308,
+    "failed": 0,
+    "new_skips": 0,
+    "unexecuted_existing_ignored_cases": 0,
+    "independent_native_vectors": 52,
+    "presets": 2,
+    "frozen_expected_roots": "unchanged"
+  },
+  "image": {
+    "tag": "lighthouse:pq022-native-il-network",
+    "component_manifest": "sha256:6f9b4dccb93970a73bd3bc9775f97c5d5aee22e6014ee8ab0d9576d1e1e6c400",
+    "new_release_executable_relinked": false,
+    "deployment_qualified": false
+  },
+  "logs": {
+    "docs/reviews/pq-consolidation/sdk022-native-il-network-20261208/first.log.gz": {
+      "sha256": "06c7087559ae61b6c5f4cab7b6c8dcfa480dd88633f39e20ef0269c40c8a0199",
+      "uncompressed_sha256": "cbb05311e02fa1f6572182b5d9d711b88e2142cb6b7315f7e3a8fad2657f0179"
+    },
+    "docs/reviews/pq-consolidation/sdk022-native-il-network-20261208/second.log.gz": {
+      "sha256": "698f21be63760ec3d9820f1c73c050c37167999d1222b66d04a2daae02affe4b",
+      "uncompressed_sha256": "9f1452011053da3922e364764b27382ae27954a04d27d56fbe33e87e6b527522"
+    },
+    "docs/reviews/pq-consolidation/sdk022-native-il-network-20261208/third.log.gz": {
+      "sha256": "82300ae854424a48dba164386933b1f495d2e627df2f03218a626a9a5e6d9bc8",
+      "uncompressed_sha256": "96ce12c50e0509be0a7a22b5c2187472960048cac2ecdec7ef613d2902b001d5"
+    },
+    "docs/reviews/pq-consolidation/sdk022-native-il-network-20261208/fourth.log.gz": {
+      "sha256": "9d356267613b723acc7f72093f5f7ff9ee17f68824b99c8fb2769c177685ba06",
+      "uncompressed_sha256": "d0ffc185e36c8942e0bdb2016dc281ebbfa37c25a70723cbb6f60b066cf28399"
+    },
+    "docs/reviews/pq-consolidation/sdk022-native-il-network-20261208/fifth.log.gz": {
+      "sha256": "8e0402ce85b12dbd40f7663045988fdbf8d4680f5396499945345d06e3a206a7",
+      "uncompressed_sha256": "8a7fd653855fa649cd07ae67bf3770a084b43665c6134e51e636b8fc5d30f59f"
+    },
+    "docs/reviews/pq-consolidation/sdk022-native-il-network-20261208/sixth.log.gz": {
+      "sha256": "e3b7388052c084974a4d2427a3f3ae0de23b37b0bf25f8e07bba95ad2fafc20a",
+      "uncompressed_sha256": "c2cb9e47a0f91b36c93b6d715522f1129cc3fd7a925f61ef620bd37ab1d4d022"
+    },
+    "docs/reviews/pq-consolidation/sdk022-native-il-network-20261208/seventh.log.gz": {
+      "sha256": "deed56ba8110fbb2862566a89ff402b792aedd7c96cc145660afa06c4e0115f1",
+      "uncompressed_sha256": "6efcffe51d3b435b16feedd19b2e82437a5c7d95bda17b9a6c1bcc47f4254a5e"
+    },
+    "docs/reviews/pq-consolidation/sdk022-native-il-network-20261208/eighth.log.gz": {
+      "sha256": "cc319f5a4513e9f86db5d7ed91c24d7738b0cbea9ab0386457951020abeb20cb",
+      "uncompressed_sha256": "77bd9b5e5f1b5f7d51313bc354b808d6d0d783420a5785802ac117591d568162"
+    },
+    "docs/reviews/pq-consolidation/sdk022-native-il-network-20261208/ninth.log.gz": {
+      "sha256": "0a7c7a7d771aa6e7c6f0031b36e88b0c90d6adbd87ab5fe8db9075ca62923d64",
+      "uncompressed_sha256": "03bdd0e94c75d9a2aa354d2785268552f0a298245edeb26e1f932a1821410569"
+    },
+    "docs/reviews/pq-consolidation/sdk022-native-il-network-20261208/fixed-oracle.log.gz": {
+      "sha256": "5b8252d788e1938035546cffc0d0bb6fbe4c652422a644626e8c89a38f887b2f",
+      "uncompressed_sha256": "50a28523f826b5fb7379939c520242c239e1e62c763f4a44f059159bfd3ffc86"
+    },
+    "docs/reviews/pq-consolidation/sdk022-native-il-network-20261208/native-oracle.log.gz": {
+      "sha256": "4dd60abe408133dc7516782676e7966f2a393de59da2fcdac2fcd6c943730cbe",
+      "uncompressed_sha256": "ef545980c7b5ce9f65348cdad60e3abcb0c3a502e895dc70ce62cb0fff22a386"
+    }
+  },
+  "initial_failures_retained": [
+    "Unpinned Docker frontend TLS failure; final build uses the locally pinned frontend digest.",
+    "The HTTP client requires tokio as a runtime dependency; it already exists in the unchanged lockfile.",
+    "Fallback errors implement Display, not Debug.",
+    "Early HTTP rejection while reqwest was still writing a deliberately oversized body caused BrokenPipe. A real header-only TCP probe now verifies the explicit 413 before any body is read.",
+    "The seventh source guard failed because formatting had not completed. Its output does not qualify any tests. Final hashes were generated after awaited formatting.",
+    "Warp backtracking replaced an early local capacity 500 with an unrelated 400. Private-path rejections now resolve terminally; the original capacity assertion remains 500."
+  ],
+  "qualification_limits": [
+    "Genuine SDK022 signatures qualify native authorization/leaf/committee/branch boundaries. The opaque EL proof fixture and controlled Engine verdict qualify error/store boundaries only, not genuine EL-proof interoperability.",
+    "VC service doubles validate exact scope, deadline and full SSZ publication; signer fencing has independent existing real tests and is not claimed by these doubles.",
+    "Wire tests do not establish encrypted peer delivery or full-package cold retrieval. Native cold RPC, covered external bid selection, builder process, one-second proof performance and genuine paired EL/CL proof acceptance remain required.",
+    "No persistent/fresh devnet, new shipping release image, push, PR or hosted CI qualification occurred."
+  ]
+}

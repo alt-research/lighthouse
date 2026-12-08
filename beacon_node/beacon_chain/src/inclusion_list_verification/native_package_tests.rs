@@ -160,7 +160,10 @@ async fn native_complete_gateway_real_signature_el_verdict_controls_seen_and_sna
     assert_eq!(request["params"][0], json!(material));
     assert_eq!(
         request["params"][1],
-        format!("0x{:x}", chain.slot_clock.start_of(slot).unwrap().as_secs())
+        format!(
+            "0x{:x}",
+            chain.slot_clock.start_of(slot + 1_u64).unwrap().as_secs()
+        )
     );
     assert!(
         !chain
@@ -372,6 +375,16 @@ async fn native_complete_gateway_bounds_pending_work_and_cancellation_without_se
     .unwrap();
     let seen = chain.slot_clock.now_duration().unwrap();
     let (admissions, work) = chain.inclusion_list_store.read().native_validation_limits();
+    let foreign = NativeILIngress {
+        admission: Arc::new(tokio::sync::Semaphore::new(1))
+            .try_acquire_owned()
+            .unwrap(),
+    };
+    assert!(matches!(
+        chain.admit_reserved_native_package_for_gossip(package.clone(), seen, foreign),
+        Err(NativeILPackageError::Scope(_))
+    ));
+    assert_eq!(admissions.available_permits(), 16);
     let held = admissions.clone().try_acquire_many_owned(16).unwrap();
     assert!(matches!(
         chain
@@ -429,10 +442,21 @@ async fn native_complete_existing_arrival_keeps_extra_retained_slot_without_wide
         message,
     };
     let seen = chain.slot_clock.now_duration().unwrap();
-    verify_arrival(chain, slot, false).unwrap();
+    verify_arrival(chain, slot, seen, false).unwrap();
+    let package = NativeInclusionPackage8288::new(signed.clone(), material.clone()).unwrap();
+    let pending = chain
+        .admit_native_package_for_gossip(package, seen)
+        .unwrap();
+    chain
+        .execution_layer
+        .as_ref()
+        .unwrap()
+        .get_engine_capabilities(Some(Duration::ZERO))
+        .await
+        .unwrap();
     harness.set_current_slot(slot + spec.min_slots_for_inclusion_lists_requests + 1_u64);
     assert!(matches!(
-        verify_arrival(chain, slot, true),
+        verify_arrival(chain, slot, chain.slot_clock.now_duration().unwrap(), true),
         Err(NativeILPackageError::Authentication(
             InclusionListVerificationError::PastSlot { .. }
         ))
@@ -441,6 +465,24 @@ async fn native_complete_existing_arrival_keeps_extra_retained_slot_without_wide
         authenticate_existing_arrival(chain, signed.clone(), seen)
             .unwrap()
             .is_timely
+    );
+    harness
+        .mock_execution_layer
+        .as_ref()
+        .unwrap()
+        .server
+        .push_method_response("engine_verifyInclusionListPqV1", response(true));
+    let verified = chain.verify_admitted_native_package(pending).await.unwrap();
+    assert_eq!(
+        chain.import_native_package(verified).unwrap(),
+        InsertOutcome::New
+    );
+    assert_eq!(
+        chain
+            .native_inclusion_material_snapshot(harness.head_block_root(), slot, true)
+            .unwrap()
+            .materials,
+        vec![material]
     );
     harness.set_current_slot(slot + spec.min_slots_for_inclusion_lists_requests + 2_u64);
     assert!(matches!(
@@ -452,5 +494,92 @@ async fn native_complete_existing_arrival_keeps_extra_retained_slot_without_wide
             .inclusion_list_store
             .read()
             .seen_two_valid_messages(slot, root, index)
+    );
+}
+
+#[tokio::test]
+async fn native_complete_producer_binds_next_slot_execution_head_scope_and_deadline() {
+    let (harness, _, spec) = setup(true);
+    let chain = &harness.chain;
+    let server = &harness.mock_execution_layer.as_ref().unwrap().server;
+    chain
+        .execution_layer
+        .as_ref()
+        .unwrap()
+        .get_engine_capabilities(Some(Duration::ZERO))
+        .await
+        .unwrap();
+    server.take_previous_request();
+    let slot = Slot::new(1);
+    let (committee, root) = chain
+        .inclusion_list_committee(harness.head_block_root(), slot)
+        .unwrap();
+    let index = committee[0];
+    assert!(matches!(
+        chain
+            .produce_native_inclusion_candidate(slot, index, Hash256::repeat_byte(0xff))
+            .await,
+        Err(NativeILPackageError::Scope(_))
+    ));
+    assert!(matches!(
+        chain.native_il_target_timestamp(Slot::new(u64::MAX)),
+        Err(NativeILPackageError::Scope(_))
+    ));
+    assert!(server.take_previous_request().is_none());
+    let material = material();
+    server.push_method_response(
+        "engine_getInclusionListPqV1",
+        json!({"id":1,"jsonrpc":"2.0","result":material}),
+    );
+    let candidate = chain
+        .produce_native_inclusion_candidate(slot, index, root)
+        .await
+        .unwrap();
+    assert_eq!(candidate.material, material);
+    assert_eq!(candidate.inclusion_list.slot, slot);
+    assert_eq!(candidate.inclusion_list.validator_index, index);
+    assert_eq!(candidate.inclusion_list.dependent_root, root);
+    assert_eq!(candidate.inclusion_list.transactions.len(), 2);
+    candidate.validate_scope().unwrap();
+    let sent = server.take_previous_request().unwrap();
+    assert_eq!(sent["method"], "engine_getInclusionListPqV1");
+    assert_eq!(
+        sent["params"][0],
+        json!(chain.canonical_head.cached_head().head_hash().unwrap())
+    );
+    assert_eq!(
+        sent["params"][1],
+        format!("0x{:x}", chain.native_il_target_timestamp(slot).unwrap())
+    );
+    server.push_method_response(
+        "engine_getInclusionListPqV1",
+        json!({"id":1,"jsonrpc":"2.0","error":{"code":-32603,"message":"producer unavailable"}}),
+    );
+    assert!(matches!(
+        chain
+            .produce_native_inclusion_candidate(slot, index, root)
+            .await,
+        Err(NativeILPackageError::LocalUnavailable(_))
+    ));
+    chain
+        .slot_clock
+        .set_current_time(chain.slot_clock.start_of(slot).unwrap() + spec.get_inclusion_list_due());
+    let calls = server.method_request_count("engine_getInclusionListPqV1");
+    assert!(matches!(
+        chain
+            .produce_native_inclusion_candidate(slot, index, root)
+            .await,
+        Err(NativeILPackageError::LocalUnavailable(_))
+    ));
+    assert_eq!(
+        server.method_request_count("engine_getInclusionListPqV1"),
+        calls
+    );
+    assert!(
+        chain
+            .native_inclusion_material_snapshot(harness.head_block_root(), slot, true)
+            .unwrap()
+            .materials
+            .is_empty()
     );
 }

@@ -45,6 +45,7 @@ use warp::{Filter, Rejection, Reply, http::response::Builder};
 use warp_utils::reject::convert_rejection;
 
 pub mod execution_payload_envelopes;
+pub mod native_inclusion_packages;
 
 // GET validator/sync_committee_contribution
 pub fn get_validator_sync_committee_contribution<T: BeaconChainTypes>(
@@ -1893,6 +1894,9 @@ pub fn get_validator_inclusion_list<T: BeaconChainTypes>(
                 task_spawner.spawn_async_with_rejection(Priority::P0, async move {
                     not_synced?;
                     let slot = Slot::new(slot);
+                    if chain.spec.consensus_profile.requires_native_il_materials() {
+                        return Err(warp_utils::reject::custom_bad_request("complete native IL candidate endpoint required".into()));
+                    }
                     ensure_post_heze_consensus_version(
                         chain.spec.fork_name_at_slot::<T::EthSpec>(slot),
                     )?;

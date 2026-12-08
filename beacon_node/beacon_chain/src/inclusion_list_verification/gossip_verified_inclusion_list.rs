@@ -387,6 +387,15 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
             .inclusion_list_store
             .write()
             .process_native_inclusion_list(verified);
+        self.register_native_inclusion_list_import(event, outcome);
+        outcome
+    }
+
+    pub(crate) fn register_native_inclusion_list_import(
+        &self,
+        event: Option<types::SignedInclusionListPq022>,
+        outcome: InsertOutcome,
+    ) {
         if outcome == InsertOutcome::Equivocating {
             metrics::inc_counter(&metrics::INCLUSION_LIST_EQUIVOCATIONS);
         }
@@ -405,7 +414,6 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
                 },
             )));
         }
-        outcome
     }
 
     pub fn inclusion_list_validators_for_shuffling_root(

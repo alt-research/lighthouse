@@ -69,6 +69,7 @@ pub enum PubsubMessage<E: EthSpec> {
     /// Gossipsub message providing notification of a signed inclusion list.
     InclusionList(Box<SignedInclusionList>),
     InclusionListPq022(Box<types::SignedInclusionListPq022>),
+    NativeInclusionPackage(Box<types::NativeInclusionPackage8288>),
     /// Gossipsub message providing notification of a light client finality update.
     LightClientFinalityUpdate(Box<LightClientFinalityUpdate<E>>),
     /// Gossipsub message providing notification of a light client optimistic update.
@@ -251,6 +252,7 @@ impl<E: EthSpec> PubsubMessage<E> {
             PubsubMessage::InclusionList(_) | PubsubMessage::InclusionListPq022(_) => {
                 GossipKind::InclusionList
             }
+            PubsubMessage::NativeInclusionPackage(_) => GossipKind::NativeInclusionPackage,
             PubsubMessage::LightClientFinalityUpdate(_) => GossipKind::LightClientFinalityUpdate,
             PubsubMessage::LightClientOptimisticUpdate(_) => {
                 GossipKind::LightClientOptimisticUpdate
@@ -657,7 +659,31 @@ impl<E: EthSpec> PubsubMessage<E> {
                             .map_err(|e| format!("{:?}", e))?;
                         Ok(PubsubMessage::ExecutionProof(Arc::new(execution_proof)))
                     }
+                    GossipKind::NativeInclusionPackage => {
+                        if !fork_context
+                            .spec
+                            .consensus_profile
+                            .requires_native_il_materials()
+                            || fork_context.get_fork_from_context_bytes(gossip_topic.fork_digest)
+                                != Some(&ForkName::Pq022)
+                        {
+                            return Err("complete native IL package profile/digest required".into());
+                        }
+                        let package = types::NativeInclusionPackage8288::from_ssz_bytes(data)
+                            .map_err(|error| format!("{error:?}"))?;
+                        Ok(PubsubMessage::NativeInclusionPackage(Box::new(package)))
+                    }
                     GossipKind::InclusionList => {
+                        if fork_context
+                            .spec
+                            .consensus_profile
+                            .requires_native_il_materials()
+                        {
+                            return Err(
+                                "bare inclusion list is disabled for complete native IL profile"
+                                    .into(),
+                            );
+                        }
                         if fork_context.get_fork_from_context_bytes(gossip_topic.fork_digest)
                             == Some(&ForkName::Pq022)
                         {
@@ -761,6 +787,7 @@ impl<E: EthSpec> PubsubMessage<E> {
             PubsubMessage::ExecutionProof(data) => data.as_ssz_bytes(),
             PubsubMessage::InclusionList(data) => data.as_ssz_bytes(),
             PubsubMessage::InclusionListPq022(data) => data.as_ssz_bytes(),
+            PubsubMessage::NativeInclusionPackage(data) => data.as_ssz_bytes(),
             PubsubMessage::LightClientFinalityUpdate(data) => data.as_ssz_bytes(),
             PubsubMessage::LightClientOptimisticUpdate(data) => data.as_ssz_bytes(),
         }
@@ -976,6 +1003,15 @@ impl<E: EthSpec> std::fmt::Display for PubsubMessage<E> {
                     f,
                     "Execution proof: beacon_block_root: {:?}, proof_type: {:?}, validator_index: {:?}",
                     data.message.beacon_block_root, data.message.proof_type, data.validator_index
+                )
+            }
+            PubsubMessage::NativeInclusionPackage(data) => {
+                write!(
+                    f,
+                    "Complete native IL: slot: {}, validator_index: {}, material_bytes: {}",
+                    data.signed_inclusion_list.message.slot,
+                    data.signed_inclusion_list.message.validator_index,
+                    data.material.as_rlp_bytes().len()
                 )
             }
             PubsubMessage::InclusionListPq022(data) => {
@@ -1341,6 +1377,73 @@ mod eip8483_tests {
 mod pq022_wire_tests {
     use super::*;
     use types::{BeaconBlockHeader, ChainSpec, MinimalEthSpec, Slot, XmssSignatureV022};
+
+    #[test]
+    fn native_complete_il_topic_preserves_original_scope_and_refuses_other_profiles() {
+        type E = MinimalEthSpec;
+        let mut spec = ForkName::Pq022.make_genesis_spec(ChainSpec::minimal());
+        let previous = spec.clone();
+        spec.consensus_profile = types::ConsensusProfile::Dependency8288Pq022Material;
+        spec.pq_fork_version = [0x82, 0x88, 0, 4];
+        spec.validate_consensus_profile().unwrap();
+        let context = ForkContext::new::<E>(Slot::new(0), Hash256::ZERO, &spec);
+        let vectors: serde_json::Value = serde_json::from_str(include_str!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../consensus/types/tests/fixtures/native-il-material/codec.json"
+        )))
+        .unwrap();
+        // Opaque proof and empty signature deliberately test structural transport
+        // only. Neither successful decoding nor scope grants crypto authority.
+        let material: types::NativeInclusionMaterial8288 =
+            serde_json::from_value(vectors[1]["material"].clone()).unwrap();
+        let list = types::SignedInclusionListPq022 {
+            message: types::InclusionList {
+                transactions: material.decode().unwrap().transactions,
+                ..Default::default()
+            },
+            signature: XmssSignatureV022::empty(),
+        };
+        let package =
+            types::NativeInclusionPackage8288::new(list.clone(), material.clone()).unwrap();
+        let message = PubsubMessage::<E>::NativeInclusionPackage(Box::new(package.clone()));
+        let topic = |kind, digest| {
+            TopicHash::from_raw(String::from(GossipTopic::new(
+                kind,
+                GossipEncoding::default(),
+                digest,
+            )))
+        };
+        let hash = topic(
+            GossipKind::NativeInclusionPackage,
+            context.current_fork_digest(),
+        );
+        let raw = message.encode(GossipEncoding::default());
+        assert_eq!(
+            PubsubMessage::decode(&hash, &raw, &context).unwrap(),
+            message
+        );
+        assert!(
+            PubsubMessage::<E>::decode(
+                &hash,
+                &vec![0; types::MAX_NATIVE_IL_PACKAGE_BYTES + 1],
+                &context
+            )
+            .is_err()
+        );
+        let bare_hash = topic(GossipKind::InclusionList, context.current_fork_digest());
+        assert!(PubsubMessage::<E>::decode(&bare_hash, &list.as_ssz_bytes(), &context).is_err());
+        let old = ForkContext::new::<E>(Slot::new(0), Hash256::ZERO, &previous);
+        let old_hash = topic(
+            GossipKind::NativeInclusionPackage,
+            old.current_fork_digest(),
+        );
+        assert!(PubsubMessage::<E>::decode(&old_hash, &raw, &old).is_err());
+        let mut detached = package;
+        detached.signed_inclusion_list.message.transactions =
+            types::ProgressiveTransactions::empty();
+        assert!(PubsubMessage::<E>::decode(&hash, &detached.as_ssz_bytes(), &context).is_err());
+        assert_eq!(material.decode().unwrap().transactions.len(), 2);
+    }
 
     #[test]
     fn native_il_wire_bound_includes_only_bounded_transaction_bytes_and_signature() {

@@ -269,6 +269,7 @@ impl GossipCache {
             // Relayed proofs are never queued for republication.
             GossipKind::ExecutionProof => None,
             GossipKind::InclusionList => self.inclusion_list,
+            GossipKind::NativeInclusionPackage => None, // Never retain unverified MiB proofs for retries.
             GossipKind::LightClientFinalityUpdate => self.light_client_finality_update,
             GossipKind::LightClientOptimisticUpdate => self.light_client_optimistic_update,
         };

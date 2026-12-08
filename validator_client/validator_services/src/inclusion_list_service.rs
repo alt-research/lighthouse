@@ -44,7 +44,9 @@ pub fn start<S: ValidatorStore + 'static, T: SlotClock + 'static>(
                 let deadline = Instant::now() + remaining;
                 // Give the BN time to import the current slot's block while reserving time
                 // for the Engine request, signing and publication.
-                sleep(remaining / 2).await;
+                if !duties.spec.consensus_profile.requires_native_il_materials() {
+                    sleep(remaining / 2).await;
+                }
                 let Some((dependent_root, assignments)) = duties.get_il_duties_for_slot(slot)
                 else {
                     continue;
@@ -100,6 +102,12 @@ async fn publish<S: ValidatorStore + 'static, T: SlotClock + 'static>(
         freshness = freshness.with_wall_deadline(deadline, &duties.slot_clock);
     }
     if freshness.check(&duties.slot_clock).is_err() {
+        return;
+    }
+    if duties.spec.consensus_profile.requires_native_il_materials() {
+        if fork == ForkName::Pq022 {
+            publish_complete(duties, dependent_root, duty, freshness).await;
+        }
         return;
     }
     let candidate = freshness
@@ -200,6 +208,114 @@ async fn publish<S: ValidatorStore + 'static, T: SlotClock + 'static>(
     }
 }
 
+async fn publish_complete<S: ValidatorStore + 'static, T: SlotClock + 'static>(
+    duties: &DutiesService<S, T>,
+    dependent_root: Hash256,
+    duty: InclusionListDuty,
+    freshness: PqDuty,
+) {
+    let slot = duty.slot;
+    let index = duty.validator_index;
+    let candidate = freshness
+        .wait(
+            &duties.slot_clock,
+            duties.beacon_nodes.first_success(|node| {
+                let freshness = &freshness;
+                async move {
+                    freshness
+                        .check(&duties.slot_clock)
+                        .map_err(|error| format!("{error:?}"))?;
+                    let remaining = remaining_until_due(
+                        &duties.slot_clock,
+                        slot,
+                        duties.spec.get_inclusion_list_due(),
+                    )
+                    .ok_or_else(|| "native IL candidate duty expired".to_string())?;
+                    let candidate = node
+                        .get_validator_native_inclusion_candidate(
+                            slot,
+                            index,
+                            dependent_root,
+                            remaining,
+                        )
+                        .await
+                        .map_err(|error| format!("{error:?}"))?
+                        .data;
+                    let list = &candidate.inclusion_list;
+                    if list.slot != slot
+                        || list.validator_index != index
+                        || list.dependent_root != dependent_root
+                    {
+                        return Err("Beacon node returned a mismatched complete IL duty".into());
+                    }
+                    candidate.validate_scope()?;
+                    Ok::<_, String>(candidate)
+                }
+            }),
+        )
+        .await
+        .map_err(|error| format!("{error:?}"))
+        .and_then(|result| result.map_err(|error| error.to_string()));
+    let candidate = match candidate {
+        Ok(candidate) if !candidate.inclusion_list.transactions.is_empty() => candidate,
+        Ok(_) => return,
+        error => {
+            warn!(%slot, index, ?error, "Unable to retrieve complete native IL candidate");
+            return;
+        }
+    };
+    let signed = match freshness
+        .wait(
+            &duties.slot_clock,
+            duties
+                .validator_store
+                .sign_pq022_inclusion_list(duty.pubkey, candidate.inclusion_list),
+        )
+        .await
+    {
+        Ok(Ok(signed)) => signed,
+        error => {
+            warn!(%slot, index, ?error, "Unable to sign complete native IL");
+            return;
+        }
+    };
+    let package = match types::NativeInclusionPackage8288::new(signed, candidate.material) {
+        Ok(package) => package,
+        Err(error) => {
+            warn!(%slot, index, %error, "Signed native IL scope changed");
+            return;
+        }
+    };
+    let result = freshness
+        .wait(
+            &duties.slot_clock,
+            duties.beacon_nodes.broadcast(|node| {
+                let package = &package;
+                let freshness = &freshness;
+                async move {
+                    freshness
+                        .check(&duties.slot_clock)
+                        .map_err(|error| format!("{error:?}"))?;
+                    let remaining = remaining_until_due(
+                        &duties.slot_clock,
+                        slot,
+                        duties.spec.get_inclusion_list_due(),
+                    )
+                    .ok_or_else(|| "native IL publication duty expired".to_string())?;
+                    node.post_validator_native_inclusion_package_ssz(package, remaining)
+                        .await
+                        .map_err(|error| format!("{error:?}"))
+                }
+            }),
+        )
+        .await
+        .map_err(|error| format!("{error:?}"))
+        .and_then(|result| result.map_err(|error| error.to_string()));
+    if let Err(error) = result {
+        warn!(%slot, index, %error, "Unable to publish complete native IL to all beacon nodes");
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -288,5 +404,165 @@ mod tests {
     #[tokio::test]
     async fn native_il_expiry_after_signing_never_publishes() {
         run_publication(false, true).await;
+    }
+}
+
+#[cfg(test)]
+mod complete_tests {
+    use super::*;
+    use crate::duties_service::DutiesServiceBuilder;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use types::{
+        InclusionList, NativeInclusionCandidate8288, NativeInclusionMaterial8288,
+        SignedInclusionListPq022, XmssSignatureV022,
+    };
+    use validator_test_rig::{
+        mock_validator_store::MockValidatorStore, validator_client_harness::ValidatorClientHarness,
+    };
+
+    async fn run_publication(case: &str) {
+        let mut harness = ValidatorClientHarness::new(1).await;
+        let mut spec = ForkName::Pq022.make_genesis_spec((*harness.spec).clone());
+        spec.consensus_profile = types::ConsensusProfile::Dependency8288Pq022Material;
+        spec.pq_fork_version = [0x82, 0x88, 0, 4];
+        harness.spec = Arc::new(spec);
+        harness.slot_clock.set_slot(1);
+        let slot = Slot::new(1);
+        let root = Hash256::with_last_byte(9);
+        let vectors: serde_json::Value = serde_json::from_str(include_str!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../consensus/types/tests/fixtures/native-il-material/codec.json"
+        )))
+        .unwrap();
+        // These opaque proofs and the mock signer isolate VC routing/scope and
+        // deadline behavior; they do not qualify crypto or durable fencing.
+        let mut material: NativeInclusionMaterial8288 =
+            serde_json::from_value(vectors[1]["material"].clone()).unwrap();
+        if case == "empty" {
+            material = NativeInclusionMaterial8288::from_parts(
+                &types::ProgressiveTransactions::empty(),
+                Hash256::ZERO,
+                &types::DependencyProof8288::empty(),
+            )
+            .unwrap();
+        }
+        let message = InclusionList {
+            slot,
+            validator_index: 0,
+            dependent_root: root,
+            transactions: material.decode().unwrap().transactions,
+        };
+        let original = NativeInclusionCandidate8288 {
+            inclusion_list: message.clone(),
+            material,
+        };
+        let mut candidate = original.clone();
+        if case == "scope" {
+            candidate.inclusion_list.transactions = types::ProgressiveTransactions::empty();
+        }
+        if case == "duty" {
+            candidate.inclusion_list.dependent_root = Hash256::with_last_byte(10);
+        }
+        let invalid = matches!(case, "scope" | "duty" | "oversize");
+        let expire = case == "expire";
+        let should_sign = !invalid && case != "empty";
+        let clock = harness.slot_clock.clone();
+        let calls = Arc::new(AtomicUsize::new(0));
+        let observed = calls.clone();
+        let signed_message = message.clone();
+        let store = Arc::new(MockValidatorStore::with_native_il(move |_, message| {
+            let clock = clock.clone();
+            let calls = calls.clone();
+            let expected = signed_message.clone();
+            async move {
+                assert!(
+                    should_sign,
+                    "invalid/empty complete candidate reached signing"
+                );
+                assert_eq!(message, expected);
+                calls.fetch_add(1, Ordering::SeqCst);
+                if expire {
+                    clock.advance_slot();
+                }
+                Ok(SignedInclusionListPq022 {
+                    message,
+                    signature: XmssSignatureV022::empty(),
+                })
+            }
+        }));
+        let duties = DutiesServiceBuilder::new()
+            .validator_store(store)
+            .slot_clock(harness.slot_clock.clone())
+            .beacon_nodes(harness.beacon_nodes.clone())
+            .executor(harness.test_runtime.task_executor.clone())
+            .spec(harness.spec.clone())
+            .build()
+            .unwrap();
+        let response = if case == "oversize" {
+            " ".repeat(types::MAX_NATIVE_IL_PACKAGE_JSON_BYTES + 1)
+        } else {
+            serde_json::to_string(&serde_json::json!({"data": candidate})).unwrap()
+        };
+        let get1 = harness
+            .mock_beacon_node_1
+            .mock_complete_il_candidate_response(slot, 0, root, response.clone());
+        let get2 = harness
+            .mock_beacon_node_2
+            .mock_complete_il_candidate_response(slot, 0, root, response);
+        let post1 = harness
+            .mock_beacon_node_1
+            .mock_complete_il_publication(original.clone());
+        let post2 = harness
+            .mock_beacon_node_2
+            .mock_complete_il_publication(original);
+        let bare_get = harness
+            .mock_beacon_node_1
+            .mock_il_candidate(slot, 0, root, &message);
+        let bare_post = harness
+            .mock_beacon_node_1
+            .mock_native_il_publication(message);
+        publish(
+            &duties,
+            ForkName::Pq022,
+            root,
+            InclusionListDuty {
+                pubkey: harness.pubkeys[0],
+                validator_index: 0,
+                slot,
+            },
+        )
+        .await;
+        assert_eq!(observed.load(Ordering::SeqCst), usize::from(should_sign));
+        get1.expect(if invalid { 2 } else { 1 }).assert();
+        get2.expect(if invalid { 2 } else { 0 }).assert();
+        let expected = usize::from(should_sign && !expire);
+        post1.expect(expected).assert();
+        post2.expect(expected).assert();
+        bare_get.expect(0).assert();
+        bare_post.expect(0).assert();
+    }
+    #[tokio::test]
+    async fn complete_native_il_preserves_original_material_on_all_nodes() {
+        run_publication("valid").await;
+    }
+    #[tokio::test]
+    async fn complete_native_il_detached_scope_never_reaches_signing() {
+        run_publication("scope").await;
+    }
+    #[tokio::test]
+    async fn complete_native_il_wrong_duty_never_reaches_signing() {
+        run_publication("duty").await;
+    }
+    #[tokio::test]
+    async fn complete_native_il_oversize_candidate_never_reaches_signing() {
+        run_publication("oversize").await;
+    }
+    #[tokio::test]
+    async fn complete_native_il_available_empty_never_reaches_signing() {
+        run_publication("empty").await;
+    }
+    #[tokio::test]
+    async fn complete_native_il_expiry_after_signing_never_publishes() {
+        run_publication("expire").await;
     }
 }

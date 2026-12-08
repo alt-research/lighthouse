@@ -2028,6 +2028,16 @@ impl<T: BeaconChainTypes> NetworkService<T> {
                     self.network_beacon_processor
                         .send_gossip_proposer_preferences_pq022(message_id, peer_id, preferences),
                 ),
+            PubsubMessage::NativeInclusionPackage(package) => self
+                .handle_beacon_processor_send_result(
+                    self.network_beacon_processor
+                        .send_gossip_native_inclusion_package(
+                            message_id,
+                            peer_id,
+                            package,
+                            seen_timestamp,
+                        ),
+                ),
             PubsubMessage::InclusionListPq022(inclusion_list) => {
                 trace!(%peer_id, "Received a signed inclusion list");
                 self.handle_beacon_processor_send_result(

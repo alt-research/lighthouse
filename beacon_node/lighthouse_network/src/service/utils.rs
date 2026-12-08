@@ -306,7 +306,11 @@ pub(crate) fn create_whitelist_filter(
         add(PayloadAttestation);
         add(ProposerPreferences);
         add(ExecutionProof);
-        add(InclusionList);
+        if spec.consensus_profile.requires_native_il_materials() && pq {
+            add(NativeInclusionPackage);
+        } else {
+            add(InclusionList);
+        }
         if !pq {
             add(VoluntaryExit);
             add(SignedContributionAndProof);

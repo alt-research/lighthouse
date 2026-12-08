@@ -1,3 +1,13 @@
+## 2026-12-08: Complete native IL producer and network transport
+
+- [x] Preserve exact original material in unsigned producer candidates and validate scope before durable VC signing.
+- [x] Produce for next-slot execution time on a stable canonical head, with bounded work and real publication deadlines.
+- [x] Bound complete packets before processor/HTTP queues and preserve original arrival across asynchronous validation.
+- [x] Add a distinct private full-package topic, strict profile/digest/size gates and asynchronous gossip authentication; preserve bare-native and BLS profiles.
+- [x] Connect full-package JSON/SSZ publication, actual VC producer/broadcast and post-proof observation/SSE.
+- [ ] Add bounded retained cold retrieval with exact original scope/unsigned-root binding and no invalid-message seen mutation.
+- [x] Run genuine SDK authority boundaries, actual HTTP/VC/codec regressions, unchanged independent oracles and shipping checks; retain component evidence. Full peer/cold/builder acceptance remains open.
+
 ## 2026-12-08: Authenticated full-material native IL activation
 
 - [x] Add a distinct persisted private genesis profile/version for complete IL packages; preserve existing SDK022 signature-only profiles and frozen schemas.

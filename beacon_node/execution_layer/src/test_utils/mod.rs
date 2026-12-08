@@ -173,6 +173,7 @@ impl<E: EthSpec> MockServer<E> {
             last_echo_request: last_echo_request.clone(),
             execution_block_generator: RwLock::new(execution_block_generator),
             previous_request: <_>::default(),
+            method_request_counts: <_>::default(),
             preloaded_responses,
             method_responses,
             static_new_payload_response: <_>::default(),
@@ -280,6 +281,15 @@ impl<E: EthSpec> MockServer<E> {
 
     pub fn take_previous_request(&self) -> Option<serde_json::Value> {
         self.ctx.previous_request.lock().take()
+    }
+
+    pub fn method_request_count(&self, method: &str) -> usize {
+        self.ctx
+            .method_request_counts
+            .lock()
+            .get(method)
+            .copied()
+            .unwrap_or(0)
     }
 
     pub fn set_new_payload_response(&self, response: StaticNewPayloadResponse) {
@@ -608,6 +618,7 @@ pub struct Context<E: EthSpec> {
     pub method_responses:
         Arc<Mutex<HashMap<String, std::collections::VecDeque<serde_json::Value>>>>,
     pub previous_request: Arc<Mutex<Option<serde_json::Value>>>,
+    pub method_request_counts: Arc<Mutex<HashMap<String, usize>>>,
     pub static_new_payload_response: Arc<Mutex<Option<StaticNewPayloadResponse>>>,
     pub static_forkchoice_updated_response: Arc<Mutex<Option<PayloadStatusV1>>>,
     pub hook: Arc<Mutex<Hook>>,
@@ -754,6 +765,11 @@ pub fn serve<E: EthSpec>(
             // Record real requests even when a transport unit test supplies a
             // preloaded response. This never supplies consensus authority.
             *ctx.previous_request.lock() = Some(body.clone());
+            if let Some(method) = body.get("method").and_then(serde_json::Value::as_str) {
+                let mut counts = ctx.method_request_counts.lock();
+                let count = counts.entry(method.to_owned()).or_default();
+                *count = count.saturating_add(1);
+            }
             let id = body
                 .get("id")
                 .and_then(serde_json::Value::as_u64)

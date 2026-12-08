@@ -11,6 +11,42 @@ use ssz::{Decode, DecodeError, Encode, SszEncoder};
 pub const MAX_NATIVE_SIGNED_IL_BYTES: usize = 42_572;
 pub const MAX_NATIVE_IL_PACKAGE_BYTES: usize =
     8 + MAX_NATIVE_SIGNED_IL_BYTES + MAX_NATIVE_IL_MATERIAL_BYTES;
+pub const MAX_NATIVE_IL_PACKAGE_JSON_BYTES: usize = 2 * MAX_NATIVE_IL_PACKAGE_BYTES + 65_536;
+
+/// Unsigned producer response. The VC checks its complete scope before using
+/// its existing durable IL signing duty; material bytes never use another leaf.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct NativeInclusionCandidate8288 {
+    pub inclusion_list: crate::InclusionList,
+    pub material: NativeInclusionMaterial8288,
+}
+impl NativeInclusionCandidate8288 {
+    pub fn validate_scope(&self) -> Result<(), String> {
+        validate_statement(&self.inclusion_list, &self.material)
+    }
+}
+
+fn validate_statement(
+    list: &crate::InclusionList,
+    material: &NativeInclusionMaterial8288,
+) -> Result<(), String> {
+    if list.transactions.len() > MAX_NATIVE_IL_TRANSACTION_BYTES {
+        return Err("native IL package transaction count".into());
+    }
+    let mut size = 0usize;
+    for wire in list.transactions.iter() {
+        size = size
+            .checked_add(wire.len())
+            .ok_or("native IL package transaction overflow")?;
+        if wire.is_empty() || size > MAX_NATIVE_IL_TRANSACTION_BYTES {
+            return Err("native IL package transaction bytes".into());
+        }
+    }
+    if !material.matches_inclusion_list(list)? {
+        return Err("native IL package differs from complete signed transaction statement".into());
+    }
+    Ok(())
+}
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct NativeInclusionPackage8288 {
@@ -30,29 +66,9 @@ impl NativeInclusionPackage8288 {
         Ok(package)
     }
     pub fn validate_scope(&self) -> Result<(), String> {
-        let transactions = &self.signed_inclusion_list.message.transactions;
-        if transactions.len() > MAX_NATIVE_IL_TRANSACTION_BYTES {
-            return Err("native IL package transaction count".into());
-        }
-        let mut size = 0usize;
-        for wire in transactions.iter() {
-            size = size
-                .checked_add(wire.len())
-                .ok_or("native IL package transaction overflow")?;
-            if wire.is_empty() || size > MAX_NATIVE_IL_TRANSACTION_BYTES {
-                return Err("native IL package transaction bytes".into());
-            }
-        }
+        validate_statement(&self.signed_inclusion_list.message, &self.material)?;
         if self.signed_inclusion_list.ssz_bytes_len() > MAX_NATIVE_SIGNED_IL_BYTES {
             return Err("native IL package signed wire budget".into());
-        }
-        if !self
-            .material
-            .matches_inclusion_list(&self.signed_inclusion_list.message)?
-        {
-            return Err(
-                "native IL package differs from complete signed transaction statement".into(),
-            );
         }
         Ok(())
     }

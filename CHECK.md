@@ -1,3 +1,11 @@
+## Actual native genesis IL-duties endpoint
+
+- [ ] Reproduce the native BLS-registry lookup failure without synthetic BLS keys.
+- [ ] Resolve IL duty identities by requested epoch through the existing native-aware duty API; retain legacy BLS behavior.
+- [ ] Add original/native/unknown-index endpoint regressions; preserve every expected root and frozen fixture.
+- [ ] Run cargo check, focused/full relevant tests and lint; rebuild exact shipping source and resume the owned genesis without resetting histories/fences.
+- [ ] Accept actual native IL producer/complete material/builder behavior on the live independent network.
+
 ## 2026-12-08: Native builder build inputs and role-bound process
 
 ### Durable builder candidate and selected-envelope recovery

@@ -22,11 +22,12 @@ async fn native_builder_inputs_http_uses_real_preferences_and_reports_inactive_r
     let keys: Vec<_> = (1..=16)
         .map(|i| xmss::v022::XmssSecretKey::from_pruned_seed(&[i + 0x50; 32], 321..=330).unwrap())
         .collect();
+    let vrf = genesis::pq::VrfTree::from_seed(&[0xf9; 32]);
     let validators = keys
         .iter()
         .map(|key| state_processing::genesis::PqGenesisValidator {
             pubkey: key.public_key(),
-            vrf_root: Hash256::repeat_byte(9),
+            vrf_root: vrf.root(),
             withdrawal_credentials: Hash256::repeat_byte(4),
             balance: 32_000_000_000,
         })
@@ -54,31 +55,127 @@ async fn native_builder_inputs_http_uses_real_preferences_and_reports_inactive_r
             withdrawable_epoch: spec.far_future_epoch,
         })
         .unwrap();
-    let tester = http_api::test_utils::InteractiveTester::<E>::new_with_initializer_and_mutator(
-        Some(spec.clone()),
-        16,
-        Some(Box::new(move |builder| {
-            builder
-                .deterministic_keypairs(16)
-                .chain_config(ChainConfig {
-                    pq_prover: Some(PqProverConfig::InProcess {
-                        threads: 2,
-                        allow_unbound_leaves: false,
-                    }),
-                    verify_envelope_payload_hash_on_cl: false,
-                    ..Default::default()
-                })
-                .genesis_state_ephemeral_store(state)
-                .mock_execution_layer_with_profile()
-        })),
-        None,
-        http_api::Config::default(),
-        false,
-        NodeCustodyType::Fullnode,
-    )
-    .await;
+    let mut tester =
+        http_api::test_utils::InteractiveTester::<E>::new_with_initializer_and_mutator(
+            Some(spec.clone()),
+            16,
+            Some(Box::new(move |builder| {
+                builder
+                    .deterministic_keypairs(16)
+                    .chain_config(ChainConfig {
+                        pq_prover: Some(PqProverConfig::InProcess {
+                            threads: 2,
+                            allow_unbound_leaves: false,
+                        }),
+                        verify_envelope_payload_hash_on_cl: false,
+                        ..Default::default()
+                    })
+                    .genesis_state_ephemeral_store(state)
+                    .mock_execution_layer_with_profile()
+            })),
+            None,
+            http_api::Config::default(),
+            false,
+            NodeCustodyType::Fullnode,
+        )
+        .await;
+    tester.client = tester.client.with_consensus_profile(spec.consensus_profile);
     tester.harness.set_current_slot(Slot::new(1));
     let chain = &tester.harness.chain;
+    // The exact fresh native genesis used by the devnet has no BLS registry.
+    // Both epochs must expose each committee member's actual 32-byte XMSS key.
+    let mut requested: Vec<_> = (0..16).collect();
+    requested.extend([0, u64::MAX]);
+    for epoch in [Epoch::new(0), Epoch::new(1)] {
+        let duties = tester
+            .client
+            .post_validator_duties_inclusion_list(epoch, &requested)
+            .await
+            .unwrap();
+        assert_eq!(duties.execution_optimistic, Some(false));
+        assert!(!duties.data.is_empty());
+        let mut seen = std::collections::HashSet::new();
+        for duty in &duties.data {
+            assert!(seen.insert(duty.validator_index));
+            assert_eq!(duty.slot.epoch(E::slots_per_epoch()), epoch);
+            let (committee, root) = chain
+                .inclusion_list_committee(chain.genesis_block_root, duty.slot)
+                .unwrap();
+            assert!(committee.contains(&duty.validator_index));
+            assert_eq!(duties.dependent_root, root);
+            let json = serde_json::to_value(duty).unwrap();
+            assert_eq!(
+                json["pubkey"],
+                keys[duty.validator_index as usize].public_key().to_string()
+            );
+            assert_eq!(json["pubkey"].as_str().unwrap().len(), 66);
+        }
+        assert!(
+            tester
+                .client
+                .post_validator_duties_inclusion_list(epoch, &[u64::MAX])
+                .await
+                .unwrap()
+                .data
+                .is_empty()
+        );
+        assert!(
+            tester
+                .client
+                .post_validator_duties_inclusion_list(epoch, &[])
+                .await
+                .unwrap()
+                .data
+                .is_empty()
+        );
+    }
+    assert_eq!(
+        tester
+            .client
+            .post_validator_duties_inclusion_list(Epoch::new(2), &requested)
+            .await
+            .unwrap_err()
+            .status(),
+        Some(StatusCode::BAD_REQUEST)
+    );
+    // A malformed native proof must report its actual validation failure, not
+    // an unrelated v1 route's "unsupported v4" rejection.
+    let mut invalid_url = tester.client.server().expose_full().clone();
+    invalid_url.set_path("/eth/v4/validator/blocks/1");
+    invalid_url.set_query(Some("randao_reveal=0x00&include_payload=true"));
+    let invalid = reqwest::Client::new()
+        .post(invalid_url)
+        .header(eth2::CONSENSUS_VERSION_HEADER, "pq")
+        .json(&eth2::types::BuilderConfig::empty())
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(invalid.status(), StatusCode::BAD_REQUEST);
+    let invalid: serde_json::Value = invalid.json().await.unwrap();
+    assert_eq!(invalid["message"], "BAD_REQUEST: invalid PQ RANDAO proof");
+    // Exercise actual fresh-genesis production before any envelope is published.
+    let reveal = vrf.proof(Slot::new(1)).unwrap();
+    chain
+        .produce_block_pq(
+            Slot::new(1),
+            reveal.clone(),
+            beacon_chain::graffiti_calculator::GraffitiSettings::Unspecified,
+        )
+        .await
+        .unwrap();
+    let proposal = tester
+        .client
+        .post_validator_blocks_pq022_proposal::<E>(Slot::new(1), &reveal, None)
+        .await
+        .unwrap();
+    let eth2::types::Pq022BlockProposal::WithEnvelope(contents) = proposal else {
+        panic!("fresh native genesis should self-build")
+    };
+    assert_eq!(contents.block.slot, Slot::new(1));
+    assert_eq!(
+        contents.execution_payload_envelope.beacon_block_root,
+        tree_hash::TreeHash::tree_hash_root(&contents.block)
+    );
     let parent = chain.genesis_block_root;
     let slot = Slot::new(2);
     assert_eq!(

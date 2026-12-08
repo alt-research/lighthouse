@@ -281,22 +281,34 @@ fn inclusion_list_duties<T: BeaconChainTypes>(
                 state
                     .get_validator(validator_index as usize)
                     .map_err(warp_utils::reject::unhandled_error)?;
-                let pubkey = chain
-                    .validator_bls_pubkey_bytes(validator_index as usize)
-                    .map_err(warp_utils::reject::unhandled_error)?
-                    .ok_or_else(|| {
-                        warp_utils::reject::custom_server_error(
-                            "Missing BLS key for inclusion-list duty".into(),
-                        )
-                    })?;
-                duties.push(eth2::types::InclusionListDuty {
-                    pubkey,
-                    validator_index,
-                    slot,
-                });
+                duties.push((validator_index, slot));
             }
         }
     }
+    // Duty identities follow the requested epoch's fork, just like proposer,
+    // attester and PTC duties. Native XMSS registries have no BLS cache entry.
+    let indices: Vec<_> = duties.iter().map(|(index, _)| *index as usize).collect();
+    let pubkeys = chain
+        .validator_duty_pubkey_bytes_many(epoch, &indices)
+        .map_err(warp_utils::reject::unhandled_error)?;
+    let duties = duties
+        .into_iter()
+        .map(|(validator_index, slot)| {
+            let pubkey = pubkeys
+                .get(&(validator_index as usize))
+                .copied()
+                .ok_or_else(|| {
+                    warp_utils::reject::custom_server_error(
+                        "Missing public key for inclusion-list duty".into(),
+                    )
+                })?;
+            Ok(eth2::types::InclusionListDuty {
+                pubkey,
+                validator_index,
+                slot,
+            })
+        })
+        .collect::<Result<Vec<_>, Rejection>>()?;
     Ok(eth2::types::DutiesResponse {
         dependent_root,
         execution_optimistic: Some(execution_status.is_optimistic_or_invalid()),

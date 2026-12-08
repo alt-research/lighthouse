@@ -1913,3 +1913,16 @@ freshness/locking and archived source identity are exercised by the real build.
 See NATIVE-BUILDER-SHIPPING-20261209.json. This is an actual executable artifact,
 not an inherited component binary. It still does not qualify real genesis/node
 activation, selected native envelopes or the complete private network/hosted CI.
+
+## 2026-12-09: Actual native genesis HTTP regression (validation pending)
+
+The owned fresh-genesis network reached both native beacon nodes and 16 real
+validators, but did not produce a block. IL duties incorrectly required the BLS
+registry and v4 production failures were hidden by unrelated version-gated routes.
+Resolve IL duty identities with the existing epoch-aware native API, encode native
+keys as 32 bytes, and try v4 production before unrelated v1/v2 POST routes.
+Add native current/next epoch, duplicate/unknown index, legacy key codec and real
+VRF fresh-genesis production regressions. Compilation and runtime acceptance are
+pending; no expected root, fixture, proof validation or prover policy is changed.
+The network is stopped cleanly; all three signer DB quick_checks pass, and keys,
+independent fences, genesis and the already-signed builder preregistration remain.

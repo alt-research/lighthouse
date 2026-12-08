@@ -1066,6 +1066,7 @@ impl<'de, E: EthSpec> ContextDeserialize<'de, ForkName> for PqAggregate<E> {
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct InclusionListDuty {
+    #[serde(with = "duty_pubkey")]
     pub pubkey: PublicKeyBytes,
     #[serde(with = "serde_utils::quoted_u64")]
     pub validator_index: u64,
@@ -2319,6 +2320,31 @@ pub mod serde_status_code {
 mod tests {
     use super::*;
     use ssz::Encode;
+
+    #[test]
+    fn inclusion_list_duty_keeps_native_and_legacy_identities() {
+        let native = XmssPublicKey::from([0x21; 32]);
+        let legacy = types::SecretKey::deserialize(&[1; 32])
+            .unwrap()
+            .public_key()
+            .compress();
+        for (pubkey, expected) in [
+            (pq_duty_pubkey(native).unwrap(), native.to_string()),
+            (legacy, legacy.to_string()),
+        ] {
+            let duty = InclusionListDuty {
+                pubkey,
+                validator_index: 7,
+                slot: Slot::new(8),
+            };
+            let json = serde_json::to_value(&duty).unwrap();
+            assert_eq!(json["pubkey"], expected);
+            assert_eq!(
+                serde_json::from_value::<InclusionListDuty>(json).unwrap(),
+                duty
+            );
+        }
+    }
 
     #[test]
     fn query_vec() {

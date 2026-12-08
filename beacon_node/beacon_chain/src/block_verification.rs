@@ -1423,9 +1423,14 @@ impl<T: BeaconChainTypes> SignatureVerifiedBlock<T> {
         // Gossip verification has already checked the proposer index. Use it to check the RANDAO
         // signature.
         let mut consensus_context = from.consensus_context;
+        // Native VRF authentication is unconditional in process_randao;
+        // native body proofs and per-item checks run during full processing.
+        // None of these formats contains a BLS RANDAO signature to batch here.
         let result = if matches!(
             block.as_ref(),
-            SignedBeaconBlock::Pq(_) | SignedBeaconBlock::PqCurrent(_)
+            SignedBeaconBlock::Pq(_)
+                | SignedBeaconBlock::PqCurrent(_)
+                | SignedBeaconBlock::Pq022(_)
         ) {
             Ok(())
         } else {

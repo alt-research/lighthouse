@@ -2010,3 +2010,16 @@ required native methods and IL duties became active. Live block publication then
 exposed the separate gossip dispatcher gap documented above. It is stopped again
 with all three signer DB checks passing and newly consumed leaves retained. See
 `docs/reviews/native-http-20261209/shipping.json`; no live acceptance is claimed.
+
+## 2026-12-09: Native gossip-to-import RANDAO dispatch
+
+The real SDK022 signed HTTP publication regression now passes both invalid-signature
+and unknown-proposer rejection and reaches full import. It exposed a second omitted
+Pq022 branch in `from_gossip_verified_block`: the BLS batch tried to read a native
+VRF reveal as a BLS RANDAO signature. Include the native format alongside both
+existing PQ formats. Per-block native VRF validation remains unconditional, native
+body proof authentication remains configured SDK022 verification, and the computed
+state root must still match. No expected root or frozen vector changes. The same
+positive publication/head assertion remains the gate; rebuilding and whole live
+network acceptance are still pending. The used network remains stopped with a new
+complete backup containing its latest histories and independent fences.

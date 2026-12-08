@@ -733,19 +733,19 @@ starts at PQ genesis and uses a distinct private PQ fork version 0x82880001.
 - [x] Bind a bounded fsynced public plan journal to the complete key-global signing DB; test genuine SDK bid/coverage/envelope restart, corruption, cache limits and finalization without deleting history.
 - [x] Run all76 slashing library cases and original BLS migration/interchange integrations without skips or fixture changes.
 - [x] Recover actual parent execution gas across EMPTY heads and retained startup; preserve gossip observation semantics.
-- [ ] Connect the real external builder process after stable finalized registration, including selected-block observation and builder-owned native envelope publication.
+- [x] Connect the standalone external builder with actual finalized-registration readiness gates, selected-block observation and builder-owned native envelope publication; real paired lifecycle remains below.
 - [ ] Qualify exact deployment builds, remaining EL/Dora and lifecycle work before the full independent devnet and final hosted CI/PR gates.
 
 
 ### Native builder completion and maximum-bound acceptance
 
 - [x] Qualify543 parent-gas/store/native gateway/legacy activation cases and all52 frozen native oracle vectors; no new skips or expected-root edits.
-- [ ] Qualify the new standalone producer, exact real SDK bid/coverage/envelope recovery, actual Engine retry/IL verdicts and KZG bundle checking.
-- [ ] Verify cancellation/reorg task identity and CPU/memory bounds, plus publication freshness across fsync/sign/network delays.
+- [x] Qualify standalone producer, genuine SDK bid/coverage/envelope recovery, actual TCP Engine retry/controlled IL verdicts and real KZG bundle checking.
+- [x] Verify cancellation/reorg task identity, retained CPU permits and bounded plans, plus publication freshness across fsync/sign/network delays; Engine response/combined transport bounds remain below.
 - [ ] Audit native envelope ancestor-gas lookup after long EMPTY runs and the maximum combined payload/material/IL/BAL/request transport bounds.
 - [ ] Finish every implementation gate before the complete fresh own-network, retained-startup/Dora audit and exact-head CI/PR gates.
 
-- [ ] Close inherited native container/PTC/Engine Clippy failures using the unchanged CI rules; rerun complete affected type/state/Engine libraries and independent vectors without root edits.
+- [x] Close inherited native container/PTC/Engine Clippy failures using unchanged CI rules;1,380 distinct component cases and52 unchanged oracle vectors pass without root edits.
 
 ### Native builder shipping artifacts
 
@@ -753,3 +753,5 @@ starts at PQ genesis and uses a distinct private PQ fork version 0x82880001.
 - [x] Serialize shared target-cache access and refresh local Cargo inputs inside the locked build step.
 - [x] Support validated explicit source revision for archived/worktree builds; never inherit unrelated Git metadata.
 - [ ] Test invalid revision controls, link and start exact committed-source binaries before deployment.
+
+- [ ] Qualify actual native preregistration/deposit/finalized activation, selected-block/envelope and exit/expiry lifecycle with the paired EL.

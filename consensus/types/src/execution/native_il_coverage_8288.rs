@@ -98,7 +98,7 @@ impl NativeILCoverage8288 {
         .tree_hash_root();
         let mut bytes = [0u8; 32];
         bytes[..4].copy_from_slice(&NATIVE_IL_COVERAGE_DOMAIN_8288);
-        bytes[4..].copy_from_slice(&fork_root.as_slice()[..28]);
+        bytes[4..].copy_from_slice(&fork_root.0[..28]);
         Hash256::from(bytes)
     }
 

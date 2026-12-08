@@ -32,6 +32,7 @@ genesis = { workspace = true }
 hex = { workspace = true }
 lighthouse_network = { workspace = true }
 lighthouse_version = { workspace = true }
+kzg = { workspace = true }
 lockfile = { workspace = true }
 log = { workspace = true }
 network_utils = { workspace = true }
@@ -43,6 +44,7 @@ serde_json = { workspace = true }
 slashing_protection = { workspace = true }
 snap = { workspace = true }
 state_processing = { workspace = true }
+tokio = { workspace = true }
 tracing = { workspace = true }
 tracing-subscriber = { workspace = true }
 tree_hash = { workspace = true }

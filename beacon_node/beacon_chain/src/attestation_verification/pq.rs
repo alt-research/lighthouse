@@ -737,7 +737,7 @@ mod native_gossip_tests {
         assert_eq!(statement.leaf_index, 0); // The actual authenticated leaf is 1234.
         let backend = pq_prover::Sdk022Backend::new(2, 2).unwrap();
         let proof = backend
-            .prove_v022(&[statement.clone()], &[vec![signature]])
+            .prove_v022(std::slice::from_ref(&statement), &[vec![signature]])
             .unwrap();
         let aggregator = pq::aggregation_committees_at_slot(&state, slot).unwrap()[0][0] as usize;
         let message = types::AggregateAndProofPq022 {

@@ -670,6 +670,7 @@ fn main() {
         .subcommand(pq022_signer::keygen_cli())
         .subcommand(pq022_signer::init_cli())
         .subcommand(pq022_requests::cli())
+        .subcommand(pq022_requests::builder::cli())
         .subcommand(
             Command::new("pq-bench")
                 .about(
@@ -906,6 +907,9 @@ fn run<E: EthSpec>(env_builder: EnvironmentBuilder<E>, matches: &ArgMatches) -> 
         Some(("pq-builder-registration-pop", matches)) => pq_builder_registration_pop::run(matches),
         Some(("pq022-sign-request", matches)) => {
             pq022_requests::run::<E>(get_network_config()?, matches)
+        }
+        Some(("pq022-builder", matches)) => {
+            pq022_requests::builder::run::<E>(env, get_network_config()?, matches)
         }
         Some(("pq022-keygen", matches)) => pq022_signer::keygen(matches),
         Some(("pq022-init-signer", matches)) => {

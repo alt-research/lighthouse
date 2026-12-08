@@ -62,12 +62,12 @@ pub fn is_valid_indexed_attestation_with_backend<E: EthSpec>(
         }
     );
 
-    if matches!(indexed_attestation, IndexedAttestationRef::Pq022(_)) {
-        if let Some(index) = indices.iter().find(|index| {
+    if matches!(indexed_attestation, IndexedAttestationRef::Pq022(_))
+        && let Some(index) = indices.iter().find(|index| {
             !usize::try_from(**index).is_ok_and(|index| index < state.validators().len())
-        }) {
-            return Err(error(Invalid::UnknownValidator(*index)));
-        }
+        })
+    {
+        return Err(error(Invalid::UnknownValidator(*index)));
     }
 
     // Check that indices are sorted and unique

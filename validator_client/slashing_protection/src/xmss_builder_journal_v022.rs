@@ -346,6 +346,15 @@ impl<'a> BuilderJournal<'a> {
             .iter()
             .map(|(id, record)| (*id, &record.metadata))
     }
+    /// Logical retained bytes, including separate selected-envelope records.
+    /// Used to reserve reveal capacity before accepting another candidate.
+    pub fn live_plan_bytes(&self) -> u64 {
+        self.manifest
+            .plans
+            .values()
+            .map(|record| record.bytes)
+            .sum()
+    }
     pub fn load(&self, id: Hash256) -> Result<CommittedPlan, String> {
         self.check_checkpoint()?;
         let record = self

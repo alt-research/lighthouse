@@ -163,7 +163,7 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
         Ok(NativeBuilderInputs8288 {
             consensus_profile: self.spec.consensus_profile,
             genesis_validators_root: state.genesis_validators_root(),
-            fork: state.fork().clone(),
+            fork: state.fork(),
             slot,
             proposer_index,
             builder_index,

@@ -206,11 +206,10 @@ impl<E: EthSpec> GossipVerifiedPayloadBidCache<E> {
         candidates.sort_by_key(|(root, candidate)| {
             (std::cmp::Reverse(candidate.message().value()), *root)
         });
-        let candidates = candidates
+        candidates
             .into_iter()
             .map(|(_, candidate)| candidate)
-            .collect();
-        candidates
+            .collect()
     }
 
     pub fn builder_bid_count(

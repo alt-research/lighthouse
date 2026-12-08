@@ -26,8 +26,13 @@ const RETAIN_SLOTS: u64 = 3;
 /// Unsigned committee metadata has the same schema in both PQ profiles.
 #[derive(Clone)]
 enum SignatureWitness {
-    Historical(XmssSignature),
-    Sdk022(types::XmssSignatureV022),
+    Historical(Box<XmssSignature>),
+    Sdk022(Box<types::XmssSignatureV022>),
+}
+
+struct ReceivedWitness {
+    signature: SignatureWitness,
+    received_at: Duration,
 }
 
 impl SignatureWitness {
@@ -45,7 +50,7 @@ fn prove_witnesses(
         let witnesses = signatures
             .into_iter()
             .map(|signature| match signature {
-                SignatureWitness::Sdk022(signature) => Ok(signature),
+                SignatureWitness::Sdk022(signature) => Ok(*signature),
                 _ => Err(pq_prover::Error::InvalidInput(
                     "historical witness in SDK0.22 job".into(),
                 )),
@@ -56,7 +61,7 @@ fn prove_witnesses(
         let witnesses = signatures
             .into_iter()
             .map(|signature| match signature {
-                SignatureWitness::Historical(signature) => Ok(signature),
+                SignatureWitness::Historical(signature) => Ok(*signature),
                 _ => Err(pq_prover::Error::InvalidInput(
                     "SDK0.22 witness in historical job".into(),
                 )),
@@ -107,11 +112,13 @@ impl<E: EthSpec> SignaturePool<E> {
     ) -> Option<usize> {
         self.insert_witness(
             now,
-            received_at,
             &attestation.data,
             attestation.committee_index,
             attestation.attester_index,
-            SignatureWitness::Historical(attestation.signature.clone()),
+            ReceivedWitness {
+                signature: SignatureWitness::Historical(Box::new(attestation.signature.clone())),
+                received_at,
+            },
             bits,
         )
     }
@@ -125,11 +132,13 @@ impl<E: EthSpec> SignaturePool<E> {
     ) -> Option<usize> {
         self.insert_witness(
             now,
-            received_at,
             &attestation.data,
             attestation.committee_index,
             attestation.attester_index,
-            SignatureWitness::Sdk022(attestation.signature.clone()),
+            ReceivedWitness {
+                signature: SignatureWitness::Sdk022(Box::new(attestation.signature.clone())),
+                received_at,
+            },
             bits,
         )
     }
@@ -137,13 +146,16 @@ impl<E: EthSpec> SignaturePool<E> {
     fn insert_witness(
         &mut self,
         now: Slot,
-        received_at: Duration,
         data: &AttestationData,
         committee: u64,
         attester_index: u64,
-        signature: SignatureWitness,
+        received: ReceivedWitness,
         bits: &ProgressiveBitList,
     ) -> Option<usize> {
+        let ReceivedWitness {
+            signature,
+            received_at,
+        } = received;
         self.prune(now);
         let slot = data.slot;
         if slot < now || committee as usize >= E::max_committees_per_slot_pq() {
@@ -732,7 +744,7 @@ mod tests {
         let proof = prove_witnesses(
             &backend,
             &statement,
-            vec![SignatureWitness::Sdk022(witness.clone())],
+            vec![SignatureWitness::Sdk022(Box::new(witness.clone()))],
         )
         .unwrap();
         assert!(
@@ -744,7 +756,7 @@ mod tests {
             prove_witnesses(
                 &pq_prover::CurrentReferenceBackend,
                 &statement,
-                vec![SignatureWitness::Sdk022(witness)]
+                vec![SignatureWitness::Sdk022(Box::new(witness))]
             )
             .is_err()
         );
@@ -752,7 +764,9 @@ mod tests {
             prove_witnesses(
                 &backend,
                 &statement,
-                vec![SignatureWitness::Historical(XmssSignature::empty())]
+                vec![SignatureWitness::Historical(Box::new(
+                    XmssSignature::empty()
+                ))]
             )
             .is_err()
         );

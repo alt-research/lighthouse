@@ -119,7 +119,7 @@ impl Decode for NativeInclusionPackage8288 {
         if first != 8
             || second < first
             || second > bytes.len()
-            || second - first > MAX_NATIVE_SIGNED_IL_BYTES
+            || second.saturating_sub(first) > MAX_NATIVE_SIGNED_IL_BYTES
         {
             return Err(DecodeError::BytesInvalid(
                 "native IL package signed offset/budget".into(),

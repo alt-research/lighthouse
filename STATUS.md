@@ -1863,3 +1863,28 @@ host Git metadata is excluded. Three metadata unit controls, actual standalone
 archive-version execution controls and Docker BuildKit's static check pass.
 Full exact-committed-source release linking/startup remains required before any
 of these artifacts can be deployed; no fresh own-network campaign has started.
+
+## Native external builder process component qualification
+
+The standalone lcli pq022-builder now uses actual local genesis, authenticated
+builder material, complete signing history/fence and the durable public journal.
+It retains one Engine payload ID across proof retries, requires exact native
+VALID/hash/IL verdicts, verifies real KZG cells/proofs and publishes authenticated
+coverage/bids only in the PTC/current-next-slot window. A selected canonical block
+must contain the entire matching signed bid before a builder-owned envelope can
+be signed. Fsynced candidate/selected plans and all duties retain one global leaf
+counter; cancellation/reorg task identity and retained CPU permits are bounded.
+
+1,380 distinct component cases pass, including full types/state/Engine libraries,
+476 ordinary beacon-chain cases plus both original isolates actually executed,
+120 validator-services cases, real native HTTP gateways and both original SDK019
+activation/restart cases. Unchanged CI Clippy rules pass for nine affected crates;
+workspace format and52 independent native vectors pass. Internal IL/witness boxes
+resolve size lints without changing signature bytes, network schemas or roots.
+See NATIVE-BUILDER-PROCESS-20261209.json and PQ-UPSTREAM-RECHECK-20261209.json.
+
+Controlled TCP Engine/Beacon fixtures do not establish real paired EL crypto or
+finalized native activation. Those lifecycle checks, exact linked deployment
+artifacts, response/combined transport bounds, EL scheduling/performance, Dora,
+our updated private launch path and full own-network/hosted CI remain required.
+No fresh persistent devnet or review-ready PR has started.

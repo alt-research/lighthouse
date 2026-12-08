@@ -294,7 +294,7 @@ mod tests {
         )
         .unwrap();
         assert_eq!(manifest["signing_history_initialized"], false);
-        let keystore = PqKeystore::from_json_file(&output.join("keystore.json")).unwrap();
+        let keystore = PqKeystore::from_json_file(output.join("keystore.json")).unwrap();
         assert_eq!(keystore.path().unwrap().role(), PqRole::Builder);
         let account = keystore.decrypt(b"public-test-password").unwrap();
         let seed = account.xmss_seed().unwrap();
@@ -350,7 +350,7 @@ mod tests {
             true,
         )
         .unwrap();
-        let keystore = PqKeystore::from_json_file(&output.join("keystore.json")).unwrap();
+        let keystore = PqKeystore::from_json_file(output.join("keystore.json")).unwrap();
         let account = keystore.decrypt(b"public-test-password").unwrap();
         let record = fs::read(output.join("private-prefix.vrf")).unwrap();
         assert_eq!(record.len(), 36 + 31 * 32);

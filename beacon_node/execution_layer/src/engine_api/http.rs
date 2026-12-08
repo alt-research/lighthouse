@@ -1047,12 +1047,11 @@ impl HttpJsonRpc {
         if let Some(materials) = new_payload_request_gloas
             .native_inclusion_list_materials
             .as_ref()
+            && (!self.native_pq_il || materials.len() > types::MAX_NATIVE_IL_MATERIALS)
         {
-            if !self.native_pq_il || materials.len() > types::MAX_NATIVE_IL_MATERIALS {
-                return Err(Error::BadResponse(
-                    "native IL material profile/count mismatch".into(),
-                ));
-            }
+            return Err(Error::BadResponse(
+                "native IL material profile/count mismatch".into(),
+            ));
         }
         let method = if self.native_pq_il
             && new_payload_request_gloas
@@ -1906,18 +1905,18 @@ impl HttpJsonRpc {
         custody_columns: Option<&[ColumnIndex]>,
     ) -> Result<ForkchoiceUpdatedResponse, Error> {
         let engine_capabilities = self.get_engine_capabilities(None).await?;
-        if let Some(PayloadAttributes::V5(attributes)) = maybe_payload_attributes.as_ref() {
-            if let Some(materials) = attributes.dependency_inclusion_materials.as_ref() {
-                if !self.native_pq_il || materials.len() > types::MAX_NATIVE_IL_MATERIALS {
-                    return Err(Error::BadResponse(
-                        "native IL FCU material profile/count mismatch".into(),
-                    ));
-                }
-                if !engine_capabilities.new_payload_pq_il_v2 {
-                    return Err(Error::RequiredMethodUnsupported(
-                        ENGINE_NEW_PAYLOAD_PQ_IL_V2,
-                    ));
-                }
+        if let Some(PayloadAttributes::V5(attributes)) = maybe_payload_attributes.as_ref()
+            && let Some(materials) = attributes.dependency_inclusion_materials.as_ref()
+        {
+            if !self.native_pq_il || materials.len() > types::MAX_NATIVE_IL_MATERIALS {
+                return Err(Error::BadResponse(
+                    "native IL FCU material profile/count mismatch".into(),
+                ));
+            }
+            if !engine_capabilities.new_payload_pq_il_v2 {
+                return Err(Error::RequiredMethodUnsupported(
+                    ENGINE_NEW_PAYLOAD_PQ_IL_V2,
+                ));
             }
         }
         if self.native_pq_material {
@@ -1929,12 +1928,12 @@ impl HttpJsonRpc {
                     ENGINE_NEW_PAYLOAD_PQ_IL_V2,
                 ));
             }
-            if let Some(PayloadAttributes::V5(attributes)) = maybe_payload_attributes.as_ref() {
-                if attributes.dependency_inclusion_materials.is_none() {
-                    return Err(Error::BadResponse(
-                        "complete native IL FCU requires explicit materials".into(),
-                    ));
-                }
+            if let Some(PayloadAttributes::V5(attributes)) = maybe_payload_attributes.as_ref()
+                && attributes.dependency_inclusion_materials.is_none()
+            {
+                return Err(Error::BadResponse(
+                    "complete native IL FCU requires explicit materials".into(),
+                ));
             }
         }
         if self.native_pq_il {

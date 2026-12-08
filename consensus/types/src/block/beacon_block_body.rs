@@ -21,7 +21,7 @@ use tree_hash_derive::TreeHash;
 
 use crate::{
     ListRef, SignedExecutionPayloadBidGloas, SignedExecutionPayloadBidHeze,
-    SignedExecutionPayloadBidPq, SignedExecutionPayloadBidRef,
+    SignedExecutionPayloadBidPq, SignedExecutionPayloadBidPq022, SignedExecutionPayloadBidRef,
     attestation::{
         AttestationBase, AttestationElectra, AttestationGloas, AttestationPq, AttestationPq022,
         AttestationRef, AttestationRefMut, PayloadAttestation,
@@ -371,7 +371,7 @@ pub struct BeaconBlockBody<E: EthSpec, Payload: AbstractExecPayload<E> = FullPay
         only(Pq022),
         partial_getter(rename = "signed_execution_payload_bid_pq022")
     )]
-    pub signed_execution_payload_bid: crate::SignedExecutionPayloadBidPq022<E>,
+    pub signed_execution_payload_bid: SignedExecutionPayloadBidPq022<E>,
     #[superstruct(
         only(Heze),
         partial_getter(rename = "signed_execution_payload_bid_heze")

@@ -1,0 +1,67 @@
+{
+  "scope": "Latest upstream source recheck; no production consensus change or frozen root replacement.",
+  "eip8288": {
+    "commit": "7188434ff8a816c192663fb8b150ae344ad52fa3",
+    "url": "https://github.com/ethereum/EIPs/commits/master/EIPS/eip-8288.md"
+  },
+  "eip8141": {
+    "commit": "d44d2fd4d748a6b5620529e377349d865e9fc7f0",
+    "url": "https://github.com/ethereum/EIPs/commits/master/EIPS/eip-8141.md"
+  },
+  "consensus": {
+    "qualified_schema_commit": "780d3d1f6f2d70e54adf277ae124a53b95011bc2",
+    "latest_pq_head": "030fb90ac45e58b9158315d4189f0a0bdd247298",
+    "compare_url": "https://github.com/ethereum/consensus-specs/compare/780d3d1f6f2d70e54adf277ae124a53b95011bc2...030fb90ac45e58b9158315d4189f0a0bdd247298",
+    "ahead_by": 1,
+    "changed_files": [
+      {
+        "changes": 4,
+        "filename": "tests/core/pyspec/eth_consensus_specs/test/pq/transition/test_transition.py",
+        "patch": "@@ -26,7 +26,6 @@ def _transition_to_pq_after_full_payload(spec, post_spec, state, fork_epoch, pre\n     ``requests``, then upgrade the state at the fork slot. Return the pre-fork\n     blocks and the post-fork state.\n     \"\"\"\n-    register_xmss_pubkeys(spec, state)\n     last_pre_fork_slot = spec.Uint64(fork_epoch) * spec.SLOTS_PER_EPOCH - 1\n     blocks = [\n         pre_tag(block)\n@@ -79,6 +78,7 @@ def test_transition_full_last_pre_fork_payload(\n     post_spec, _ = spec_with_config_overrides(\n         get_copy_of_spec(post_spec), {\"PQ_FORK_EPOCH\": fork_epoch}\n     )\n+    register_xmss_pubkeys(spec, state)\n     yield \"pre\", state\n \n     deposits = _prepare_pre_fork_deposit_requests(spec, state)\n@@ -118,6 +118,7 @@ def test_transition_full_last_pre_fork_payload_with_pq_registration(\n     post_spec, _ = spec_with_config_overrides(\n         get_copy_of_spec(post_spec), {\"PQ_FORK_EPOCH\": fork_epoch}\n     )\n+    register_xmss_pubkeys(spec, state)\n     yield \"pre\", state\n \n     deposits = _prepare_pre_fork_deposit_requests(spec, state)\n@@ -159,6 +160,7 @@ def test_transition_full_last_pre_fork_payload_with_voluntary_exit(\n     post_spec, _ = spec_with_config_overrides(\n         get_copy_of_spec(post_spec), {\"PQ_FORK_EPOCH\": fork_epoch}\n     )\n+    register_xmss_pubkeys(spec, state)\n     yield \"pre\", state\n \n     deposits = _prepare_pre_fork_deposit_requests(spec, state)",
+        "status": "modified"
+      }
+    ],
+    "assessment": "Only transition test setup moved register_xmss_pubkeys before yielding the pre-state in three cases. No specs, presets, native schema, PTC, producer, p2p or builder rule changed. Existing780d3d1f vectors remain byte-for-byte qualified; do not replace roots to accommodate a different pre-state."
+  },
+  "sdk": {
+    "latest_release": "bindings-v0.22.0",
+    "release_commit": "9d84a9bf3f07f812c6ad7b7126787defa8db61f4",
+    "release_url": "https://github.com/leanEthereum/leanVM/releases/tag/bindings-v0.22.0",
+    "main_head_reviewed": "b0b683b62c861f83f2dd52643dd4b8a2365325a4",
+    "ahead_by": 36,
+    "runtime_changed_files": [
+      {
+        "changes": 16,
+        "filename": "bindings/native/src/lib.rs",
+        "status": "modified"
+      },
+      {
+        "changes": 25,
+        "filename": "crates/experimental_prover/keccak_gkr/src/kernels.rs",
+        "status": "modified"
+      },
+      {
+        "changes": 66,
+        "filename": "crates/lean_vm/src/in_process.rs",
+        "status": "removed"
+      },
+      {
+        "changes": 70,
+        "filename": "crates/lean_vm/src/lib.rs",
+        "status": "modified"
+      },
+      {
+        "changes": 4,
+        "filename": "crates/verifier/tests/whir_table/query_table.rs",
+        "status": "modified"
+      }
+    ],
+    "assessment": "Retain the latest released protocol5 SDK pin. Main contains native FFI raw-output pointer writes, experimental NEON optimization, public-module refactoring and formal/test work. Our embedded Rust signer/prover does not use the changed native FFI helpers. No unqualified main build or old-family pin substitution is introduced."
+  },
+  "envelope_gas_review": {
+    "source": "specs/gloas/p2p-interface.md:get_max_payload_gas_limit",
+    "rule": "Walk the retained beacon branch to the closest full ancestor; if none in the store is full, use the bid gas limit. Preserve this specified fallback rather than changing gossip behavior based on an unrelated hash-only cache. Persistent validated parent lookup remains separately used by native bid/build inputs.",
+    "production_change": "none"
+  },
+  "controls": "Native fixed and full-container oracles unchanged:52 vectors across two presets. Full-network retained EMPTY restart/performance remains a separate acceptance gate."
+}

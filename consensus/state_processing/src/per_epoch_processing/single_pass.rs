@@ -566,17 +566,16 @@ pub fn process_ptc_window<E: EthSpec>(
     }
 }
 
+type RolledPtcWindow<E, N> = (
+    Vector<ssz_types::FixedVector<u64, N>, <E as EthSpec>::PtcWindowLength>,
+    Arc<CommitteeCache>,
+);
+
 fn roll_ptc_window<E: EthSpec, N: Unsigned + Clone + Send + Sync + std::fmt::Debug + PartialEq>(
     state: &mut BeaconState<E>,
     spec: &ChainSpec,
     ptc_window: Vector<ssz_types::FixedVector<u64, N>, E::PtcWindowLength>,
-) -> Result<
-    (
-        Vector<ssz_types::FixedVector<u64, N>, E::PtcWindowLength>,
-        Arc<CommitteeCache>,
-    ),
-    Error,
-> {
+) -> Result<RolledPtcWindow<E, N>, Error> {
     let slots_per_epoch = E::slots_per_epoch() as usize;
 
     // Convert Vector -> List to use tree-efficient pop_front.

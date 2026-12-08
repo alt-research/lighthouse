@@ -1,6 +1,8 @@
 # 独立 PQ/8288 genesis：SDK0.22 签名器准备与恢复
 
-适用的显式 profile 为 `eip8288-7188434f-pq780d3d1f-v1`，不是公共网络的接入文档。
+适用于本网络的 SDK0.22 profile；完整 IL/builder 组合必须选择
+`eip8288-7188434f-pq780d3d1f-il-v1`。原来的 `eip8288-7188434f-pq780d3d1f-v1`
+签名器仍保留，不能把它的配置直接当作完整 IL 材料组合。
 本节覆盖新签名器组件；完整网络发布仍须通过 CHECK.md 中 PQ IL/builder、EL 登记、整网和 CI 的后续门槛。
 旧 SDK、2404 字节签名、旧缓存和历史网络不能改名后复用为这个 profile。
 
@@ -105,7 +107,9 @@ find /srv/pq2030-fence -name counter.json -exec cat {} \;
 
 ## 停机、备份与恢复
 
-先停止该 key 的全部签名进程，确认 keystore 和 fence 的 session lock 已释放，再完整备份签名数据库及其日志材料。
+先停止所有共享该 SQLite 数据库的签名进程，确认 keystore 和 fence 的 session lock 已释放。
+用 SQLite `.backup` 创建一致备份，或者在干净关闭后完整备份数据库及其 WAL/日志材料；
+不能只复制仍在使用的主数据库文件。
 独立 fence 要保留比数据库快照更新或相同的高水位。恢复时使用原 keystore、对应认证缓存、完整历史和原独立 fence。
 VC 的恢复路径只会打开已有状态，不会创建或修复缺失的 fence；过旧数据库遇到较高 fence 会拒签。
 禁止用 `--confirm-unused` 恢复已用 key，禁止降低 `counter.json`，禁止仅导入 BLS interchange 后启动原生签名。
@@ -205,3 +209,125 @@ builder 的退出仍走其 withdrawal-address 授权的 builder exit request，�
 退出、IL、bid 等不同 duty 共用同一个 key 的全局 counter；输出失败仍保留已提交的预留。
 输出文件只允许新建，已存在的 JSON 不覆盖。工具不会自行提交交易；提交、fee 查询、
 CL binding 入状态后再 deposit、expiry/exit eligibility 和完整整网验收仍须按后续计划完成。
+
+## 独立原生 builder：构建、竞价与选中后揭示
+
+这里的进程管理独立的 builder-role key。它使用实际 EL 的 `getPayloadV8`、FCU V5、
+`newPayloadPqIlV2` 和原生 IL 方法，保留完整交易、dependency proof、执行请求、blob
+及 cell proofs。VC 只签所提议的共识 block，不代签外部 builder 的 envelope。
+本段是主网络运维手册的 builder 部分；完整 EL、CL、聚合服务、VC、Dora 仍须一起验收。
+
+### 启动前核验
+
+按前文创建独立 builder-role 材料，并仅对从未使用的 key 初始化一次 history/fence。
+初始化、preregistration 和下面的 builder 进程必须使用同一个绝对 `--fence-root` 路径。
+本例的 `/srv/pq2030-fence-builder` 须在初始化时就选定；不能从前文示例的
+`/srv/pq2030-fence` 改到一个新目录以继续签名。
+使用同一个 key 的完整历史完成 tag8 preregistration，等 binding 真正进入 CL 状态后，
+再提交匹配的 builder deposit。`builder_index` 必须取自实际登记结果。
+等登记 epoch 真正最终化后才会激活；不能改 finalized checkpoint 或把 genesis 的
+未激活 builder 当作活动 builder。工具在首次绑定 journal 前也会执行这个门槛。
+
+使用最终发布构建的 `lcli`。以下路径在节点服务环境内；keystore 所在目录需要允许
+创建它旁边的排他 `.lock` 文件。material、keystore、完整 history 与独立 fence 都要保留；
+不要把同一 key 交给第二个在线进程。
+
+```bash
+/usr/local/bin/lcli pq022-builder --help
+test -r /srv/pq2030/network/genesis.ssz
+test -r /srv/pq2030/material/builder-0/keystore.json
+test -r /srv/pq2030/keys/password.txt
+test -r /srv/pq2030/history/builder-0/history.sqlite
+test -r /srv/pq2030/network/jwt.hex
+test -d /srv/pq2030-fence-builder
+
+PQ_BN=http://127.0.0.1:5052
+PQ_BUILDER_INDEX=0 # 用实际已登记的 index 替换
+PQ_BUILDER_KEY=$(jq -r .public_key /srv/pq2030/material/builder-0/public.json)
+PQ_GENESIS_TIME=$(curl -fsS "$PQ_BN/eth/v1/beacon/genesis" | jq -er .data.genesis_time)
+PQ_SLOT_MS=$(curl -fsS "$PQ_BN/eth/v1/config/spec" | jq -er .data.SLOT_DURATION_MS)
+PQ_BUILD_SLOT=$(python3 -c 'import sys,time; print(max(0,(time.time_ns()//1000000-int(sys.argv[1])*1000)//int(sys.argv[2]))+1)' "$PQ_GENESIS_TIME" "$PQ_SLOT_MS")
+curl -fsS "$PQ_BN/eth/v1/builder/native_inputs/$PQ_BUILD_SLOT/$PQ_BUILDER_INDEX/1" \
+  | jq -e --arg key "$PQ_BUILDER_KEY" '
+    .data | select(.consensus_profile == "eip8288-7188434f-pq780d3d1f-il-v1") |
+    select(.builder_pubkey == $key and .builder_active and .can_cover_bid and
+           (.parent_exits_builder|not) and (.builder_banned|not)) |
+    {genesis_validators_root,fork,slot,builder_index,builder_pubkey,
+     builder_execution_address,fee_recipient,parent_block_root,parent_block_hash,
+     parent_is_full,parent_gas_limit,target_gas_limit,
+     il_material_count:(.inclusion_list_materials|length),highest_bid}'
+```
+
+核对 genesis validators root、chain ID 与本地 genesis/keystore 一致。
+`/beacon/genesis` 的 `genesis_fork_version` 对应配置中的 `GENESIS_FORK_VERSION`；
+input 的 `fork.current_version` 对应已经激活的 PQ 版本，两者可以不同。
+`builder_execution_address` 是 payload coinbase，`fee_recipient` 是 proposer 偏好中的
+收款地址，两者独立。父 gas 来自真实保留的 payload 或配置的 genesis anchor，不能用
+目标 gas 替代。缺少偏好、完整 IL、活动资格或可用状态时，上述核验必须失败。
+
+### 启动与运行验证
+
+`--bid-value-gwei` 是本进程的固定竞价值；不自动加价，不改变已经提交的同价候选。
+真实验证和最新视图不满足时会等待或退让，不能把缺失 IL 视为成功的空列表。
+首次生成 journal 需已激活；已有 journal 在远程可用性检查之前恢复，恢复失败即停止。
+以下示例使用 minimal preset；主网络配置若使用 mainnet preset，必须相应修改 `--spec`。
+
+```bash
+umask 077
+mkdir -p /srv/pq2030/builder-journal /srv/pq2030/logs
+/usr/local/bin/lcli --spec minimal --testnet-dir /srv/pq2030/network pq022-builder \
+  --beacon-node "$PQ_BN" \
+  --execution-endpoint http://127.0.0.1:8551 \
+  --execution-jwt /srv/pq2030/network/jwt.hex \
+  --builder-index "$PQ_BUILDER_INDEX" --bid-value-gwei 1 \
+  --keystore /srv/pq2030/material/builder-0/keystore.json \
+  --password-file /srv/pq2030/keys/password.txt \
+  --material-dir /srv/pq2030/material/builder-0 \
+  --slashing-protection-db /srv/pq2030/history/builder-0/history.sqlite \
+  --fence-root /srv/pq2030-fence-builder \
+  --journal-dir /srv/pq2030/builder-journal \
+  > /srv/pq2030/logs/native-builder.log 2>&1 &
+PQ_BUILDER_PID=$!
+printf '%s\n' "$PQ_BUILDER_PID" > /srv/pq2030/native-builder.pid
+kill -0 "$PQ_BUILDER_PID"
+rg 'Published durable native builder bid and coverage|Published builder-owned selected native envelope' \
+  /srv/pq2030/logs/native-builder.log
+sqlite3 -readonly /srv/pq2030/history/builder-0/history.sqlite \
+  'SELECT profile,first_leaf,last_leaf,next_leaf FROM xmss_leaf_counters_v022;'
+sqlite3 -readonly /srv/pq2030/history/builder-0/history.sqlite \
+  'SELECT hex(substr(purpose,32,1)),count(*),min(leaf_index),max(leaf_index) FROM xmss_counter_reservations_v022 GROUP BY purpose;'
+sqlite3 -readonly /srv/pq2030/history/builder-0/history.sqlite \
+  'SELECT length(manifest_root),hex(manifest_root) FROM xmss_builder_journal_v022;'
+```
+
+预留 duty 的末字节：`0A` 为 builder preregistration、`05` 为 bid、`0C` 为私有 coverage、
+`06` 为 envelope；全部共享同一 key 的全局叶计数。构建任务重试保持原 payload ID，
+slot/parent 失效会取消任务。CPU 验证最多两份，取消异步任务也不提前释放仍工作的 CPU 许可。
+bid/coverage 的提交保持前一 slot 的 PTC 截止线；fsync、签名或 HTTP 等待后跨出当前/下一
+slot 的候选不会被继续发布。签名前先持久化原始候选；选中后再持久化 envelope 计划。
+
+必须在链上核对实际包含的整个 signed bid 与本 key 的候选完全一致，并看到真实
+non-optimistic block 对应的 envelope，而不只看到日志或一个无效的 REST 请求。
+上面的组件测试不代替主手册中的真实 EL 验证、登记激活、整网最终化和 Dora 验收。
+
+### 停止、完整恢复与容量
+
+```bash
+PQ_BUILDER_PID=$(cat /srv/pq2030/native-builder.pid)
+kill -TERM "$PQ_BUILDER_PID"
+# 由服务管理器确认进程已经退出，再关闭/备份它使用的数据库。
+sqlite3 -readonly /srv/pq2030/history/builder-0/history.sqlite 'PRAGMA quick_check;'
+find /srv/pq2030/builder-journal -type f -name 'manifest-*.json' -print
+find /srv/pq2030-fence-builder -name counter.json -print
+```
+
+完整恢复必须包含同一 key 的整个原生 SQLite 签名历史、它引用的 journal manifest 和
+所有保留的候选/envelope body，以及独立的当前 fence。恢复后使用相同 genesis、角色、
+key、范围、index 和 fork 参数重启；精确重试复用已记录的 leaf/signature。历史缺失、
+manifest/body 损坏、未知的已发布本 key bid、身份不匹配或 fence 比 DB 更新都会拒绝继续。
+不能再运行 unused 初始化，也不能用 BLS interchange、只有 counter 的 JSON 或空 journal
+替代完整历史。不要用旧 fence 快照覆盖独立保留的当前 fence。
+
+journal 最多32条 live plan、每条64 MiB、逻辑总量256 MiB；新候选额外保留一半预算给
+选中后的揭示。真实 finalized checkpoint 推进后才清理本进程的公共候选缓存，签名历史
+与 fence 不随缓存清理。达到容量时等待最终化，不能删除未最终化记录或重置签名历史。

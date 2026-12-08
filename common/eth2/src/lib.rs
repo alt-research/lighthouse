@@ -15,6 +15,8 @@ pub mod lighthouse;
 pub mod lighthouse_vc;
 pub mod mixin;
 pub mod native_builder;
+#[cfg(test)]
+mod native_builder_coverage_tests;
 pub mod types;
 
 pub use beacon_response::{
@@ -3461,6 +3463,28 @@ impl BeaconNodeHttpClient {
             )));
         }
         Ok(inputs)
+    }
+
+    /// Publish the private authenticated native coverage sidecar. The node
+    /// verifies the claim and resolves the actual IL view; a successful post is
+    /// not an execution or inclusion-list authority token.
+    pub async fn post_native_il_coverage_8288(
+        &self,
+        signed: &types::SignedNativeILCoverage8288,
+    ) -> Result<(), Error> {
+        let mut path = self.eth_path(V1)?;
+        path.path_segments_mut()
+            .map_err(|()| Error::InvalidUrl(self.server.clone()))?
+            .push("validator")
+            .push("inclusion_list_coverage");
+        self.post_generic_with_consensus_version_and_ssz_body(
+            path,
+            signed.as_ssz_bytes(),
+            Some(self.timeouts.proposal),
+            ForkName::Pq022,
+        )
+        .await?;
+        Ok(())
     }
 
     /// Compatibility helper for callers which explicitly require a local envelope.

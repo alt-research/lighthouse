@@ -22,8 +22,8 @@ use types::{
 /// native signatures with BLS placeholders. Network decoders select by fork.
 #[derive(Debug, Clone)]
 enum AuthenticatedInclusionList {
-    Bls(SignedInclusionList),
-    Pq022(SignedInclusionListPq022),
+    Bls(Box<SignedInclusionList>),
+    Pq022(Box<SignedInclusionListPq022>),
 }
 impl AuthenticatedInclusionList {
     fn message(&self) -> &types::InclusionList {
@@ -185,7 +185,9 @@ impl<E: EthSpec> InclusionListStore<E> {
         verified_inclusion_list: GossipVerifiedInclusionList,
     ) -> InsertOutcome {
         self.process_authenticated(
-            AuthenticatedInclusionList::Bls(verified_inclusion_list.signed_inclusion_list),
+            AuthenticatedInclusionList::Bls(Box::new(
+                verified_inclusion_list.signed_inclusion_list,
+            )),
             verified_inclusion_list.is_timely,
         )
     }
@@ -198,7 +200,7 @@ impl<E: EthSpec> InclusionListStore<E> {
             return InsertOutcome::MaterialRequired;
         }
         self.process_authenticated(
-            AuthenticatedInclusionList::Pq022(verified.signed_inclusion_list),
+            AuthenticatedInclusionList::Pq022(Box::new(verified.signed_inclusion_list)),
             verified.is_timely,
         )
     }
@@ -248,7 +250,7 @@ impl<E: EthSpec> InclusionListStore<E> {
             }
         }
         let outcome = self.process_authenticated(
-            AuthenticatedInclusionList::Pq022(auth.signed_inclusion_list),
+            AuthenticatedInclusionList::Pq022(Box::new(auth.signed_inclusion_list)),
             auth.is_timely,
         );
         if outcome == InsertOutcome::New {
@@ -573,7 +575,7 @@ impl<E: EthSpec> InclusionListStore<E> {
         self.get_authenticated_inclusion_lists(slot, dependent_root, validators)
             .into_iter()
             .filter_map(|list| match list {
-                AuthenticatedInclusionList::Bls(list) => Some(list),
+                AuthenticatedInclusionList::Bls(list) => Some(*list),
                 _ => None,
             })
             .collect()
@@ -587,7 +589,7 @@ impl<E: EthSpec> InclusionListStore<E> {
         self.get_authenticated_inclusion_lists(slot, dependent_root, validators)
             .into_iter()
             .filter_map(|list| match list {
-                AuthenticatedInclusionList::Pq022(list) => Some(list),
+                AuthenticatedInclusionList::Pq022(list) => Some(*list),
                 _ => None,
             })
             .collect()
@@ -667,7 +669,7 @@ impl<E: EthSpec> InclusionListStore<E> {
                     validator_index: *index,
                 })?;
             packages.push(types::NativeInclusionPackage8288 {
-                signed_inclusion_list: list.clone(),
+                signed_inclusion_list: list.as_ref().clone(),
                 material: material.clone(),
             });
         }
@@ -732,7 +734,7 @@ impl<E: EthSpec> InclusionListStore<E> {
                         return None;
                     };
                     Some(ObservedInclusionList {
-                        signed_inclusion_list: list.clone(),
+                        signed_inclusion_list: list.as_ref().clone(),
                         timely: *timely,
                         equivocated: self.seen_twice(slot, dependent_root, *validator),
                     })
@@ -768,7 +770,7 @@ impl<E: EthSpec> InclusionListStore<E> {
                         return None;
                     };
                     Some(ObservedInclusionListPq022 {
-                        signed_inclusion_list: list.clone(),
+                        signed_inclusion_list: list.as_ref().clone(),
                         timely: *timely,
                         equivocated: self.seen_twice(slot, dependent_root, *index),
                     })

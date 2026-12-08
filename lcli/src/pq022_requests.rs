@@ -18,6 +18,8 @@ use std::{
 };
 use types::{EthSpec, Hash256, XmssPublicKey};
 
+pub mod builder;
+
 const PROFILE: &str = "pq780d3d1f-xmss022-v1";
 const DOMAIN_LABEL: &[u8] = b"eth2030 private pq780d3d1f request ownership sdk022 v1";
 

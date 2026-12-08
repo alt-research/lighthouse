@@ -1,0 +1,191 @@
+{
+  "scope": "Standalone native SDK022 builder process, exact public-plan recovery, full affected component regressions and unchanged CI lint rules; not real paired EL crypto/finality or whole-network acceptance.",
+  "base_component_sources": "a77f28582 (full source hashes below); shipping metadata commit a981a7a21 is a separate build gate and was not copied into this component snapshot.",
+  "eip8288": "7188434ff8a816c192663fb8b150ae344ad52fa3",
+  "eip8141": "d44d2fd4d748a6b5620529e377349d865e9fc7f0",
+  "consensus_schema_source": "780d3d1f6f2d70e54adf277ae124a53b95011bc2",
+  "latest_consensus_review": "PQ-UPSTREAM-RECHECK-20261209.json",
+  "sdk": "9d84a9bf3f07f812c6ad7b7126787defa8db61f4",
+  "source_sha256": {
+    "Cargo.lock": "a215226c46ced5b88327a132c6aff61b934cc6e4e712b0782aeade09833dcc1f",
+    "beacon_node/beacon_chain/src/block_production/native_builder.rs": "63dcad60e85d759435fb354499dc49e64050750af3658c45c4f13ba9d3f44321",
+    "beacon_node/beacon_chain/src/block_production/native_builder/tests.rs": "ad79ddfabbef2028ac7b2f448a9f8e393afc8efeda1bbe56a40d3781e845b4dc",
+    "beacon_node/beacon_chain/src/observed_execution_payloads.rs": "b8dca7e66165c1351050f717b6a19b60a9447ef3617b203e0871d93859702eae",
+    "beacon_node/beacon_chain/src/payload_bid_verification/gossip_verified_bid.rs": "d1cd281408a455763352b3963dd1bde1144c8d6ed2524b9e21ea4ad8482933e6",
+    "beacon_node/beacon_chain/src/payload_bid_verification/native_coverage/selection.rs": "d43b1700375c17234f173ebb37ba6d1d3cc6172c44fa680638173c71732ba050",
+    "beacon_node/store/src/hot_cold_store.rs": "c63171cd8cf5da40e30cc447527ddc75794c0badea2fbf12bf0f34b152aeaa23",
+    "beacon_node/store/src/lib.rs": "d53891265d6a2fa035cdaf0f3f02a60d1ca938eeec2822e6e5220a7d52da6bc2",
+    "beacon_node/store/src/payload_execution_index_tests.rs": "6b0caee02cd61cb50b58403f212c0c789a52d8630fda2be9a677710d6bee37a1",
+    "common/eth2/src/lib.rs": "61ea91e1e550c7cba635bb9169d8aa2ddd0616b75c942e138847b6d7d264479e",
+    "common/eth2/src/native_builder.rs": "a310c8ad57e4ed9b284830525f1d0be23e6e417e9ba835052e75df9a7d76d867",
+    "common/eth2/src/native_builder/tests.rs": "08fdafdd4bb80138d7c10dd48be4123d8a61b28b015898b2e8b23dae6f840cc5",
+    "common/eth2/src/native_builder_coverage_tests.rs": "809e7754198180d8d01246e81078279077a9905853c29ea27c3f1ea7af1c6f1d",
+    "lcli/Cargo.toml": "e1084380f9cbce3f2c1a11afc83ca3ea50a2f99c415819c07b9f9dd7904735d8",
+    "lcli/src/main.rs": "d2983571b53b3c07464c35bb137e5abca11749dadefb50f15aac3b27d60652cf",
+    "lcli/src/pq022_requests.rs": "00e48e001c90912dd3fbdb67487ab3e1ed7833a3837b25b34e44eb001ab31af8",
+    "lcli/src/pq022_requests/builder.rs": "a62f8e9712b6fb45109a02aed8756c6929a192003f18886b4836e8e0cac98be4",
+    "lcli/src/pq022_requests/builder/engine_tests.rs": "e46d82808f4d930cf5b69c0bdc180aba42a4ae683712cbd1b60fb6b6f844a5ab",
+    "lcli/src/pq022_requests/builder/plan.rs": "dac43ce310f0215ac63d20fa482ffbbc512d1993d2e5825287f516d458415797",
+    "lcli/src/pq022_requests/builder/tests.rs": "000ddadefb5365421e4e0344a32c5e7fd3174351f756f533791f504062ded167",
+    "validator_client/slashing_protection/src/xmss_builder_journal_v022.rs": "0b14cb6c48b6fb6a96c16b3c02afa092d40ec0225e77c3b4c6f243cbf072c640",
+    "beacon_node/execution_layer/tests/testdata/dependency8288/vectors.json": "8a74c9bdc3e2246722337b4a6f406077731c209e45e0122bdf4d9650278007ea",
+    "consensus/types/src/block/beacon_block_body.rs": "cc31c55804df772d6f9017bf9176308d8c27123abb8e554055042777ba456ccc",
+    "consensus/types/src/execution/native_inclusion_package.rs": "b8f8e03ab908cab46a4fa14faed8330f774474bd52c54757e4be8824dd69a2cc",
+    "consensus/types/src/execution/native_il_coverage_8288.rs": "cb77b03e8a6bf3384ca492bfadef90c2c191675992ae72c3eb5be7ae6746e1f9",
+    "consensus/state_processing/src/per_block_processing/is_valid_indexed_attestation.rs": "77eee38490edda34d7d7309d60228b18cadcf37cfaff8a88f702c381b8588358",
+    "consensus/state_processing/src/per_epoch_processing/single_pass.rs": "557ebd8e61d1ed0462bcc59eab743f72e6ca907bc3530b7c7c0284996fe974e5",
+    "beacon_node/execution_layer/src/dependency8288.rs": "881aecb798de3d351f2522d526ee8bb0ffdad303c40096f65a313bf55255eb05",
+    "beacon_node/execution_layer/src/engine_api/http.rs": "680836f8ab92e30bd16c3b415dfda80780a5cf46910d6ec57a152c10d913570c",
+    "lcli/src/pq022_signer.rs": "535da6a81036dffe9a357a7fec8a44657947adc0e7bd94485547004fdf67d392",
+    "beacon_node/beacon_chain/src/inclusion_list_store.rs": "e3364c3b6df7f5088b9fd337711b49af1ad79fcecd20421cd3aeaae1d0e8b944",
+    "beacon_node/beacon_chain/src/payload_bid_verification/payload_bid_cache.rs": "45d3036efab89d0ccdc8b7b27e00775e23f3fd73432774767684c4c4e987113c",
+    "beacon_node/beacon_chain/src/pq/signature_pool.rs": "001439266cec7dff73dfe7072d9d0fca79ee34525d836f6a48233d981a1930fa",
+    "beacon_node/beacon_chain/src/attestation_verification/pq.rs": "3a6e8d93e61f237832cce171469928f40e1237ea8d4f4e4e2fc24888b827cc05"
+  },
+  "results": {
+    "types_library": 453,
+    "types_original_integration": 21,
+    "state_processing_library": 101,
+    "execution_layer_library": 74,
+    "beacon_chain_ordinary": 476,
+    "original_beacon_chain_isolates_actually_executed": 2,
+    "lcli": 24,
+    "eth2": 27,
+    "slashing_protection_library": 76,
+    "validator_services_library": 120,
+    "selected_actual_native_http_gateways": 4,
+    "original_sdk019_activation_restart": 2,
+    "unique_top_level_cases_actually_executed": 1380,
+    "failed": 0,
+    "new_ignored_cases": 0,
+    "original_isolates_left_unexecuted": 0,
+    "native_oracle_vectors_unchanged": 52,
+    "oracle_presets": 2,
+    "shipping_test_target_type_check": "passed",
+    "workspace_format": "passed",
+    "nine_affected_crates_ci_clippy_rules": "passed"
+  },
+  "controls": [
+    "Existing encrypted builder-role material, actual local genesis, complete SQL history and independent fence; no signer reset or automatic initialization.",
+    "Durable candidate before bid/coverage signing and selected plan before builder-owned envelope signing; genuine SDK leaves42/43/44/45 and complete-history restart exact retries.",
+    "Actual TCP/JWT Engine: one FCU, exact payload-ID polling, six-parameter native validation, exact VALID/latest-hash/IL-satisfied requirement; controlled execution verdict, not genuine EL crypto acceptance.",
+    "Actual TCP Beacon selected-header/block transport with whole signed bid, canonical/non-optimistic scope and corrupt-bid negative controls; controlled chain data, not real finalized builder activation.",
+    "Real KZG blob cell/proof positives and mutations; no empty proof substitution.",
+    "Base genesis fork version distinguished from activated PQ version; PTC minimum/current-next-slot publication rechecked after work and coverage POST.",
+    "Reorg A-B-A task-ID guard and bounded CPU permits held by blocking validation even after async cancellation.",
+    "Preserved BLS/native IL authentication and old/new witness bytes using boxed internal storage only; no SSZ, signing domain or frozen root edit.",
+    "Full type/state/Engine libraries and original SDK019 activation/restart paths execute; both original isolated cases explicitly run after the ordinary library."
+  ],
+  "failed_attempts": {
+    "check-first": "Used non-public imports, Blob accessor and concrete SignedRoot; corrected public reexports, AsRef and enum reference.",
+    "tests-first": "A new opaque fixture incorrectly carried proof bytes with zero dependencies; replaced only the new fixture with the byte-exact original mode5 vector. Existing vectors untouched.",
+    "clippy-first": "Pinned clippy component absent; installed1.99.1.",
+    "clippy-second-through-tenth": "Unchanged CI policy exposed inherited native type/state/Engine/test/container lints. Corrected concrete types, equivalent bounds, tuple alias, let guards and internal boxed witnesses. Eighth caught remaining BLS enum size; ninth caught a test clone; tenth caught default initialization. No suppressions added.",
+    "qualified-first": "Pinned rustfmt component absent in container; installed1.99.1 and reran the complete qualification."
+  },
+  "qualification_image": "lighthouse:pq022-native-builder-process-qualified",
+  "manifest_list_sha256": "1ae9cabdbd989345a679525ac4c877dfaa34947ee4741f58fd5ccee1ff0019ca",
+  "remaining": "Real paired native EL preregistration/deposit/finalized activation and selected-envelope lifecycle; exact linked shipping artifacts; complete response/combined transport resource bounds; queued/includable scheduling and warm worker measurements; separate Dora1556/PTC32/8 dispatch and private launch path; whole own-network, retained recovery/performance and exact-head hosted CI. Component images inherit older installed executables and MUST NOT be deployed.",
+  "artifacts": {
+    "CL.native-builder-process-check.Dockerfile": {
+      "sha256": "5b23de47684402ffa157996535f99a60055e5215ee047a1e89273852d84a669b",
+      "bytes": 3068
+    },
+    "CL.native-builder-process-clippy.Dockerfile": {
+      "sha256": "e5995a00019a63e5fe1bb71a3d458dff4add1a0c96b3d10a827e4e5f02d958ec",
+      "bytes": 5183
+    },
+    "CL.native-builder-process-qualified.Dockerfile": {
+      "sha256": "fc170c2a5a39d01559f14634a5695d88deb1690700e797d89d54d3d1737ebd35",
+      "bytes": 6639
+    },
+    "CL.native-builder-process-tests.Dockerfile": {
+      "sha256": "7a68eacdbc70ba20ef25c2a5a50b9c616521fc871f4871ab306c108e60ca6b8a",
+      "bytes": 3581
+    },
+    "eth2030-cl-native-builder-process-check-first.log.gz": {
+      "sha256": "5881c603b62688ae7f83b98480f853433fd5a35955049033e609690f88e400e7",
+      "bytes": 12928
+    },
+    "eth2030-cl-native-builder-process-check-second.log.gz": {
+      "sha256": "234a63889e483b05a6ca2c00b1fee26aee5fd09944fef5a5f5ec17ae5a86d2ea",
+      "bytes": 3798
+    },
+    "eth2030-cl-native-builder-process-clippy-eighth.log.gz": {
+      "sha256": "b1275de836c8fa4101627a72e8c71914e8a96e53e33bc7d0a3f30da32c526843",
+      "bytes": 4815
+    },
+    "eth2030-cl-native-builder-process-clippy-eleventh.log.gz": {
+      "sha256": "20ec2134aac680fdd973ca887b9af1fc8b97c7a7ab8fa88c30a579e5e60bdab2",
+      "bytes": 4632
+    },
+    "eth2030-cl-native-builder-process-clippy-fifth.log.gz": {
+      "sha256": "359eb0ad483073eeeb5eadce17df50ebc467027c69012ba01d2d3ca91500e783",
+      "bytes": 4162
+    },
+    "eth2030-cl-native-builder-process-clippy-first.log.gz": {
+      "sha256": "eb97b4a48eebe26e09ff7b780541e2a6c6e17a7fca95f855f111f35700b5d4ab",
+      "bytes": 2676
+    },
+    "eth2030-cl-native-builder-process-clippy-fourth.log.gz": {
+      "sha256": "7c88898f9922863b4ae4bfea1a197c7010084880cc6a15de836cfd9e15f925bc",
+      "bytes": 4345
+    },
+    "eth2030-cl-native-builder-process-clippy-ninth.log.gz": {
+      "sha256": "a2a4155cde058357249de8c0c1f1a67e2241f3d9cc3d011c1e3bdf2c363df7cd",
+      "bytes": 5020
+    },
+    "eth2030-cl-native-builder-process-clippy-second.log.gz": {
+      "sha256": "4ec1132bbcf975c3fe82560c40515faf0da07daafe75a9272a46d5acb95314bb",
+      "bytes": 3997
+    },
+    "eth2030-cl-native-builder-process-clippy-seventh.log.gz": {
+      "sha256": "89c66799a1be5e064ea651495ee2a2adbae28040fad8ed87f0b2667ceabd1807",
+      "bytes": 4676
+    },
+    "eth2030-cl-native-builder-process-clippy-sixth.log.gz": {
+      "sha256": "1eb76774608084f9f19c0883ddc81b8a426b94267c446517033dffa749468c9a",
+      "bytes": 7446
+    },
+    "eth2030-cl-native-builder-process-clippy-tenth.log.gz": {
+      "sha256": "043daba2f65b190df09860bce73b2dba0cb12034ac0fec12465bb7f177a755a6",
+      "bytes": 4761
+    },
+    "eth2030-cl-native-builder-process-clippy-third.log.gz": {
+      "sha256": "b2cecaddc8d28d87123e5cf59b13c22813cd92495c0d34f11456d9b0a1e68b1b",
+      "bytes": 3500
+    },
+    "eth2030-cl-native-builder-process-fmt-first.log.gz": {
+      "sha256": "9ceffb7310338057cfe71a4ae1e2c98d2c485d81cdef906532a801f457a38d64",
+      "bytes": 20
+    },
+    "eth2030-cl-native-builder-process-qualified-first.log.gz": {
+      "sha256": "9a62942fe70494812fbc6f25f4261fbd3a19591c23e95c88d1b0521324bad1e0",
+      "bytes": 3661
+    },
+    "eth2030-cl-native-builder-process-qualified-second.log.gz": {
+      "sha256": "303657bdbdee2d7ad9caa56797e9ce4dc04b52510039c7ec878cf1f947854e45",
+      "bytes": 35538
+    },
+    "eth2030-cl-native-builder-process-tests-first.log.gz": {
+      "sha256": "480d19db161f67ad49c45ce356ac0a44b82e7b986df24b67bb340f8d25b7cc57",
+      "bytes": 5706
+    },
+    "eth2030-cl-native-builder-process-tests-second.log.gz": {
+      "sha256": "2fd87b8f1d547d602a4281bbf1baa90589e330f19fa2caa891654c2d10568d18",
+      "bytes": 9385
+    },
+    "eth2030-cl-native-builder-process-tests-third.log.gz": {
+      "sha256": "ce8555f51069429d4270fa53c52473e796b181fb28141565aadf657a036bfb11",
+      "bytes": 7754
+    },
+    "native-builder-process-clippy-eleventh-source-hashes.json": {
+      "sha256": "398402fd854716451702c9d850a4e189d47d85f525e33432326e9dd0cd99d428",
+      "bytes": 4162
+    },
+    "native-builder-process-qualified-first-source-hashes.json": {
+      "sha256": "398402fd854716451702c9d850a4e189d47d85f525e33432326e9dd0cd99d428",
+      "bytes": 4162
+    }
+  }
+}

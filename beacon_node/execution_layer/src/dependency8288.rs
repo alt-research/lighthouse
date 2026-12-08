@@ -5,12 +5,14 @@ use crate::pq8288::{bytes, children, integer, list, number, take, uint};
 use std::collections::BTreeSet;
 use types::{ConsensusProfile, EthSpec, ExecutionPayloadRef, Hash256};
 
+type TransactionDependencies = (Vec<(Hash256, Hash256)>, Option<Hash256>);
+
 /// Return canonical EIP-order (message,key) records and the signing hash. The
 /// header uses the pinned guest's key/message order, not this transaction order.
 fn transaction_dependencies(
     raw: &[u8],
     profile: ConsensusProfile,
-) -> Result<(Vec<(Hash256, Hash256)>, Option<Hash256>), String> {
+) -> Result<TransactionDependencies, String> {
     if raw.first() != Some(&6) {
         return Ok((Vec::new(), None));
     }
@@ -146,7 +148,7 @@ fn transaction_dependencies(
                 {
                     return Err("invalid dependency frame fields/atomic membership".into());
                 }
-                for triple in data.payload.chunks_exact(96) {
+                for triple in data.payload.as_chunks::<96>().0 {
                     if !triple
                         .get(..31)
                         .ok_or("scheme padding")?
@@ -429,9 +431,11 @@ mod tests {
             );
             // Opaque proof bytes exercise header parsing only. They never
             // establish an EL/SDK verification or transaction-admission verdict.
-            let mut payload = ExecutionPayloadGloas::<MainnetEthSpec>::default();
-            payload.transactions = vec![wire.try_into().unwrap()].try_into().unwrap();
-            payload.dependency_proof = Some(vec![1].try_into().unwrap());
+            let payload = ExecutionPayloadGloas::<MainnetEthSpec> {
+                transactions: vec![wire.try_into().unwrap()].try_into().unwrap(),
+                dependency_proof: Some(vec![1].try_into().unwrap()),
+                ..Default::default()
+            };
             assert_eq!(
                 crate::calculate_execution_block_hash_with_profile(
                     ExecutionPayloadRef::Gloas(&payload),

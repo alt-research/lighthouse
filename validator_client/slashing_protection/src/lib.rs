@@ -51,6 +51,8 @@ pub enum NotSafe {
     XmssCounterHistoryRollback(PublicKeyBytes),
     XmssCounterExhausted(PublicKeyBytes),
     ConflictingXmssCounterRequest(PublicKeyBytes),
+    ConflictingXmssBuilderJournal(PublicKeyBytes),
+    MissingXmssBuilderJournal(PublicKeyBytes),
     PermissionsError,
     IOError(ErrorKind),
     SQLError(String),

@@ -872,7 +872,14 @@ fn run<E: EthSpec>(env_builder: EnvironmentBuilder<E>, matches: &ArgMatches) -> 
         Some(("check-deposit-data", matches)) => check_deposit_data::run(matches)
             .map_err(|e| format!("Failed to run check-deposit-data command: {}", e)),
         Some(("generate-bootnode-enr", matches)) => {
-            generate_bootnode_enr::run::<E>(matches, &env.eth2_config.spec)
+            // A custom native genesis must not inherit the default BLS ENR
+            // fields from EnvironmentBuilder. Preserve the legacy no-testnet-dir path.
+            let spec = if testnet_dir.is_some() {
+                get_network_config()?.chain_spec::<E>()?
+            } else {
+                env.eth2_config.spec.as_ref().clone()
+            };
+            generate_bootnode_enr::run::<E>(matches, &spec)
                 .map_err(|e| format!("Failed to run generate-bootnode-enr command: {}", e))
         }
         Some(("mnemonic-validators", matches)) => mnemonic_validators::run(matches)

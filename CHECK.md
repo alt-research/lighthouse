@@ -1,5 +1,16 @@
 ## 2026-12-08: Native builder build inputs and role-bound process
 
+### Durable builder candidate and selected-envelope recovery
+
+- [x] Add a key/genesis-scoped SQL CAS checkpoint for immutable journal manifests without consuming leaves or initializing/resetting used history; actual filesystem/signing-plan consumer remains below.
+- [ ] Fsync each unsigned candidate/selected-envelope plan and immutable manifest before committing its SQL checkpoint and before signing; recover the exact same duty/root after interruption.
+- [ ] Refuse missing/corrupt/mismatched manifests or plan bodies after restore; never start an empty journal over previously used builder bid/envelope/coverage history.
+- [ ] Bound live plans and payload bytes, retain candidates until real finalization, and prune only this process's own finalized cache records while retaining all signing history/fences.
+- [ ] Reuse the existing exclusive ERC8517 builder-role session and independent fence for every bid, private coverage claim and selected envelope; keep duty IDs independent of signing roots.
+- [ ] Run the standalone process on its dedicated main task with native Engine capabilities, actual parent/preference/IL refresh and unchanged previous-slot PTC publication gates.
+- [ ] Preserve a pending Engine payload ID while proving; a polling retry must not reset a long-running payload job. Retain submitted candidate bodies before publication.
+- [ ] Publish an envelope only after observing its actual imported native block with the exact whole signed bid; VC never owns the builder key. Exercise real registered/finalized activation, reorg and complete recovery before the whole network.
+
 - [x] Reuse actual-parent state advancement and withdrawal preparation for self/native external builds; preserve all old fork behavior and roots.
 - [x] Expose a bounded profile4 builder-input snapshot with exact FULL/EMPTY execution parent, native preferences, verified complete IL materials/unsigned roots and real builder activity/collateral metadata.
 - [x] Recheck slot/branch/parent-payload choice after blocking work; missing originals, unavailable state and capacity fail explicitly, without granting bid or IL authority.
@@ -11,6 +22,8 @@
 - [x] Build/test and commit the input-service component with539 unique executed cases and unchanged oracles; process/lifecycle and full own devnet remain open.
 
 ### Full-target compatibility and remaining CL/EL alignment
+
+- [x] Build the full lcli target, supply native ENR mode from the actual custom genesis config, preserve64-bit Attnets and old syncnets, and execute all16 key/recovery/bootnode cases.
 
 - [x] Execute both historical SDK019 activation/restart targets after adapting optional self-build envelopes; unexpected SDK022 fails rather than using an SDK019 or slot-derived signature.
 - [x] Execute both complete IL store integration targets with explicit chain-spec parent choice and assert that legacy views have no native material transport.

@@ -53,7 +53,7 @@ pub struct XmssSigner<'a> {
     fence: Option<&'a dyn CounterFence>,
 }
 
-fn purpose(tag: u8) -> Hash256 {
+pub(crate) fn purpose(tag: u8) -> Hash256 {
     let mut bytes = [0u8; 32];
     // Internal history namespace, not a consensus signing domain.
     const LABEL: &[u8] = b"pq97ce1a2d/xmss022";
@@ -280,6 +280,23 @@ impl FencedXmssSigner {
     }
     pub fn leaf_range(&self) -> std::ops::RangeInclusive<u32> {
         self.key.leaf_range()
+    }
+    /// Local durable candidate manifests are committed before signing. Their
+    /// identity moves with the complete SQL history; it does not consume an
+    /// XMSS leaf or create a consensus statement.
+    pub fn builder_journal_root(&self) -> Result<Option<Hash256>, Error> {
+        self.db
+            .xmss_builder_journal_root_v022(&self.identity, self.genesis)
+            .map_err(Error::History)
+    }
+    pub fn commit_builder_journal_root(
+        &self,
+        previous: Option<Hash256>,
+        next: Hash256,
+    ) -> Result<(), Error> {
+        self.db
+            .commit_xmss_builder_journal_root_v022(&self.identity, self.genesis, previous, next)
+            .map_err(Error::History)
     }
     pub fn sign_block(
         &self,

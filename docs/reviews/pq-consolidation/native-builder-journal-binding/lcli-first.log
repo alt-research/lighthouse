@@ -1,0 +1,129 @@
+#0 building with "default" instance using docker driver
+
+#1 [internal] load build definition from CL.native-builder-journal-binding-lcli.Dockerfile
+#1 transferring dockerfile: 1.45kB done
+#1 DONE 0.0s
+
+#2 resolve image config for docker-image://docker.io/docker/dockerfile:1@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183
+#2 DONE 0.0s
+
+#3 docker-image://docker.io/docker/dockerfile:1@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183
+#3 resolve docker.io/docker/dockerfile:1@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183 done
+#3 CACHED
+
+#4 [internal] load metadata for docker.io/library/lighthouse:pq022-native-builder-journal-binding
+#4 DONE 3.8s
+
+#5 [internal] load .dockerignore
+#5 transferring context: 157B done
+#5 DONE 0.0s
+
+#6 [stage-0 1/5] FROM docker.io/library/lighthouse:pq022-native-builder-journal-binding@sha256:6eb1ce3de4ddd07b1e0eb54017f229eb7a305566a32b8ca132b6510178d46dea
+#6 resolve docker.io/library/lighthouse:pq022-native-builder-journal-binding@sha256:6eb1ce3de4ddd07b1e0eb54017f229eb7a305566a32b8ca132b6510178d46dea 0.0s done
+#6 ...
+
+#7 [internal] load build context
+#7 transferring context: 245.41kB 0.1s done
+#7 DONE 0.1s
+
+#6 [stage-0 1/5] FROM docker.io/library/lighthouse:pq022-native-builder-journal-binding@sha256:6eb1ce3de4ddd07b1e0eb54017f229eb7a305566a32b8ca132b6510178d46dea
+#6 DONE 10.4s
+
+#8 [stage-0 2/5] WORKDIR /lighthouse
+#8 DONE 0.0s
+
+#9 [stage-0 3/5] COPY --exclude=.git . .
+#9 DONE 0.5s
+
+#10 [stage-0 4/5] RUN printf '%s\n' 'd68a6d43cf81452337fc8fceccffbd7942dce373147b37ec48479f0730540779  validator_client/slashing_protection/src/lib.rs' '37b1386fa9184efc672fadcd373678a24973ac2d1087c68e0469a6c5029419ed  validator_client/slashing_protection/src/slashing_database.rs' 'ac2b4053d2e0a44962b2fb2451225c1855fe1721471fe7900b6dbe7a14dd81e2  validator_client/slashing_protection/src/xmss_counter_v022.rs' 'c1345f9b8856396ea1bb07bc75e16cc2f1203f8f9e03904a572278905e376d2a  validator_client/slashing_protection/src/xmss_signer_v022.rs' '86b1e8ed9b4a1b92fa352d283845578265895f1d989dda67d1bb1348798bc4d8  lcli/src/generate_bootnode_enr.rs' 'ae64431180d756876274747773a107218cf39ad1643947050eb38c2bc36c822a  lcli/src/main.rs' | sha256sum --check
+#10 0.091 validator_client/slashing_protection/src/lib.rs: OK
+#10 0.091 validator_client/slashing_protection/src/slashing_database.rs: OK
+#10 0.091 validator_client/slashing_protection/src/xmss_counter_v022.rs: OK
+#10 0.091 validator_client/slashing_protection/src/xmss_signer_v022.rs: OK
+#10 0.091 lcli/src/generate_bootnode_enr.rs: OK
+#10 0.091 lcli/src/main.rs: OK
+#10 DONE 0.1s
+
+#11 [stage-0 5/5] RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,id=lighthouse-target-cgu1,target=/lighthouse/target,sharing=locked test -n "native-builder-journal-binding-lcli-first" && find . -path ./refs -prune -o -path ./target -prune -o -path ./.git -prune -o -type f \( -name '*.rs' -o -name Cargo.toml -o -name Cargo.lock \) -exec touch {} + && cargo test --locked --release -p lcli --features portable --bin lcli --message-format=short
+#11 1.362    Compiling fixed_bytes v0.1.0 (/lighthouse/consensus/fixed_bytes)
+#11 1.364    Compiling xmss v0.1.0 (/lighthouse/crypto/xmss)
+#11 1.383    Compiling bls v0.2.0 (/lighthouse/crypto/bls)
+#11 1.401    Compiling merkle_proof v0.2.0 (/lighthouse/consensus/merkle_proof)
+#11 1.430    Compiling eth2_interop_keypairs v0.2.0 (/lighthouse/common/eth2_interop_keypairs)
+#11 1.433    Compiling swap_or_not_shuffle v0.2.0 (/lighthouse/consensus/swap_or_not_shuffle)
+#11 1.452    Compiling kzg v0.1.0 (/lighthouse/crypto/kzg)
+#11 1.463    Compiling int_to_bytes v0.2.0 (/lighthouse/consensus/int_to_bytes)
+#11 1.480    Compiling metrics v0.2.0 (/lighthouse/common/metrics)
+#11 1.507    Compiling types v0.2.1 (/lighthouse/consensus/types)
+#11 1.808    Compiling pq_prover v0.1.0 (/lighthouse/beacon_node/pq_prover)
+#11 5.659    Compiling pq_measurement v0.1.0 (/lighthouse/common/pq_measurement)
+#11 5.886    Compiling eth2_key_derivation v0.1.0 (/lighthouse/crypto/eth2_key_derivation)
+#11 5.918    Compiling pretty_reqwest_error v0.1.0 (/lighthouse/common/pretty_reqwest_error)
+#11 5.944    Compiling eth2_keystore v0.1.0 (/lighthouse/crypto/eth2_keystore)
+#11 6.053    Compiling eth2_config v0.2.0 (/lighthouse/common/eth2_config)
+#11 6.150    Compiling workspace_members v0.1.0 (/lighthouse/common/workspace_members)
+#11 6.171    Compiling state_processing v0.2.0 (/lighthouse/consensus/state_processing)
+#11 6.266    Compiling logging v0.2.0 (/lighthouse/common/logging)
+#11 6.366    Compiling eth2_network_config v0.2.0 (/lighthouse/common/eth2_network_config)
+#11 6.449    Compiling lighthouse_version v8.4.0-rc.0 (/lighthouse/common/lighthouse_version)
+#11 6.508    Compiling eip_3076 v0.1.0 (/lighthouse/common/eip_3076)
+#11 6.600    Compiling proto_array v0.2.0 (/lighthouse/consensus/proto_array)
+#11 6.818    Compiling fork_choice v0.1.0 (/lighthouse/consensus/fork_choice)
+#11 7.053    Compiling deposit_contract v0.2.0 (/lighthouse/common/deposit_contract)
+#11 7.093    Compiling builder_types v0.1.0 (/lighthouse/common/builder_types)
+#11 7.199    Compiling task_executor v0.1.0 (/lighthouse/common/task_executor)
+#11 7.255    Compiling eth2 v0.1.0 (/lighthouse/common/eth2)
+#11 7.593    Compiling filesystem v0.1.0 (/lighthouse/common/filesystem)
+#11 7.665    Compiling clap_utils v0.1.0 (/lighthouse/common/clap_utils)
+#11 7.712    Compiling lockfile v0.1.0 (/lighthouse/common/lockfile)
+#11 7.730    Compiling slot_clock v0.2.0 (/lighthouse/common/slot_clock)
+#11 7.766    Compiling lru_cache v0.1.0 (/lighthouse/common/lru_cache)
+#11 7.782    Compiling network_utils v0.1.0 (/lighthouse/common/network_utils)
+#11 7.843    Compiling validator_dir v0.1.0 (/lighthouse/common/validator_dir)
+#11 7.912    Compiling directory v0.1.0 (/lighthouse/common/directory)
+#11 7.948    Compiling eth2_wallet v0.1.0 (/lighthouse/crypto/eth2_wallet)
+#11 7.992    Compiling account_utils v0.1.0 (/lighthouse/common/account_utils)
+#11 8.073    Compiling builder_client v0.1.0 (/lighthouse/beacon_node/builder_client)
+#11 8.251    Compiling execution_layer v0.1.0 (/lighthouse/beacon_node/execution_layer)
+#11 8.262    Compiling lighthouse_network v0.2.0 (/lighthouse/beacon_node/lighthouse_network)
+#11 9.179    Compiling malloc_utils v0.1.0 (/lighthouse/common/malloc_utils)
+#11 9.193    Compiling slashing_protection v0.1.0 (/lighthouse/validator_client/slashing_protection)
+#11 9.204    Compiling environment v0.1.2 (/lighthouse/lighthouse/environment)
+#11 9.283    Compiling genesis v0.2.0 (/lighthouse/beacon_node/genesis)
+#11 9.367    Compiling lcli v8.4.0-rc.0 (/lighthouse/lcli)
+#11 12.21     Finished `release` profile [optimized] target(s) in 11.18s
+#11 12.23      Running unittests src/main.rs (target/release/deps/lcli-fafaf64d2bbd2a7c)
+#11 12.24 
+#11 12.24 running 16 tests
+#11 12.24 test pq022_requests::tests::native_request_messages_match_independent_go_domains_and_all_roles ... ok
+#11 12.24 test generate_bootnode_enr::tests::bootnode_native_genesis_omits_syncnets_and_preserves_old_forks ... ok
+#11 12.24 test pq022_signer::tests::native_cli_requires_explicit_private_and_unused_assertions ... ok
+#11 13.03 test pq022_signer::tests::native_keygen_creates_checked_private_material_without_signing_history ... ok
+#11 13.91 test pq022_requests::tests::native_request_production_shares_counter_freezes_binding_and_keeps_exact_retries ... ok
+#11 14.59 test pq022_requests::cli_path_tests::native_request_cli_loads_actual_genesis_and_never_reinitializes_or_overwrites ... ok
+#11 14.60 test pq_genesis::tests::dependency8288_genesis_binds_new_profile_and_refuses_private_fork_version ... ok
+#11 14.62 test pq_genesis::tests::fresh_genesis_output_never_overwrites_an_existing_genesis ... ok
+#11 14.62 test pq_genesis::tests::latest_pq_genesis_keeps_public_keys_and_roundtrips_without_bls_migration ... ok
+#11 14.62 test pq_genesis::tests::latest_pq_genesis_rejects_wrong_profile_duplicate_keys_and_detached_el_header ... ok
+#11 14.63 test pq_genesis::tests::native_material_genesis_preserves_schema_ptc_and_distinct_network_identity ... ok
+#11 14.63 test pq_genesis::tests::private_pq8288_genesis_binds_distinct_profile_and_real_el_hash ... ok
+#11 14.64 test pq_genesis::tests::sdk022_genesis_uses_native_schema_and_correct_ptc_window ... ok
+#11 14.64 test pq022_requests::tests::native_request_session_enforces_builder_role_chain_history_and_independent_fence ... ok
+#11 14.67 test pq022_signer::tests::native_validator_keygen_emits_only_public_bounded_vrf_state ... ok
+#11 29.65 test pq_builder_registration_pop::tests::builder_pop_requires_checked_role_key_and_complete_recovery_history ... ok
+#11 29.65 
+#11 29.65 test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 17.42s
+#11 29.65 
+#11 DONE 29.8s
+
+#12 exporting to image
+#12 exporting layers
+#12 exporting layers 0.5s done
+#12 exporting manifest sha256:d07a22302696a662ee509c6d7b02847b266357e031a8b94ebe84d5a5ab397d26 done
+#12 exporting config sha256:a25528179e6fd893b684d670893251aa04b7769d914203e0e0c1593acc1aaa57 done
+#12 exporting attestation manifest sha256:7b7a6cf188d1a31cace1f53b8a73cad9389eead93c9d23f777aef9635d6c2683 done
+#12 exporting manifest list sha256:16ee92478a6bf3ccdc607a1170a9845bbf2b04729fcc4af927bee07903ca3258 done
+#12 naming to docker.io/library/lighthouse:pq022-native-builder-journal-binding-lcli done
+#12 unpacking to docker.io/library/lighthouse:pq022-native-builder-journal-binding-lcli
+#12 unpacking to docker.io/library/lighthouse:pq022-native-builder-journal-binding-lcli 0.2s done
+#12 DONE 0.9s

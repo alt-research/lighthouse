@@ -1,3 +1,27 @@
+## 2026-12-08: History-bound builder journal checkpoint foundation
+
+The existing key/genesis-scoped complete SQLite history can atomically retain a
+local builder manifest hash. Exact checkpoint retries allocate no XMSS leaf.
+Stale competing updates, wrong chains and attempts to replace missing journals
+for already-used bid/envelope/coverage histories are refused. Earlier native
+preregistration remains intact. Closing/copying/reopening the complete database
+retains the checkpoint. This pointer itself grants no signing/EL authority;
+the fsynced immutable-plan consumer and process remain open work.
+
+Building the full lcli target also exposed a missing native-mode argument in
+its bootnode generator. It now selects the real custom genesis spec instead
+of inheriting default BLS configuration, removes native syncnets, and preserves
+old forks and the specified64-bit Attnets wire width. Existing output-directory
+protection and pre-genesis zero-GVR digest behavior remain unchanged.
+
+Lighthouse/lcli build checks and all89 unique cases pass without skips:73
+slashing library cases and all16 lcli key generation, request/PoP, history,
+recovery and bootnode tests. Existing schemas/roots and allocator purposes are
+preserved. Exact evidence is in NATIVE-BUILDER-JOURNAL-BINDING-20261208.json.
+Actual journal files/signing plans, native builder lifecycle, remaining EL work,
+Dora, new shipping release, own full devnet and hosted CI remain open. This
+component image inherits an ancestor executable and is not deployed.
+
 ## 2026-12-08: Native CL latest EIP-8141 PROOF flags
 
 Native material profile4 dependency/header parsing now composes the latest

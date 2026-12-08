@@ -10,7 +10,30 @@ use std::io::Write;
 use std::path::PathBuf;
 use std::{fs, net::Ipv4Addr};
 use std::{fs::File, num::NonZeroU16};
-use types::{ChainSpec, EnrForkId, Epoch, EthSpec, Hash256};
+use types::{ChainSpec, EnrForkId, Epoch, EthSpec, ForkName, Hash256};
+
+fn build_bootnode_enr<E: EthSpec>(
+    key: &CombinedKey,
+    config: &NetworkConfig,
+    genesis_fork_version: [u8; 4],
+    spec: &ChainSpec,
+) -> Result<lighthouse_network::Enr, String> {
+    let digest = spec.compute_fork_digest(Hash256::zero(), Epoch::new(0));
+    let fork_id = EnrForkId {
+        fork_digest: digest,
+        next_fork_version: genesis_fork_version,
+        next_fork_epoch: Epoch::max_value(),
+    };
+    build_enr::<E>(
+        key,
+        config,
+        &fork_id,
+        spec.custody_requirement,
+        digest,
+        spec,
+        spec.fork_name_at_epoch(Epoch::new(0)) == ForkName::Pq022,
+    )
+}
 
 pub fn run<E: EthSpec>(matches: &ArgMatches, spec: &ChainSpec) -> Result<(), String> {
     let ip: Ipv4Addr = clap_utils::parse_required(matches, "ip")?;
@@ -34,21 +57,8 @@ pub fn run<E: EthSpec>(matches: &ArgMatches, spec: &ChainSpec) -> Result<(), Str
 
     let secp256k1_keypair = secp256k1::Keypair::generate();
     let enr_key = CombinedKey::from_secp256k1(&secp256k1_keypair);
-    let genesis_fork_digest = spec.compute_fork_digest(Hash256::zero(), Epoch::new(0));
-    let enr_fork_id = EnrForkId {
-        fork_digest: genesis_fork_digest,
-        next_fork_version: genesis_fork_version,
-        next_fork_epoch: Epoch::max_value(), // FAR_FUTURE_EPOCH
-    };
-    let enr = build_enr::<E>(
-        &enr_key,
-        &config,
-        &enr_fork_id,
-        spec.custody_requirement,
-        genesis_fork_digest,
-        spec,
-    )
-    .map_err(|e| format!("Unable to create ENR: {:?}", e))?;
+    let enr = build_bootnode_enr::<E>(&enr_key, &config, genesis_fork_version, spec)
+        .map_err(|e| format!("Unable to create ENR: {:?}", e))?;
 
     fs::create_dir_all(&output_dir).map_err(|e| format!("Unable to create output-dir: {:?}", e))?;
 
@@ -67,4 +77,41 @@ pub fn run<E: EthSpec>(matches: &ArgMatches, spec: &ChainSpec) -> Result<(), Str
         .map_err(|e| format!("Unable to write key to {}: {:?}", NETWORK_KEY_FILENAME, e))?;
 
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use lighthouse_network::Eth2Enr;
+
+    #[test]
+    fn bootnode_native_genesis_omits_syncnets_and_preserves_old_forks() {
+        type E = types::MinimalEthSpec;
+        let key = CombinedKey::from_secp256k1(&secp256k1::Keypair::generate());
+        for fork in [ForkName::Gloas, ForkName::Pq, ForkName::Pq022] {
+            let spec = fork.make_genesis_spec(ChainSpec::minimal());
+            let enr = build_bootnode_enr::<E>(
+                &key,
+                &NetworkConfig::default(),
+                spec.genesis_fork_version,
+                &spec,
+            )
+            .unwrap();
+            assert_eq!(
+                enr.sync_committee_bitfield::<E>().is_err(),
+                fork == ForkName::Pq022
+            );
+            // Native active subnets shrink, but the specified ENR Attnets
+            // wire field remains ATTESTATION_SUBNET_COUNT=64 bits.
+            assert_eq!(enr.attestation_bitfield::<E>().unwrap().len(), 64);
+            assert_eq!(
+                enr.custody_group_count::<E>(&spec).unwrap(),
+                spec.custody_requirement
+            );
+            assert_eq!(
+                enr.eth2().unwrap().fork_digest,
+                spec.compute_fork_digest(Hash256::ZERO, Epoch::new(0))
+            );
+        }
+    }
 }

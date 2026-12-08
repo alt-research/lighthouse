@@ -1,0 +1,67 @@
+{
+  "scope": "Storage primitive for the native builder journal checkpoint, plus lcli native-genesis ENR build/config compatibility. Actual filesystem journal, process and live builder lifecycle remain separate unqualified work.",
+  "base_cl_commit": "51feedc067dc547a81d4b5676ee56fefb18b5b64",
+  "consensus_source": "780d3d1f6f2d70e54adf277ae124a53b95011bc2",
+  "rules": [
+    "PQ validator protection best practices: complete key-global leaf reservations survive restart and move with the key, including preregistration.",
+    "PQ discovery: remove syncnets after native activation; Attnets retains64 wire bits with only active native subnet bits set."
+  ],
+  "source_sha256": {
+    "validator_client/slashing_protection/src/lib.rs": "d68a6d43cf81452337fc8fceccffbd7942dce373147b37ec48479f0730540779",
+    "validator_client/slashing_protection/src/slashing_database.rs": "37b1386fa9184efc672fadcd373678a24973ac2d1087c68e0469a6c5029419ed",
+    "validator_client/slashing_protection/src/xmss_counter_v022.rs": "ac2b4053d2e0a44962b2fb2451225c1855fe1721471fe7900b6dbe7a14dd81e2",
+    "validator_client/slashing_protection/src/xmss_signer_v022.rs": "c1345f9b8856396ea1bb07bc75e16cc2f1203f8f9e03904a572278905e376d2a",
+    "lcli/src/generate_bootnode_enr.rs": "86b1e8ed9b4a1b92fa352d283845578265895f1d989dda67d1bb1348798bc4d8",
+    "lcli/src/main.rs": "ae64431180d756876274747773a107218cf39ad1643947050eb38c2bc36c822a"
+  },
+  "results": {
+    "shipping_lighthouse_and_lcli_check": "passed",
+    "full_slashing_library_cases": 73,
+    "full_lcli_cases": 16,
+    "unique_cases_executed": 89,
+    "failures": 0,
+    "skips": 0
+  },
+  "controls": [
+    "Manifest-root CAS, exact retry and wrong-chain refusal without leaf allocation",
+    "Cannot initialize a new journal over existing bid, envelope or coverage history; earlier preregistration remains intact",
+    "Competing stale-root updates and complete SQL-file restore preserve the selected checkpoint",
+    "Actual native and legacy bootnode ENR encoding/decoding, attnets64 and syncnets absence/presence",
+    "All existing real SDK key generation, native request, old builder PoP and complete recovery lcli tests"
+  ],
+  "attempt_notes": {
+    "first": "Broader lcli build exposed missing native ENR argument in its existing bootnode generator.",
+    "second": "Custom network spec selection needed an owned ChainSpec instead of the environment Arc.",
+    "third": "Shipping check, all73 slashing library cases and native bootnode case passed.",
+    "lcli-first": "All16 lcli cases passed."
+  },
+  "qualification_image": "lighthouse:pq022-native-builder-journal-binding-lcli",
+  "manifest_list_sha256": "16ee92478a6bf3ccdc607a1170a9845bbf2b04729fcc4af927bee07903ca3258",
+  "remaining": "Filesystem fsync/recovery/signing-plan consumer, native builder process/real lifecycle, shipping Docker cache/new release, remaining EL work, Dora, own full devnet and hosted CI. No new deployment is qualified.",
+  "artifacts": {
+    "Lcli.Dockerfile": {
+      "sha256": "4e9c6da1e2883908ea6fa40d24cd0241808f37fbde92c685a239a158e0024841",
+      "bytes": 1371
+    },
+    "Qualification.Dockerfile": {
+      "sha256": "9343445ff40180fd186a786603af29f3e36dbebfc6bab858eba733a9b0a1c904",
+      "bytes": 1603
+    },
+    "first.log": {
+      "sha256": "35dccecc8c268038dccbc71fdc74bbaccf728866d11e0922e2a8b3caaabd84f7",
+      "bytes": 13501
+    },
+    "lcli-first.log": {
+      "sha256": "1004f8548fe19ef5749113405a9b83f7c75f6665a4cf7aebf8b0c5137baff9c5",
+      "bytes": 9639
+    },
+    "second.log": {
+      "sha256": "a7df81aa3404b667616b9f35f587ea9e54a36255b67dd691dc789dad1ef6218f",
+      "bytes": 14601
+    },
+    "third.log": {
+      "sha256": "43fb6a11a039ac68398a8486dc638aec7677754cbed56ad56c621469d0a583ed",
+      "bytes": 28247
+    }
+  }
+}

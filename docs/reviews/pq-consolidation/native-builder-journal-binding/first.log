@@ -1,0 +1,152 @@
+#0 building with "default" instance using docker driver
+
+#1 [internal] load build definition from CL.native-builder-journal-binding.Dockerfile
+#1 transferring dockerfile: 1.37kB 0.0s done
+#1 DONE 0.0s
+
+#2 resolve image config for docker-image://docker.io/docker/dockerfile:1@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183
+#2 DONE 0.0s
+
+#3 docker-image://docker.io/docker/dockerfile:1@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183
+#3 resolve docker.io/docker/dockerfile:1@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183 done
+#3 CACHED
+
+#4 [internal] load metadata for docker.io/library/lighthouse:pq022-native-latest8141
+#4 DONE 7.5s
+
+#5 [internal] load .dockerignore
+#5 transferring context: 157B done
+#5 DONE 0.0s
+
+#6 [stage-0 1/5] FROM docker.io/library/lighthouse:pq022-native-latest8141@sha256:bd171803cde60b749a1ac81eaec360e6316f18f8d885a0a1ca690ef84767267f
+#6 resolve docker.io/library/lighthouse:pq022-native-latest8141@sha256:bd171803cde60b749a1ac81eaec360e6316f18f8d885a0a1ca690ef84767267f 0.0s done
+#6 ...
+
+#7 [internal] load build context
+#7 transferring context: 876.83kB 0.1s done
+#7 DONE 0.1s
+
+#6 [stage-0 1/5] FROM docker.io/library/lighthouse:pq022-native-latest8141@sha256:bd171803cde60b749a1ac81eaec360e6316f18f8d885a0a1ca690ef84767267f
+#6 DONE 10.0s
+
+#8 [stage-0 2/5] WORKDIR /lighthouse
+#8 DONE 0.0s
+
+#9 [stage-0 3/5] COPY --exclude=.git . .
+#9 DONE 0.7s
+
+#10 [stage-0 4/5] RUN printf '%s\n' 'd68a6d43cf81452337fc8fceccffbd7942dce373147b37ec48479f0730540779  validator_client/slashing_protection/src/lib.rs' '37b1386fa9184efc672fadcd373678a24973ac2d1087c68e0469a6c5029419ed  validator_client/slashing_protection/src/slashing_database.rs' 'ac2b4053d2e0a44962b2fb2451225c1855fe1721471fe7900b6dbe7a14dd81e2  validator_client/slashing_protection/src/xmss_counter_v022.rs' 'c1345f9b8856396ea1bb07bc75e16cc2f1203f8f9e03904a572278905e376d2a  validator_client/slashing_protection/src/xmss_signer_v022.rs' | sha256sum --check
+#10 0.103 validator_client/slashing_protection/src/lib.rs: OK
+#10 0.103 validator_client/slashing_protection/src/slashing_database.rs: OK
+#10 0.103 validator_client/slashing_protection/src/xmss_counter_v022.rs: OK
+#10 0.103 validator_client/slashing_protection/src/xmss_signer_v022.rs: OK
+#10 DONE 0.1s
+
+#11 [stage-0 5/5] RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,id=lighthouse-target-cgu1,target=/lighthouse/target,sharing=locked test -n "native-builder-journal-binding-first" && find . -path ./refs -prune -o -path ./target -prune -o -path ./.git -prune -o -type f \( -name '*.rs' -o -name Cargo.toml -o -name Cargo.lock \) -exec touch {} + && cargo check --locked --release -p lighthouse -p lcli --features portable,spec-minimal --message-format=short && cargo test --locked --release -p slashing_protection --lib --features types/portable --message-format=short
+#11 1.820     Checking fixed_bytes v0.1.0 (/lighthouse/consensus/fixed_bytes)
+#11 1.822     Checking xmss v0.1.0 (/lighthouse/crypto/xmss)
+#11 1.845     Checking bls v0.2.0 (/lighthouse/crypto/bls)
+#11 1.854     Checking swap_or_not_shuffle v0.2.0 (/lighthouse/consensus/swap_or_not_shuffle)
+#11 1.871     Checking merkle_proof v0.2.0 (/lighthouse/consensus/merkle_proof)
+#11 1.886     Checking eth2_interop_keypairs v0.2.0 (/lighthouse/common/eth2_interop_keypairs)
+#11 1.892     Checking kzg v0.1.0 (/lighthouse/crypto/kzg)
+#11 1.910     Checking int_to_bytes v0.2.0 (/lighthouse/consensus/int_to_bytes)
+#11 1.925     Checking metrics v0.2.0 (/lighthouse/common/metrics)
+#11 1.938     Checking types v0.2.1 (/lighthouse/consensus/types)
+#11 1.946     Checking eth2_key_derivation v0.1.0 (/lighthouse/crypto/eth2_key_derivation)
+#11 1.972     Checking eth2_keystore v0.1.0 (/lighthouse/crypto/eth2_keystore)
+#11 2.075    Compiling pq_prover v0.1.0 (/lighthouse/beacon_node/pq_prover)
+#11 2.261     Checking pq_measurement v0.1.0 (/lighthouse/common/pq_measurement)
+#11 2.373     Checking pretty_reqwest_error v0.1.0 (/lighthouse/common/pretty_reqwest_error)
+#11 2.440    Compiling workspace_members v0.1.0 (/lighthouse/common/workspace_members)
+#11 2.543     Checking logging v0.2.0 (/lighthouse/common/logging)
+#11 3.011    Compiling lighthouse_version v8.4.0-rc.0 (/lighthouse/common/lighthouse_version)
+#11 6.009     Checking state_processing v0.2.0 (/lighthouse/consensus/state_processing)
+#11 6.204     Checking builder_types v0.1.0 (/lighthouse/common/builder_types)
+#11 6.265     Checking proto_array v0.2.0 (/lighthouse/consensus/proto_array)
+#11 6.403     Checking eip_3076 v0.1.0 (/lighthouse/common/eip_3076)
+#11 6.465     Checking fork_choice v0.1.0 (/lighthouse/consensus/fork_choice)
+#11 6.533     Checking eth2 v0.1.0 (/lighthouse/common/eth2)
+#11 7.254     Checking task_executor v0.1.0 (/lighthouse/common/task_executor)
+#11 7.317     Checking eth2_config v0.2.0 (/lighthouse/common/eth2_config)
+#11 7.383     Checking filesystem v0.1.0 (/lighthouse/common/filesystem)
+#11 7.402     Checking slot_clock v0.2.0 (/lighthouse/common/slot_clock)
+#11 7.436    Compiling deposit_contract v0.2.0 (/lighthouse/common/deposit_contract)
+#11 7.678    Compiling eth2_network_config v0.2.0 (/lighthouse/common/eth2_network_config)
+#11 7.887     Checking lockfile v0.1.0 (/lighthouse/common/lockfile)
+#11 7.935     Checking eth2_wallet v0.1.0 (/lighthouse/crypto/eth2_wallet)
+#11 7.961     Checking genesis v0.2.0 (/lighthouse/beacon_node/genesis)
+#11 8.016     Checking lru_cache v0.1.0 (/lighthouse/common/lru_cache)
+#11 8.031     Checking network_utils v0.1.0 (/lighthouse/common/network_utils)
+#11 8.069     Checking validator_dir v0.1.0 (/lighthouse/common/validator_dir)
+#11 8.108     Checking account_utils v0.1.0 (/lighthouse/common/account_utils)
+#11 8.171     Checking builder_client v0.1.0 (/lighthouse/beacon_node/builder_client)
+#11 8.205     Checking clap_utils v0.1.0 (/lighthouse/common/clap_utils)
+#11 8.237     Checking directory v0.1.0 (/lighthouse/common/directory)
+#11 8.263     Checking store v0.2.0 (/lighthouse/beacon_node/store)
+#11 8.307     Checking lighthouse_network v0.2.0 (/lighthouse/beacon_node/lighthouse_network)
+#11 8.483     Checking environment v0.1.2 (/lighthouse/lighthouse/environment)
+#11 8.548     Checking execution_layer v0.1.0 (/lighthouse/beacon_node/execution_layer)
+#11 8.869     Checking slasher v0.1.0 (/lighthouse/slasher)
+#11 8.949     Checking health_metrics v0.1.0 (/lighthouse/common/health_metrics)
+#11 8.991     Checking operation_pool v0.2.0 (/lighthouse/beacon_node/operation_pool)
+#11 9.084     Checking fast_confirmation v0.1.0 (/lighthouse/consensus/fast_confirmation)
+#11 9.139     Checking proof_engine v0.1.0 (/lighthouse/beacon_node/proof_engine)
+#11 9.174     Checking oneshot_broadcast v0.1.0 (/lighthouse/common/oneshot_broadcast)
+#11 9.177     Checking slashing_protection v0.1.0 (/lighthouse/validator_client/slashing_protection)
+#11 9.189     Checking beacon_chain v0.2.0 (/lighthouse/beacon_node/beacon_chain)
+#11 9.336     Checking axum_utils v0.1.0 (/lighthouse/common/axum_utils)
+#11 9.365     Checking validator_metrics v0.1.0 (/lighthouse/validator_client/validator_metrics)
+#11 9.381     Checking malloc_utils v0.1.0 (/lighthouse/common/malloc_utils)
+#11 9.398     Checking system_health v0.1.0 (/lighthouse/common/system_health)
+#11 9.462     Checking warp_utils v0.1.0 (/lighthouse/common/warp_utils)
+#11 9.516     Checking beacon_processor v0.1.0 (/lighthouse/beacon_node/beacon_processor)
+#11 9.668     Checking beacon_node_fallback v0.1.0 (/lighthouse/validator_client/beacon_node_fallback)
+#11 9.803     Checking validator_store v0.1.0 (/lighthouse/validator_client/validator_store)
+#11 9.863     Checking signing_method v0.1.0 (/lighthouse/validator_client/signing_method)
+#11 9.920     Checking monitoring_api v0.1.0 (/lighthouse/common/monitoring_api)
+#11 10.01     Checking initialized_validators v0.1.0 (/lighthouse/validator_client/initialized_validators)
+#11 10.18     Checking doppelganger_service v0.1.0 (/lighthouse/validator_client/doppelganger_service)
+#11 10.31     Checking builder_store v0.1.0 (/lighthouse/validator_client/builder_store)
+#11 10.44     Checking graffiti_file v0.1.0 (/lighthouse/validator_client/graffiti_file)
+#11 10.48     Checking validator_services v0.1.0 (/lighthouse/validator_client/validator_services)
+#11 10.59     Checking network v0.2.0 (/lighthouse/beacon_node/network)
+#11 11.64     Checking http_api v0.1.0 (/lighthouse/beacon_node/http_api)
+#11 12.22     Checking slasher_service v0.1.0 (/lighthouse/slasher/service)
+#11 12.34     Checking http_metrics v0.1.0 (/lighthouse/beacon_node/http_metrics)
+#11 12.47     Checking timer v0.2.0 (/lighthouse/beacon_node/timer)
+#11 12.55     Checking lighthouse_validator_store v0.1.0 (/lighthouse/validator_client/lighthouse_validator_store)
+#11 13.27     Checking validator_http_api v0.1.0 (/lighthouse/validator_client/http_api)
+#11 18.32     Checking validator_http_metrics v0.1.0 (/lighthouse/validator_client/http_metrics)
+#11 18.43     Checking eth2_wallet_manager v0.1.0 (/lighthouse/common/eth2_wallet_manager)
+#11 18.46    Compiling lighthouse v8.4.0-rc.0 (/lighthouse/lighthouse)
+#11 18.50     Checking validator_client v8.4.0-rc.0 (/lighthouse/validator_client)
+#11 18.92     Checking account_manager v8.4.0-rc.0 (/lighthouse/account_manager)
+#11 19.05     Checking validator_manager v0.1.0 (/lighthouse/validator_manager)
+#11 19.36     Checking tracing_samplers v0.1.0 (/lighthouse/common/tracing_samplers)
+#11 19.38     Checking lcli v8.4.0-rc.0 (/lighthouse/lcli)
+#11 19.49 lcli/src/generate_bootnode_enr.rs:43:15: error[E0061]: this function takes 7 arguments but 6 arguments were supplied
+#11 19.70 error: could not compile `lcli` (bin "lcli") due to 1 previous error
+#11 19.70 warning: build failed, waiting for other jobs to finish...
+#11 ERROR: process "/bin/sh -c test -n \"$SOURCE_EPOCH\" && find . -path ./refs -prune -o -path ./target -prune -o -path ./.git -prune -o -type f \\( -name '*.rs' -o -name Cargo.toml -o -name Cargo.lock \\) -exec touch {} + && cargo check --locked --release -p lighthouse -p lcli --features portable,spec-minimal --message-format=short && cargo test --locked --release -p slashing_protection --lib --features types/portable --message-format=short" did not complete successfully: exit code: 101
+------
+ > [stage-0 5/5] RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,id=lighthouse-target-cgu1,target=/lighthouse/target,sharing=locked test -n "native-builder-journal-binding-first" && find . -path ./refs -prune -o -path ./target -prune -o -path ./.git -prune -o -type f \( -name '*.rs' -o -name Cargo.toml -o -name Cargo.lock \) -exec touch {} + && cargo check --locked --release -p lighthouse -p lcli --features portable,spec-minimal --message-format=short && cargo test --locked --release -p slashing_protection --lib --features types/portable --message-format=short:
+18.43     Checking eth2_wallet_manager v0.1.0 (/lighthouse/common/eth2_wallet_manager)
+18.46    Compiling lighthouse v8.4.0-rc.0 (/lighthouse/lighthouse)
+18.50     Checking validator_client v8.4.0-rc.0 (/lighthouse/validator_client)
+18.92     Checking account_manager v8.4.0-rc.0 (/lighthouse/account_manager)
+19.05     Checking validator_manager v0.1.0 (/lighthouse/validator_manager)
+19.36     Checking tracing_samplers v0.1.0 (/lighthouse/common/tracing_samplers)
+19.38     Checking lcli v8.4.0-rc.0 (/lighthouse/lcli)
+19.49 lcli/src/generate_bootnode_enr.rs:43:15: error[E0061]: this function takes 7 arguments but 6 arguments were supplied
+19.70 error: could not compile `lcli` (bin "lcli") due to 1 previous error
+19.70 warning: build failed, waiting for other jobs to finish...
+------
+CL.native-builder-journal-binding.Dockerfile:7
+--------------------
+   5 |     RUN printf '%s\n' 'd68a6d43cf81452337fc8fceccffbd7942dce373147b37ec48479f0730540779  validator_client/slashing_protection/src/lib.rs' '37b1386fa9184efc672fadcd373678a24973ac2d1087c68e0469a6c5029419ed  validator_client/slashing_protection/src/slashing_database.rs' 'ac2b4053d2e0a44962b2fb2451225c1855fe1721471fe7900b6dbe7a14dd81e2  validator_client/slashing_protection/src/xmss_counter_v022.rs' 'c1345f9b8856396ea1bb07bc75e16cc2f1203f8f9e03904a572278905e376d2a  validator_client/slashing_protection/src/xmss_signer_v022.rs' | sha256sum --check
+   6 |     ARG SOURCE_EPOCH
+   7 | >>> RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,id=lighthouse-target-cgu1,target=/lighthouse/target,sharing=locked test -n "$SOURCE_EPOCH" && find . -path ./refs -prune -o -path ./target -prune -o -path ./.git -prune -o -type f \( -name '*.rs' -o -name Cargo.toml -o -name Cargo.lock \) -exec touch {} + && cargo check --locked --release -p lighthouse -p lcli --features portable,spec-minimal --message-format=short && cargo test --locked --release -p slashing_protection --lib --features types/portable --message-format=short
+   8 |     
+--------------------
+ERROR: failed to build: failed to solve: process "/bin/sh -c test -n \"$SOURCE_EPOCH\" && find . -path ./refs -prune -o -path ./target -prune -o -path ./.git -prune -o -type f \\( -name '*.rs' -o -name Cargo.toml -o -name Cargo.lock \\) -exec touch {} + && cargo check --locked --release -p lighthouse -p lcli --features portable,spec-minimal --message-format=short && cargo test --locked --release -p slashing_protection --lib --features types/portable --message-format=short" did not complete successfully: exit code: 101

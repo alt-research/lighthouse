@@ -198,6 +198,10 @@ impl SlashingDatabase {
                 signing_root BLOB NOT NULL CHECK(length(signing_root) = 32),
                 PRIMARY KEY (validator_id, leaf_index),
                 UNIQUE (validator_id, purpose, object_id)
+            );
+            CREATE TABLE IF NOT EXISTS xmss_builder_journal_v022 (
+                validator_id INTEGER PRIMARY KEY REFERENCES xmss_leaf_counters_v022(validator_id),
+                manifest_root BLOB NOT NULL CHECK(length(manifest_root) = 32)
             );",
         )?;
 

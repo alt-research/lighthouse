@@ -111,6 +111,92 @@ impl SlashingDatabase {
         })
     }
 
+    fn builder_journal_root_in_txn(
+        &self,
+        txn: &Transaction,
+        counter: &Counter,
+    ) -> Result<Option<Hash256>, NotSafe> {
+        let root: Option<Vec<u8>> = txn
+            .query_row(
+                "SELECT manifest_root FROM xmss_builder_journal_v022 WHERE validator_id = ?1",
+                [counter.validator_id],
+                |row| row.get(0),
+            )
+            .optional()?;
+        root.map(|bytes| {
+            if bytes.len() != 32 || bytes.iter().all(|byte| *byte == 0) {
+                return Err(NotSafe::ConsistencyError);
+            }
+            Ok(Hash256::from_slice(&bytes))
+        })
+        .transpose()
+    }
+
+    /// A local operational checkpoint, never a new key/history initializer.
+    /// The complete SQLite backup retains this root alongside every reservation.
+    pub fn xmss_builder_journal_root_v022(
+        &self,
+        key: &PublicKeyBytes,
+        genesis: Hash256,
+    ) -> Result<Option<Hash256>, NotSafe> {
+        self.with_transaction(|txn| {
+            let counter = self.counter_v022(txn, key, genesis)?;
+            self.builder_journal_root_in_txn(txn, &counter)
+        })
+    }
+
+    /// First fsync an immutable candidate manifest and all referenced bodies;
+    /// then commit its hash here, before requesting any associated signatures.
+    /// A stale/missing manifest cannot silently replace an already-used journal.
+    /// These commits do not allocate or change a signing counter/leaf.
+    pub fn commit_xmss_builder_journal_root_v022(
+        &self,
+        key: &PublicKeyBytes,
+        genesis: Hash256,
+        previous: Option<Hash256>,
+        next: Hash256,
+    ) -> Result<(), NotSafe> {
+        if next.is_zero() || previous.is_some_and(|root| root.is_zero()) {
+            return Err(NotSafe::ConsistencyError);
+        }
+        self.with_transaction(|txn| {
+            let counter = self.counter_v022(txn, key, genesis)?;
+            let actual = self.builder_journal_root_in_txn(txn, &counter)?;
+            if actual == Some(next) {
+                return Ok(()); // Exact checkpoint retry does not allocate a leaf.
+            }
+            if actual != previous {
+                return Err(NotSafe::ConflictingXmssBuilderJournal(*key));
+            }
+            if actual.is_none() {
+                use crate::xmss_signer_v022::{Duty, purpose};
+                let used: bool = txn.query_row(
+                    "SELECT EXISTS(SELECT 1 FROM xmss_counter_reservations_v022
+                     WHERE validator_id = ?1 AND purpose IN (?2, ?3, ?4))",
+                    params![counter.validator_id,
+                        purpose(Duty::ExecutionPayloadBid as u8).as_slice(),
+                        purpose(Duty::ExecutionPayloadEnvelope as u8).as_slice(),
+                        purpose(Duty::NativeILCoverage8288 as u8).as_slice()],
+                    |row| row.get(0),
+                )?;
+                if used {
+                    return Err(NotSafe::MissingXmssBuilderJournal(*key));
+                }
+                txn.execute(
+                    "INSERT INTO xmss_builder_journal_v022 (validator_id, manifest_root)
+                     VALUES (?1, ?2)",
+                    params![counter.validator_id, next.as_slice()],
+                )?;
+            } else {
+                txn.execute(
+                    "UPDATE xmss_builder_journal_v022 SET manifest_root = ?2 WHERE validator_id = ?1",
+                    params![counter.validator_id, next.as_slice()],
+                )?;
+            }
+            Ok(())
+        })
+    }
+
     /// Startup/recovery gate: validate every reservation and its shared leaf
     /// record, plus an externally retained minimum high-water mark. A stale
     /// *complete* DB rollback cannot be detected without that external fence;
@@ -555,6 +641,148 @@ mod tests {
                 1
             ),
             Err(NotSafe::MissingXmssCounterHistory(latest_key))
+        );
+    }
+
+    #[test]
+    fn builder_journal_checkpoint_is_chain_bound_cas_without_consuming_a_leaf() {
+        let (_dir, db, key) = setup(42, 51);
+        let genesis = Hash256::with_last_byte(7);
+        let first = Hash256::repeat_byte(0x41);
+        let second = Hash256::repeat_byte(0x42);
+        assert_eq!(
+            db.xmss_builder_journal_root_v022(&key, genesis).unwrap(),
+            None
+        );
+        db.commit_xmss_builder_journal_root_v022(&key, genesis, None, first)
+            .unwrap();
+        db.commit_xmss_builder_journal_root_v022(&key, genesis, None, first)
+            .unwrap();
+        assert_eq!(
+            db.check_xmss_counter_history_v022(&key, genesis, 42, 51, 42)
+                .unwrap(),
+            42
+        );
+        assert_eq!(
+            db.commit_xmss_builder_journal_root_v022(&key, genesis, None, second),
+            Err(NotSafe::ConflictingXmssBuilderJournal(key))
+        );
+        db.commit_xmss_builder_journal_root_v022(&key, genesis, Some(first), second)
+            .unwrap();
+        assert_eq!(
+            db.xmss_builder_journal_root_v022(&key, genesis).unwrap(),
+            Some(second)
+        );
+        assert_eq!(
+            db.xmss_builder_journal_root_v022(&key, Hash256::repeat_byte(8)),
+            Err(NotSafe::XmssSigningHistoryNetworkMismatch(key))
+        );
+        assert!(
+            db.commit_xmss_builder_journal_root_v022(&key, genesis, Some(second), Hash256::ZERO)
+                .is_err()
+        );
+        assert_eq!(
+            db.check_xmss_counter_history_v022(&key, genesis, 42, 51, 42)
+                .unwrap(),
+            42
+        );
+    }
+
+    #[test]
+    fn builder_journal_missing_used_history_binding_cannot_be_reinitialized() {
+        use crate::xmss_signer_v022::{Duty, purpose};
+        for duty in [
+            Duty::ExecutionPayloadBid,
+            Duty::ExecutionPayloadEnvelope,
+            Duty::NativeILCoverage8288,
+        ] {
+            let (_dir, db, key) = setup(42, 51);
+            let genesis = Hash256::with_last_byte(7);
+            db.reserve_xmss_counter_v022(
+                &key,
+                genesis,
+                purpose(duty as u8),
+                Hash256::repeat_byte(1),
+                Hash256::repeat_byte(2),
+                |_, _| Ok(()),
+            )
+            .unwrap();
+            assert_eq!(
+                db.commit_xmss_builder_journal_root_v022(
+                    &key,
+                    genesis,
+                    None,
+                    Hash256::repeat_byte(3)
+                ),
+                Err(NotSafe::MissingXmssBuilderJournal(key))
+            );
+            assert_eq!(
+                db.check_xmss_counter_history_v022(&key, genesis, 42, 51, 43)
+                    .unwrap(),
+                43
+            );
+        }
+        // An original preregistration already has a durable counter reservation
+        // before the builder process exists. First journal binding must preserve it.
+        let (_dir, db, key) = setup(42, 51);
+        let genesis = Hash256::with_last_byte(7);
+        db.reserve_xmss_counter_v022(
+            &key,
+            genesis,
+            purpose(Duty::BuilderPreregistration as u8),
+            Hash256::repeat_byte(1),
+            Hash256::repeat_byte(2),
+            |_, _| Ok(()),
+        )
+        .unwrap();
+        db.commit_xmss_builder_journal_root_v022(&key, genesis, None, Hash256::repeat_byte(3))
+            .unwrap();
+        assert_eq!(
+            db.check_xmss_counter_history_v022(&key, genesis, 42, 51, 43)
+                .unwrap(),
+            43
+        );
+    }
+
+    #[test]
+    fn builder_journal_checkpoint_survives_complete_db_restore_and_bounds_competing_updates() {
+        use std::sync::Arc;
+        let (dir, db, key) = setup(42, 51);
+        let genesis = Hash256::with_last_byte(7);
+        let first = Hash256::repeat_byte(0x31);
+        let db = Arc::new(db);
+        db.commit_xmss_builder_journal_root_v022(&key, genesis, None, first)
+            .unwrap();
+        let threads: Vec<_> = [Hash256::repeat_byte(0x32), Hash256::repeat_byte(0x33)]
+            .into_iter()
+            .map(|next| {
+                let db = db.clone();
+                std::thread::spawn(move || {
+                    db.commit_xmss_builder_journal_root_v022(&key, genesis, Some(first), next)
+                })
+            })
+            .collect();
+        let results: Vec<_> = threads
+            .into_iter()
+            .map(|thread| thread.join().unwrap())
+            .collect();
+        assert_eq!(results.iter().filter(|result| result.is_ok()).count(), 1);
+        let current = db.xmss_builder_journal_root_v022(&key, genesis).unwrap();
+        let backup = dir.path().join("complete-builder-history.sqlite");
+        // Close/checkpoint and copy the complete database, as required by the
+        // independent fence recovery procedure. No BLS interchange substitution.
+        let db = Arc::try_unwrap(db).ok().unwrap();
+        drop(db);
+        std::fs::copy(dir.path().join("counter"), &backup).unwrap();
+        let restored = SlashingDatabase::open(&backup).unwrap();
+        restored
+            .check_xmss_counter_history_v022(&key, genesis, 42, 51, 42)
+            .unwrap();
+        assert_eq!(
+            restored
+                .xmss_builder_journal_root_v022(&key, genesis)
+                .unwrap(),
+            current
         );
     }
 }

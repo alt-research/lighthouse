@@ -1,0 +1,111 @@
+# 独立 PQ/8288 genesis：SDK0.22 签名器准备与恢复
+
+适用的显式 profile 为 `eip8288-7188434f-pq780d3d1f-v1`，不是公共网络的接入文档。
+本节覆盖新签名器组件；完整网络发布仍须通过 CHECK.md 中 PQ IL/builder、EL 登记、整网和 CI 的后续门槛。
+旧 SDK、2404 字节签名、旧缓存和历史网络不能改名后复用为这个 profile。
+
+依据：[ERC-8517](https://eips.ethereum.org/EIPS/eip-8517)、[ERC-8519](https://eips.ethereum.org/EIPS/eip-8519)、
+[固定 PQ 源码](https://github.com/ethereum/consensus-specs/tree/780d3d1f6f2d70e54adf277ae124a53b95011bc2/specs/_features/pq)。
+SDK 固定为 `9d84a9bf3f07f812c6ad7b7126787defa8db61f4`，签名 1556 字节。
+下面的 pruned XMSS 和零填充 VRF 前缀是显式私有 genesis 参数，不声称为规范 full-tree 密钥。
+
+## 构建和命令自检
+
+```bash
+cargo build --locked --release -p lighthouse -p lcli --features lighthouse/portable,lcli/portable
+./target/release/lcli pq022-keygen --help
+./target/release/lcli pq022-init-signer --help
+./target/release/lighthouse vc --help | rg 'pq022|vrf-state'
+```
+
+## 创建新密钥与公开材料
+
+准备互相独立的 validator、material、history 和 fence 挂载。尤其 fence 必须独立保留，不与历史数据库一起回滚。
+以下路径只作为本网络目录示例。主种子及密码文件须由操作者管理，不能使用仓库测试向量中的公开种子。
+命令不输出种子或密码，builder 角色不派生 VRF。
+
+```bash
+umask 077
+mkdir -p /srv/pq2030/{keys,history,network,material}
+mkdir -p /srv/pq2030-fence
+openssl rand 64 > /srv/pq2030/keys/master.seed
+# 由操作者安全创建 /srv/pq2030/keys/password.txt，不在终端参数中放明文密码。
+./target/release/lcli pq022-keygen \
+  --master-seed-file /srv/pq2030/keys/master.seed \
+  --password-file /srv/pq2030/keys/password.txt \
+  --chain-id 8288 --role validator --account 0 \
+  --first-leaf 0 --last-leaf 65535 \
+  --private-pruned-keys --private-vrf-prefix \
+  --output-dir /srv/pq2030/material/validator-0
+jq '{profile,sdk_revision,chain_id,role,public_key,first_leaf,last_leaf,vrf_root,vrf_slot_limit_exclusive,signing_history_initialized}' \
+  /srv/pq2030/material/validator-0/public.json
+wc -c /srv/pq2030/material/validator-0/private-prefix.vrf
+find /srv/pq2030/material/validator-0 -maxdepth 1 -type f -print
+```
+
+检查：`signing_history_initialized` 必须为 `false`；VRF 文件必须为 1028 字节，只包含 root、slot=0 和31个公开兄弟节点。
+XMSS 生成范围最多 2²⁰ 个叶，实际网络必须按预计 duty 总量预留。范围耗尽会拒签，不能重置计数器。
+公开材料的 `<public_key>.sdk022` 文件是带种子认证的加速缓存，不含签名历史；只能配合对应加密 keystore 使用。
+
+生成 builder 时使用 `--role builder` 和独立 account，不传 `--private-vrf-prefix`。
+重复创建已有输出目录会失败，不会覆盖已有材料。中断后产生的不完整目录也不会自动覆盖或修复。
+
+## 创建 genesis 后，显式初始化从未使用的签名器
+
+先把上述公开 XMSS key、VRF root 放进本网络的 EL/CL genesis 输入，创建真正的 genesis 文件。
+`--testnet-dir` 中必须存在 SDK0.22 profile 的配置和 genesis；不能用占位 genesis root 初始化签名器。
+`GENESIS_VALIDATORS_ROOT` 必须取自该 genesis，初始化命令会再次校验。
+
+```bash
+./target/release/lcli --testnet-dir /srv/pq2030/network pq022-init-signer \
+  --keystore /srv/pq2030/material/validator-0/keystore.json \
+  --password-file /srv/pq2030/keys/password.txt \
+  --material-dir /srv/pq2030/material/validator-0 \
+  --slashing-protection-db /srv/pq2030/history/slashing_protection.sqlite \
+  --fence-root /srv/pq2030-fence \
+  --genesis-validators-root "$GENESIS_VALIDATORS_ROOT" --confirm-unused
+find /srv/pq2030-fence -name counter.json -exec cat {} \;
+sqlite3 /srv/pq2030/history/slashing_protection.sqlite \
+  'SELECT profile, first_leaf, last_leaf, next_leaf FROM xmss_leaf_counters_v022;'
+```
+
+检查：初始化输出的 root 必须相同，`next_leaf` 必须等于 `first_leaf`，fence 的 key、genesis、范围和计数必须匹配。
+初始化只允许真正未使用的历史，支持完成中断的未使用初始化；已用 key、错误网络、禁用 key、缺失/不完整的历史都会失败。
+
+## VC 启动参数与验证
+
+正常的 validator 定义、beacon node 地址等仍按本网络主运维手册设置。以下是此 profile 额外必需的参数：
+
+```text
+--pq022-material-dir /srv/pq2030/material/validator-0
+--pq022-fence-dir /srv/pq2030-fence
+--vrf-state-url /srv/pq2030/material/validator-0/private-prefix.vrf
+--pq022-private-vrf-prefix
+```
+
+每个 VC 的 material 目录应包含它管理的所有 key 的 `<public_key>.sdk022`。
+多个 validator 的 VRF 公开记录需要按 ERC-8517 account 顺序组合或经已验证的 artifact 查询提供。
+使用正常的完整树材料时不传 `--pq022-private-vrf-prefix`，原有 full-tree 校验保持严格。
+私有前缀只能覆盖 `[0, 2²⁰)` slot，过期必须按注册规则更新 VRF root，不能把零填充分支标为完整树。
+
+启动时会先为每个配置的原生 key 解密并验证缓存身份、完整计数历史和独立 fence，任意一项失败就拒绝启动。
+不能再传旧 `--initialize-unused-pq-keys`、旧 XMSS cache URL 或历史 aggregate 传输模式。
+block、attestation、aggregate、PTC、preferences 和 envelope 共用同一计数器；不能为不同 duty 复制数据库。
+
+组件检查可使用：
+
+```bash
+sqlite3 /srv/pq2030/history/slashing_protection.sqlite \
+  'SELECT validator_id, next_leaf FROM xmss_leaf_counters_v022;'
+find /srv/pq2030-fence -name counter.json -exec cat {} \;
+```
+
+数据库计数在 SDK 调用之前提交，fence 在其后、签名之前持久化。失败或超时仍可能烧掉叶，计数有增加不代表消息已经上链。
+最终验收必须同时检查实际区块/投票/证明、Dora/API 和错误注入，不能只看计数器。
+
+## 停机、备份与恢复
+
+先停止该 key 的全部签名进程，确认 keystore 和 fence 的 session lock 已释放，再完整备份签名数据库及其日志材料。
+独立 fence 要保留比数据库快照更新或相同的高水位。恢复时使用原 keystore、对应认证缓存、完整历史和原独立 fence。
+VC 的恢复路径只会打开已有状态，不会创建或修复缺失的 fence；过旧数据库遇到较高 fence 会拒签。
+禁止用 `--confirm-unused` 恢复已用 key，禁止降低 `counter.json`，禁止仅导入 BLS interchange 后启动原生签名。

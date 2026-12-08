@@ -1,3 +1,37 @@
+## 2026-12-08: Native SDK0.22 producer startup, duties and offline tools
+
+The real VC now opens authenticated SDK0.22 key/range material and a shared
+owned signing session before duty services start. Every configured native key
+must have complete counter/slashing history and an independent retained fence.
+Historical cache URLs, the old unused-key initialization flag, BLS-derived
+identities and historical aggregate transports cannot select this native path.
+
+Block, single/aggregate attestation, PTC, reorg-aware preferences and self-built
+envelope duties use typed native messages and the same committed global leaf
+counter. Historical producers and all expected roots remain unchanged.
+Real public-duty integration starts at leaf513, verifies signatures and checks
+conflicting retries, expiry, mismatched identity and cross-family refusal.
+
+New offline pq022-keygen and pq022-init-signer commands separate encrypted
+key/public-cache generation from explicit unused history initialization. Used
+keys, disabled keys, wrong genesis and missing retained fences cannot be reset.
+Private pruned XMSS and bounded VRF-prefix generation are explicit; builders
+have no VRF requirement and the strict full-tree VRF importer remains intact.
+See docs/designs/SDK022-PRIVATE-SIGNER-OPERATIONS.zh-CN.md.
+
+Final component evidence:69 slashing library+2 integration,23 validator-store,
+10 lcli,7 genesis and108 validator-service tests, all without ignores; locked
+shipping checks and actual lighthouse/lcli release linking/start pass. Both
+independent native schema/root checks still match all52 fixtures.
+SDK022-NATIVE-PRODUCER-20261208.json retains source hashes, binaries and every
+failed/successful build attempt. Component image labels deliberately do not
+claim an exact deployment commit before the source is committed.
+
+Native PQ IL and external-builder integration, EL registration/preregistration/
+exit, VRF refresh/history, final lifecycle scheduling, full own devnet and
+exact-head hosted CI remain open. No new persistent devnet or review-ready PR
+has been started.
+
 ## 2026-12-08: Isolated SDK0.22 signing and commit-before-crypto adapter
 
 The historical SDK0.19.2/protocol1 family and every 2404-byte signature type,

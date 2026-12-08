@@ -19,6 +19,7 @@ fixed_bytes = { workspace = true }
 fs2 = { workspace = true }
 r2d2 = { workspace = true }
 r2d2_sqlite = "0.36"
+ring = { workspace = true }
 rusqlite = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }

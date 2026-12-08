@@ -492,6 +492,29 @@ pub struct ValidatorClient {
 
     #[clap(
         long,
+        value_name = "DIRECTORY",
+        requires = "pq022_fence_dir",
+        help = "Authenticated SDK0.22 key/range materials for the explicit PQ780d3d1f genesis profile."
+    )]
+    pub pq022_material_dir: Option<PathBuf>,
+
+    #[clap(
+        long,
+        value_name = "DIRECTORY",
+        requires = "pq022_material_dir",
+        help = "Independently retained SDK0.22 counter fences, outside validator/database snapshots. Existing history is required."
+    )]
+    pub pq022_fence_dir: Option<PathBuf>,
+
+    #[clap(
+        long,
+        requires = "vrf_state_url",
+        help = "Explicit private SDK0.22 genesis VRF prefix; valid only for the first 2^20 slots. Full-tree import validation remains strict."
+    )]
+    pub pq022_private_vrf_prefix: bool,
+
+    #[clap(
+        long,
         value_name = "UINT64",
         help = "Defines the boost factor, \
                 a percentage multiplier to apply to the builder's payload value \

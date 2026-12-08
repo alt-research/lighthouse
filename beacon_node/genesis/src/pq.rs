@@ -81,6 +81,23 @@ impl VrfTree {
         Ok(tree)
     }
 
+    /// Explicit private-genesis prefix. Preserve the strict full-tree importer:
+    /// this mode is bounded to 2^20 slots and must never be inferred from a file.
+    pub fn from_private_slot_zero_state(
+        seed: &[u8; 32],
+        root: Hash256,
+        branch: &[Hash256; VRF_TREE_DEPTH],
+    ) -> Result<Self, &'static str> {
+        let tree = Self::from_seed(seed);
+        let proof = tree
+            .proof(Slot::new(0))
+            .map_err(|_| "invalid private VRF prefix")?;
+        if tree.root() != root || !proof.iter().skip(1).eq(branch.iter()) {
+            return Err("private VRF prefix does not match the derived seed and registered root");
+        }
+        Ok(tree)
+    }
+
     pub fn root(&self) -> Hash256 {
         let mut branch = Vec::new();
         let populated = self.populated_root(0, &mut branch).unwrap_or_default();
@@ -265,6 +282,31 @@ mod tests {
         assert!(
             VrfTree::from_slot_zero_state(&legacy_vrf_seed_from_bls(&key), root, &branch).is_err()
         );
+    }
+
+    #[test]
+    fn explicit_private_prefix_checks_seed_root_branch_and_slot_limit() {
+        let seed = [0xf2; 32];
+        let original = VrfTree::from_seed(&seed);
+        let root = original.root();
+        let proof = original.proof(Slot::new(0)).unwrap();
+        let branch = std::array::from_fn(|height| proof[height + 1]);
+        assert!(VrfTree::from_slot_zero_state(&seed, root, &branch).is_err());
+        let tree = VrfTree::from_private_slot_zero_state(&seed, root, &branch).unwrap();
+        for slot in [0, 57, POPULATED_LEAVES - 1] {
+            let slot = Slot::new(slot);
+            assert!(state_processing::pq::is_valid_vrf_proof(
+                &tree.proof(slot).unwrap(),
+                slot,
+                root
+            ));
+        }
+        assert!(tree.proof(Slot::new(POPULATED_LEAVES)).is_err());
+        let mut corrupt = branch;
+        corrupt[0] = Hash256::ZERO;
+        assert!(VrfTree::from_private_slot_zero_state(&seed, root, &corrupt).is_err());
+        assert!(VrfTree::from_private_slot_zero_state(&[0xf3; 32], root, &branch).is_err());
+        assert!(VrfTree::from_private_slot_zero_state(&seed, Hash256::ZERO, &branch).is_err());
     }
 
     #[test]

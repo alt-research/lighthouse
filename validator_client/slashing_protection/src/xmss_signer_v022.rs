@@ -231,6 +231,78 @@ impl<'a> XmssSigner<'a> {
     }
 }
 
+/// An owned production session validates complete history once at open, and
+/// retains the independent lifetime lock across all duties. Reservations still
+/// check the live SQL high-water counter in every transaction. This avoids
+/// repeatedly scanning the full signing history on each duty.
+pub struct FencedXmssSigner {
+    db: SlashingDatabase,
+    key: XmssSecretKey,
+    genesis: Hash256,
+    identity: PublicKeyBytes,
+    fence: crate::xmss_fence_v022::FileCounterFence,
+}
+
+impl FencedXmssSigner {
+    pub fn open(
+        db: SlashingDatabase,
+        key: XmssSecretKey,
+        genesis: Hash256,
+        fence: crate::xmss_fence_v022::FileCounterFence,
+    ) -> Result<Self, Error> {
+        let identity = {
+            let checked = XmssSigner::open_fenced(&db, &key, genesis, &fence)?;
+            checked.identity
+        };
+        Ok(Self {
+            db,
+            key,
+            genesis,
+            identity,
+            fence,
+        })
+    }
+
+    fn borrowed(&self) -> XmssSigner<'_> {
+        XmssSigner {
+            db: &self.db,
+            key: &self.key,
+            identity: self.identity,
+            genesis: self.genesis,
+            fence: Some(&self.fence),
+        }
+    }
+
+    pub fn public_key(&self) -> types::XmssPublicKey {
+        self.key.public_key()
+    }
+    pub fn leaf_range(&self) -> std::ops::RangeInclusive<u32> {
+        self.key.leaf_range()
+    }
+    pub fn sign_block(
+        &self,
+        header: &BeaconBlockHeader,
+        domain: Hash256,
+    ) -> Result<XmssSignature, Error> {
+        self.borrowed().sign_block(header, domain)
+    }
+    pub fn sign_attestation(
+        &self,
+        data: &AttestationData,
+        domain: Hash256,
+    ) -> Result<XmssSignature, Error> {
+        self.borrowed().sign_attestation(data, domain)
+    }
+    pub fn sign_duty(
+        &self,
+        duty: Duty,
+        object_id: Hash256,
+        root: Hash256,
+    ) -> Result<XmssSignature, Error> {
+        self.borrowed().sign_duty(duty, object_id, root)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -246,6 +318,68 @@ mod tests {
         db.initialize_unused_xmss_counter_v022(&identity, Hash256::with_last_byte(7), 42, 60)
             .unwrap();
         (directory, db, key)
+    }
+
+    #[test]
+    fn owned_fenced_session_shares_one_real_counter_across_concurrent_duties() {
+        use crate::xmss_fence_v022::{CounterFence, FileCounterFence};
+        let (directory, db, key) = setup();
+        let genesis = Hash256::with_last_byte(7);
+        let binding = Binding {
+            genesis_validators_root: genesis,
+            public_key: key.public_key(),
+            first_leaf: 42,
+            last_leaf: 60,
+        };
+        let path = directory.path().join("owned-fence");
+        std::fs::create_dir(&path).unwrap();
+        let fence = FileCounterFence::create_unused(&path, binding.clone(), &db).unwrap();
+        let session = FencedXmssSigner::open(db, key, genesis, fence).unwrap();
+        let signatures = std::thread::scope(|scope| {
+            (0..8)
+                .map(|index| {
+                    let session = &session;
+                    scope.spawn(move || {
+                        session
+                            .sign_duty(
+                                Duty::ExecutionPayloadEnvelope,
+                                block_object(index),
+                                Hash256::with_last_byte(index as u8 + 20),
+                            )
+                            .unwrap()
+                    })
+                })
+                .collect::<Vec<_>>()
+                .into_iter()
+                .map(|handle| handle.join().unwrap())
+                .collect::<Vec<_>>()
+        });
+        let mut leaves = signatures
+            .iter()
+            .map(XmssSignature::leaf_index)
+            .collect::<Vec<_>>();
+        leaves.sort_unstable();
+        assert_eq!(leaves, (42..50).collect::<Vec<_>>());
+        assert_eq!(session.fence.minimum_next(&binding).unwrap(), 50);
+        assert!(FileCounterFence::open(&path, binding.clone()).is_err());
+        let retry = session
+            .sign_duty(
+                Duty::ExecutionPayloadEnvelope,
+                block_object(0),
+                Hash256::with_last_byte(20),
+            )
+            .unwrap();
+        assert!(signatures.contains(&retry));
+        assert_eq!(session.fence.minimum_next(&binding).unwrap(), 50);
+        assert!(
+            session
+                .sign_duty(
+                    Duty::ExecutionPayloadEnvelope,
+                    block_object(0),
+                    Hash256::with_last_byte(21)
+                )
+                .is_err()
+        );
     }
 
     #[test]

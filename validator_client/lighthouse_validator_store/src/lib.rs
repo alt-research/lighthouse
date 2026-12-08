@@ -38,6 +38,9 @@ use validator_store::{
 };
 
 mod pq;
+mod pq022;
+#[cfg(test)]
+mod pq022_tests;
 mod pq_work;
 #[cfg(test)]
 mod registration_tests;
@@ -72,6 +75,15 @@ pub struct Config {
     pub xmss_cache_dir: Option<std::path::PathBuf>,
     /// Optional pregenerated leanXMSS tree cache artifact for the configured genesis keys.
     pub xmss_cache_url: Option<String>,
+    /// Authenticated SDK0.22 public-tree materials; never the historical cache format.
+    #[serde(default)]
+    pub pq022_material_dir: Option<std::path::PathBuf>,
+    /// Independently retained per-key counter fences, outside validator/DB snapshots.
+    #[serde(default)]
+    pub pq022_fence_dir: Option<std::path::PathBuf>,
+    /// Explicit bounded private-genesis VRF prefix, never a full-tree import fallback.
+    #[serde(default)]
+    pub pq022_private_vrf_prefix: bool,
 }
 
 /// Number of epochs of slashing protection history to keep.
@@ -515,6 +527,31 @@ impl<T: SlotClock + 'static, E: EthSpec> LighthouseValidatorStore<T, E> {
         let signing_epoch = block.epoch();
         let signing_context = self.signing_context(Domain::BeaconProposer, signing_epoch);
         let domain_hash = signing_context.domain_hash(&self.spec);
+
+        if block.to_ref().fork_name_unchecked() == types::ForkName::Pq022 {
+            if self.validator_index(&validator_pubkey) != Some(block.proposer_index()) {
+                return Err(Error::Middleware(
+                    "native block proposer does not match the signing validator".into(),
+                ));
+            }
+            let slot = block.slot();
+            let signature = self
+                .sign_pq022(
+                    validator_pubkey,
+                    pq022::NativeSigningRequest::Block {
+                        header: block.block_header(),
+                        domain: domain_hash,
+                    },
+                    validator_store::DutyValidity::CurrentSlot(slot),
+                )
+                .await?;
+            validator_metrics::inc_counter_vec(
+                &validator_metrics::SIGNED_BLOCKS_TOTAL,
+                &[validator_metrics::SUCCESS],
+            );
+            return SignedBeaconBlock::from_block(block, signature)
+                .map_err(|error| Error::Middleware(format!("{error:?}")));
+        }
 
         if block.to_ref().fork_name_unchecked().pq_enabled() {
             let signature = self
@@ -1742,6 +1779,97 @@ impl<T: SlotClock + 'static, E: EthSpec> ValidatorStore for LighthouseValidatorS
             message: preferences,
             signature,
         })
+    }
+
+    async fn sign_pq022_execution_payload_envelope(
+        &self,
+        pubkey: PublicKeyBytes,
+        envelope: types::ExecutionPayloadEnvelopePq022<E>,
+    ) -> Result<types::SignedExecutionPayloadEnvelopePq022<E>, Error> {
+        if envelope.builder_index != types::consts::gloas::BUILDER_INDEX_SELF_BUILD {
+            return Err(Error::Middleware(
+                "validator signer only signs self-built native envelopes".into(),
+            ));
+        }
+        let slot = envelope.payload.slot_number;
+        let domain = self
+            .signing_context(Domain::BeaconBuilder, slot.epoch(E::slots_per_epoch()))
+            .domain_hash(&self.spec);
+        let signature = self
+            .sign_pq022(
+                pubkey,
+                pq022::NativeSigningRequest::Duty {
+                    duty: slashing_protection::xmss_signer_v022::Duty::ExecutionPayloadEnvelope,
+                    object_id: envelope.beacon_block_root,
+                    signing_root: envelope.signing_root(domain),
+                },
+                validator_store::DutyValidity::CurrentSlot(slot),
+            )
+            .await?;
+        Ok(types::SignedExecutionPayloadEnvelopePq022 {
+            message: envelope,
+            signature,
+        })
+    }
+
+    async fn sign_pq022_payload_attestation(
+        &self,
+        pubkey: PublicKeyBytes,
+        data: PayloadAttestationData,
+    ) -> Result<types::PayloadAttestationMessagePq022, Error> {
+        let validator_index = self
+            .validator_index(&pubkey)
+            .ok_or(Error::UnknownPubkey(pubkey))?;
+        let domain = self
+            .signing_context(Domain::PTCAttester, data.slot.epoch(E::slots_per_epoch()))
+            .domain_hash(&self.spec);
+        let signature = self
+            .sign_pq022(
+                pubkey,
+                pq022::NativeSigningRequest::Duty {
+                    duty: slashing_protection::xmss_signer_v022::Duty::PayloadTimeliness,
+                    object_id: pq022::slot_object(data.slot),
+                    signing_root: data.signing_root(domain),
+                },
+                validator_store::DutyValidity::CurrentSlot(data.slot),
+            )
+            .await?;
+        Ok(types::PayloadAttestationMessagePq022 {
+            validator_index,
+            data,
+            signature,
+        })
+    }
+
+    async fn sign_pq022_proposer_preferences(
+        &self,
+        pubkey: PublicKeyBytes,
+        message: ProposerPreferences,
+    ) -> Result<types::SignedProposerPreferencesPq022, Error> {
+        if self.validator_index(&pubkey) != Some(message.validator_index) {
+            return Err(Error::Middleware(
+                "native preferences validator does not match signer".into(),
+            ));
+        }
+        let slot = message.proposal_slot;
+        let domain = self
+            .signing_context(
+                Domain::ProposerPreferences,
+                slot.epoch(E::slots_per_epoch()),
+            )
+            .domain_hash(&self.spec);
+        let signature = self
+            .sign_pq022(
+                pubkey,
+                pq022::NativeSigningRequest::Duty {
+                    duty: slashing_protection::xmss_signer_v022::Duty::ProposerPreferences,
+                    object_id: pq022::dependent_slot_object(slot, message.dependent_root),
+                    signing_root: message.signing_root(domain),
+                },
+                validator_store::DutyValidity::ThroughSlot(slot),
+            )
+            .await?;
+        Ok(types::SignedProposerPreferencesPq022 { message, signature })
     }
 
     async fn sign_pq_current_execution_payload_envelope(

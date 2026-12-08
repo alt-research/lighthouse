@@ -768,6 +768,11 @@ impl<S: ValidatorStore + 'static, T: SlotClock + 'static> BlockService<S, T> {
             &validator_metrics::BLOCK_SERVICE_TIMES,
             &[validator_metrics::BEACON_BLOCK],
         );
+        if self.chain_spec.fork_name_at_slot::<S::E>(slot) == ForkName::Pq022 {
+            return self
+                .produce_and_publish_pq022_block(slot, validator_pubkey)
+                .await;
+        }
         if self.chain_spec.fork_name_at_slot::<S::E>(slot) == ForkName::PqCurrent {
             return self
                 .produce_and_publish_pq_current_block(slot, validator_pubkey)
@@ -1113,6 +1118,143 @@ impl<S: ValidatorStore + 'static, T: SlotClock + 'static> BlockService<S, T> {
             }
         }
 
+        Ok(())
+    }
+
+    async fn produce_and_publish_pq022_block(
+        &self,
+        slot: Slot,
+        pubkey: PublicKeyBytes,
+    ) -> Result<(), BlockError> {
+        let freshness = PqDuty::new(
+            true,
+            DutyValidity::CurrentSlot(slot),
+            self.slot_clock.as_ref(),
+            "block",
+        );
+        let freshness = &freshness;
+        self.check_pq_proposer(slot, &pubkey, freshness)?;
+        let reveal = freshness
+            .wait(
+                self.slot_clock.as_ref(),
+                self.validator_store.randao_vrf_proof(pubkey, slot),
+            )
+            .await
+            .map_err(|error| self.pq_duty_error(slot, error))?
+            .map_err(|error| {
+                if matches!(error, ValidatorStoreError::ExpiredDuty { .. }) {
+                    return self.pq_duty_error(slot, error);
+                }
+                self.measurement_proposal_terminal(slot, "failed", "backend_error", None);
+                BlockError::Recoverable(format!("Unable to produce PQ VRF proof: {error:?}"))
+            })?;
+        self.check_pq_proposer(slot, &pubkey, freshness)?;
+        let graffiti = determine_graffiti(
+            &pubkey,
+            self.graffiti_file.clone(),
+            self.validator_store.graffiti(&pubkey),
+            self.graffiti,
+        );
+        let fallback = ProposerFallback {
+            beacon_nodes: self.beacon_nodes.clone(),
+            proposer_nodes: self.proposer_nodes.clone(),
+        };
+        let reveal = &reveal;
+        let contents = self
+            .beacon_nodes
+            .first_success(|node| async move {
+                self.check_pq_proposer(slot, &pubkey, freshness)?;
+                node.post_validator_blocks_pq022::<S::E>(slot, reveal, graffiti.as_ref())
+                    .await
+                    .map_err(|error| {
+                        BlockError::Recoverable(format!("Unable to produce PQ block: {error:?}"))
+                    })
+            })
+            .await
+            .map_err(|error| {
+                if let Err(expired) = freshness.check(self.slot_clock.as_ref()) {
+                    return self.pq_duty_error(slot, expired);
+                }
+                self.measurement_proposal_terminal(slot, "failed", "other", None);
+                BlockError::from(error)
+            })?;
+        self.check_pq_proposer(slot, &pubkey, freshness)?;
+        let eth2::types::Pq022BlockAndEnvelope {
+            block,
+            execution_payload_envelope,
+            kzg_proofs,
+            blobs,
+        } = contents;
+        let block = types::BeaconBlock::Pq022(block);
+        if block.slot() != slot
+            || Some(block.proposer_index()) != self.validator_store.validator_index(&pubkey)
+            || block.canonical_root() != execution_payload_envelope.beacon_block_root
+        {
+            self.measurement_proposal_terminal(slot, "failed", "invalid", None);
+            return Err(BlockError::Recoverable(
+                "Beacon node returned a mismatched PQ block or envelope".into(),
+            ));
+        }
+        let payload_root = execution_payload_envelope.payload.tree_hash_root();
+        let block_root = self
+            .sign_and_publish_block(
+                &fallback,
+                slot,
+                graffiti,
+                &pubkey,
+                UnsignedBlock::Full(eth2::types::FullBlockContents::Block(block)),
+                Some(payload_root),
+                None,
+                Some(freshness),
+            )
+            .await?
+            .as_ref()
+            .map(signed_block_root);
+        if block_root != Some(execution_payload_envelope.beacon_block_root) {
+            return Ok(());
+        }
+        // The block was submitted: envelope expiry must not relabel that block as unpublished.
+        let envelope_expired = |error| {
+            warn!(%slot, ?error, "Skipping expired PQ envelope after block publication");
+            BlockError::Irrecoverable(format!("PQ envelope no longer valid: {error:?}"))
+        };
+        freshness
+            .check(self.slot_clock.as_ref())
+            .map_err(envelope_expired)?;
+        let signed_execution_payload_envelope = freshness
+            .wait(
+                self.slot_clock.as_ref(),
+                self.validator_store
+                    .sign_pq022_execution_payload_envelope(pubkey, execution_payload_envelope),
+            )
+            .await
+            .map_err(envelope_expired)?
+            .map_err(|error| {
+                BlockError::Irrecoverable(format!("Unable to sign PQ envelope: {error:?}"))
+            })?;
+        let contents = eth2::types::Pq022SignedEnvelopeContents {
+            signed_execution_payload_envelope,
+            kzg_proofs,
+            blobs,
+        };
+        let contents = &contents;
+        fallback
+            .request_proposers_first(|node| async move {
+                freshness
+                    .check(self.slot_clock.as_ref())
+                    .map_err(envelope_expired)?;
+                node.post_beacon_execution_payload_envelope_pq022(contents)
+                    .await
+                    .map_err(|error| {
+                        BlockError::Recoverable(format!("Unable to publish PQ envelope: {error:?}"))
+                    })
+            })
+            .await?;
+        info!(
+            slot = slot.as_u64(),
+            beacon_block_root = %contents.signed_execution_payload_envelope.message.beacon_block_root,
+            "Successfully published signed execution payload envelope"
+        );
         Ok(())
     }
 
@@ -3296,6 +3438,68 @@ mod tests {
                 None,
                 Some(&freshness),
             )
+            .await;
+        assert!(
+            matches!(result, Err(BlockError::Irrecoverable(ref error)) if error.contains("ExpiredDuty"))
+        );
+        first.expect(0).assert();
+        second.expect(0).assert();
+    }
+    #[tokio::test]
+    async fn pq022_vrf_wait_expires_without_block_request() {
+        tokio::time::pause();
+        let mut harness = ValidatorClientHarness::new(1).await;
+        harness.spec = Arc::new(ForkName::Pq022.make_genesis_spec((*harness.spec).clone()));
+        harness.slot_clock.set_slot(1);
+        let store =
+            validator_test_rig::mock_validator_store::MockValidatorStore::with_pq_vrf(|_, _| {
+                std::future::pending()
+            });
+        let service = pq_mock_service(&harness, store);
+        let first =
+            harness
+                .mock_beacon_node_1
+                .mock_pq_endpoint("POST", "/eth/v4/validator/blocks/1", 200);
+        let second =
+            harness
+                .mock_beacon_node_2
+                .mock_pq_endpoint("POST", "/eth/v4/validator/blocks/1", 200);
+        let result = service
+            .get_validator_block_and_publish_block_inner(Slot::new(1), harness.pubkeys[0], None)
+            .await;
+        assert!(
+            matches!(result, Err(BlockError::Irrecoverable(ref error)) if error.contains("ExpiredDuty"))
+        );
+        first.expect(0).assert();
+        second.expect(0).assert();
+    }
+
+    #[tokio::test]
+    async fn pq022_vrf_finishing_in_next_slot_does_not_request_block() {
+        let mut harness = ValidatorClientHarness::new(1).await;
+        harness.spec = Arc::new(ForkName::Pq022.make_genesis_spec((*harness.spec).clone()));
+        harness.slot_clock.set_slot(1);
+        let clock = harness.slot_clock.clone();
+        let store = validator_test_rig::mock_validator_store::MockValidatorStore::with_pq_vrf(
+            move |_, _| {
+                let clock = clock.clone();
+                async move {
+                    clock.advance_slot();
+                    Ok(types::VrfProof::default())
+                }
+            },
+        );
+        let service = pq_mock_service(&harness, store);
+        let first =
+            harness
+                .mock_beacon_node_1
+                .mock_pq_endpoint("POST", "/eth/v4/validator/blocks/1", 200);
+        let second =
+            harness
+                .mock_beacon_node_2
+                .mock_pq_endpoint("POST", "/eth/v4/validator/blocks/1", 200);
+        let result = service
+            .get_validator_block_and_publish_block_inner(Slot::new(1), harness.pubkeys[0], None)
             .await;
         assert!(
             matches!(result, Err(BlockError::Irrecoverable(ref error)) if error.contains("ExpiredDuty"))

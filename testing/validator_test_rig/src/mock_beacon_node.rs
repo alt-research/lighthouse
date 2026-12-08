@@ -67,6 +67,47 @@ impl<E: EthSpec> MockBeaconNode<E> {
             .create()
     }
 
+    /// Native producer transport controls verify the wire header and decode the exact
+    /// 1556-byte family; a historical signature cannot satisfy these fixtures.
+    pub fn mock_pq022_payload_attestations(&mut self) -> Mock {
+        self.server
+            .mock("POST", "/eth/v1/beacon/pool/payload_attestations")
+            .match_header("content-type", "application/octet-stream")
+            .match_header(CONSENSUS_VERSION_HEADER, "pq")
+            .with_status(200)
+            .with_body_from_request(|request| {
+                let messages = Vec::<types::PayloadAttestationMessagePq022>::from_ssz_bytes(
+                    request.body().unwrap(),
+                )
+                .unwrap();
+                assert!(!messages.is_empty());
+                for message in messages {
+                    assert_eq!(message.signature.as_bytes().len(), 1556);
+                }
+                vec![]
+            })
+            .create()
+    }
+    pub fn mock_pq022_proposer_preferences(&mut self) -> Mock {
+        self.server
+            .mock("POST", "/eth/v1/validator/proposer_preferences")
+            .match_header("content-type", "application/octet-stream")
+            .match_header(CONSENSUS_VERSION_HEADER, "pq")
+            .with_status(200)
+            .with_body_from_request(|request| {
+                let messages = Vec::<types::SignedProposerPreferencesPq022>::from_ssz_bytes(
+                    request.body().unwrap(),
+                )
+                .unwrap();
+                assert!(!messages.is_empty());
+                for message in messages {
+                    assert_eq!(message.signature.as_bytes().len(), 1556);
+                }
+                vec![]
+            })
+            .create()
+    }
+
     /// Run a hook when the HTTP request arrives, to model a slot advancing during submission.
     pub fn mock_pq_endpoint_with_hook<F>(
         &mut self,

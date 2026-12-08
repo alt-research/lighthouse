@@ -444,8 +444,63 @@ impl<E: EthSpec> ProductionValidatorClient<E> {
                 }
             };
 
+        let native_profile = context.eth2_config.spec.consensus_profile.is_pq022();
         let pq_store_keys = validators.pq_store_keys();
-        if !pq_store_keys.is_empty() {
+        let native_startup_keys = native_profile.then(|| pq_store_keys.clone());
+        if native_profile {
+            if config.initialize_unused_pq_keys {
+                return Err("The SDK0.22 profile requires explicit offline native signer initialization; the historical --initialize-unused-pq-keys allocator cannot initialize it".into());
+            }
+            if pq_store_keys.len() != validators.num_enabled() {
+                return Err("The SDK0.22 profile requires explicit native PQ keystores for every enabled validator".into());
+            }
+            if config.validator_store.xmss_cache_url.is_some() {
+                return Err(
+                    "The SDK0.22 profile cannot consume a historical pregenerated XMSS cache URL"
+                        .into(),
+                );
+            }
+            if config.validator_store.pq_aggregate_transport
+                != types::PqAggregateTransport::Gossipsub
+            {
+                return Err(
+                    "PQ780d3d1f signs the full AggregateAndProof and requires gossipsub".into(),
+                );
+            }
+            let material = config
+                .validator_store
+                .pq022_material_dir
+                .as_ref()
+                .ok_or("--pq022-material-dir is required for the SDK0.22 profile")?
+                .canonicalize()
+                .map_err(|e| format!("native material directory: {e}"))?;
+            let fence = config
+                .validator_store
+                .pq022_fence_dir
+                .as_ref()
+                .ok_or("--pq022-fence-dir is required for the SDK0.22 profile")?
+                .canonicalize()
+                .map_err(|e| format!("independent native fence directory: {e}"))?;
+            let validators_dir = config
+                .validator_dir
+                .canonicalize()
+                .map_err(|e| format!("validator directory: {e}"))?;
+            if !material.is_dir()
+                || !fence.is_dir()
+                || fence.starts_with(&validators_dir)
+                || fence.starts_with(&material)
+            {
+                return Err("Native material/fence directories must exist; the independent fence must be outside validator/material snapshot directories".into());
+            }
+        } else if config.validator_store.pq022_private_vrf_prefix
+            || config.validator_store.pq022_material_dir.is_some()
+            || config.validator_store.pq022_fence_dir.is_some()
+        {
+            return Err(
+                "SDK0.22 material/fence options require the explicit native genesis profile".into(),
+            );
+        }
+        if !native_profile && !pq_store_keys.is_empty() {
             let history_database = slashing_protection.clone();
             let initialize_unused = config.initialize_unused_pq_keys;
             tokio::task::spawn_blocking(move || -> Result<(), String> {
@@ -541,6 +596,11 @@ impl<E: EthSpec> ProductionValidatorClient<E> {
             &config.validator_store,
             context.executor.clone(),
         ));
+
+        if let Some(keys) = native_startup_keys {
+            // Opening restored counters/fences grants readiness, never fresh initialization.
+            validator_store.prepare_native_startup(keys).await?;
+        }
 
         if config.validator_store.xmss_cache_url.is_some()
             && context.eth2_config.spec.is_pq_scheduled()

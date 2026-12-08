@@ -11,6 +11,8 @@ pub mod test_utils;
 mod xmss_counter_v022;
 pub mod xmss_fence_v022;
 mod xmss_history;
+pub mod xmss_material_v022;
+pub mod xmss_provision_v022;
 pub mod xmss_signer_v022;
 
 pub mod interchange {

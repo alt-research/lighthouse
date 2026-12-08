@@ -332,6 +332,41 @@ pub trait ValidatorStore: Send + Sync {
         )))
     }
 
+    /// Native SDK0.22 duties must share the same fenced key-global counter.
+    fn sign_pq022_execution_payload_envelope(
+        &self,
+        _validator_pubkey: PublicKeyBytes,
+        _envelope: types::ExecutionPayloadEnvelopePq022<Self::E>,
+    ) -> impl Future<
+        Output = Result<types::SignedExecutionPayloadEnvelopePq022<Self::E>, Error<Self::Error>>,
+    > + Send {
+        std::future::ready(Err(Error::Middleware(
+            "SDK0.22 envelope signer unavailable".into(),
+        )))
+    }
+
+    fn sign_pq022_payload_attestation(
+        &self,
+        _validator_pubkey: PublicKeyBytes,
+        _data: PayloadAttestationData,
+    ) -> impl Future<Output = Result<types::PayloadAttestationMessagePq022, Error<Self::Error>>> + Send
+    {
+        std::future::ready(Err(Error::Middleware(
+            "SDK0.22 PTC signer unavailable".into(),
+        )))
+    }
+
+    fn sign_pq022_proposer_preferences(
+        &self,
+        _validator_pubkey: PublicKeyBytes,
+        _preferences: ProposerPreferences,
+    ) -> impl Future<Output = Result<types::SignedProposerPreferencesPq022, Error<Self::Error>>> + Send
+    {
+        std::future::ready(Err(Error::Middleware(
+            "SDK0.22 preferences signer unavailable".into(),
+        )))
+    }
+
     fn sign_pq_current_execution_payload_envelope(
         &self,
         _validator_pubkey: PublicKeyBytes,

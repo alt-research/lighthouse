@@ -27,6 +27,7 @@ ethereum_hashing = { workspace = true }
 ethereum_ssz = { workspace = true }
 execution_layer = { workspace = true }
 fixed_bytes = { workspace = true }
+genesis = { workspace = true }
 hex = { workspace = true }
 lighthouse_network = { workspace = true }
 lighthouse_version = { workspace = true }
@@ -35,6 +36,7 @@ log = { workspace = true }
 network_utils = { workspace = true }
 pq_prover = { workspace = true }
 rayon = { workspace = true }
+ring = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
 slashing_protection = { workspace = true }
@@ -47,6 +49,8 @@ types = { workspace = true }
 validator_dir = { workspace = true }
 xmss = { workspace = true }
 yaml_serde = { workspace = true }
+uuid = { workspace = true }
+zeroize = { workspace = true }
 
 [target.'cfg(not(target_os = "windows"))'.dependencies]
 malloc_utils = { workspace = true, features = ["jemalloc"] }
@@ -56,4 +60,3 @@ malloc_utils = { workspace = true, features = [] }
 
 [dev-dependencies]
 tempfile = { workspace = true }
-uuid = { workspace = true }

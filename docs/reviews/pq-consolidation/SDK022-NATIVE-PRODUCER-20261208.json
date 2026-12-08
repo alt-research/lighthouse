@@ -1,0 +1,152 @@
+{
+  "date": "2026-12-08",
+  "base_commit": "f4665d08338e1ab0458a56951d4743c2fe71f3fb",
+  "profile": "eip8288-7188434f-pq780d3d1f-v1",
+  "pq_spec": "780d3d1f6f2d70e54adf277ae124a53b95011bc2",
+  "sdk": "9d84a9bf3f07f812c6ad7b7126787defa8db61f4",
+  "component_source_sha256": {
+    "Cargo.lock": "f7ef45b32ca6b7b38bd011080c8e7302afec867f59bf63de569ce296d82a208c",
+    "beacon_node/genesis/src/pq.rs": "6efc88d7f19b9d0c6c9a1443b847673045f17e80022e1dfb8e0e85edba63a5f5",
+    "common/eth2/src/lib.rs": "c400192ef7a7763eeb570479c5d07cd38d3c7bdc2f4ff7159ee28fbb49ef713b",
+    "common/eth2/src/types.rs": "c1dfb09d19b59cd4eb296280b519e770e5e795b8bd34a9a1160847b07a1607a1",
+    "lcli/Cargo.toml": "ad1e2bc4f300e1c0c65054226e0d32ce9415ee26c2c2903b2c60a9d20b1153aa",
+    "lcli/src/main.rs": "9e63b2749d27cff418d3afc312c28e206267afd1cc9930e325cf0d54ddfa57e8",
+    "lcli/src/pq022_signer.rs": "16ed87a501a3e8a230bb75c2bf167c42fbf9ca218ba579ebadb6981563cd762b",
+    "testing/validator_test_rig/src/mock_beacon_node.rs": "3fd8901b196aa67a40e712f859c78e5dd9c6f51845c843bcdd31c645b9db6cbc",
+    "testing/validator_test_rig/src/mock_validator_store.rs": "be11b99f601476c9c72a9ac566f1644b3c2c17cbe54a8e8f4e9d0d716e59391f",
+    "validator_client/lighthouse_validator_store/Cargo.toml": "6f9752b23f531d317f94d4a900f1e35984dacbaced23bc2f2c2dcd7d1e8807c5",
+    "validator_client/lighthouse_validator_store/src/lib.rs": "2eec159950c3bc1a31fc9d36d7f1ea6c125b10a0de5f6751694b3a7aa1bd5a42",
+    "validator_client/lighthouse_validator_store/src/pq.rs": "f147388831f07ac38cd2a62bf9fe725c73f16d081917205813c7a5f96fdde1b1",
+    "validator_client/lighthouse_validator_store/src/pq022.rs": "8f563c5121f8c99246a91a623dc58fec89c605a6885b4f0f129694ccc697fa4d",
+    "validator_client/lighthouse_validator_store/src/pq022_tests.rs": "4c766e88161664a08bed36fd5e25026d1bf2788e77bc56c990b4b0aba631d214",
+    "validator_client/slashing_protection/Cargo.toml": "1c6ee162c3e0634507feee82ba99426273a0ccedfbd78ef277aa8983b69852c3",
+    "validator_client/slashing_protection/src/lib.rs": "42af1dc3d1d93bff02c4a4024fe3ae815fda1b3ea0e31dbd38eb7d7a95c157c8",
+    "validator_client/slashing_protection/src/xmss_material_v022.rs": "f45969aba5a2dcd9a2e5fc64a5c75fbd6625f3e4806dfd33e73acdd5dd80f831",
+    "validator_client/slashing_protection/src/xmss_provision_v022.rs": "8d92865cd86cd97d4215cf594a30d84e350912359af7299c35edac61de068bfc",
+    "validator_client/slashing_protection/src/xmss_signer_v022.rs": "d54c6315577769c6aa7ae563819fe71b82cce5f2c344f66bb99566198bce5b90",
+    "validator_client/src/cli.rs": "dc5f16e425e034c0e6d8e434fc1187817481b3e4e302e643266876ca1b396564",
+    "validator_client/src/config.rs": "df67d8562a4ba34b121de0f57dbceda11a0f62beb98ca37582aaddb84688f349",
+    "validator_client/src/lib.rs": "028ef8d106463436bd54c827578df8ab70b64d10e6e992545a3f79d29558acd4",
+    "validator_client/validator_services/src/block_service.rs": "042b6c9f0e6aa589188dec9e35c9322840b9df3e84679d542597bed42308db40",
+    "validator_client/validator_services/src/payload_attestation_service.rs": "efd8ed5f96e11c527922960368a60860d1b72ba9cce2c0ef11b2a2988e22e160",
+    "validator_client/validator_services/src/proposer_preferences_service.rs": "2a7387b3ad63b13fc5f8255bdcae306a91890be706c030956fa8ec468511cf5c",
+    "validator_client/validator_store/src/lib.rs": "533340047d018c27f73907d85c8c7c8bedd89f0d0f421e258b2ea7a4596a80b2"
+  },
+  "checks": {
+    "locked_shipping_check": true,
+    "slashing_library": 69,
+    "slashing_integration": 2,
+    "validator_store_library": 23,
+    "lcli": 10,
+    "genesis_library": 7,
+    "validator_services_library": 108,
+    "new_ignored_tests": 0,
+    "release_lighthouse_and_lcli_linked_and_started": true,
+    "independent_fixed_oracle_unchanged": true,
+    "native_oracle_presets": 2,
+    "native_oracle_vectors": 52
+  },
+  "binary_sha256": {
+    "lighthouse": "ee42b72b0109f33946a4bed872544730ac7ef7b565088cd5635dbf579bfe9379",
+    "lcli": "febbb6d79162fd12fede6422042ecab97a98b3491338bd63112d810f5c2a984f"
+  },
+  "image": {
+    "name": "lighthouse:pq022-native-producer-final-component",
+    "revision_label": "sdk022-native-producer-component-dirty",
+    "embedded_version": "Lighthouse v8.4.0-rc.0",
+    "deployment_qualified": false
+  },
+  "base_clean_build": {
+    "source_commit": "f4665d08338e1ab0458a56951d4743c2fe71f3fb",
+    "binary_sha256": "83bd30d40320e0caf60f5582d7745c867025240b1519962a333c807d93a9ceff",
+    "inherited_stale_git_removed": true
+  },
+  "implemented": [
+    "authenticated native key/range cache, including real u32::MAX leaf verification",
+    "owned global-counter session and independent lifetime file fence",
+    "explicit unused offline initialization; no disabled-key reenable or used-history reset",
+    "native keystore-only startup readiness for every configured key",
+    "typed block, attestation, full AggregateAndProof, PTC, preferences and self-build envelope signing/publication",
+    "explicit private bounded VRF prefix, checked against the registered root; strict full-tree loader unchanged"
+  ],
+  "remaining": [
+    "native IL signature/store/gossip/ReqResp/HTTP/VC and proof-aware EL integration",
+    "external builder and authenticated native bid coverage policy",
+    "native EL registration/preregistration/exit full contract and VM paths",
+    "VRF refresh and complete retained lifecycle/scheduler controls",
+    "fresh complete private devnet with standalone 8288 aggregation service, builder and Dora",
+    "exact-head hosted CI and review-ready PR"
+  ],
+  "persistent_devnet_started": false,
+  "hosted_ci_complete": false,
+  "review_ready_pr_created": false,
+  "final_acceptance": false,
+  "logs": [
+    {
+      "path": "docs/reviews/pq-consolidation/sdk022-native-producer-20261208/native-vc-check-first.log.gz",
+      "uncompressed_sha256": "ab9bf5abe10d24dd214f9a986a3c28df3ae8bdc74cfae450e15132a1a7ffcc88",
+      "gzip_sha256": "51a2031c2b6db7e648a4137284d4ac6f2dd1f8510fc83503898dc910201453a4",
+      "exit_success": false
+    },
+    {
+      "path": "docs/reviews/pq-consolidation/sdk022-native-producer-20261208/native-vc-check-second.log.gz",
+      "uncompressed_sha256": "55b5c237708d9183efe7000e06bedbeb3a1321681569d1019cca9aff1a0c888d",
+      "gzip_sha256": "b7753a4bd79d5692c8d9c30620c025ea588152a59cc950164d23eaa13eea35cf",
+      "exit_success": false
+    },
+    {
+      "path": "docs/reviews/pq-consolidation/sdk022-native-producer-20261208/native-vc-check-third.log.gz",
+      "uncompressed_sha256": "a73564817ebeea2a1a602c3b3f557d4711c841f3f43d785172d22d805f09e0e9",
+      "gzip_sha256": "06c0fb20faf333b8400c40ef0791031fd3f87ee553861b1551e0f1546e14f96f",
+      "exit_success": true
+    },
+    {
+      "path": "docs/reviews/pq-consolidation/sdk022-native-producer-20261208/native-vc-check-fourth.log.gz",
+      "uncompressed_sha256": "d53fabf100994484815611062d2ad36e968420ba8fa9ccdc3f5692e84829175a",
+      "gzip_sha256": "c6dc3f2dece05d1710a76e2fdc9d4ff968486b5b93ae16b639a0e2efc648f297",
+      "exit_success": false
+    },
+    {
+      "path": "docs/reviews/pq-consolidation/sdk022-native-producer-20261208/native-vc-check-fifth.log.gz",
+      "uncompressed_sha256": "01269085ef6dc1b6118571b14a3a6eab97583ef0dc1bc7b0441b4f7395df058c",
+      "gzip_sha256": "283b95200797a6de9986de8fb4826c543e02fe2aabd68e11325369fbab1af96e",
+      "exit_success": false
+    },
+    {
+      "path": "docs/reviews/pq-consolidation/sdk022-native-producer-20261208/native-producer-tests-first.log.gz",
+      "uncompressed_sha256": "3d9ac4c37b5eb04bd6311ea84a635296d05142454c61eac95b83f338fc15bdbc",
+      "gzip_sha256": "be91a5a2a1b0d68b1116cb6515cce800c77d0e15791cb6b93c2590be69c8d57a",
+      "exit_success": false
+    },
+    {
+      "path": "docs/reviews/pq-consolidation/sdk022-native-producer-20261208/native-producer-tests-second.log.gz",
+      "uncompressed_sha256": "77b969644ad689d6dc42c1d140782afc8cb54653fff991b35caa68a9c1cb6940",
+      "gzip_sha256": "f3be883f76b300377f70151ae826e940a82bcdb931e2e0ade78eaa2c156593a4",
+      "exit_success": true
+    },
+    {
+      "path": "docs/reviews/pq-consolidation/sdk022-native-producer-20261208/native-producer-qualified-first.log.gz",
+      "uncompressed_sha256": "10fdfd051ec16457fcdb5c03f423d9eabbd4a1f132476b7effbf946cac5324ed",
+      "gzip_sha256": "c58db9639700bf359482a71cb46c8ec62842021a722ab4ffb212a2c2177d35a3",
+      "exit_success": false
+    },
+    {
+      "path": "docs/reviews/pq-consolidation/sdk022-native-producer-20261208/native-producer-qualified-second.log.gz",
+      "uncompressed_sha256": "b0b4072937a438b327500d85c1ad8b9d0c01de259510689879f14d16e8179d59",
+      "gzip_sha256": "4b3eb3887a1508217e4008190daa6ed8b2db6cac33ee301fc140e7fbee6a2875",
+      "exit_success": true
+    },
+    {
+      "path": "docs/reviews/pq-consolidation/sdk022-native-producer-20261208/native-producer-release-first.log.gz",
+      "uncompressed_sha256": "7c3c138aada49aeda80f4b0b8298d04d78b2179ec8e73039b73c51e59701b19a",
+      "gzip_sha256": "ed8719c39119022dc89ea29dc77fb6a8e0983b95dfc1d8c2e759ab222f577062",
+      "exit_success": true
+    },
+    {
+      "path": "docs/reviews/pq-consolidation/sdk022-native-producer-20261208/native-producer-final-component.log.gz",
+      "uncompressed_sha256": "48326038e3f02c8403e3e124aecb141cf8bfccbdc68eec59c4c319e120c5cb10",
+      "gzip_sha256": "6fc4ca8e7e42f92bb524ef3c69c3b7bbbfa8998297dccb1ad1f55afd8e7364f1",
+      "exit_success": true
+    }
+  ]
+}

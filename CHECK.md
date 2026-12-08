@@ -561,5 +561,22 @@ starts at PQ genesis and uses a distinct private PQ fork version 0x82880001.
 - [x] Require the latest2-slot attestation delay, preserve all native indexed shape checks and verify signatures through the single block-level proof; accept the native16-attestation runtime bound.
 - [x] Pass450 beacon-chain ordinary tests plus both explicitly executed isolated tests,101 state-processing tests, and62+2 slashing-protection tests.
 - [x] Pass operation-pool44 under the repository CI Mainnet preset and link/start the complete release executable; record SDK022-WIRE-PRODUCER-20261208.json.
-- [ ] Rebuild the live-network image without inherited base-image Git metadata; the component binary is not accepted as a correctly stamped deployment artifact.
+- [x] Rebuild the component release image without inherited base-image Git metadata; clean source revision f4665d083 and binary hash are retained. Final deployment image remains a separate exact-head gate.
 - [ ] Finish authenticated SDK0.22 key material/fence startup, typed VC duties and SDK0.22 registration/PoP plus PQ IL/builder before any fresh full private devnet.
+
+### SDK0.22 shipping signer/material integration
+
+- [x] Add authenticated SDK0.22-only key/range material and an owned fenced signing session; retain historical caches and allocation namespaces.
+- [x] Test cache identity/seed/range/version/tamper/missing controls and a genuine SDK last-u32-leaf signature; no crypto substitution.
+- [x] Connect explicit fresh initialization, complete-history recovery and independent fence mounts to real VC startup; configured native keys must all be ready.
+- [x] Connect native block, single/aggregate attestation, PTC, preferences and envelope production plus typed HTTP consumers; preserve all old producers.
+- [ ] Connect external builder and PQ IL duties, SDK0.22 EL registration/PoP and final lifecycle/observability gaps.
+- [x] Qualify new component changes, update evidence and commit before the final fresh whole-network and hosted-CI gates.
+
+### SDK0.22 native producer component qualification
+
+- [x] Pass 69+2 slashing-protection, 23 validator-store, 10 lcli, 7 genesis and108 validator-services tests without ignores; check and link/start both shipping executables.
+- [x] Preserve the 52 frozen native SSZ/root vectors under both independent oracle checks.
+- [x] Record SDK022-NATIVE-PRODUCER-20261208.json and the independent private signer operations document.
+- [ ] Complete native authenticated IL/store/gossip/ReqResp/HTTP/VC, external builder coverage policy and proof-aware Engine enforcement.
+- [ ] Complete native EL registration/preregistration/exit and mutable VRF history, then whole-network/CI gates.

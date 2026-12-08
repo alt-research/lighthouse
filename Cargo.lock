@@ -6259,6 +6259,7 @@ dependencies = [
  "ethereum_ssz",
  "execution_layer",
  "fixed_bytes",
+ "genesis",
  "hex",
  "lighthouse_network",
  "lighthouse_version",
@@ -6268,6 +6269,7 @@ dependencies = [
  "network_utils",
  "pq_prover",
  "rayon",
+ "ring",
  "serde",
  "serde_json",
  "slashing_protection",
@@ -6282,6 +6284,7 @@ dependencies = [
  "validator_dir",
  "xmss",
  "yaml_serde",
+ "zeroize",
 ]
 
 [[package]]
@@ -6962,6 +6965,7 @@ dependencies = [
  "tempfile",
  "tokio",
  "tracing",
+ "tree_hash",
  "types",
  "validator_metrics",
  "validator_store",
@@ -10303,6 +10307,7 @@ dependencies = [
  "r2d2",
  "r2d2_sqlite",
  "rayon",
+ "ring",
  "rusqlite",
  "serde",
  "serde_json",

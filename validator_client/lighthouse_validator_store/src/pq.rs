@@ -26,6 +26,7 @@ use tokio::{
     time::{Instant, MissedTickBehavior, interval_at},
 };
 use tracing::{debug, info, warn};
+use tree_hash::TreeHash;
 use types::{
     AggregateAndProofPq, Attestation, AttestationData, AttestationProof, BeaconState, Domain,
     EthSpec, Hash256, SignedAggregateAndProof, SignedAggregateAndProofPq, SignedRoot,
@@ -81,11 +82,11 @@ enum KeyLoadOutcome {
 }
 
 /// The PQ material of a local signing method.
-struct LocalPq {
-    seeds: Arc<PqSeeds>,
+pub(super) struct LocalPq {
+    pub(super) seeds: Arc<PqSeeds>,
     /// The identity an ERC-8519 keystore claims. `None` for the legacy BLS derivation, whose
     /// identity is whatever its derived seed generates.
-    identity: Option<PqValidatorIdentity>,
+    pub(super) identity: Option<PqValidatorIdentity>,
     /// The position of the key's records in the `.vrf` and `.xmss` artifacts of its mnemonic.
     /// It is an account index, never a validator index. `None` selects the lookup by registered
     /// identity.
@@ -142,11 +143,13 @@ impl LocalPq {
 }
 
 #[derive(Default)]
-struct Key {
+pub(super) struct Key {
     xmss: OnceLock<CachedSigner>,
+    pub(super) native_signer:
+        Mutex<Option<Arc<slashing_protection::xmss_signer_v022::FencedXmssSigner>>>,
     /// The XMSS identity, set once the key generated from the seed has been checked against
     /// the keystore. Duties resolve the validator through this value only.
-    verified_public_key: OnceLock<XmssPublicKey>,
+    pub(super) verified_public_key: OnceLock<XmssPublicKey>,
     xmss_ready: AtomicBool,
     prepared_window: Mutex<Option<PreparationWindow>>,
     vrf: OnceCell<VrfTree>,
@@ -176,7 +179,7 @@ impl Key {
         Ok(signer)
     }
 
-    fn mark_xmss_ready(&self, keys_changed: &Notify) {
+    pub(super) fn mark_xmss_ready(&self, keys_changed: &Notify) {
         if !self.xmss_ready.swap(true, Ordering::Relaxed) {
             keys_changed.notify_one();
         }
@@ -192,7 +195,10 @@ pub(super) struct Keys {
     vrf_cache_dir: Option<PathBuf>,
     xmss_cache_dir: Option<PathBuf>,
     xmss_cache_source: Option<xmss_cache_source::Source>,
-    xmss_keys_changed: Arc<Notify>,
+    pub(super) native_private_vrf_prefix: bool,
+    pub(super) native_material_dir: Option<PathBuf>,
+    pub(super) native_fence_dir: Option<PathBuf>,
+    pub(super) xmss_keys_changed: Arc<Notify>,
 }
 
 impl Keys {
@@ -219,6 +225,9 @@ impl Keys {
             vrf_cache_dir: config.vrf_state_cache_dir.clone(),
             xmss_cache_dir: config.xmss_cache_dir.clone(),
             xmss_cache_source,
+            native_private_vrf_prefix: config.pq022_private_vrf_prefix,
+            native_material_dir: config.pq022_material_dir.clone(),
+            native_fence_dir: config.pq022_fence_dir.clone(),
             xmss_keys_changed: Arc::default(),
         }
     }
@@ -250,7 +259,7 @@ impl<T: SlotClock + 'static, E: EthSpec> LighthouseValidatorStore<T, E> {
             .map_err(|_| "PQ XMSS cache registry already initialized".into())
     }
 
-    async fn with_local_pq_key<R: Send + 'static>(
+    pub(super) async fn with_local_pq_key<R: Send + 'static>(
         &self,
         pubkey: PublicKeyBytes,
         signing_method: Arc<SigningMethod>,
@@ -260,7 +269,7 @@ impl<T: SlotClock + 'static, E: EthSpec> LighthouseValidatorStore<T, E> {
             .await
     }
 
-    async fn with_local_pq_key_at<R: Send + 'static>(
+    pub(super) async fn with_local_pq_key_at<R: Send + 'static>(
         &self,
         pubkey: PublicKeyBytes,
         signing_method: Arc<SigningMethod>,
@@ -334,6 +343,9 @@ impl<T: SlotClock + 'static, E: EthSpec> LighthouseValidatorStore<T, E> {
         signing_method: Arc<SigningMethod>,
         slot: Slot,
     ) -> Result<(), Error> {
+        if self.spec.consensus_profile.is_pq022() {
+            return self.prepare_pq022_key(pubkey, signing_method).await;
+        }
         let cache_dir = self.pq_keys.xmss_cache_dir.clone();
         let (loader, imported) = if let (Some(source), Some(registry)) = (
             &self.pq_keys.xmss_cache_source,
@@ -484,6 +496,10 @@ impl<T: SlotClock + 'static, E: EthSpec> LighthouseValidatorStore<T, E> {
     /// A single background worker prepares rolling signing windows one subtree at a time.
     /// It shares the maintenance gate and CPU budget with VRF preparation and signing.
     pub fn start_pq_xmss_preparation(self: &Arc<Self>) {
+        if self.spec.consensus_profile.is_pq022() {
+            // Native leaves come from the key-global reservation stream, not slot subtrees.
+            return;
+        }
         if xmss::FAKE_CRYPTO || !self.spec.is_pq_scheduled() {
             return;
         }
@@ -938,6 +954,8 @@ impl<T: SlotClock + 'static, E: EthSpec> LighthouseValidatorStore<T, E> {
         validity: Option<DutyValidity>,
     ) -> Result<VrfTree, Error> {
         let record = Record::decode(bytes, root).map_err(Error::Middleware)?;
+        let private_prefix =
+            self.spec.consensus_profile.is_pq022() && self.pq_keys.native_private_vrf_prefix;
         self.with_local_pq_key_at(pubkey, signing_method, validity, move |_, local| {
             let _maintenance = maintenance;
             let started = Instant::now();
@@ -946,12 +964,17 @@ impl<T: SlotClock + 'static, E: EthSpec> LighthouseValidatorStore<T, E> {
                 .seeds
                 .vrf_seed()
                 .ok_or_else(|| Error::Middleware("PQ key has no VRF seed".into()))?;
-            let tree = VrfTree::from_slot_zero_state(seed, record.root, &record.branch)
-                .map_err(|error| Error::Middleware(error.into()))?;
+            let tree = if private_prefix {
+                VrfTree::from_private_slot_zero_state(seed, record.root, &record.branch)
+            } else {
+                VrfTree::from_slot_zero_state(seed, record.root, &record.branch)
+            }
+            .map_err(|error| Error::Middleware(error.into()))?;
             info!(
                 ?pubkey,
                 elapsed_ms = started.elapsed().as_millis(),
-                "Verified full PQ RANDAO VRF state"
+                private_prefix,
+                "Verified registered PQ RANDAO VRF state"
             );
             Ok(tree)
         })
@@ -1063,6 +1086,11 @@ impl<T: SlotClock + 'static, E: EthSpec> LighthouseValidatorStore<T, E> {
         attestation: Option<AttestationData>,
         validity: DutyValidity,
     ) -> Result<XmssSignature, Error> {
+        if self.spec.consensus_profile.is_pq022() {
+            return Err(Error::Middleware(
+                "historical slot-leaf signer is unavailable in the SDK0.22 profile".into(),
+            ));
+        }
         let leaf = LeafIndex::try_from(leaf)
             .map_err(|error| Error::Middleware(format!("PQ signature leaf: {error}")))?;
         let signing_method = self.doppelganger_checked_signing_method(pubkey)?;
@@ -1142,31 +1170,55 @@ impl<T: SlotClock + 'static, E: EthSpec> LighthouseValidatorStore<T, E> {
                     let domain = store
                         .signing_context(Domain::BeaconAttester, epoch)
                         .domain_hash(&store.spec);
-                    let result = async {
-                        let leaf = pq::attestation_leaf_index(epoch).map_err(pq_leaf_error)?;
+                    let result = if store.spec.consensus_profile.is_pq022() {
                         store
-                            .sign_pq(
+                            .sign_pq022(
                                 pubkey,
-                                leaf,
-                                data.signing_root(domain),
-                                Some(data.clone()),
+                                super::pq022::NativeSigningRequest::Attestation {
+                                    data: data.clone(),
+                                    domain,
+                                },
                                 DutyValidity::CurrentSlot(data.slot),
                             )
                             .await
-                    }
-                    .await;
-                    match result {
-                        Ok(signature) => {
-                            validator_metrics::inc_counter_vec(
-                                &validator_metrics::SIGNED_ATTESTATIONS_TOTAL,
-                                &[validator_metrics::SUCCESS],
-                            );
-                            Some(SingleAttestation::Pq(SingleAttestationPq {
+                            .map(|signature| {
+                                SingleAttestation::Pq022(types::SingleAttestationPq022 {
+                                    committee_index,
+                                    attester_index,
+                                    data,
+                                    signature,
+                                })
+                            })
+                    } else {
+                        async {
+                            let leaf = pq::attestation_leaf_index(epoch).map_err(pq_leaf_error)?;
+                            store
+                                .sign_pq(
+                                    pubkey,
+                                    leaf,
+                                    data.signing_root(domain),
+                                    Some(data.clone()),
+                                    DutyValidity::CurrentSlot(data.slot),
+                                )
+                                .await
+                        }
+                        .await
+                        .map(|signature| {
+                            SingleAttestation::Pq(SingleAttestationPq {
                                 committee_index,
                                 attester_index,
                                 data,
                                 signature,
-                            }))
+                            })
+                        })
+                    };
+                    match result {
+                        Ok(signed) => {
+                            validator_metrics::inc_counter_vec(
+                                &validator_metrics::SIGNED_ATTESTATIONS_TOTAL,
+                                &[validator_metrics::SUCCESS],
+                            );
+                            Some(signed)
                         }
                         Err(error) => {
                             warn!(?pubkey, ?error, "Unable to sign PQ attestation");
@@ -1187,6 +1239,46 @@ impl<T: SlotClock + 'static, E: EthSpec> LighthouseValidatorStore<T, E> {
         aggregate: Attestation<E>,
         proof: AttestationProof<E>,
     ) -> Result<SignedAggregateAndProof<E>, Error> {
+        if let Attestation::Pq022(aggregate) = aggregate {
+            let slot = aggregate.data.slot;
+            let epoch = slot.epoch(E::slots_per_epoch());
+            if !self.spec.consensus_profile.is_pq022()
+                || aggregate.data.target.epoch != epoch
+                || aggregate.get_committee_indices().len() != 1
+                || proof.is_empty()
+                || self.validator_index(&pubkey) != Some(aggregator_index)
+            {
+                return Err(Error::Middleware(
+                    "invalid native PQ aggregate or signing identity".into(),
+                ));
+            }
+            let message = types::AggregateAndProofPq022 {
+                aggregator_index,
+                aggregate,
+                proof,
+            };
+            let domain = self
+                .signing_context(Domain::AggregateAndProof, epoch)
+                .domain_hash(&self.spec);
+            let signature = self
+                .sign_pq022(
+                    pubkey,
+                    super::pq022::NativeSigningRequest::Duty {
+                        duty: slashing_protection::xmss_signer_v022::Duty::AggregateAndProof,
+                        object_id: super::pq022::slot_object(slot),
+                        signing_root: message.tree_hash_root().signing_root(domain),
+                    },
+                    DutyValidity::CurrentSlot(slot),
+                )
+                .await?;
+            validator_metrics::inc_counter_vec(
+                &validator_metrics::SIGNED_AGGREGATES_TOTAL,
+                &[validator_metrics::SUCCESS],
+            );
+            return Ok(SignedAggregateAndProof::Pq022(
+                types::SignedAggregateAndProofPq022 { message, signature },
+            ));
+        }
         let Attestation::Pq(aggregate) = aggregate else {
             return Err(Error::Middleware(
                 "Expected a PQ attestation aggregate".into(),

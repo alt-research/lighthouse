@@ -1181,6 +1181,15 @@ pub struct Eip8483CurrentSignedEnvelopeContents<E: EthSpec> {
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Encode, Decode)]
 #[serde(bound = "E: EthSpec")]
+pub struct Pq022SignedEnvelopeContents<E: EthSpec> {
+    pub signed_execution_payload_envelope: types::SignedExecutionPayloadEnvelopePq022<E>,
+    pub kzg_proofs: KzgProofs<E>,
+    #[serde(with = "ssz_types::serde_utils::list_of_hex_fixed_vec")]
+    pub blobs: BlobsList<E>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Encode, Decode)]
+#[serde(bound = "E: EthSpec")]
 pub struct PqCurrentSignedEnvelopeContents<E: EthSpec> {
     pub signed_execution_payload_envelope: types::SignedExecutionPayloadEnvelopePqCurrent<E>,
     pub kzg_proofs: KzgProofs<E>,

@@ -2370,6 +2370,25 @@ impl BeaconNodeHttpClient {
         Ok(())
     }
 
+    pub async fn post_beacon_pool_payload_attestations_pq022(
+        &self,
+        messages: &[types::PayloadAttestationMessagePq022],
+    ) -> Result<(), Error> {
+        let mut path = self.eth_path(V1)?;
+        path.path_segments_mut()
+            .map_err(|()| Error::InvalidUrl(self.server.clone()))?
+            .push("beacon")
+            .push("pool")
+            .push("payload_attestations");
+        let bytes: Vec<u8> = messages
+            .iter()
+            .flat_map(|message| message.as_ssz_bytes())
+            .collect();
+        self.post_generic_with_consensus_version_and_ssz_body(path, bytes, None, ForkName::Pq022)
+            .await?;
+        Ok(())
+    }
+
     pub async fn post_beacon_pool_payload_attestations_pq(
         &self,
         messages: &[PayloadAttestationMessagePq],
@@ -2544,6 +2563,25 @@ impl BeaconNodeHttpClient {
     }
 
     /// `POST beacon/rewards/sync_committee`
+    pub async fn post_validator_proposer_preferences_pq022(
+        &self,
+        preferences: &Vec<types::SignedProposerPreferencesPq022>,
+    ) -> Result<(), Error> {
+        let mut path = self.eth_path(V1)?;
+        path.path_segments_mut()
+            .map_err(|()| Error::InvalidUrl(self.server.clone()))?
+            .push("validator")
+            .push("proposer_preferences");
+        self.post_generic_with_consensus_version_and_ssz_body(
+            path,
+            preferences.as_ssz_bytes(),
+            None,
+            ForkName::Pq022,
+        )
+        .await?;
+        Ok(())
+    }
+
     pub async fn post_validator_proposer_preferences_pq(
         &self,
         preferences: &Vec<SignedProposerPreferencesPq>,
@@ -3364,6 +3402,47 @@ impl BeaconNodeHttpClient {
         .await
     }
 
+    pub async fn post_validator_blocks_pq022<E: EthSpec>(
+        &self,
+        slot: Slot,
+        randao_reveal: &VrfProof,
+        graffiti: Option<&Graffiti>,
+    ) -> Result<Pq022BlockAndEnvelope<E>, Error> {
+        let mut path = self.eth_path(V4)?;
+        path.path_segments_mut()
+            .map_err(|()| Error::InvalidUrl(self.server.clone()))?
+            .push("validator")
+            .push("blocks")
+            .push(&slot.to_string());
+        path.query_pairs_mut()
+            .append_pair(
+                "randao_reveal",
+                &serde_utils::hex::encode(randao_reveal.as_ssz_bytes()),
+            )
+            .append_pair("include_payload", "true");
+        if let Some(graffiti) = graffiti {
+            path.query_pairs_mut()
+                .append_pair("graffiti", &graffiti.to_string());
+        }
+        let result = self
+            .post_response_with_response_headers(
+                path,
+                Accept::Json,
+                ForkName::Pq022,
+                self.timeouts.get_validator_block,
+                |request| request.json(&BuilderConfig::empty()),
+                |response, _| async move {
+                    let response: ForkVersionedResponse<
+                        Pq022BlockAndEnvelope<E>,
+                        ProduceBlockV4Metadata,
+                    > = self.json_response(response).await?;
+                    Ok(response.data)
+                },
+            )
+            .await?;
+        result.ok_or(Error::StatusCode(StatusCode::NOT_FOUND))
+    }
+
     pub async fn post_validator_blocks_pq_current<E: EthSpec>(
         &self,
         slot: Slot,
@@ -3984,6 +4063,23 @@ impl BeaconNodeHttpClient {
             contents.as_ssz_bytes(),
             Some(self.timeouts.proposal),
             fork,
+            Some(true),
+            None,
+        )
+        .await?;
+        Ok(())
+    }
+    pub async fn post_beacon_execution_payload_envelope_pq022<E: EthSpec>(
+        &self,
+        contents: &Pq022SignedEnvelopeContents<E>,
+    ) -> Result<(), Error> {
+        let path = self
+            .post_beacon_execution_payload_envelopes_path(Some(BroadcastValidation::Consensus))?;
+        self.post_generic_with_envelope_headers_and_ssz_body(
+            path,
+            contents.as_ssz_bytes(),
+            Some(self.timeouts.proposal),
+            ForkName::Pq022,
             Some(true),
             None,
         )

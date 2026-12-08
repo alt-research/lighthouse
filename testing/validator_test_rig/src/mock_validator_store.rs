@@ -27,6 +27,15 @@ type SignPayloadAttestationFn = Box<
         + Sync,
 >;
 
+type Pq022PayloadFn = Box<
+    dyn Fn(
+            PublicKeyBytes,
+            PayloadAttestationData,
+        )
+            -> BoxFuture<'static, Result<types::PayloadAttestationMessagePq022, StoreError<()>>>
+        + Send
+        + Sync,
+>;
 type PqPayloadFn = Box<
     dyn Fn(
             PublicKeyBytes,
@@ -40,6 +49,16 @@ type PqVrfFn = Box<
         + Send
         + Sync,
 >;
+type Pq022PreferencesFn = Box<
+    dyn Fn(
+            PublicKeyBytes,
+            ProposerPreferences,
+        )
+            -> BoxFuture<'static, Result<types::SignedProposerPreferencesPq022, StoreError<()>>>
+        + Send
+        + Sync,
+>;
+
 type PqPreferencesFn = Box<
     dyn Fn(
             PublicKeyBytes,
@@ -58,6 +77,8 @@ type SignBlockFn =
 pub struct MockValidatorStore {
     sign_payload_attestation: SignPayloadAttestationFn,
     pq_payload: Option<PqPayloadFn>,
+    pq022_payload: Option<Pq022PayloadFn>,
+    pq022_preferences: Option<Pq022PreferencesFn>,
     pq_vrf: Option<PqVrfFn>,
     pq_preferences: Option<PqPreferencesFn>,
     sign_block: Option<SignBlockFn>,
@@ -74,6 +95,8 @@ impl MockValidatorStore {
         Self {
             sign_payload_attestation: Box::new(move |pubkey, data| hook(pubkey, data).boxed()),
             pq_payload: None,
+            pq022_payload: None,
+            pq022_preferences: None,
             pq_vrf: None,
             pq_preferences: None,
             sign_block: None,
@@ -94,6 +117,19 @@ impl MockValidatorStore {
         store
     }
 
+    pub fn with_pq022_payload<F, Fut>(hook: F) -> Self
+    where
+        F: Fn(PublicKeyBytes, PayloadAttestationData) -> Fut + Send + Sync + 'static,
+        Fut: Future<Output = Result<types::PayloadAttestationMessagePq022, StoreError<()>>>
+            + Send
+            + 'static,
+    {
+        let mut store = Self::with_sign_payload_attestation(|_, _| async {
+            panic!("Unexpected legacy signer")
+        });
+        store.pq022_payload = Some(Box::new(move |pubkey, data| hook(pubkey, data).boxed()));
+        store
+    }
     pub fn with_pq_payload<F, Fut>(hook: F) -> Self
     where
         F: Fn(PublicKeyBytes, PayloadAttestationData) -> Fut + Send + Sync + 'static,
@@ -114,6 +150,19 @@ impl MockValidatorStore {
             panic!("Unexpected legacy signer")
         });
         store.pq_vrf = Some(Box::new(move |pubkey, slot| hook(pubkey, slot).boxed()));
+        store
+    }
+    pub fn with_pq022_preferences<F, Fut>(hook: F) -> Self
+    where
+        F: Fn(PublicKeyBytes, ProposerPreferences) -> Fut + Send + Sync + 'static,
+        Fut: Future<Output = Result<types::SignedProposerPreferencesPq022, StoreError<()>>>
+            + Send
+            + 'static,
+    {
+        let mut store = Self::with_sign_payload_attestation(|_, _| async {
+            panic!("Unexpected legacy signer")
+        });
+        store.pq022_preferences = Some(Box::new(move |pubkey, prefs| hook(pubkey, prefs).boxed()));
         store
     }
     pub fn with_pq_preferences<F, Fut>(hook: F) -> Self
@@ -143,6 +192,16 @@ impl ValidatorStore for MockValidatorStore {
             None => Err(StoreError::Middleware("PQ VRF signer unavailable".into())),
         }
     }
+    async fn sign_pq022_payload_attestation(
+        &self,
+        pubkey: PublicKeyBytes,
+        data: PayloadAttestationData,
+    ) -> Result<types::PayloadAttestationMessagePq022, StoreError<()>> {
+        match &self.pq022_payload {
+            Some(hook) => hook(pubkey, data).await,
+            None => Err(StoreError::Middleware("PQ PTC signer unavailable".into())),
+        }
+    }
     async fn sign_pq_payload_attestation(
         &self,
         pubkey: PublicKeyBytes,
@@ -153,6 +212,19 @@ impl ValidatorStore for MockValidatorStore {
             None => Err(StoreError::Middleware("PQ PTC signer unavailable".into())),
         }
     }
+    async fn sign_pq022_proposer_preferences(
+        &self,
+        pubkey: PublicKeyBytes,
+        prefs: ProposerPreferences,
+    ) -> Result<types::SignedProposerPreferencesPq022, StoreError<()>> {
+        match &self.pq022_preferences {
+            Some(hook) => hook(pubkey, prefs).await,
+            None => Err(StoreError::Middleware(
+                "PQ proposer preferences signer unavailable".into(),
+            )),
+        }
+    }
+
     async fn sign_pq_proposer_preferences(
         &self,
         pubkey: PublicKeyBytes,

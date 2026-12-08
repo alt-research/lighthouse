@@ -1452,3 +1452,18 @@ component results.
 
 See SDK022-WIRE-PRODUCER-20261208.json for the owned source hashes, retained
 failed attempts, final component logs and explicit remaining production gates.
+
+2026-12-08 native IL Engine/producer checkpoint: native envelopes preserve
+proof/all request lists while attaching the authenticated parent-branch IL
+snapshot to private `engine_newPayloadPqIlV1`. Responses require a Boolean
+exactly for VALID; FCU uses V5 and never falls back to legacy methods. Native
+IL service/duty scheduling is independent of historical Heze schema selection;
+failed native IL reads abort production. Native bids now apply the previous-slot
+PTC deadline with inclusive-boundary tests. Source-bound locked shipping check,
+638 executed component tests (including both existing isolated tests), unchanged
+52 independent vectors and real release link/version/BN/VC help pass. No
+expected root changed. Self-contained dependency IL material/cold retrieval,
+private omission predicate, external builder, fenced request production, paired
+genesis and complete private network/CI remain open. The common execution mock
+is not native EL crypto acceptance. No persistent devnet or review-ready PR
+started. Evidence: SDK022-NATIVE-ENGINE-IL-20261208.json.

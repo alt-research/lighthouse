@@ -856,11 +856,17 @@ pub fn mock_execution_layer_from_parts<E: EthSpec>(
         HARNESS_GENESIS_TIME
             + (spec.get_slot_duration().as_secs()) * E::slots_per_epoch() * epoch.as_u64()
     });
-    // The mock's Heze Engine fork is historical FOCIL (FCU V5). Current Heze
-    // inherits Gloas FCU V4 and must not activate that incompatible API family.
+    // The mock's Heze Engine time selects IL-aware FCU V5. Native PQ IL
+    // independently needs this surface; integrated historical Heze remains V4.
+    // This common execution mock does not qualify native EL proof verification.
+    let il_epoch = if spec.consensus_profile.is_pq022() {
+        spec.pq_fork_epoch
+    } else {
+        spec.heze_fork_epoch
+    };
     let heze_time = spec
-        .is_heze_scheduled()
-        .then_some(spec.heze_fork_epoch)
+        .inclusion_lists_scheduled()
+        .then_some(il_epoch)
         .flatten()
         .map(|epoch| {
             HARNESS_GENESIS_TIME
@@ -3745,6 +3751,7 @@ where
             .collect();
 
         let request = NewPayloadRequest::Gloas(NewPayloadRequestGloas {
+            native_inclusion_list_transactions: None,
             execution_payload: &signed_envelope.message.payload,
             versioned_hashes,
             parent_beacon_block_root: block.message().parent_root(),

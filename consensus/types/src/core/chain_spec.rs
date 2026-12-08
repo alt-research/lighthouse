@@ -856,6 +856,11 @@ impl ChainSpec {
                 .is_some_and(|heze_fork_epoch| heze_fork_epoch != self.far_future_epoch)
     }
 
+    /// IL duties are independent from historical Heze schema selection.
+    pub fn inclusion_lists_scheduled(&self) -> bool {
+        self.is_heze_scheduled() || self.consensus_profile.is_pq022() && self.is_pq_scheduled()
+    }
+
     /// Returns a full `Fork` struct for a given epoch.
     pub fn fork_at_epoch(&self, epoch: Epoch) -> Fork {
         let current_fork_name = self.fork_name_at_epoch(epoch);
@@ -5771,5 +5776,35 @@ mod pq_rotation_tests {
             restored.fork_at_epoch(Epoch::new(4)),
             spec.fork_at_epoch(Epoch::new(4))
         );
+    }
+}
+
+#[cfg(test)]
+mod native_il_schedule_tests {
+    use super::*;
+    #[test]
+    fn native_il_duties_schedule_without_reinterpreting_heze_schemas() {
+        let mut spec = crate::MinimalEthSpec::default_spec();
+        spec.consensus_profile = ConsensusProfile::Dependency8288Pq022;
+        spec.heze_fork_epoch = None;
+        spec.pq_fork_epoch = Some(Epoch::new(0));
+        assert!(!spec.is_heze_scheduled());
+        assert!(spec.inclusion_lists_scheduled());
+        for epoch in [None, Some(spec.far_future_epoch)] {
+            spec.pq_fork_epoch = epoch;
+            assert!(!spec.inclusion_lists_scheduled());
+        }
+        spec.pq_fork_epoch = Some(Epoch::new(0));
+        for profile in [
+            ConsensusProfile::Historical,
+            ConsensusProfile::Dependency8288Genesis,
+            ConsensusProfile::Pq8288Genesis,
+        ] {
+            spec.consensus_profile = profile;
+            assert!(!spec.inclusion_lists_scheduled());
+        }
+        spec.heze_fork_epoch = Some(Epoch::new(0));
+        spec.consensus_profile = ConsensusProfile::Historical;
+        assert!(spec.inclusion_lists_scheduled());
     }
 }

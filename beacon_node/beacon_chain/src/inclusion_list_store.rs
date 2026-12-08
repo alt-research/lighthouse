@@ -111,9 +111,12 @@ pub struct InclusionListStore<E: EthSpec> {
 impl<E: EthSpec> InclusionListStore<E> {
     pub fn new(spec: &ChainSpec) -> Self {
         // `heze_fork_epoch` holds the far future sentinel when Heze is unscheduled.
-        let first_heze_slot = spec
-            .heze_fork_epoch
-            .filter(|_| spec.is_heze_scheduled())
+        let first_il_epoch = if spec.consensus_profile.is_pq022() {
+            spec.pq_fork_epoch.filter(|_| spec.is_pq_scheduled())
+        } else {
+            spec.heze_fork_epoch.filter(|_| spec.is_heze_scheduled())
+        };
+        let first_heze_slot = first_il_epoch
             .map(|epoch| epoch.start_slot(E::slots_per_epoch()))
             .unwrap_or_else(|| Slot::new(0));
         Self {

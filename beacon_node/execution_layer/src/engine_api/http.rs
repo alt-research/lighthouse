@@ -40,6 +40,7 @@ pub const ENGINE_NEW_PAYLOAD_V2: &str = "engine_newPayloadV2";
 pub const ENGINE_NEW_PAYLOAD_V3: &str = "engine_newPayloadV3";
 pub const ENGINE_NEW_PAYLOAD_V4: &str = "engine_newPayloadV4";
 pub const ENGINE_NEW_PAYLOAD_V5: &str = "engine_newPayloadV5";
+pub const ENGINE_NEW_PAYLOAD_PQ_IL_V1: &str = "engine_newPayloadPqIlV1";
 pub const ENGINE_NEW_PAYLOAD_V7_PQ8288: &str = "engine_newPayloadV7";
 pub const ENGINE_NEW_PAYLOAD_V6: &str = "engine_newPayloadV6";
 pub const ENGINE_NEW_PAYLOAD_TIMEOUT: Duration = Duration::from_secs(8);
@@ -92,6 +93,7 @@ pub static LIGHTHOUSE_CAPABILITIES: &[&str] = &[
     ENGINE_NEW_PAYLOAD_V4,
     ENGINE_NEW_PAYLOAD_V5,
     ENGINE_NEW_PAYLOAD_V7_PQ8288,
+    ENGINE_NEW_PAYLOAD_PQ_IL_V1,
     ENGINE_NEW_PAYLOAD_V6,
     ENGINE_GET_PAYLOAD_V1,
     ENGINE_GET_PAYLOAD_V2,
@@ -628,6 +630,7 @@ impl<T: Clone> CachedResponse<T> {
 pub struct HttpJsonRpc {
     private_pq8288: bool,
     dependency8288: bool,
+    native_pq_il: bool,
     pub client: Client,
     pub url: SensitiveUrl,
     pub execution_timeout_multiplier: u32,
@@ -650,6 +653,7 @@ impl HttpJsonRpc {
             auth: None,
             private_pq8288: false,
             dependency8288: false,
+            native_pq_il: false,
         })
     }
 
@@ -667,6 +671,7 @@ impl HttpJsonRpc {
             auth: Some(auth),
             private_pq8288: false,
             dependency8288: false,
+            native_pq_il: false,
         })
     }
 
@@ -682,6 +687,7 @@ impl HttpJsonRpc {
     pub fn with_consensus_profile(mut self, profile: types::ConsensusProfile) -> Self {
         self.private_pq8288 = profile.is_private_pq8288();
         self.dependency8288 = profile.is_dependency8288();
+        self.native_pq_il = profile.is_pq022();
         self
     }
 
@@ -961,12 +967,33 @@ impl HttpJsonRpc {
                 "PQ8288 payload/profile proof mismatch".into(),
             ));
         }
-        let method = if self.has_dependency_proof_transport() {
+        if self.native_pq_il
+            != matches!(
+                &new_payload_request_gloas.execution_requests,
+                types::ExecutionRequestsRef::Pq022(_)
+            )
+        {
+            return Err(Error::BadResponse(
+                "native PQ execution-request schema/profile mismatch".into(),
+            ));
+        }
+        if self.native_pq_il
+            != new_payload_request_gloas
+                .native_inclusion_list_transactions
+                .is_some()
+        {
+            return Err(Error::BadResponse(
+                "native PQ IL sidecar/profile mismatch".into(),
+            ));
+        }
+        let method = if self.native_pq_il {
+            ENGINE_NEW_PAYLOAD_PQ_IL_V1
+        } else if self.has_dependency_proof_transport() {
             ENGINE_NEW_PAYLOAD_V7_PQ8288
         } else {
             ENGINE_NEW_PAYLOAD_V5
         };
-        let params = json!([
+        let mut params = json!([
             JsonExecutionPayload::Gloas(
                 new_payload_request_gloas
                     .execution_payload
@@ -980,6 +1007,28 @@ impl HttpJsonRpc {
                 .get_execution_requests_list(),
         ]);
 
+        if let Some(transactions) = new_payload_request_gloas.native_inclusion_list_transactions {
+            params
+                .as_array_mut()
+                .expect("constructed parameter array")
+                .push(serde_json::to_value(JsonInclusionListV1(transactions))?);
+            let response: JsonPayloadStatusV2 = self
+                .rpc_request(
+                    method,
+                    params,
+                    ENGINE_NEW_PAYLOAD_TIMEOUT * self.execution_timeout_multiplier,
+                )
+                .await?;
+            let status: PayloadStatusV1 = response.into();
+            if (status.status == PayloadStatusV1Status::Valid)
+                != status.inclusion_list_satisfied.is_some()
+            {
+                return Err(Error::BadResponse(
+                    "native PQ IL satisfaction must be present exactly when VALID".into(),
+                ));
+            }
+            return Ok(status);
+        }
         let response: JsonPayloadStatusV1 = self
             .rpc_request(
                 method,
@@ -1488,6 +1537,7 @@ impl HttpJsonRpc {
             new_payload_v4: capabilities.contains(ENGINE_NEW_PAYLOAD_V4),
             new_payload_v5: capabilities.contains(ENGINE_NEW_PAYLOAD_V5),
             new_payload_v7_pq8288: capabilities.contains(ENGINE_NEW_PAYLOAD_V7_PQ8288),
+            new_payload_pq_il_v1: capabilities.contains(ENGINE_NEW_PAYLOAD_PQ_IL_V1),
             new_payload_v6: capabilities.contains(ENGINE_NEW_PAYLOAD_V6),
             forkchoice_updated_v1: capabilities.contains(ENGINE_FORKCHOICE_UPDATED_V1),
             forkchoice_updated_v2: capabilities.contains(ENGINE_FORKCHOICE_UPDATED_V2),
@@ -1652,9 +1702,13 @@ impl HttpJsonRpc {
                 }
             }
             NewPayloadRequest::Gloas(new_payload_request_gloas) => {
-                if (self.has_dependency_proof_transport()
-                    && engine_capabilities.new_payload_v7_pq8288
+                if (self.native_pq_il
+                    && engine_capabilities.new_payload_pq_il_v1
                     && engine_capabilities.get_payload_v8)
+                    || (!self.native_pq_il
+                        && self.has_dependency_proof_transport()
+                        && engine_capabilities.new_payload_v7_pq8288
+                        && engine_capabilities.get_payload_v8)
                     || (!self.has_dependency_proof_transport()
                         && engine_capabilities.new_payload_v5)
                 {
@@ -1731,9 +1785,9 @@ impl HttpJsonRpc {
                 }
             }
             ForkName::Pq022 => {
-                if (self.has_dependency_proof_transport()
+                if (self.native_pq_il
                     && engine_capabilities.get_payload_v8
-                    && engine_capabilities.new_payload_v7_pq8288)
+                    && engine_capabilities.new_payload_pq_il_v1)
                     || (!self.has_dependency_proof_transport()
                         && engine_capabilities.get_payload_v6)
                 {
@@ -1758,6 +1812,26 @@ impl HttpJsonRpc {
         custody_columns: Option<&[ColumnIndex]>,
     ) -> Result<ForkchoiceUpdatedResponse, Error> {
         let engine_capabilities = self.get_engine_capabilities(None).await?;
+        if self.native_pq_il {
+            if maybe_payload_attributes
+                .as_ref()
+                .is_some_and(|attributes| !matches!(attributes, PayloadAttributes::V5(_)))
+            {
+                return Err(Error::UnsupportedForkVariant(
+                    "native PQ IL requires V5 attributes".into(),
+                ));
+            }
+            if !engine_capabilities.forkchoice_updated_v5
+                || !engine_capabilities.new_payload_pq_il_v1
+            {
+                return Err(Error::RequiredMethodUnsupported(
+                    "native PQ IL Engine capability",
+                ));
+            }
+            return self
+                .forkchoice_updated_v5(forkchoice_state, maybe_payload_attributes, custody_columns)
+                .await;
+        }
         if self.has_dependency_proof_transport() {
             if maybe_payload_attributes
                 .as_ref()
@@ -2842,6 +2916,7 @@ mod private_pq8288_tests {
         let payload = payload();
         let requests = ExecutionRequestsPqCurrent::default();
         let request = NewPayloadRequestGloas {
+            native_inclusion_list_transactions: None,
             execution_payload: &payload,
             versioned_hashes: vec![],
             parent_beacon_block_root: Hash256::ZERO,
@@ -2875,6 +2950,7 @@ mod private_pq8288_tests {
         let requests = ExecutionRequestsPqCurrent::default();
         let request = || {
             NewPayloadRequest::Gloas(NewPayloadRequestGloas {
+                native_inclusion_list_transactions: None,
                 execution_payload: &payload,
                 versioned_hashes: vec![],
                 parent_beacon_block_root: Hash256::ZERO,
@@ -2936,5 +3012,161 @@ mod private_pq8288_tests {
         let echo = client(&server, true, true);
         let _ = echo.get_payload_bodies_by_hash_v2::<Spec>(vec![]).await;
         assert_eq!(last(&server)["method"], "engine_getPayloadBodiesByHashV3");
+    }
+}
+
+#[cfg(test)]
+mod native_pq_il_engine_tests {
+    use super::*;
+    use crate::test_utils::{DEFAULT_ENGINE_CAPABILITIES, MockServer};
+    use types::{ConsensusProfile, ExecutionRequestsPq022, ExecutionRequestsRef, MinimalEthSpec};
+    type E = MinimalEthSpec;
+
+    fn client(server: &MockServer<E>) -> HttpJsonRpc {
+        use crate::auth::JwtKey;
+        use crate::test_utils::DEFAULT_JWT_SECRET;
+        HttpJsonRpc::new_with_auth(
+            SensitiveUrl::parse(&server.url()).unwrap(),
+            Auth::new(JwtKey::from_slice(&DEFAULT_JWT_SECRET).unwrap(), None, None).unwrap(),
+            None,
+        )
+        .unwrap()
+        .with_consensus_profile(ConsensusProfile::Dependency8288Pq022)
+    }
+    fn response(status: &str, satisfaction: Option<bool>) -> serde_json::Value {
+        let mut value = json!({"id": STATIC_ID, "jsonrpc": JSONRPC_VERSION,
+            "result": {"status": status, "latestValidHash": null, "validationError": null}});
+        if let Some(satisfied) = satisfaction {
+            value["result"]["inclusionListSatisfied"] = json!(satisfied);
+        }
+        value
+    }
+
+    #[tokio::test]
+    async fn native_il_engine_preserves_proof_requests_and_exact_valid_only_verdict() {
+        let server = MockServer::<E>::unit_testing();
+        let api = client(&server);
+        let payload = types::ExecutionPayloadGloas::<E> {
+            dependency_proof: Some(types::DependencyProof8288::empty()),
+            ..Default::default()
+        };
+        let requests = ExecutionRequestsPq022::<E>::default();
+        for (status, verdict, valid) in [
+            ("VALID", Some(false), true),
+            ("VALID", Some(true), true),
+            ("VALID", None, false),
+            ("SYNCING", None, true),
+            ("ACCEPTED", None, true),
+            ("INVALID", None, true),
+            ("SYNCING", Some(false), false),
+            ("INVALID", Some(true), false),
+        ] {
+            server.push_preloaded_response(response(status, verdict));
+            let result = api
+                .new_payload_v5_gloas(NewPayloadRequestGloas {
+                    execution_payload: &payload,
+                    versioned_hashes: vec![],
+                    parent_beacon_block_root: Hash256::ZERO,
+                    execution_requests: ExecutionRequestsRef::Pq022(&requests),
+                    native_inclusion_list_transactions: Some(
+                        ProgressiveTransactions::new(vec![
+                            ssz_types::ProgressiveVariableList::new(vec![3_u8, 0, 1]).unwrap(),
+                        ])
+                        .unwrap(),
+                    ),
+                })
+                .await;
+            assert_eq!(result.is_ok(), valid, "{status}/{verdict:?}: {result:?}");
+            if let Ok(result) = result {
+                assert_eq!(result.inclusion_list_satisfied, verdict);
+            }
+            let sent: serde_json::Value = server.ctx.previous_request.lock().clone().unwrap();
+            assert_eq!(sent["method"], ENGINE_NEW_PAYLOAD_PQ_IL_V1);
+            assert_eq!(sent["params"].as_array().unwrap().len(), 5);
+            assert_eq!(sent["params"][0]["dependencyProof"], "0x");
+            assert_eq!(sent["params"][3], json!([]));
+            assert_eq!(sent["params"][4], json!(["0x030001"]));
+        }
+    }
+
+    #[tokio::test]
+    async fn native_il_engine_never_falls_back_to_legacy_payload_or_forkchoice() {
+        let server = MockServer::<E>::unit_testing();
+        let api = client(&server);
+        let payload = types::ExecutionPayloadGloas::<E> {
+            dependency_proof: Some(types::DependencyProof8288::empty()),
+            ..Default::default()
+        };
+        let requests = ExecutionRequestsPq022::<E>::default();
+        let request = || {
+            NewPayloadRequest::Gloas(NewPayloadRequestGloas {
+                execution_payload: &payload,
+                versioned_hashes: vec![],
+                parent_beacon_block_root: Hash256::ZERO,
+                execution_requests: ExecutionRequestsRef::Pq022(&requests),
+                native_inclusion_list_transactions: Some(ProgressiveTransactions::empty()),
+            })
+        };
+        for (new, get, fcu) in [
+            (false, true, true),
+            (true, false, true),
+            (true, true, false),
+        ] {
+            let mut capabilities = DEFAULT_ENGINE_CAPABILITIES;
+            capabilities.new_payload_v7_pq8288 = true;
+            capabilities.new_payload_pq_il_v1 = new;
+            capabilities.get_payload_v8 = get;
+            capabilities.forkchoice_updated_v5 = fcu;
+            *api.engine_capabilities_cache.lock().await = Some(CachedResponse::new(capabilities));
+            if !new || !get {
+                assert!(matches!(
+                    api.new_payload(request()).await,
+                    Err(Error::RequiredMethodUnsupported(_))
+                ));
+            }
+            if !new || !fcu {
+                assert!(matches!(
+                    api.forkchoice_updated(
+                        ForkchoiceState {
+                            head_block_hash: ExecutionBlockHash::default(),
+                            safe_block_hash: ExecutionBlockHash::default(),
+                            finalized_block_hash: ExecutionBlockHash::default(),
+                        },
+                        None,
+                        None
+                    )
+                    .await,
+                    Err(Error::RequiredMethodUnsupported(_))
+                ));
+            }
+        }
+        let mut missing = request().as_gloas().unwrap().clone();
+        missing.native_inclusion_list_transactions = None;
+        assert!(matches!(
+            api.new_payload_v5_gloas(missing).await,
+            Err(Error::BadResponse(_))
+        ));
+        let mut capabilities = DEFAULT_ENGINE_CAPABILITIES;
+        capabilities.new_payload_pq_il_v1 = true;
+        capabilities.get_payload_v8 = true;
+        *api.engine_capabilities_cache.lock().await = Some(CachedResponse::new(capabilities));
+        server.push_preloaded_response(json!({"id": STATIC_ID, "jsonrpc": JSONRPC_VERSION,
+            "result": {"payloadStatus": {"status":"VALID", "latestValidHash": null,
+                "validationError":null, "inclusionListSatisfied":false}, "payloadId":null}}));
+        let result = api
+            .forkchoice_updated(
+                ForkchoiceState {
+                    head_block_hash: ExecutionBlockHash::default(),
+                    safe_block_hash: ExecutionBlockHash::default(),
+                    finalized_block_hash: ExecutionBlockHash::default(),
+                },
+                None,
+                None,
+            )
+            .await
+            .unwrap();
+        assert_eq!(result.payload_status.inclusion_list_satisfied, Some(false));
+        let sent: serde_json::Value = server.ctx.previous_request.lock().clone().unwrap();
+        assert_eq!(sent["method"], ENGINE_FORKCHOICE_UPDATED_V5);
     }
 }

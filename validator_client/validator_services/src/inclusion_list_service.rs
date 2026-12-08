@@ -13,7 +13,7 @@ use validator_store::{DutyValidity, ValidatorStore};
 pub fn start<S: ValidatorStore + 'static, T: SlotClock + 'static>(
     duties: Arc<DutiesService<S, T>>,
 ) {
-    if !duties.spec.is_heze_scheduled() {
+    if !duties.spec.inclusion_lists_scheduled() {
         return;
     }
     duties.executor.clone().spawn(

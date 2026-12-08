@@ -1,0 +1,94 @@
+{
+  "date": "2026-12-08",
+  "parent": "79057bc9236207fbc12824890be5e9db811edd4d",
+  "scope": "Native Engine IL view, independently scheduled duties, PTC bid timing and full local binary component. Not full native mode5 IL/builder or whole-devnet acceptance.",
+  "source_pins": {
+    "eip8288": "7188434ff8a816c192663fb8b150ae344ad52fa3",
+    "pq": "780d3d1f6f2d70e54adf277ae124a53b95011bc2",
+    "sdk": "9d84a9bf3f07f812c6ad7b7126787defa8db61f4"
+  },
+  "source_sha256": {
+    "beacon_node/beacon_chain/src/beacon_chain.rs": "fa506321762b99b1dd7b5d6b72c6f48b4d603526837f11294e4ac623ad53887c",
+    "beacon_node/beacon_chain/src/block_production/gloas.rs": "cc61e027e74f94b8687337af71720d9250a5dbeef39c22701ba1fae4a0718f76",
+    "beacon_node/beacon_chain/src/inclusion_list_store.rs": "0c02e895b0a240499b25c507189638ecc1b5b1bef40be22e6a9749263144f292",
+    "beacon_node/beacon_chain/src/payload_bid_verification/gossip_verified_bid.rs": "a696c768fdf9eb3ce997bb95b575bb86d8910dcbedbc3019b090595997939f32",
+    "beacon_node/beacon_chain/src/payload_envelope_verification/current.rs": "cb7fcd67246a2b61bdb8d89641b24480390ddabf04ab5aa1eb0d0306e6a4483f",
+    "beacon_node/beacon_chain/src/payload_envelope_verification/eip8483.rs": "dfec31f3547e9d999190ff3167a2ea5408ecded720b93b90e0852c0821136641",
+    "beacon_node/beacon_chain/src/payload_envelope_verification/mod.rs": "6d3cde445598e1ab7e0accd390726424b31eb6016f19ae24547726e6ee767d4d",
+    "beacon_node/beacon_chain/src/payload_envelope_verification/payload_notifier.rs": "bbc12f815d07c8b929ba98488ed1ded29efbd4ff3bd64fc102a091fbe608276a",
+    "beacon_node/beacon_chain/src/payload_envelope_verification/pq.rs": "5bbc7868ba2310a203cc172bb65869edfa050e50a9078bba0ac5824e01aeb299",
+    "beacon_node/beacon_chain/src/test_utils.rs": "42025e8aeb0ffc596083636bbc71cc27974ab809dbe487e00f5303cf37d13fb7",
+    "beacon_node/beacon_chain/tests/pq.rs": "87739376075b9beca71c4afb666d09a93c74b2fba93c7ff30b9a6fdca9c2196c",
+    "beacon_node/execution_layer/src/engine_api.rs": "7ae370f7f7dfdd13e8e9d346678e8af8107820d2e4235b3cc09c84fc719ff643",
+    "beacon_node/execution_layer/src/engine_api/http.rs": "0fca30dfbf7a7bb493a1a59675a51461b099140fbd614d70540a09e4d7181652",
+    "beacon_node/execution_layer/src/engine_api/new_payload_request.rs": "a2da6fe23de34f73ddd8b8fac09772f7fe3c552716d6d98b4ef995a2a843818f",
+    "beacon_node/execution_layer/src/test_utils/mod.rs": "89da568e89b6a1f69cd2467f4f6a171ed1fb82a42cd673253acf15369899d282",
+    "consensus/types/src/core/chain_spec.rs": "0b1d865fa011675d109e3657f3a05134be127e2cfa9bbab517c42344bbf72b8f",
+    "validator_client/validator_services/src/duties_service.rs": "e5a1300aa5eead14d461cac7a0b3743c04db427db5da9885cb6d84e54ccdb427",
+    "validator_client/validator_services/src/inclusion_list_service.rs": "12e400897ddb7f3c8781182a15580304f8b50e2cdf45b14fca0cc00715503c79"
+  },
+  "checks": {
+    "shipping_locked_check": true,
+    "execution_layer_library_tests": 67,
+    "beacon_chain_library_tests": 453,
+    "existing_isolated_tests_explicitly_executed": 2,
+    "native_il_policy_and_schedule_tests": 2,
+    "validator_services_library_tests": 113,
+    "actual_native_http_integration_tests": 1,
+    "total_executed": 638,
+    "failed": 0,
+    "new_skips": 0,
+    "unexecuted_existing_ignored_tests": 0,
+    "fixed_schema_check": "unchanged",
+    "independent_full_native_vectors": 52,
+    "independent_presets": 2,
+    "shipping_locked_release_link": true,
+    "binary_version_bn_vc_help": true,
+    "stale_git_metadata_absent": true
+  },
+  "image": {
+    "component_manifest": "sha256:87092cec6cdd85a8741ccbd912df248402f27eb9d6c497fa2e8a3cb23a513980",
+    "release_tag": "lighthouse:pq022-native-engine-il-release",
+    "release_manifest": "sha256:4a3a2553000c8ee745f7f23fb3fa359bdc0aad0c680d776c9f496632996b5f3b",
+    "binary_sha256": "1b8782c786db6ad4fb721e388ca1760d3e5a571e18d95819e993ea556c3c41e4"
+  },
+  "logs": {
+    "docs/reviews/pq-consolidation/sdk022-native-engine-il-20261208/first.log.gz": {
+      "sha256": "e81eaaa27c05f3f2f7190732ee73b8c32dc012467401444390e17df08c63fb9c",
+      "uncompressed_sha256": "469c25e0640c1243c5d30ad2658bb16ac72cab620ecb89bd732344a6c9ffff9c"
+    },
+    "docs/reviews/pq-consolidation/sdk022-native-engine-il-20261208/second.log.gz": {
+      "sha256": "844ef9c9a33af6c0a3e319472d34f386b8877a26c88ec66eb5addb554f6e40bb",
+      "uncompressed_sha256": "5493afe75578de6c955ac4b7286e51bcd8a8855436e9567a8852c10f6e2ff187"
+    },
+    "docs/reviews/pq-consolidation/sdk022-native-engine-il-20261208/third.log.gz": {
+      "sha256": "aeb0e7f8bc9b6ab63ffb3a7e14bcd4ca320366c096645a1fb7a9fccc8f022f5f",
+      "uncompressed_sha256": "ddf9c87c7e297bf0ccfffcfc7ae90a1e9c00a9427a574d25574181c27cf91306"
+    },
+    "docs/reviews/pq-consolidation/sdk022-native-engine-il-20261208/fourth.log.gz": {
+      "sha256": "700d40b18a6135d8d64be808dcae38c0780f8c63563bced0453e287c87d5816a",
+      "uncompressed_sha256": "ac287da3317047d151bbcfaa67103fdc6eeb68e5a6336f49c9c605aa10273d0e"
+    },
+    "docs/reviews/pq-consolidation/sdk022-native-engine-il-20261208/fifth.log.gz": {
+      "sha256": "77436fa678a8b977cb9f7bcdb4c1b1bbe3794c6c9b6150d71402d1d087bf89d1",
+      "uncompressed_sha256": "79e11f7e3d38a298db768a30340ba0cd3c3134bca04c9b624d61a2a2c0bb33a4"
+    },
+    "docs/reviews/pq-consolidation/sdk022-native-engine-il-20261208/release.log.gz": {
+      "sha256": "91d73f050123906bad0dbc3041be6082708f09e1eb32a6f5b6705dc72965b59c",
+      "uncompressed_sha256": "7e09b4c3faaad2aee1823f39531f07f73800d2aef5620a6e43bddb5a6581bcdd"
+    }
+  },
+  "failed_attempts": [
+    "Initial new transport tests used an unavailable mock listen method and a wrong progressive-list conversion; the new harness was corrected without changing execution expectations.",
+    "Added producer fail-closed path needed qualified ForkName.",
+    "Response tests initially used the echo route, which echoes requests rather than consuming preloaded replies; real root requests are now captured and parsed.",
+    "Full unchanged native producer regression exposed the common execution mock retaining Gloas FCU timing despite native IL V5 attributes. Its schedule now follows the explicit IL policy; crypto/state assertions remain unchanged. This common execution mock is not native EL proof qualification."
+  ],
+  "remaining": [
+    "Self-contained dependency IL proof package production, peer/cold retrieval and authenticated gate",
+    "Private mode5 omission predicate and actual mandatory-set availability",
+    "Production fenced native request CLI, paired genesis and deposit/exit lifecycle",
+    "External builder coverage, candidate selection and real builder process",
+    "Scheduler/performance/recovery, Dora, complete fresh independent devnet and exact-head hosted CI"
+  ]
+}

@@ -46,6 +46,7 @@ pub const DEFAULT_ENGINE_CAPABILITIES: EngineCapabilities = EngineCapabilities {
     new_payload_v5: true,
     new_payload_v6: true,
     new_payload_v7_pq8288: false,
+    new_payload_pq_il_v1: false,
     forkchoice_updated_v1: true,
     forkchoice_updated_v2: true,
     forkchoice_updated_v3: true,
@@ -732,6 +733,9 @@ pub fn serve<E: EthSpec>(
         .and(warp::body::json())
         .and(ctx_filter.clone())
         .and_then(|body: serde_json::Value, ctx: Arc<Context<E>>| async move {
+            // Record real requests even when a transport unit test supplies a
+            // preloaded response. This never supplies consensus authority.
+            *ctx.previous_request.lock() = Some(body.clone());
             let id = body
                 .get("id")
                 .and_then(serde_json::Value::as_u64)

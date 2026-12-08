@@ -867,7 +867,7 @@ pub fn start_update_service<S: ValidatorStore + 'static, T: SlotClock + 'static>
 
     // Spawn the task which keeps track of the inclusion list committee duties.
     // Only track IL committee duties if the heze fork is scheduled
-    if core_duties_service.spec.is_heze_scheduled() {
+    if core_duties_service.spec.inclusion_lists_scheduled() {
         let duties_service = core_duties_service.clone();
         core_duties_service.executor.spawn(
             async move {

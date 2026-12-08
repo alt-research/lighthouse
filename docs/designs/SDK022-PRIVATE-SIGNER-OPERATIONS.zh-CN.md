@@ -147,3 +147,14 @@ PY
 组件测试已覆盖2²⁰边界的真实 VC producer、31-bit最后slot、分支方向、错误seed/root/window/branch、缺失/超大/非普通文件和旧 slot-zero 解码拒绝。
 测试采用公开固定种子和明确的合成上层 anchor，只证明窗口打开/恢复路径，不声称完成生成整个2³¹叶树的官方 KAT。
 完整自有 devnet 和最新提交的全部 CI 仍须在剩余 builder/EL 缺口完成后执行。
+
+## 原生 IL Engine 组件状态（2026-12-08）
+
+原生 profile 使用私有 `engine_newPayloadPqIlV1` 与 IL-aware FCU V5，要求原生
+request schema、dependency proof 和本地已认证 IL 视图同时存在。EL genesis 应显式
+选择 `dependency8288.inclusionLists = "eth2030-pq-il-v1"` 及
+`requests = "pq780d3d1f-xmss022-v1"`。旧四参数私有网络保持原解释。
+IL 服务和职责刷新已使用独立调度条件，不依赖仅选旧 schema 的 Heze 判断；读取失败
+将停止该次原生构建。638项组件与真实 release 构建通过，完整整网尚未验收。
+依赖 IL proof 包、外部 builder、生产登记/退出工具和配对 genesis 仍需继续完成；
+不能用当前组件镜像宣告所有8288/PQC行为已覆盖。

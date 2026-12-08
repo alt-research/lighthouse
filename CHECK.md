@@ -1,3 +1,11 @@
+## 2026-12-08: Native Engine IL bridge and bid timing
+
+- [x] Carry a native authenticated IL snapshot alongside the unchanged payload/proof/all execution-request lists.
+- [x] Require explicit private Engine capability and exact VALID-only satisfaction responses; preserve historical four-parameter methods.
+- [ ] Use IL-aware FCU and retain execution-valid/IL-unsatisfied as EMPTY without weakening local availability.
+- [x] Apply the previous-slot PTC deadline to native bids, including boundary tests.
+- [x] Run source-bound shipping checks and all affected component tests before claiming closure; material/builder/full-network gates remain open.
+
 ## 2026-12-08: Independent latest8288 mode5 integration
 
 - [x] Preserve maintained eth2030 ancestry, private profile behavior and original consensus roots.

@@ -7434,6 +7434,7 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
                 ProgressiveTransactions::new(transactions).map_err(Into::into)
             }) {
                 Ok(transactions) => Some(transactions),
+                Err(e) if prepare_slot_fork == types::ForkName::Pq022 => return Err(e),
                 Err(e) => {
                     warn!(
                         ?head_root,

@@ -2014,26 +2014,28 @@ where
         .await;
     let (inclusion_list_transactions, inclusion_list_bits) = if fork.inclusion_lists_enabled() {
         let inner_chain = chain.clone();
-        let ProposerInclusionLists { transactions, bits } = chain
+        let prepared_lists = chain
             .spawn_blocking_handle(
                 move || inner_chain.proposer_inclusion_lists(parent_beacon_block_root, slot),
                 "prepare_execution_payload_inclusion_lists",
             )
             .instrument(debug_span!("proposer_inclusion_lists"))
             .await
-            .map_err(|e| BlockProductionError::BeaconChain(Box::new(e)))?
-            .unwrap_or_else(|error| {
-                warn!(
-                    ?parent_beacon_block_root,
-                    %slot,
-                    ?error,
-                    "Failed to read inclusion lists, building payload without them"
-                );
+            .map_err(|e| BlockProductionError::BeaconChain(Box::new(e)))?;
+        let ProposerInclusionLists { transactions, bits } = match prepared_lists {
+            Ok(lists) => lists,
+            Err(error) if fork == types::ForkName::Pq022 => {
+                return Err(BlockProductionError::BeaconChain(Box::new(error)));
+            }
+            Err(error) => {
+                warn!(?parent_beacon_block_root, %slot, ?error,
+                    "Failed to read inclusion lists, building payload without them");
                 ProposerInclusionLists {
                     transactions: ProgressiveTransactions::empty(),
                     bits: BitVector::new(),
                 }
-            });
+            }
+        };
         metrics::inc_counter_by(
             &metrics::INCLUSION_LIST_TRANSACTIONS_PREPARE_EXECUTION_PAYLOAD_TOTAL,
             transactions.len() as u64,

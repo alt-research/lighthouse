@@ -66,6 +66,26 @@ fn verify_bid_slot_with_tolerance<C: SlotClock>(
     }
 }
 
+fn verify_pq_bid_ptc_deadline<C: SlotClock>(
+    fork: ForkName,
+    bid_slot: Slot,
+    clock: &C,
+    spec: &ChainSpec,
+) -> Result<(), PayloadBidError> {
+    if matches!(fork, ForkName::Pq | ForkName::Pq022) {
+        let now = clock
+            .now_duration()
+            .ok_or(PayloadBidError::UnableToReadSlot)?;
+        let previous_start = clock
+            .start_of(bid_slot.saturating_sub(1_u64))
+            .ok_or(PayloadBidError::UnableToReadSlot)?;
+        if now < previous_start.saturating_add(spec.get_payload_attestation_due()) {
+            return Err(PayloadBidError::InvalidBidSlot { bid_slot });
+        }
+    }
+    Ok(())
+}
+
 fn verify_bid_payment_and_blobs<E: EthSpec>(
     bid: ExecutionPayloadBidRef<E>,
     spec: &ChainSpec,
@@ -369,19 +389,14 @@ impl<E: EthSpec> GossipVerifiedPayloadBid<E> {
             ctx.spec.maximum_gossip_clock_disparity(),
         )?;
 
-        if matches!(signed_bid.as_ref(), SignedExecutionPayloadBid::Pq(_)) {
-            let now = ctx
-                .slot_clock
-                .now_duration()
-                .ok_or(PayloadBidError::UnableToReadSlot)?;
-            let previous_start = ctx
-                .slot_clock
-                .start_of(bid_slot.saturating_sub(1_u64))
-                .ok_or(PayloadBidError::UnableToReadSlot)?;
-            if now < previous_start.saturating_add(ctx.spec.get_payload_attestation_due()) {
-                return Err(PayloadBidError::InvalidBidSlot { bid_slot });
-            }
-        }
+        verify_pq_bid_ptc_deadline(
+            signed_bid
+                .fork_name(ctx.spec)
+                .map_err(PayloadBidError::InconsistentFork)?,
+            bid_slot,
+            ctx.slot_clock,
+            ctx.spec,
+        )?;
 
         // TODO(gloas): Extract into `bid_value_over_threshold` on the bid cache and potentially
         // make this more sophisticated than just a <= check.
@@ -810,6 +825,33 @@ mod tests {
 mod bid_clock_boundary_tests {
     use super::*;
     use slot_clock::TestingSlotClock;
+    #[test]
+    fn native_and_legacy_pq_bid_begin_at_previous_slot_ptc_deadline() {
+        let clock = TestingSlotClock::new(
+            Slot::new(0),
+            Duration::from_secs(100),
+            Duration::from_secs(12),
+        );
+        let spec = types::MinimalEthSpec::default_spec();
+        let bid = Slot::new(10);
+        let due = clock.start_of(bid - 1).unwrap() + spec.get_payload_attestation_due();
+        for fork in [ForkName::Pq, ForkName::Pq022] {
+            clock.set_current_time(due - Duration::from_nanos(1));
+            assert!(matches!(
+                verify_pq_bid_ptc_deadline(fork, bid, &clock, &spec),
+                Err(PayloadBidError::InvalidBidSlot { .. })
+            ));
+            for time in [due, due + Duration::from_nanos(1)] {
+                clock.set_current_time(time);
+                assert!(verify_pq_bid_ptc_deadline(fork, bid, &clock, &spec).is_ok());
+            }
+        }
+        clock.set_current_time(due - Duration::from_secs(1));
+        for fork in [ForkName::Gloas, ForkName::Heze, ForkName::PqCurrent] {
+            assert!(verify_pq_bid_ptc_deadline(fork, bid, &clock, &spec).is_ok());
+        }
+    }
+
     #[test]
     fn current_or_next_slot_has_inclusive_disparity_endpoints() {
         let clock = TestingSlotClock::new(

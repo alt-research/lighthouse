@@ -278,7 +278,34 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
         let message = &projected.message;
         let block_root = message.beacon_block_root;
         let slot = message.payload.slot_number;
-        let request = payload_request::<T::EthSpec>(&envelope, &bid);
+        let mut request = payload_request::<T::EthSpec>(&envelope, &bid);
+        if fork == types::ForkName::Pq022 {
+            let parent_root = envelope.parent_beacon_block_root();
+            let list_slot = slot.saturating_sub(1_u64);
+            let is_trusted_anchor = slot <= self.store.get_anchor_info().anchor_slot
+                && block_root
+                    == self
+                        .canonical_head
+                        .cached_head()
+                        .finalized_checkpoint()
+                        .root;
+            let transactions = if is_trusted_anchor {
+                Vec::new()
+            } else {
+                let chain = self.clone();
+                self.spawn_blocking_handle(
+                    move || chain.get_inclusion_list_transactions(parent_root, list_slot, true),
+                    "native_envelope_inclusion_list_transactions",
+                )
+                .await??
+            };
+            if let NewPayloadRequest::Gloas(base) = &mut request {
+                base.native_inclusion_list_transactions = Some(
+                    types::ProgressiveTransactions::new(transactions)
+                        .map_err(BeaconChainError::from)?,
+                );
+            }
+        }
         if self.execution_layer.is_none() {
             request
                 .perform_optimistic_sync_verifications_with_profile(
@@ -333,6 +360,7 @@ fn payload_request<'a, E: EthSpec>(
     bid: &'a SignedExecutionPayloadBid<E>,
 ) -> NewPayloadRequest<'a, E> {
     NewPayloadRequest::Gloas(NewPayloadRequestGloas {
+        native_inclusion_list_transactions: None,
         execution_payload: envelope.payload(),
         versioned_hashes: bid
             .message()

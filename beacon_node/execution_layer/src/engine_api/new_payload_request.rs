@@ -59,6 +59,9 @@ pub struct NewPayloadRequest<'block, E: EthSpec> {
     pub execution_requests: ExecutionRequestsRef<'block, E>,
     #[superstruct(only(Heze), partial_getter(rename = "execution_requests_heze"))]
     pub execution_requests: &'block ExecutionRequestsGloas<E>,
+    /// Private native Engine sidecar; it is not part of consensus SSZ.
+    #[superstruct(only(Gloas))]
+    pub native_inclusion_list_transactions: Option<ProgressiveTransactions>,
     #[superstruct(only(Heze))]
     pub inclusion_list_transactions: ProgressiveTransactions,
 }

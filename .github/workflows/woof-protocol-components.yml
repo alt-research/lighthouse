@@ -161,6 +161,17 @@ jobs:
           cargo test --locked --release -p http_api --features spec-minimal --test bn_http_api_spec_minimal_tests native_il_http_json_ssz_events_and_gossip_keep_real_authentication 2>&1 | tee woof-test-results/native-il-http.log
           rg -Fxq 'test native_il_tests::native_il_http_json_ssz_events_and_gossip_keep_real_authentication ... ok' woof-test-results/native-il-http.log
           rg -Fq 'test result: ok. 1 passed; 0 failed; 0 ignored;' woof-test-results/native-il-http.log
+      - name: Check native IL Engine boundaries and production scheduling
+        run: |
+          cargo test --locked --release -p execution_layer --lib native_pq_il_engine_tests 2>&1 | tee woof-test-results/native-il-engine.log
+          for case in native_il_engine_preserves_proof_requests_and_exact_valid_only_verdict native_il_engine_never_falls_back_to_legacy_payload_or_forkchoice; do
+            rg -Fq "$case ... ok" woof-test-results/native-il-engine.log
+          done
+          rg -Fq 'test result: ok. 2 passed; 0 failed; 0 ignored;' woof-test-results/native-il-engine.log
+          cargo test --locked --release -p types --features spec-minimal --lib native_il_duties_schedule_without_reinterpreting_heze_schemas 2>&1 | tee woof-test-results/native-il-schedule.log
+          rg -Fq 'test result: ok. 1 passed; 0 failed; 0 ignored;' woof-test-results/native-il-schedule.log
+          FORK_NAME=heze cargo test --locked --release -p beacon_chain --features spec-minimal --lib native_and_legacy_pq_bid_begin_at_previous_slot_ptc_deadline 2>&1 | tee woof-test-results/native-il-bid-clock.log
+          rg -Fq 'test result: ok. 1 passed; 0 failed; 0 ignored;' woof-test-results/native-il-bid-clock.log
       - name: Check immutable-root VRF production windows
         run: |
           cargo test --locked --release -p genesis --lib 2>&1 | tee woof-test-results/native-vrf-windows.log

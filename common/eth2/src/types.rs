@@ -664,7 +664,7 @@ pub struct PtcDataPq022<E: EthSpec> {
 }
 
 /// Response dispatch only: each variant keeps its original fixed SSZ layout.
-#[derive(Debug, Clone, Serialize, Encode)]
+#[derive(Debug, Clone, Serialize, Deserialize, Encode)]
 #[serde(untagged, bound = "E: EthSpec")]
 #[ssz(enum_behaviour = "transparent")]
 pub enum PtcDataResponse<E: EthSpec> {

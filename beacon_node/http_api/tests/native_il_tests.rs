@@ -138,6 +138,35 @@ async fn native_builder_inputs_http_uses_real_preferences_and_reports_inactive_r
             .status(),
         Some(StatusCode::BAD_REQUEST)
     );
+    // JSON and SSZ state queries must use native PTC8, not legacy PTC16.
+    for slot in [
+        None,
+        Some(Slot::new(1)),
+        Some(Slot::new(E::slots_per_epoch())),
+    ] {
+        let json = tester
+            .client
+            .get_beacon_states_ptc_pq022::<E>(eth2::types::StateId::Head, slot)
+            .await
+            .unwrap()
+            .unwrap();
+        let bytes = tester
+            .client
+            .get_beacon_states_ptc_ssz(eth2::types::StateId::Head, slot)
+            .await
+            .unwrap()
+            .unwrap();
+        let ssz = <eth2::types::PtcDataPq022<E> as ssz::Decode>::from_ssz_bytes(&bytes).unwrap();
+        assert_eq!(json.data, ssz);
+        assert_eq!(bytes.len(), 8 + 8 * E::ptc_size_pq());
+        let state = tester.harness.get_current_state();
+        let expected = state.get_ptc(slot.unwrap_or(state.slot()), &spec).unwrap();
+        assert_eq!(
+            json.data.validators.to_vec(),
+            expected.0.iter().map(|&i| i as u64).collect::<Vec<_>>()
+        );
+        assert!(<eth2::types::PtcData<E> as ssz::Decode>::from_ssz_bytes(&bytes).is_err());
+    }
     // A malformed native proof must report its actual validation failure, not
     // an unrelated v1 route's "unsupported v4" rejection.
     let mut invalid_url = tester.client.server().expose_full().clone();

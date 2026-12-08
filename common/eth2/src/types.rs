@@ -654,6 +654,24 @@ pub struct PtcData<E: EthSpec> {
     pub validators: ssz_types::FixedVector<u64, E::PTCSize>,
 }
 
+/// Native PQ uses the source-pinned PTC_SIZE_PQ, independently of legacy PTC_SIZE.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Encode, Decode)]
+#[serde(bound = "E: EthSpec")]
+pub struct PtcDataPq022<E: EthSpec> {
+    pub slot: Slot,
+    #[serde(with = "ssz_types::serde_utils::quoted_u64_fixed_vec")]
+    pub validators: ssz_types::FixedVector<u64, E::PTCSizePq>,
+}
+
+/// Response dispatch only: each variant keeps its original fixed SSZ layout.
+#[derive(Debug, Clone, Serialize, Encode)]
+#[serde(untagged, bound = "E: EthSpec")]
+#[ssz(enum_behaviour = "transparent")]
+pub enum PtcDataResponse<E: EthSpec> {
+    Historical(PtcData<E>),
+    Pq022(PtcDataPq022<E>),
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct RandaoMix {
     pub randao: Hash256,
@@ -2344,6 +2362,43 @@ mod tests {
                 duty
             );
         }
+    }
+
+    #[test]
+    fn ptc_response_preserves_both_presets_and_historical_ssz() {
+        fn check<E: EthSpec>() {
+            let slot = Slot::new(3);
+            let historical = PtcData::<E> {
+                slot,
+                validators: ssz_types::FixedVector::new(vec![7; E::ptc_size()]).unwrap(),
+            };
+            let native = PtcDataPq022::<E> {
+                slot,
+                validators: ssz_types::FixedVector::new(vec![9; E::ptc_size_pq()]).unwrap(),
+            };
+            let historical_wire = historical.as_ssz_bytes();
+            let native_wire = native.as_ssz_bytes();
+            assert_eq!(historical_wire.len(), 8 + 8 * E::ptc_size());
+            assert_eq!(native_wire.len(), 8 + 8 * E::ptc_size_pq());
+            assert_eq!(
+                PtcDataResponse::Historical(historical.clone()).as_ssz_bytes(),
+                historical_wire
+            );
+            assert_eq!(
+                PtcDataResponse::Pq022(native.clone()).as_ssz_bytes(),
+                native_wire
+            );
+            assert_eq!(
+                serde_json::to_value(PtcDataResponse::Historical(historical.clone())).unwrap(),
+                serde_json::to_value(historical).unwrap()
+            );
+            assert_eq!(
+                serde_json::to_value(PtcDataResponse::Pq022(native.clone())).unwrap(),
+                serde_json::to_value(native).unwrap()
+            );
+        }
+        check::<types::MinimalEthSpec>();
+        check::<types::MainnetEthSpec>();
     }
 
     #[test]

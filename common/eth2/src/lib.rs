@@ -1160,6 +1160,23 @@ impl BeaconNodeHttpClient {
         self.get_opt(path).await
     }
 
+    /// Native PQ response with the distinct PTC_SIZE_PQ fixed vector.
+    pub async fn get_beacon_states_ptc_pq022<E: EthSpec>(
+        &self,
+        state_id: StateId,
+        slot: Option<Slot>,
+    ) -> Result<Option<ExecutionOptimisticFinalizedResponse<PtcDataPq022<E>>>, Error> {
+        let mut path = self.eth_path(V1)?;
+        path.path_segments_mut()
+            .map_err(|()| Error::InvalidUrl(self.server.clone()))?
+            .extend(["beacon", "states", &state_id.to_string(), "ptc"]);
+        if let Some(slot) = slot {
+            path.query_pairs_mut()
+                .append_pair("slot", &slot.to_string());
+        }
+        self.get_opt(path).await
+    }
+
     /// `GET /eth/v1/beacon/states/{state_id}/ptc`
     ///
     /// Returns `Ok(None)` on a 404 error.

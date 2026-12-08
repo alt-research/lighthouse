@@ -1,8 +1,8 @@
-## Actual native genesis IL-duties endpoint
+## Actual native genesis IL-duties, PTC and block-production endpoints
 
 - [x] Reproduce the native BLS-registry lookup failure without synthetic BLS keys.
 - [x] Resolve IL duty identities by requested epoch through the existing native-aware duty API; retain legacy BLS behavior.
-- [ ] Add original/native/unknown-index endpoint regressions; preserve every expected root and frozen fixture.
+- [ ] Add original/native/unknown-index endpoint, native PTC8/32 JSON/SSZ and fresh-genesis VRF production regressions; preserve every expected root and frozen fixture.
 - [ ] Run cargo check, focused/full relevant tests and lint; rebuild exact shipping source and resume the owned genesis without resetting histories/fences.
 - [ ] Accept actual native IL producer/complete material/builder behavior on the live independent network.
 

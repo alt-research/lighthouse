@@ -1926,3 +1926,11 @@ VRF fresh-genesis production regressions. Compilation and runtime acceptance are
 pending; no expected root, fixture, proof validation or prover policy is changed.
 The network is stopped cleanly; all three signer DB quick_checks pass, and keys,
 independent fences, genesis and the already-signed builder preregistration remain.
+
+The same audit found the state PTC endpoint always constructed legacy PTC_SIZE
+vectors even for a native PTC_SIZE_PQ state. Dispatch native responses through a
+separate PtcDataPq022 fixed layout and explicit native client method. Existing
+legacy types/JSON/SSZ remain unchanged. Added both-preset codec controls and real
+native HTTP current/lookahead JSON/SSZ checks; validation remains pending.
+The native header test now uses the SDK's1556-byte constant and canonical `pq`
+wire name; no frozen root or fixture is changed.

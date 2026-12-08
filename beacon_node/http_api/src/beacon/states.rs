@@ -567,20 +567,31 @@ pub fn get_beacon_state_ptc<T: BeaconChainTypes>(
                                         e => warp_utils::reject::beacon_state_error(e),
                                     })?;
 
-                                let validators =
-                                    FixedVector::new(ptc.0.iter().map(|&i| i as u64).collect())
-                                        .map_err(|e| {
-                                            warp_utils::reject::custom_server_error(format!(
-                                                "invalid PTC size: {:?}",
-                                                e
-                                            ))
-                                        })?;
-
-                                Ok((
-                                    eth2::types::PtcData::<T::EthSpec> { slot, validators },
-                                    execution_optimistic,
-                                    finalized,
-                                ))
+                                let members = ptc.0.iter().map(|&i| i as u64).collect();
+                                let invalid_size = |e| {
+                                    warp_utils::reject::custom_server_error(format!(
+                                        "invalid PTC size: {e:?}"
+                                    ))
+                                };
+                                let data = if state.fork_name_unchecked() == types::ForkName::Pq022
+                                {
+                                    api_types::PtcDataResponse::Pq022(api_types::PtcDataPq022::<
+                                        T::EthSpec,
+                                    > {
+                                        slot,
+                                        validators: FixedVector::new(members)
+                                            .map_err(invalid_size)?,
+                                    })
+                                } else {
+                                    api_types::PtcDataResponse::Historical(api_types::PtcData::<
+                                        T::EthSpec,
+                                    > {
+                                        slot,
+                                        validators: FixedVector::new(members)
+                                            .map_err(invalid_size)?,
+                                    })
+                                };
+                                Ok((data, execution_optimistic, finalized))
                             },
                         )?;
 

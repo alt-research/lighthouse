@@ -14,6 +14,7 @@ pub mod lighthouse;
 #[cfg(feature = "lighthouse")]
 pub mod lighthouse_vc;
 pub mod mixin;
+pub mod native_builder;
 pub mod types;
 
 pub use beacon_response::{
@@ -3400,6 +3401,66 @@ impl BeaconNodeHttpClient {
             fork_name,
         )
         .await
+    }
+
+    /// Private profile4 native builder input snapshot. Limit bytes while reading,
+    /// before JSON can allocate original proof buffers. This is not a crypto verdict.
+    pub async fn get_native_builder_inputs(
+        &self,
+        slot: Slot,
+        builder_index: u64,
+        bid_value_gwei: u64,
+        parent_root: Option<Hash256>,
+    ) -> Result<native_builder::NativeBuilderInputs8288, Error> {
+        let mut path = self.eth_path(V1)?;
+        path.path_segments_mut()
+            .map_err(|()| Error::InvalidUrl(self.server.clone()))?
+            .push("builder")
+            .push("native_inputs")
+            .push(&slot.to_string())
+            .push(&builder_index.to_string())
+            .push(&bid_value_gwei.to_string());
+        if let Some(parent) = parent_root {
+            path.query_pairs_mut()
+                .append_pair("parent_root", &format!("{parent:#x}"));
+        }
+        let mut response = self
+            .get_response(path, |request| {
+                request.timeout(self.timeouts.get_validator_block)
+            })
+            .await?;
+        let mut body = Vec::new();
+        while let Some(chunk) = response.chunk().await? {
+            if body
+                .len()
+                .checked_add(chunk.len())
+                .is_none_or(|len| len > native_builder::MAX_NATIVE_BUILDER_INPUT_BYTES)
+            {
+                return Err(Error::InvalidJson(serde_json::Error::io(
+                    std::io::Error::new(
+                        std::io::ErrorKind::InvalidData,
+                        "native builder input response too large",
+                    ),
+                )));
+            }
+            body.extend_from_slice(&chunk);
+        }
+        let response: GenericResponse<native_builder::NativeBuilderInputs8288> =
+            serde_json::from_slice(&body).map_err(Error::InvalidJson)?;
+        let inputs = response.data;
+        if inputs.slot != slot
+            || inputs.builder_index != builder_index
+            || inputs.bid_value_gwei != bid_value_gwei
+            || parent_root.is_some_and(|parent| inputs.parent_block_root != parent)
+        {
+            return Err(Error::InvalidJson(serde_json::Error::io(
+                std::io::Error::new(
+                    std::io::ErrorKind::InvalidData,
+                    "native builder input request scope differs",
+                ),
+            )));
+        }
+        Ok(inputs)
     }
 
     /// Compatibility helper for callers which explicitly require a local envelope.

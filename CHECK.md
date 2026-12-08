@@ -1,3 +1,22 @@
+## 2026-12-08: Native builder build inputs and role-bound process
+
+- [x] Reuse actual-parent state advancement and withdrawal preparation for self/native external builds; preserve all old fork behavior and roots.
+- [x] Expose a bounded profile4 builder-input snapshot with exact FULL/EMPTY execution parent, native preferences, verified complete IL materials/unsigned roots and real builder activity/collateral metadata.
+- [x] Recheck slot/branch/parent-payload choice after blocking work; missing originals, unavailable state and capacity fail explicitly, without granting bid or IL authority.
+- [x] Wire bounded HTTP/client transport and genuine node/JSON controls, including inactive/missing/wrong-role builders, late originals, response-memory ownership and cancellation/deadlines.
+- [ ] Qualify native FULL-parent input through the actual registered-builder activation and selected-envelope lifecycle; current positive API fixture honestly reports an inactive genesis builder.
+- [ ] Add the native builder process using one existing role/chain/genesis-bound fenced signer session for bids/coverage/envelopes; never initialize/reset used history.
+- [ ] Require exact native Engine capabilities and actual payload/request/proof commitments, publish bids/coverage then the builder-owned selected envelope.
+- [ ] Qualify actual registration/finalization/activation, selected external block/envelope, restart/reorg and complete recovery before whole-devnet acceptance.
+- [x] Build/test and commit the input-service component with539 unique executed cases and unchanged oracles; process/lifecycle and full own devnet remain open.
+
+### Full-target compatibility and remaining CL/EL alignment
+
+- [x] Execute both historical SDK019 activation/restart targets after adapting optional self-build envelopes; unexpected SDK022 fails rather than using an SDK019 or slot-derived signature.
+- [x] Execute both complete IL store integration targets with explicit chain-spec parent choice and assert that legacy views have no native material transport.
+- [ ] Align native profile4 dependency/header parsing with the latest EIP-8141 zero PROOF flags while preserving historical COMMIT-profile parsing and every frozen root/vector.
+- [x] Requalify native builder inputs with actual parent state, real SDK preferences, late full originals, HTTP transport, unknown-length response bounds and cancellation/response-memory ownership.
+
 ## 2026-12-08: Coverage cold consumer and actual candidate selection
 
 - [x] Bound per-claim recovery leases, cooldown and cancellation/pruning independently of normative bid gossip.

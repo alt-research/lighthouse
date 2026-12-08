@@ -8,6 +8,171 @@ use types::{ChainSpec, Domain, EthSpec, ForkName, Hash256, SignedRoot, Slot, Spe
 type E = Spec;
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn native_builder_inputs_http_uses_real_preferences_and_reports_inactive_registration() {
+    use beacon_chain::{chain_config::PqProverConfig, test_utils::HARNESS_GENESIS_TIME};
+    use state_processing::AllCaches;
+    use std::sync::Arc;
+    use types::{Address, Builder, Epoch, ProposerPreferences, SignedProposerPreferencesPq022};
+    let mut spec = ForkName::Pq022.make_genesis_spec(ChainSpec::minimal());
+    spec.consensus_profile = types::ConsensusProfile::Dependency8288Pq022Material;
+    spec.pq_fork_version = [0x82, 0x88, 0, 4];
+    spec.x_committee_counts = vec![1];
+    spec.min_genesis_active_validator_count = 16;
+    spec.min_genesis_time = 0;
+    let keys: Vec<_> = (1..=16)
+        .map(|i| xmss::v022::XmssSecretKey::from_pruned_seed(&[i + 0x50; 32], 321..=330).unwrap())
+        .collect();
+    let validators = keys
+        .iter()
+        .map(|key| state_processing::genesis::PqGenesisValidator {
+            pubkey: key.public_key(),
+            vrf_root: Hash256::repeat_byte(9),
+            withdrawal_credentials: Hash256::repeat_byte(4),
+            balance: 32_000_000_000,
+        })
+        .collect();
+    let header = execution_layer::test_utils::generate_genesis_header::<E>(&spec).unwrap();
+    let mut state = state_processing::genesis::initialize_pq_genesis(
+        header.block_hash().0,
+        HARNESS_GENESIS_TIME,
+        validators,
+        Some(header),
+        &spec,
+    )
+    .unwrap();
+    let builder = xmss::v022::XmssSecretKey::from_pruned_seed(&[0x7d; 32], 501..=510).unwrap();
+    let builder_key = builder.public_key();
+    state
+        .builders_mut()
+        .unwrap()
+        .push(Builder {
+            pubkey: builder_key,
+            version: types::consts::gloas::PAYLOAD_BUILDER_VERSION,
+            execution_address: Address::repeat_byte(0x42),
+            balance: 32_000_000_000,
+            deposit_epoch: Epoch::new(0),
+            withdrawable_epoch: spec.far_future_epoch,
+        })
+        .unwrap();
+    let tester = http_api::test_utils::InteractiveTester::<E>::new_with_initializer_and_mutator(
+        Some(spec.clone()),
+        16,
+        Some(Box::new(move |builder| {
+            builder
+                .deterministic_keypairs(16)
+                .chain_config(ChainConfig {
+                    pq_prover: Some(PqProverConfig::InProcess {
+                        threads: 2,
+                        allow_unbound_leaves: false,
+                    }),
+                    verify_envelope_payload_hash_on_cl: false,
+                    ..Default::default()
+                })
+                .genesis_state_ephemeral_store(state)
+                .mock_execution_layer_with_profile()
+        })),
+        None,
+        http_api::Config::default(),
+        false,
+        NodeCustodyType::Fullnode,
+    )
+    .await;
+    tester.harness.set_current_slot(Slot::new(1));
+    let chain = &tester.harness.chain;
+    let parent = chain.genesis_block_root;
+    let slot = Slot::new(2);
+    assert_eq!(
+        tester
+            .client
+            .get_native_builder_inputs(slot, 0, 1, Some(parent))
+            .await
+            .unwrap_err()
+            .status(),
+        Some(StatusCode::INTERNAL_SERVER_ERROR)
+    );
+    let mut state = chain
+        .canonical_head
+        .cached_head()
+        .snapshot
+        .beacon_state
+        .clone();
+    state.build_all_caches(&spec).unwrap();
+    state_processing::state_advance::complete_state_advance(&mut state, None, slot, None, &spec)
+        .unwrap();
+    let index = state.get_beacon_proposer_index(slot, &spec).unwrap();
+    let dependent_root = state
+        .proposer_shuffling_decision_root_at_epoch(state.current_epoch(), parent, &spec)
+        .unwrap();
+    let message = ProposerPreferences {
+        proposal_slot: slot,
+        validator_index: index as u64,
+        dependent_root,
+        fee_recipient: Address::repeat_byte(0x52),
+        target_gas_limit: 30_000_000,
+    };
+    let domain = spec.get_domain(
+        Epoch::new(0),
+        Domain::ProposerPreferences,
+        &state.fork(),
+        chain.genesis_validators_root,
+    );
+    let signed = SignedProposerPreferencesPq022 {
+        signature: keys[index]
+            .sign(&message.signing_root(domain).0, 321)
+            .unwrap(),
+        message,
+    };
+    // This SDK-authenticated cache is the same authority used by normal gossip.
+    chain
+        .verify_pq022_proposer_preferences_for_gossip(Arc::new(signed))
+        .unwrap();
+    let inputs = tester
+        .client
+        .get_native_builder_inputs(slot, 0, 1, Some(parent))
+        .await
+        .unwrap();
+    assert_eq!(inputs.slot, slot);
+    assert_eq!(inputs.parent_block_root, parent);
+    assert_eq!(
+        inputs.genesis_validators_root,
+        chain.genesis_validators_root
+    );
+    assert_eq!(inputs.builder_pubkey, builder_key);
+    assert_eq!(inputs.proposer_index, index as u64);
+    assert_eq!(inputs.fee_recipient, Address::repeat_byte(0x52));
+    assert_eq!(inputs.target_gas_limit, 30_000_000);
+    assert!(!inputs.builder_active);
+    assert!(!inputs.builder_eligible());
+    assert!(inputs.inclusion_list_materials.is_empty());
+    assert_eq!(
+        tester
+            .client
+            .get_native_builder_inputs(Slot::new(0), 0, 1, None)
+            .await
+            .unwrap_err()
+            .status(),
+        Some(StatusCode::BAD_REQUEST)
+    );
+    assert_eq!(
+        tester
+            .client
+            .get_native_builder_inputs(slot, 0, 1, Some(Hash256::repeat_byte(0xaa)))
+            .await
+            .unwrap_err()
+            .status(),
+        Some(StatusCode::INTERNAL_SERVER_ERROR)
+    );
+    tester.harness.set_current_slot(Slot::new(5));
+    assert!(
+        tester
+            .client
+            .get_native_builder_inputs(slot, 0, 1, Some(parent))
+            .await
+            .is_err()
+    );
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn native_il_http_json_ssz_events_and_gossip_keep_real_authentication() {
     use beacon_chain::{chain_config::PqProverConfig, test_utils::HARNESS_GENESIS_TIME};
     use types::{SignedInclusionListPq022, XmssSignatureV022};

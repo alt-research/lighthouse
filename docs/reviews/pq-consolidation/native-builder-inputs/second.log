@@ -1,0 +1,293 @@
+#0 building with "default" instance using docker driver
+
+#1 [internal] load build definition from CL.pq022-native-builder-inputs.Dockerfile
+#1 transferring dockerfile: 2.27kB 0.0s done
+#1 DONE 0.0s
+
+#2 resolve image config for docker-image://docker.io/docker/dockerfile:1@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183
+#2 DONE 0.0s
+
+#3 docker-image://docker.io/docker/dockerfile:1@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183
+#3 resolve docker.io/docker/dockerfile:1@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183 done
+#3 CACHED
+
+#4 [internal] load metadata for docker.io/library/lighthouse:pq022-native-coverage-selection
+#4 DONE 12.7s
+
+#5 [internal] load .dockerignore
+#5 transferring context: 157B done
+#5 DONE 0.0s
+
+#6 [stage-0 1/6] FROM docker.io/library/lighthouse:pq022-native-coverage-selection@sha256:97c03f7189b1532a587f2147cdb03e3f1ba60ace3f19a4dc5faf6bf28230ff6d
+#6 resolve docker.io/library/lighthouse:pq022-native-coverage-selection@sha256:97c03f7189b1532a587f2147cdb03e3f1ba60ace3f19a4dc5faf6bf28230ff6d 0.0s done
+#6 DONE 0.0s
+
+#7 [internal] load build context
+#7 transferring context: 270.25kB 0.1s done
+#7 DONE 0.1s
+
+#8 [stage-0 2/6] WORKDIR /lighthouse
+#8 CACHED
+
+#9 [stage-0 3/6] COPY --exclude=.git . .
+#9 DONE 0.7s
+
+#10 [stage-0 4/6] RUN printf '%s\n' '09a3a365232baf95b610950fad94da971896f0ab7355d49f43184ec55bdebb0b  beacon_node/beacon_chain/src/block_production/gloas.rs' '66571d974a06245724a8ac745585f825063ead066fdbeeb2607555783561b90d  beacon_node/beacon_chain/src/block_production/mod.rs' '73b2f51ec126825da2715a184c48eccc55f8019550e8e2fa5cfab75376f1777e  beacon_node/beacon_chain/src/payload_bid_verification/native_coverage.rs' 'c5f5978e1a19dd7d4fc69b5133ed97d3e1c1bee0a17795f476f2709b56da1188  beacon_node/beacon_chain/src/payload_bid_verification/native_coverage/ingress.rs' 'afef4a4d683ab87781729823cd95a447c30b3102b51cd2bba1d27fc2717fd01f  beacon_node/http_api/src/lib.rs' 'd6346b79cd348129fca8579aadf9536b22b52edff41711db63a3fdd81ad9fcb5  beacon_node/http_api/src/validator/mod.rs' 'a6013e5e4594df336fbf6d6bb29f36440dc5d7cab6872cb7e05806d524a39798  common/eth2/src/lib.rs' '0b360cecf30ae903589d538454a7e2ebb742780eb875d5640b79c061f75232c5  common/eth2/src/native_builder.rs' 'c24dbd88d4a1272d18af34c6a9c50391a9ab26c851f01570f01863c87f6a4e4c  beacon_node/beacon_chain/src/block_production/native_builder.rs' '3a92747cf2bcd8a817edb29e7ebdb253c6151bebc9a9c028a390c13432872135  beacon_node/http_api/src/validator/native_builder.rs' 'e1b355756df8ccf0e8b1aef31243acb32df0669fcd2ca2da61593809381cfdc2  beacon_node/beacon_chain/src/block_production/native_builder/tests.rs' 'bb82552d8d3c9130125ab9ad2e51b99007d21b5182dbf600f2b16597400f3a0c  beacon_node/beacon_chain/src/inclusion_list_verification/native_package_tests.rs' | sha256sum --check
+#10 0.104 beacon_node/beacon_chain/src/block_production/gloas.rs: OK
+#10 0.104 beacon_node/beacon_chain/src/block_production/mod.rs: OK
+#10 0.104 beacon_node/beacon_chain/src/payload_bid_verification/native_coverage.rs: OK
+#10 0.104 beacon_node/beacon_chain/src/payload_bid_verification/native_coverage/ingress.rs: OK
+#10 0.104 beacon_node/http_api/src/lib.rs: OK
+#10 0.104 beacon_node/http_api/src/validator/mod.rs: OK
+#10 0.104 common/eth2/src/lib.rs: OK
+#10 0.104 common/eth2/src/native_builder.rs: OK
+#10 0.104 beacon_node/beacon_chain/src/block_production/native_builder.rs: OK
+#10 0.104 beacon_node/http_api/src/validator/native_builder.rs: OK
+#10 0.104 beacon_node/beacon_chain/src/block_production/native_builder/tests.rs: OK
+#10 0.105 beacon_node/beacon_chain/src/inclusion_list_verification/native_package_tests.rs: OK
+#10 DONE 0.1s
+
+#11 [stage-0 5/6] RUN test -n "native-builder-inputs-second" && find . -path ./refs -prune -o -path ./target -prune -o -path ./.git -prune -o -type f \( -name '*.rs' -o -name Cargo.toml -o -name Cargo.lock \) -exec touch {} +
+#11 DONE 1.0s
+
+#12 [stage-0 6/6] RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,id=lighthouse-target-cgu1,target=/lighthouse/target,sharing=locked cargo check --locked --release --tests -p lighthouse -p beacon_chain -p http_api -p eth2 --features portable,spec-minimal --message-format=short
+#12 0.672    Compiling num-traits v0.2.19
+#12 0.675    Compiling zerocopy v0.8.61
+#12 0.792    Compiling zerocopy-derive v0.8.61
+#12 0.940    Compiling derive_arbitrary v1.5.0
+#12 1.169     Checking unarray v0.1.4
+#12 1.187     Checking arbitrary v1.5.0
+#12 1.345    Compiling proptest-derive v0.8.0
+#12 1.700     Checking num-integer v0.1.47
+#12 1.750     Checking crypto-bigint v0.7.11
+#12 2.261     Checking ppv-lite86 v0.2.21
+#12 2.273     Checking num-bigint v0.4.8
+#12 2.305     Checking rand_chacha v0.9.0
+#12 2.339     Checking rand v0.9.5
+#12 2.529     Checking proptest v1.11.0
+#12 2.622     Checking rand_chacha v0.3.1
+#12 2.657     Checking rand v0.8.8
+#12 2.781     Checking group v0.13.0
+#12 2.821     Checking pairing v0.23.0
+#12 2.835     Checking blstrs v0.7.1
+#12 2.963     Checking ekzg-bls12-381 v0.9.1
+#12 3.008     Checking ekzg-polynomial v0.9.1
+#12 3.047     Checking ruint v1.20.1
+#12 3.047     Checking elliptic-curve v0.14.1
+#12 3.135     Checking primefield v0.14.0
+#12 3.172     Checking wnaf v0.14.1
+#12 3.189     Checking alloy-primitives v1.7.3
+#12 3.201     Checking rfc6979 v0.6.0
+#12 3.223     Checking ekzg-serialization v0.9.1
+#12 3.249     Checking ekzg-trusted-setup v0.9.1
+#12 3.279     Checking ecdsa v0.17.0
+#12 3.377     Checking primeorder v0.14.0
+#12 3.429     Checking ethereum_serde_utils v0.8.1
+#12 3.463     Checking fixed_bytes v0.1.0 (/lighthouse/consensus/fixed_bytes)
+#12 3.475     Checking ethereum_ssz v0.10.4 (https://github.com/sigp/ethereum_ssz?rev=974f78f421fbf70cba4e8f84e0fa28c23ad54f34#974f78f4)
+#12 3.483     Checking ekzg-single-open v0.9.1
+#12 3.508     Checking eip4844 v0.9.1
+#12 3.542     Checking k256 v0.14.0
+#12 3.575     Checking tree_hash v0.12.1 (https://github.com/sigp/tree_hash?rev=e5ea1875edddf12438506c3751cbb313f9c52d08#e5ea1875)
+#12 3.620     Checking bls v0.2.0 (/lighthouse/crypto/bls)
+#12 3.664     Checking ekzg-multi-open v0.9.1
+#12 3.696     Checking ekzg-erasure-codes v0.9.1
+#12 3.715     Checking xmss v0.1.0 (/lighthouse/crypto/xmss)
+#12 3.721     Checking rust_eth_kzg v0.9.1
+#12 3.755     Checking milhouse v0.9.0 (https://github.com/sigp/milhouse?rev=d67aabd2a7c405b3c16f4aaff159b137dc5b5e38#d67aabd2)
+#12 3.765     Checking kzg v0.1.0 (/lighthouse/crypto/kzg)
+#12 3.832     Checking eth2_interop_keypairs v0.2.0 (/lighthouse/common/eth2_interop_keypairs)
+#12 3.863     Checking ssz_types v0.14.1 (https://github.com/sigp/ssz_types?rev=8955d22edc7633f26fe3b5ac933facb5121d717a#8955d22e)
+#12 3.902     Checking merkle_proof v0.2.0 (/lighthouse/consensus/merkle_proof)
+#12 3.931     Checking swap_or_not_shuffle v0.2.0 (/lighthouse/consensus/swap_or_not_shuffle)
+#12 3.940     Checking int_to_bytes v0.2.0 (/lighthouse/consensus/int_to_bytes)
+#12 3.953     Checking libp2p-identity v0.3.1
+#12 3.955     Checking types v0.2.1 (/lighthouse/consensus/types)
+#12 4.024     Checking multiaddr v0.19.1
+#12 4.117     Checking metrics v0.2.0 (/lighthouse/common/metrics)
+#12 4.133     Checking libp2p-core v0.44.0 (https://github.com/fyInALT/rust-libp2p?rev=3bf763f9978627d96ef45f9902cd1fcaec103879#3bf763f9)
+#12 4.304     Checking opentelemetry_sdk v0.30.0
+#12 4.872     Checking asn1-rs v0.7.2
+#12 5.140     Checking num-iter v0.1.46
+#12 5.161     Checking num-bigint-dig v0.8.6
+#12 5.378     Checking libp2p-swarm v0.49.0 (https://github.com/fyInALT/rust-libp2p?rev=3bf763f9978627d96ef45f9902cd1fcaec103879#3bf763f9)
+#12 5.670     Checking eth2_key_derivation v0.1.0 (/lighthouse/crypto/eth2_key_derivation)
+#12 5.703     Checking opentelemetry-proto v0.30.0
+#12 5.922     Checking enr v0.14.0
+#12 5.998     Checking oid-registry v0.8.1
+#12 6.047     Checking der-parser v10.0.0
+#12 6.169     Checking eth2_keystore v0.1.0 (/lighthouse/crypto/eth2_keystore)
+#12 6.332     Checking opentelemetry-otlp v0.30.0
+#12 6.483     Checking x509-parser v0.18.1
+#12 6.727     Checking prefix-trie v0.8.4
+#12 6.844    Compiling pq_prover v0.1.0 (/lighthouse/beacon_node/pq_prover)
+#12 6.912     Checking chrono v0.4.45
+#12 7.165     Checking hickory-proto v0.26.3
+#12 7.662     Checking pq_measurement v0.1.0 (/lighthouse/common/pq_measurement)
+#12 7.968     Checking pretty_reqwest_error v0.1.0 (/lighthouse/common/pretty_reqwest_error)
+#12 8.077     Checking hickory-net v0.26.3
+#12 8.293    Compiling workspace_members v0.1.0 (/lighthouse/common/workspace_members)
+#12 8.388     Checking logroller v0.1.12
+#12 8.448     Checking integer-sqrt v0.1.5
+#12 8.462     Checking hickory-resolver v0.26.3
+#12 8.715     Checking libp2p-gossipsub v0.51.0 (https://github.com/fyInALT/rust-libp2p?rev=3bf763f9978627d96ef45f9902cd1fcaec103879#3bf763f9)
+#12 9.490     Checking libp2p-tls v0.7.0 (https://github.com/fyInALT/rust-libp2p?rev=3bf763f9978627d96ef45f9902cd1fcaec103879#3bf763f9)
+#12 9.547     Checking libp2p-identify v0.49.0 (https://github.com/fyInALT/rust-libp2p?rev=3bf763f9978627d96ef45f9902cd1fcaec103879#3bf763f9)
+#12 9.674     Checking logging v0.2.0 (/lighthouse/common/logging)
+#12 9.746     Checking libp2p-noise v0.47.0 (https://github.com/fyInALT/rust-libp2p?rev=3bf763f9978627d96ef45f9902cd1fcaec103879#3bf763f9)
+#12 9.835     Checking libp2p-upnp v0.8.0 (https://github.com/fyInALT/rust-libp2p?rev=3bf763f9978627d96ef45f9902cd1fcaec103879#3bf763f9)
+#12 9.950     Checking libp2p-yamux v0.48.0 (https://github.com/fyInALT/rust-libp2p?rev=3bf763f9978627d96ef45f9902cd1fcaec103879#3bf763f9)
+#12 9.986     Checking libp2p-quic v0.14.0 (https://github.com/fyInALT/rust-libp2p?rev=3bf763f9978627d96ef45f9902cd1fcaec103879#3bf763f9)
+#12 10.08     Checking libp2p-metrics v0.19.0 (https://github.com/fyInALT/rust-libp2p?rev=3bf763f9978627d96ef45f9902cd1fcaec103879#3bf763f9)
+#12 10.15     Checking libp2p-dns v0.45.1 (https://github.com/fyInALT/rust-libp2p?rev=3bf763f9978627d96ef45f9902cd1fcaec103879#3bf763f9)
+#12 10.23     Checking libp2p-tcp v0.45.0 (https://github.com/fyInALT/rust-libp2p?rev=3bf763f9978627d96ef45f9902cd1fcaec103879#3bf763f9)
+#12 10.31     Checking libp2p-allow-block-list v0.8.0 (https://github.com/fyInALT/rust-libp2p?rev=3bf763f9978627d96ef45f9902cd1fcaec103879#3bf763f9)
+#12 10.33     Checking libp2p-connection-limits v0.8.0 (https://github.com/fyInALT/rust-libp2p?rev=3bf763f9978627d96ef45f9902cd1fcaec103879#3bf763f9)
+#12 10.38     Checking libp2p v0.58.0 (https://github.com/fyInALT/rust-libp2p?rev=3bf763f9978627d96ef45f9902cd1fcaec103879#3bf763f9)
+#12 10.50    Compiling lighthouse_version v8.4.0-rc.0 (/lighthouse/common/lighthouse_version)
+#12 14.67    Compiling eth2_config v0.2.0 (/lighthouse/common/eth2_config)
+#12 14.70    Compiling eth2_network_config v0.2.0 (/lighthouse/common/eth2_network_config)
+#12 14.72     Checking state_processing v0.2.0 (/lighthouse/consensus/state_processing)
+#12 15.14     Checking builder_types v0.1.0 (/lighthouse/common/builder_types)
+#12 15.28     Checking proto_array v0.2.0 (/lighthouse/consensus/proto_array)
+#12 15.36     Checking eip_3076 v0.1.0 (/lighthouse/common/eip_3076)
+#12 15.42     Checking task_executor v0.1.0 (/lighthouse/common/task_executor)
+#12 15.60     Checking alloy-sol-types v1.7.3
+#12 15.64     Checking fork_choice v0.1.0 (/lighthouse/consensus/fork_choice)
+#12 15.76     Checking eth2 v0.1.0 (/lighthouse/common/eth2)
+#12 16.04     Checking filesystem v0.1.0 (/lighthouse/common/filesystem)
+#12 16.05     Checking slot_clock v0.2.0 (/lighthouse/common/slot_clock)
+#12 16.09     Checking clap_utils v0.1.0 (/lighthouse/common/clap_utils)
+#12 16.12     Checking directory v0.1.0 (/lighthouse/common/directory)
+#12 16.15     Checking alloy-eip2124 v0.2.0
+#12 16.21     Checking alloy-eip2930 v0.2.4
+#12 16.25     Checking alloy-serde v1.8.3
+#12 16.30     Checking alloy-eip7928 v0.3.7
+#12 16.38     Checking alloy-eip7702 v0.6.3
+#12 16.43     Checking nybbles v0.4.8
+#12 16.47     Checking alloy-eips v1.8.3
+#12 16.71     Checking alloy-trie v0.9.8
+#12 16.89     Checking alloy-consensus v1.8.3
+#12 17.27     Checking genesis v0.2.0 (/lighthouse/beacon_node/genesis)
+#12 17.33     Checking tungstenite v0.28.0
+#12 17.46     Checking store v0.2.0 (/lighthouse/beacon_node/store)
+#12 17.75     Checking tokio-tungstenite v0.28.0
+#12 17.82     Checking alloy-network-primitives v1.8.3
+#12 17.85     Checking alloy-consensus-any v1.8.3
+#12 17.91     Checking alloy-rpc-types-eth v1.8.3
+#12 18.11     Checking builder_client v0.1.0 (/lighthouse/beacon_node/builder_client)
+#12 18.35     Checking tracing-opentelemetry v0.31.0
+#12 18.38     Checking slasher v0.1.0 (/lighthouse/slasher)
+#12 18.41     Checking execution_layer v0.1.0 (/lighthouse/beacon_node/execution_layer)
+#12 18.56     Checking operation_pool v0.2.0 (/lighthouse/beacon_node/operation_pool)
+#12 18.77     Checking fast_confirmation v0.1.0 (/lighthouse/consensus/fast_confirmation)
+#12 18.87     Checking proof_engine v0.1.0 (/lighthouse/beacon_node/proof_engine)
+#12 18.91     Checking oneshot_broadcast v0.1.0 (/lighthouse/common/oneshot_broadcast)
+#12 18.93     Checking discv5 v0.12.0
+#12 19.81     Checking lru_cache v0.1.0 (/lighthouse/common/lru_cache)
+#12 19.82     Checking network_utils v0.1.0 (/lighthouse/common/network_utils)
+#12 19.88     Checking waggle v0.1.0 (https://github.com/dknopik/waggle?rev=b9181c6ae67b6c4d2fc843892feb4d3a1b36b6fd#b9181c6a)
+#12 19.99     Checking alloy-json-abi v1.7.3
+#12 20.15    Compiling deposit_contract v0.2.0 (/lighthouse/common/deposit_contract)
+#12 20.46     Checking beacon_chain v0.2.0 (/lighthouse/beacon_node/beacon_chain)
+#12 20.54     Checking lockfile v0.1.0 (/lighthouse/common/lockfile)
+#12 20.55     Checking libp2p-mplex v0.44.0 (https://github.com/fyInALT/rust-libp2p?rev=3bf763f9978627d96ef45f9902cd1fcaec103879#3bf763f9)
+#12 20.68     Checking tiny-bip39 v2.0.0
+#12 20.73     Checking lighthouse_network v0.2.0 (/lighthouse/beacon_node/lighthouse_network)
+#12 22.26     Checking alloy-dyn-abi v1.7.3
+#12 22.42     Checking eth2_wallet v0.1.0 (/lighthouse/crypto/eth2_wallet)
+#12 22.47     Checking validator_dir v0.1.0 (/lighthouse/common/validator_dir)
+#12 22.51     Checking health_metrics v0.1.0 (/lighthouse/common/health_metrics)
+#12 22.55     Checking account_utils v0.1.0 (/lighthouse/common/account_utils)
+#12 22.67     Checking axum_utils v0.1.0 (/lighthouse/common/axum_utils)
+#12 22.70     Checking environment v0.1.2 (/lighthouse/lighthouse/environment)
+#12 22.78     Checking system_health v0.1.0 (/lighthouse/common/system_health)
+#12 22.87     Checking warp_utils v0.1.0 (/lighthouse/common/warp_utils)
+#12 22.94     Checking tikv-jemalloc-sys v0.6.1+5.3.0-1-ge13ca993e8ccb9ba9847cc330696e02839f328f7
+#12 22.96     Checking beacon_processor v0.1.0 (/lighthouse/beacon_node/beacon_processor)
+#12 23.24     Checking validator_metrics v0.1.0 (/lighthouse/validator_client/validator_metrics)
+#12 23.26     Checking slashing_protection v0.1.0 (/lighthouse/validator_client/slashing_protection)
+#12 23.44     Checking tikv-jemalloc-ctl v0.6.1
+#12 23.49     Checking tikv-jemallocator v0.6.1
+#12 23.51     Checking malloc_utils v0.1.0 (/lighthouse/common/malloc_utils)
+#12 23.53     Checking half v2.7.1
+#12 23.60    Compiling alloca v0.4.0
+#12 23.69     Checking ciborium-io v0.2.2
+#12 23.70    Compiling mockall_derive v0.13.1
+#12 23.74     Checking predicates-core v1.0.10
+#12 23.76     Checking plotters-backend v0.3.7
+#12 23.81     Checking plotters-svg v0.3.7
+#12 23.84     Checking ciborium-ll v0.2.2
+#12 23.91     Checking validator_store v0.1.0 (/lighthouse/validator_client/validator_store)
+#12 23.97     Checking beacon_node_fallback v0.1.0 (/lighthouse/validator_client/beacon_node_fallback)
+#12 24.26     Checking same-file v1.0.6
+#12 24.28     Checking termtree v0.5.1
+#12 24.30     Checking cast v0.3.0
+#12 24.33     Checking criterion-plot v0.8.2
+#12 24.40     Checking predicates-tree v1.0.13
+#12 24.42     Checking walkdir v2.5.0
+#12 24.46     Checking p12-keystore v0.2.1
+#12 24.55     Checking ciborium v0.2.2
+#12 25.37     Checking plotters v0.3.7
+#12 25.59     Checking predicates v3.1.4
+#12 25.67     Checking signing_method v0.1.0 (/lighthouse/validator_client/signing_method)
+#12 25.76     Checking monitoring_api v0.1.0 (/lighthouse/common/monitoring_api)
+#12 25.91     Checking tinytemplate v1.2.1
+#12 25.97     Checking fragile v2.1.0
+#12 26.01     Checking page_size v0.6.0
+#12 26.02     Checking oorandom v11.1.5
+#12 26.04     Checking anes v0.1.6
+#12 26.07     Checking downcast v0.11.0
+#12 26.09     Checking mockall v0.13.1
+#12 26.12     Checking criterion v0.8.2
+#12 26.54     Checking initialized_validators v0.1.0 (/lighthouse/validator_client/initialized_validators)
+#12 26.72     Checking doppelganger_service v0.1.0 (/lighthouse/validator_client/doppelganger_service)
+#12 26.74     Checking network v0.2.0 (/lighthouse/beacon_node/network)
+#12 26.84     Checking timer v0.2.0 (/lighthouse/beacon_node/timer)
+#12 26.92     Checking http_metrics v0.1.0 (/lighthouse/beacon_node/http_metrics)
+#12 27.05     Checking builder_store v0.1.0 (/lighthouse/validator_client/builder_store)
+#12 27.17     Checking graffiti_file v0.1.0 (/lighthouse/validator_client/graffiti_file)
+#12 27.21    Compiling mockall_double v0.3.1
+#12 27.33     Checking validator_services v0.1.0 (/lighthouse/validator_client/validator_services)
+#12 28.95     Checking lighthouse_validator_store v0.1.0 (/lighthouse/validator_client/lighthouse_validator_store)
+#12 29.63     Checking validator_http_api v0.1.0 (/lighthouse/validator_client/http_api)
+#12 30.53     Checking http_api v0.1.0 (/lighthouse/beacon_node/http_api)
+#12 34.44     Checking slasher_service v0.1.0 (/lighthouse/slasher/service)
+#12 34.57     Checking validator_http_metrics v0.1.0 (/lighthouse/validator_client/http_metrics)
+#12 34.67     Checking eth2_wallet_manager v0.1.0 (/lighthouse/common/eth2_wallet_manager)
+#12 34.71     Checking fdlimit v0.3.0
+#12 34.72    Compiling lighthouse v8.4.0-rc.0 (/lighthouse/lighthouse)
+#12 34.77     Checking validator_client v8.4.0-rc.0 (/lighthouse/validator_client)
+#12 35.18     Checking account_manager v8.4.0-rc.0 (/lighthouse/account_manager)
+#12 35.32     Checking validator_manager v0.1.0 (/lighthouse/validator_manager)
+#12 35.61     Checking tracing_samplers v0.1.0 (/lighthouse/common/tracing_samplers)
+#12 42.47     Checking client v0.2.0 (/lighthouse/beacon_node/client)
+#12 42.99     Checking beacon_node v8.4.0-rc.0 (/lighthouse/beacon_node)
+#12 43.22     Checking boot_node v8.4.0-rc.0 (/lighthouse/boot_node)
+#12 43.38     Checking database_manager v0.1.0 (/lighthouse/database_manager)
+#12 46.56 beacon_node/beacon_chain/tests/current_activation.rs:351:13: error[E0308]: `if` and `else` have incompatible types: expected `(BeaconBlock<MinimalEthSpec>, Option<_>)`, found `(BeaconBlock<MinimalEthSpec>, _)`
+#12 46.56 beacon_node/beacon_chain/tests/current_activation.rs:461:32: error[E0308]: mismatched types: expected `XmssSignatureV022`, found `XmssSignature`
+#12 46.63 error: could not compile `beacon_chain` (test "current_activation") due to 2 previous errors
+#12 46.63 warning: build failed, waiting for other jobs to finish...
+#12 ERROR: process "/bin/sh -c cargo check --locked --release --tests -p lighthouse -p beacon_chain -p http_api -p eth2 --features portable,spec-minimal --message-format=short" did not complete successfully: exit code: 101
+------
+ > [stage-0 6/6] RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,id=lighthouse-target-cgu1,target=/lighthouse/target,sharing=locked cargo check --locked --release --tests -p lighthouse -p beacon_chain -p http_api -p eth2 --features portable,spec-minimal --message-format=short:
+35.32     Checking validator_manager v0.1.0 (/lighthouse/validator_manager)
+35.61     Checking tracing_samplers v0.1.0 (/lighthouse/common/tracing_samplers)
+42.47     Checking client v0.2.0 (/lighthouse/beacon_node/client)
+42.99     Checking beacon_node v8.4.0-rc.0 (/lighthouse/beacon_node)
+43.22     Checking boot_node v8.4.0-rc.0 (/lighthouse/boot_node)
+43.38     Checking database_manager v0.1.0 (/lighthouse/database_manager)
+46.56 beacon_node/beacon_chain/tests/current_activation.rs:351:13: error[E0308]: `if` and `else` have incompatible types: expected `(BeaconBlock<MinimalEthSpec>, Option<_>)`, found `(BeaconBlock<MinimalEthSpec>, _)`
+46.56 beacon_node/beacon_chain/tests/current_activation.rs:461:32: error[E0308]: mismatched types: expected `XmssSignatureV022`, found `XmssSignature`
+46.63 error: could not compile `beacon_chain` (test "current_activation") due to 2 previous errors
+46.63 warning: build failed, waiting for other jobs to finish...
+------
+CL.pq022-native-builder-inputs.Dockerfile:8
+--------------------
+   6 |     ARG SOURCE_EPOCH
+   7 |     RUN test -n "$SOURCE_EPOCH" && find . -path ./refs -prune -o -path ./target -prune -o -path ./.git -prune -o -type f \( -name '*.rs' -o -name Cargo.toml -o -name Cargo.lock \) -exec touch {} +
+   8 | >>> RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,id=lighthouse-target-cgu1,target=/lighthouse/target,sharing=locked cargo check --locked --release --tests -p lighthouse -p beacon_chain -p http_api -p eth2 --features portable,spec-minimal --message-format=short
+   9 |     
+--------------------
+ERROR: failed to build: failed to solve: process "/bin/sh -c cargo check --locked --release --tests -p lighthouse -p beacon_chain -p http_api -p eth2 --features portable,spec-minimal --message-format=short" did not complete successfully: exit code: 101

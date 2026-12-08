@@ -2100,6 +2100,12 @@ pub async fn serve<T: BeaconChainTypes>(
      * inclusion lists
      */
 
+    let get_native_builder_inputs = validator::native_builder::get(
+        eth_v1.clone(),
+        not_while_syncing_filter.clone(),
+        task_spawner_filter.clone(),
+        chain_filter.clone(),
+    );
     let get_native_inclusion_candidate = validator::native_inclusion_packages::get(
         eth_v1.clone(),
         not_while_syncing_filter.clone(),
@@ -3742,6 +3748,7 @@ pub async fn serve<T: BeaconChainTypes>(
                 .uor(get_validator_attestation_data)
                 .uor(get_validator_inclusion_list)
                 .uor(get_native_inclusion_candidate)
+                .uor(get_native_builder_inputs)
                 .uor(get_validator_payload_attestation_data)
                 .uor(get_validator_aggregate_attestation)
                 .uor(get_validator_sync_committee_contribution)

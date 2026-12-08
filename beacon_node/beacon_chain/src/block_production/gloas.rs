@@ -1890,11 +1890,57 @@ pub(super) fn get_execution_payload_gloas<T: BeaconChainTypes>(
         compute_timestamp_at_slot(state, state.slot(), spec).map_err(BeaconStateError::from)?;
     let random = *state.get_randao_mix(current_epoch)?;
 
-    let parent_bid = state.latest_execution_payload_bid()?;
-    let is_parent_block_full = parent_block_hash == parent_bid.block_hash();
     let target_gas_limit =
         preferred_gas_limit.unwrap_or_else(|| spec.default_gas_limit(current_epoch));
 
+    let withdrawals = get_parent_withdrawals(
+        &chain,
+        state,
+        parent_beacon_block_root,
+        parent_block_hash,
+        parent_envelope,
+    )?;
+
+    // Spawn a task to obtain the execution payload from the EL via a series of async calls. The
+    // `join_handle` can be used to await the result of the function.
+    let join_handle = chain
+        .task_executor
+        .clone()
+        .spawn_handle(
+            async move {
+                prepare_execution_payload::<T>(
+                    &chain,
+                    timestamp,
+                    random,
+                    proposer_index,
+                    parent_block_hash,
+                    slot,
+                    target_gas_limit,
+                    withdrawals,
+                    parent_beacon_block_root,
+                )
+                .await
+            }
+            .instrument(debug_span!("prepare_execution_payload")),
+            "prepare_execution_payload",
+        )
+        .ok_or(BlockProductionError::ShuttingDown)?;
+
+    Ok(join_handle)
+}
+
+/// Shared native/self-build withdrawal preparation from the actual chosen
+/// FULL/EMPTY execution parent. Parent request effects are applied on a copy.
+pub(super) fn get_parent_withdrawals<T: BeaconChainTypes>(
+    chain: &BeaconChain<T>,
+    state: &BeaconState<T::EthSpec>,
+    parent_beacon_block_root: Hash256,
+    parent_block_hash: ExecutionBlockHash,
+    parent_envelope: Option<Arc<SignedExecutionPayloadEnvelopeSummary<T::EthSpec>>>,
+) -> Result<Vec<Withdrawal>, BlockProductionError> {
+    let spec = &chain.spec;
+    let parent_bid = state.latest_execution_payload_bid()?;
+    let is_parent_block_full = parent_block_hash == parent_bid.block_hash();
     let withdrawals = if is_parent_block_full {
         if let Some(envelope) = parent_envelope {
             let mut withdrawals_state = state.clone();
@@ -1934,32 +1980,7 @@ pub(super) fn get_execution_payload_gloas<T: BeaconChainTypes>(
         state.payload_expected_withdrawals()?.to_vec()
     };
 
-    // Spawn a task to obtain the execution payload from the EL via a series of async calls. The
-    // `join_handle` can be used to await the result of the function.
-    let join_handle = chain
-        .task_executor
-        .clone()
-        .spawn_handle(
-            async move {
-                prepare_execution_payload::<T>(
-                    &chain,
-                    timestamp,
-                    random,
-                    proposer_index,
-                    parent_block_hash,
-                    slot,
-                    target_gas_limit,
-                    withdrawals,
-                    parent_beacon_block_root,
-                )
-                .await
-            }
-            .instrument(debug_span!("prepare_execution_payload")),
-            "prepare_execution_payload",
-        )
-        .ok_or(BlockProductionError::ShuttingDown)?;
-
-    Ok(join_handle)
+    Ok(withdrawals)
 }
 
 /// Prepares an execution payload for inclusion in a block.

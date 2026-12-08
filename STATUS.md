@@ -1,3 +1,37 @@
+## 2026-12-08: Bounded native builder input service and full-target compatibility
+
+A private profile4 builder input service now resolves the actual imported parent,
+FULL/EMPTY execution parent, authenticated native proposer preferences, native
+builder identity/activity/collateral, full original IL materials and unsigned
+committee roots. It shares the real self-build withdrawal/state preparation.
+Non-genesis FULL parents cannot silently lose their execution envelope/requests.
+Reading inputs grants no bid, IL, execution or signing authority. Inactive
+builders are reported honestly; no genesis finalization/activation shortcut.
+
+Four independent response-memory reservations stay separate from IL ingress.
+Shared CPU work, queue/encoding deadlines and fresh branch/clock checks bound
+processing. Owned Bytes retain the response reservation through final transport
+clones/slices. The client enforces64MiB while reading unknown-length responses,
+before JSON proof allocation, and checks request slot/index/value/explicit parent.
+Late verified originals retain exact material and unsigned roots, while build
+transactions are a deduplicated union. Genuine SDK preferences protect the node
+and HTTP tests; the IL gateway fixture explicitly controls the EL verdict.
+
+Full target compilation exposed old integration harness gaps: self-build now
+requires its optional envelope; SDK019 activation cannot masquerade as SDK022;
+IL parent choice receives the actual chain spec and legacy views assert no
+native material. Existing roots and assertions remain. All539 unique component
+cases execute successfully, including both real SDK019 activation/restart tests,
+both isolated beacon cases and8 new input-service controls. All52 original
+native vectors and fixed/private oracles are unchanged. Exact source hashes,
+all8 attempts and logs are in NATIVE-BUILDER-INPUTS-20261208.json.
+
+Actual native registered-builder FULL-parent production/envelope, finalized
+activation, role-bound persistent signer process, EMPTY-head gas recovery,
+shipping cache hardening/new release, EL remaining work, Dora, whole own devnet
+and hosted CI remain open. This image inherits an ancestor shipping executable;
+no new full devnet is started or claimed qualified.
+
 ## 2026-12-08: Coverage cold consumers and native bare external proposal wiring
 
 Authenticated coverage now triggers bounded complete-original recovery, including

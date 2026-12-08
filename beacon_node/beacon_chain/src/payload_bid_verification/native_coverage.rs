@@ -179,6 +179,7 @@ impl VerifiedNativeILCoverage {
 mod tests;
 
 pub const MAX_NATIVE_COVERAGE_SIDECARS: usize = 256;
+pub const MAX_NATIVE_BUILDER_INPUTS_IN_FLIGHT: usize = 4;
 #[derive(Debug, PartialEq)]
 pub enum NativeCoverageCacheError {
     WrongChain,
@@ -208,18 +209,30 @@ pub struct NativeCoverageCache {
     genesis_validators_root: Hash256,
     fork_version: [u8; 4],
     inner: Arc<parking_lot::RwLock<CoverageCacheInner>>,
+    builder_inputs: Arc<tokio::sync::Semaphore>,
 }
 impl NativeCoverageCache {
     pub fn new(genesis_validators_root: Hash256, fork_version: [u8; 4]) -> Self {
         Self {
             genesis_validators_root,
             fork_version,
+            builder_inputs: Arc::new(tokio::sync::Semaphore::new(
+                MAX_NATIVE_BUILDER_INPUTS_IN_FLIGHT,
+            )),
             inner: Arc::new(parking_lot::RwLock::new(CoverageCacheInner {
                 entries: Default::default(),
                 floor: types::Slot::new(0),
             })),
         }
     }
+    /// Separate response-memory admission: slow builder HTTP readers must not
+    /// occupy the critical complete-IL/coverage ingress reservations.
+    pub(crate) fn reserve_builder_inputs(
+        &self,
+    ) -> Result<tokio::sync::OwnedSemaphorePermit, tokio::sync::TryAcquireError> {
+        self.builder_inputs.clone().try_acquire_owned()
+    }
+
     pub fn observe(
         &self,
         coverage: VerifiedNativeILCoverage,

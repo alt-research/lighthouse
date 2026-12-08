@@ -45,6 +45,7 @@ use warp::{Filter, Rejection, Reply, http::response::Builder};
 use warp_utils::reject::convert_rejection;
 
 pub mod execution_payload_envelopes;
+pub mod native_builder;
 pub mod native_coverage;
 pub mod native_inclusion_packages;
 

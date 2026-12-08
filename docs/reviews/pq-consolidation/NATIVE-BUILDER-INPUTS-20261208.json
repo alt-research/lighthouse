@@ -1,0 +1,119 @@
+{
+  "scope": "Private native material-aware external builder input service, prepared-state/withdrawal helper reuse, bounded HTTP/client/response ownership and original SDK019/IL integration-target compatibility. This is not the registered native external builder process or whole-devnet qualification.",
+  "base_cl_commit": "2d6087646",
+  "native_consensus_source": "780d3d1f6f2d70e54adf277ae124a53b95011bc2",
+  "sdk022_source": "9d84a9bf3f07f812c6ad7b7126787defa8db61f4",
+  "source_sha256": {
+    "beacon_node/beacon_chain/src/block_production/gloas.rs": "09a3a365232baf95b610950fad94da971896f0ab7355d49f43184ec55bdebb0b",
+    "beacon_node/beacon_chain/src/block_production/mod.rs": "66571d974a06245724a8ac745585f825063ead066fdbeeb2607555783561b90d",
+    "beacon_node/beacon_chain/src/payload_bid_verification/native_coverage.rs": "73b2f51ec126825da2715a184c48eccc55f8019550e8e2fa5cfab75376f1777e",
+    "beacon_node/beacon_chain/src/payload_bid_verification/native_coverage/ingress.rs": "c5f5978e1a19dd7d4fc69b5133ed97d3e1c1bee0a17795f476f2709b56da1188",
+    "beacon_node/http_api/src/lib.rs": "afef4a4d683ab87781729823cd95a447c30b3102b51cd2bba1d27fc2717fd01f",
+    "beacon_node/http_api/src/validator/mod.rs": "d6346b79cd348129fca8579aadf9536b22b52edff41711db63a3fdd81ad9fcb5",
+    "common/eth2/src/lib.rs": "a6013e5e4594df336fbf6d6bb29f36440dc5d7cab6872cb7e05806d524a39798",
+    "common/eth2/src/native_builder.rs": "f0fa7095e2ef4b7d2f912a7998c60021c72d47803458bedcd04e6e89da812127",
+    "beacon_node/beacon_chain/src/block_production/native_builder.rs": "c24dbd88d4a1272d18af34c6a9c50391a9ab26c851f01570f01863c87f6a4e4c",
+    "beacon_node/http_api/src/validator/native_builder.rs": "3a92747cf2bcd8a817edb29e7ebdb253c6151bebc9a9c028a390c13432872135",
+    "beacon_node/beacon_chain/src/block_production/native_builder/tests.rs": "1540f69ec285c20045425d2715027c14e3ba06fc73475b115d7dd54e86ad8e8a",
+    "beacon_node/beacon_chain/src/inclusion_list_verification/native_package_tests.rs": "bb82552d8d3c9130125ab9ad2e51b99007d21b5182dbf600f2b16597400f3a0c",
+    "beacon_node/http_api/tests/native_il_tests.rs": "9b5d36592b006705f7b7bbf6384cf509b71468ee0085760bed8f5c66c016985b",
+    "beacon_node/beacon_chain/tests/current_activation.rs": "904b64574b1ae6c8fd748989109866851ee22988f7a10bf6c1e664dc3f205a72",
+    "beacon_node/beacon_chain/tests/inclusion_list_store.rs": "ccbe770bb14aea171715d4cc7a232b35946923d83363a7f49b73cc4fe0fceb97",
+    "common/eth2/src/native_builder/tests.rs": "52ee5b8e3043236c3452a601cf014235aaff91fa7a6714e9f5ab80244c359268"
+  },
+  "test_results": {
+    "beacon_lib": 475,
+    "original_isolated_beacon_tests_explicitly_executed": 2,
+    "eth2_lib": 26,
+    "http_lib": 6,
+    "native_http_integration": 4,
+    "il_store_default_integration": 12,
+    "il_store_minimal_integration": 12,
+    "real_sdk019_activation_and_retained_restart": 2,
+    "unique_cases_executed": 539,
+    "new_builder_cases_included": 8,
+    "failures": 0,
+    "new_skips": 0,
+    "unexecuted_ignored_cases": []
+  },
+  "oracles": {
+    "native_original_vectors": 52,
+    "presets": 2,
+    "fixed_and_private_oracles": "unchanged"
+  },
+  "attempt_notes": {
+    "first": "Response wrapper originally borrowed data with an owned-deserialization bound. Fixed without cloning the material.",
+    "second": "Full target compilation exposed optional-envelope and invalid SDK019-as-SDK022 test code; self-build must contain its envelope and unexpected SDK022 now fails explicitly in the historical fixture.",
+    "third": "Original IL integration tests needed the actual chain spec and explicit absence of native material on legacy views. Existing assertions retained.",
+    "fourth": "New builder tests needed SlotClock trait import.",
+    "fifth": "Full relevant shipping and integration test targets compiled.",
+    "sixth": "New test incorrectly compared deduplicated build union to the duplicate-containing original signed statement. Now separately checks one build transaction, unmodified full original material and unsigned roots. No old vector/root changed.",
+    "seventh": "All8 new builder cases passed.",
+    "regressions-first": "All539 distinct current component cases passed; both original isolated cases executed explicitly."
+  },
+  "qualification_image": "lighthouse:pq022-native-builder-inputs-regressions",
+  "image_manifest_list_sha256": "f362056a2970f4ed4d24d4f364fe69af85016fdfe26d49b164d325dc30b9808b",
+  "shipping_binary": "Image inherits an ancestor executable. No fresh release or full devnet deployment is claimed.",
+  "remaining": [
+    "Native registered-builder FULL-parent production, real finalized activation and builder-owned selected envelope",
+    "Role/chain/genesis-bound persistent builder process and complete bid/envelope/coverage history recovery",
+    "Native latest8141 parser rule qualification (separate subsequent change)",
+    "EMPTY-head retained gas availability and startup performance",
+    "Shipping Docker cache hardening and exact-source release",
+    "EL remaining mode5 scheduler/proof performance, fresh genesis/tooling, Dora, own complete devnet and hosted CI"
+  ],
+  "artifacts": {
+    "first.log": {
+      "sha256": "c0902b97fb0f7b4b7370bfb946caeb1941d0a86c7856f5ed071c389846dd0481",
+      "bytes": 48866
+    },
+    "second.log": {
+      "sha256": "badbd79cc5ed3a0ce6fed38c6b585703df3eff3eddd7c3bd03388129f273aba9",
+      "bytes": 21606
+    },
+    "third.log": {
+      "sha256": "c2791a81e62783cee276372a21536c450b2832f0eef985e445a48ce77fc967f2",
+      "bytes": 15116
+    },
+    "fourth.log": {
+      "sha256": "61d3e944eac27d41b2224c3bac7f570f6d5cc5bc52ad148f1197a65bd4519875",
+      "bytes": 14599
+    },
+    "fifth.log": {
+      "sha256": "af7de800da0d32f6adcd7327279169bd7963e648b0f92724631162c372baf614",
+      "bytes": 12659
+    },
+    "sixth.log": {
+      "sha256": "a061a4ac3aa0dc59a642a32af473076abd425a0b6540a8051a1d53759acc8d88",
+      "bytes": 55490
+    },
+    "seventh.log": {
+      "sha256": "b45c9b18641ad22e3e7b50e30434665e24ed171a228a4db3f5f5d2fccb965083",
+      "bytes": 42939
+    },
+    "regressions-first.log": {
+      "sha256": "2f549c5fb001afe5b4b7a8843eea42082c018c159bb81558e60503dd7092654d",
+      "bytes": 83116
+    },
+    "private-oracle.log": {
+      "sha256": "3613e5ddeee7ffc23cee485352c7b11822d75040ed1139f58e84f846896f3b18",
+      "bytes": 65
+    },
+    "fixed-oracle.log": {
+      "sha256": "50a28523f826b5fb7379939c520242c239e1e62c763f4a44f059159bfd3ffc86",
+      "bytes": 42
+    },
+    "native-oracle.log": {
+      "sha256": "ef545980c7b5ce9f65348cdad60e3abcb0c3a502e895dc70ce62cb0fff22a386",
+      "bytes": 108
+    },
+    "Qualification.Dockerfile": {
+      "sha256": "e269af111543aa4884122bbe3a6897d7add3c44a665a5ee19e3c31fe7465c60d",
+      "bytes": 3770
+    },
+    "Regression.Dockerfile": {
+      "sha256": "3652dc6c74e5b2585a3fcb06c7e77c7935350103c999d5b128be6faac5a48acd",
+      "bytes": 5304
+    }
+  }
+}

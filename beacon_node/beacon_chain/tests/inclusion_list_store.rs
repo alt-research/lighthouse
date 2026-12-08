@@ -269,7 +269,7 @@ async fn assert_heze_v6_fork_choice_after_reload(satisfied: bool) -> Hash256 {
         );
         assert_eq!(
             choice
-                .should_build_on_full(&root, PayloadStatus::Full, slot + 1)
+                .should_build_on_full(&root, PayloadStatus::Full, slot + 1, &harness.spec)
                 .unwrap(),
             satisfied,
         );
@@ -288,7 +288,7 @@ async fn assert_heze_v6_fork_choice_after_reload(satisfied: bool) -> Hash256 {
     );
     assert_eq!(
         restored
-            .should_build_on_full(&root, PayloadStatus::Full, slot + 1)
+            .should_build_on_full(&root, PayloadStatus::Full, slot + 1, &harness.spec)
             .unwrap(),
         satisfied,
     );
@@ -457,7 +457,7 @@ async fn assert_heze_fcu_resolves_deferred_verdict_from_empty_head(relay_proofs:
     .unwrap();
     assert!(
         !restored
-            .should_build_on_full(&parent, PayloadStatus::Full, child_slot)
+            .should_build_on_full(&parent, PayloadStatus::Full, child_slot, &harness.spec)
             .unwrap()
     );
 }
@@ -739,10 +739,18 @@ async fn proposer_inclusion_list_transactions_returns_the_stored_inclusion_list(
             is_timely: true,
         });
 
-    let ProposerInclusionLists { transactions, bits } = harness
+    let ProposerInclusionLists {
+        transactions,
+        bits,
+        materials,
+    } = harness
         .chain
         .proposer_inclusion_lists(block_root, il_slot + 1)
         .unwrap();
+    assert!(
+        materials.is_none(),
+        "legacy IL views have no native material transport"
+    );
     assert_eq!(
         transactions,
         ProgressiveTransactions::new(vec![transaction(0xaa)]).unwrap()
@@ -785,10 +793,18 @@ async fn proposer_inclusion_list_transactions_includes_untimely_lists() {
     });
     drop(store);
 
-    let ProposerInclusionLists { transactions, bits } = harness
+    let ProposerInclusionLists {
+        transactions,
+        bits,
+        materials,
+    } = harness
         .chain
         .proposer_inclusion_lists(block_root, il_slot + 1)
         .unwrap();
+    assert!(
+        materials.is_none(),
+        "legacy IL views have no native material transport"
+    );
     assert_eq!(transactions.len(), 2);
     assert!(transactions.contains(&transaction(0xaa)));
     assert!(transactions.contains(&transaction(0xbb)));

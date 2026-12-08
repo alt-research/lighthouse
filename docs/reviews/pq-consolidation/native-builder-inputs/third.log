@@ -1,0 +1,170 @@
+#0 building with "default" instance using docker driver
+
+#1 [internal] load build definition from CL.pq022-native-builder-inputs.Dockerfile
+#1 transferring dockerfile: 2.51kB 0.0s done
+#1 DONE 0.0s
+
+#2 resolve image config for docker-image://docker.io/docker/dockerfile:1@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183
+#2 DONE 0.0s
+
+#3 docker-image://docker.io/docker/dockerfile:1@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183
+#3 resolve docker.io/docker/dockerfile:1@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183 done
+#3 CACHED
+
+#4 [internal] load metadata for docker.io/library/lighthouse:pq022-native-coverage-selection
+#4 DONE 5.9s
+
+#5 [internal] load .dockerignore
+#5 transferring context: 157B done
+#5 DONE 0.0s
+
+#6 [stage-0 1/6] FROM docker.io/library/lighthouse:pq022-native-coverage-selection@sha256:97c03f7189b1532a587f2147cdb03e3f1ba60ace3f19a4dc5faf6bf28230ff6d
+#6 resolve docker.io/library/lighthouse:pq022-native-coverage-selection@sha256:97c03f7189b1532a587f2147cdb03e3f1ba60ace3f19a4dc5faf6bf28230ff6d 0.0s done
+#6 DONE 0.0s
+
+#7 [internal] load build context
+#7 transferring context: 293.91kB 0.1s done
+#7 DONE 0.1s
+
+#8 [stage-0 2/6] WORKDIR /lighthouse
+#8 CACHED
+
+#9 [stage-0 3/6] COPY --exclude=.git . .
+#9 DONE 0.6s
+
+#10 [stage-0 4/6] RUN printf '%s\n' '09a3a365232baf95b610950fad94da971896f0ab7355d49f43184ec55bdebb0b  beacon_node/beacon_chain/src/block_production/gloas.rs' '66571d974a06245724a8ac745585f825063ead066fdbeeb2607555783561b90d  beacon_node/beacon_chain/src/block_production/mod.rs' '73b2f51ec126825da2715a184c48eccc55f8019550e8e2fa5cfab75376f1777e  beacon_node/beacon_chain/src/payload_bid_verification/native_coverage.rs' 'c5f5978e1a19dd7d4fc69b5133ed97d3e1c1bee0a17795f476f2709b56da1188  beacon_node/beacon_chain/src/payload_bid_verification/native_coverage/ingress.rs' 'afef4a4d683ab87781729823cd95a447c30b3102b51cd2bba1d27fc2717fd01f  beacon_node/http_api/src/lib.rs' 'd6346b79cd348129fca8579aadf9536b22b52edff41711db63a3fdd81ad9fcb5  beacon_node/http_api/src/validator/mod.rs' 'a6013e5e4594df336fbf6d6bb29f36440dc5d7cab6872cb7e05806d524a39798  common/eth2/src/lib.rs' '0b360cecf30ae903589d538454a7e2ebb742780eb875d5640b79c061f75232c5  common/eth2/src/native_builder.rs' 'c24dbd88d4a1272d18af34c6a9c50391a9ab26c851f01570f01863c87f6a4e4c  beacon_node/beacon_chain/src/block_production/native_builder.rs' '3a92747cf2bcd8a817edb29e7ebdb253c6151bebc9a9c028a390c13432872135  beacon_node/http_api/src/validator/native_builder.rs' 'e1b355756df8ccf0e8b1aef31243acb32df0669fcd2ca2da61593809381cfdc2  beacon_node/beacon_chain/src/block_production/native_builder/tests.rs' 'bb82552d8d3c9130125ab9ad2e51b99007d21b5182dbf600f2b16597400f3a0c  beacon_node/beacon_chain/src/inclusion_list_verification/native_package_tests.rs' '9b5d36592b006705f7b7bbf6384cf509b71468ee0085760bed8f5c66c016985b  beacon_node/http_api/tests/native_il_tests.rs' '904b64574b1ae6c8fd748989109866851ee22988f7a10bf6c1e664dc3f205a72  beacon_node/beacon_chain/tests/current_activation.rs' | sha256sum --check
+#10 0.097 beacon_node/beacon_chain/src/block_production/gloas.rs: OK
+#10 0.097 beacon_node/beacon_chain/src/block_production/mod.rs: OK
+#10 0.097 beacon_node/beacon_chain/src/payload_bid_verification/native_coverage.rs: OK
+#10 0.097 beacon_node/beacon_chain/src/payload_bid_verification/native_coverage/ingress.rs: OK
+#10 0.098 beacon_node/http_api/src/lib.rs: OK
+#10 0.098 beacon_node/http_api/src/validator/mod.rs: OK
+#10 0.098 common/eth2/src/lib.rs: OK
+#10 0.098 common/eth2/src/native_builder.rs: OK
+#10 0.098 beacon_node/beacon_chain/src/block_production/native_builder.rs: OK
+#10 0.098 beacon_node/http_api/src/validator/native_builder.rs: OK
+#10 0.098 beacon_node/beacon_chain/src/block_production/native_builder/tests.rs: OK
+#10 0.099 beacon_node/beacon_chain/src/inclusion_list_verification/native_package_tests.rs: OK
+#10 0.099 beacon_node/http_api/tests/native_il_tests.rs: OK
+#10 0.099 beacon_node/beacon_chain/tests/current_activation.rs: OK
+#10 DONE 0.1s
+
+#11 [stage-0 5/6] RUN test -n "native-builder-inputs-third" && find . -path ./refs -prune -o -path ./target -prune -o -path ./.git -prune -o -type f \( -name '*.rs' -o -name Cargo.toml -o -name Cargo.lock \) -exec touch {} +
+#11 DONE 1.1s
+
+#12 [stage-0 6/6] RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,id=lighthouse-target-cgu1,target=/lighthouse/target,sharing=locked cargo check --locked --release --tests -p lighthouse -p beacon_chain -p http_api -p eth2 --features portable,spec-minimal --message-format=short
+#12 0.886     Checking fixed_bytes v0.1.0 (/lighthouse/consensus/fixed_bytes)
+#12 0.889     Checking xmss v0.1.0 (/lighthouse/crypto/xmss)
+#12 0.914     Checking bls v0.2.0 (/lighthouse/crypto/bls)
+#12 0.927     Checking merkle_proof v0.2.0 (/lighthouse/consensus/merkle_proof)
+#12 0.947     Checking swap_or_not_shuffle v0.2.0 (/lighthouse/consensus/swap_or_not_shuffle)
+#12 0.955     Checking eth2_interop_keypairs v0.2.0 (/lighthouse/common/eth2_interop_keypairs)
+#12 0.963     Checking kzg v0.1.0 (/lighthouse/crypto/kzg)
+#12 0.975     Checking int_to_bytes v0.2.0 (/lighthouse/consensus/int_to_bytes)
+#12 0.989     Checking metrics v0.2.0 (/lighthouse/common/metrics)
+#12 1.003     Checking types v0.2.1 (/lighthouse/consensus/types)
+#12 1.012     Checking eth2_key_derivation v0.1.0 (/lighthouse/crypto/eth2_key_derivation)
+#12 1.036     Checking eth2_keystore v0.1.0 (/lighthouse/crypto/eth2_keystore)
+#12 1.110    Compiling pq_prover v0.1.0 (/lighthouse/beacon_node/pq_prover)
+#12 1.196     Checking pq_measurement v0.1.0 (/lighthouse/common/pq_measurement)
+#12 1.292     Checking pretty_reqwest_error v0.1.0 (/lighthouse/common/pretty_reqwest_error)
+#12 1.358    Compiling workspace_members v0.1.0 (/lighthouse/common/workspace_members)
+#12 1.458     Checking logging v0.2.0 (/lighthouse/common/logging)
+#12 1.549    Compiling lighthouse_version v8.4.0-rc.0 (/lighthouse/common/lighthouse_version)
+#12 4.728     Checking state_processing v0.2.0 (/lighthouse/consensus/state_processing)
+#12 4.913     Checking builder_types v0.1.0 (/lighthouse/common/builder_types)
+#12 4.984     Checking proto_array v0.2.0 (/lighthouse/consensus/proto_array)
+#12 5.118     Checking eip_3076 v0.1.0 (/lighthouse/common/eip_3076)
+#12 5.155     Checking fork_choice v0.1.0 (/lighthouse/consensus/fork_choice)
+#12 5.232     Checking eth2 v0.1.0 (/lighthouse/common/eth2)
+#12 5.826    Compiling eth2_config v0.2.0 (/lighthouse/common/eth2_config)
+#12 5.859    Compiling eth2_network_config v0.2.0 (/lighthouse/common/eth2_network_config)
+#12 5.964     Checking task_executor v0.1.0 (/lighthouse/common/task_executor)
+#12 6.026     Checking filesystem v0.1.0 (/lighthouse/common/filesystem)
+#12 6.039     Checking slot_clock v0.2.0 (/lighthouse/common/slot_clock)
+#12 6.071     Checking genesis v0.2.0 (/lighthouse/beacon_node/genesis)
+#12 6.129     Checking builder_client v0.1.0 (/lighthouse/beacon_node/builder_client)
+#12 6.266     Checking execution_layer v0.1.0 (/lighthouse/beacon_node/execution_layer)
+#12 6.498     Checking clap_utils v0.1.0 (/lighthouse/common/clap_utils)
+#12 6.530     Checking directory v0.1.0 (/lighthouse/common/directory)
+#12 6.555     Checking store v0.2.0 (/lighthouse/beacon_node/store)
+#12 6.786     Checking operation_pool v0.2.0 (/lighthouse/beacon_node/operation_pool)
+#12 6.855     Checking slasher v0.1.0 (/lighthouse/slasher)
+#12 6.889     Checking fast_confirmation v0.1.0 (/lighthouse/consensus/fast_confirmation)
+#12 6.936     Checking proof_engine v0.1.0 (/lighthouse/beacon_node/proof_engine)
+#12 6.945     Checking oneshot_broadcast v0.1.0 (/lighthouse/common/oneshot_broadcast)
+#12 6.959     Checking lru_cache v0.1.0 (/lighthouse/common/lru_cache)
+#12 6.971     Checking network_utils v0.1.0 (/lighthouse/common/network_utils)
+#12 6.976     Checking beacon_chain v0.2.0 (/lighthouse/beacon_node/beacon_chain)
+#12 7.005    Compiling deposit_contract v0.2.0 (/lighthouse/common/deposit_contract)
+#12 7.495     Checking lockfile v0.1.0 (/lighthouse/common/lockfile)
+#12 7.509     Checking lighthouse_network v0.2.0 (/lighthouse/beacon_node/lighthouse_network)
+#12 8.057     Checking eth2_wallet v0.1.0 (/lighthouse/crypto/eth2_wallet)
+#12 8.082     Checking validator_dir v0.1.0 (/lighthouse/common/validator_dir)
+#12 8.123     Checking health_metrics v0.1.0 (/lighthouse/common/health_metrics)
+#12 8.163     Checking account_utils v0.1.0 (/lighthouse/common/account_utils)
+#12 8.210     Checking axum_utils v0.1.0 (/lighthouse/common/axum_utils)
+#12 8.223     Checking environment v0.1.2 (/lighthouse/lighthouse/environment)
+#12 8.239     Checking system_health v0.1.0 (/lighthouse/common/system_health)
+#12 8.282     Checking warp_utils v0.1.0 (/lighthouse/common/warp_utils)
+#12 8.304     Checking beacon_processor v0.1.0 (/lighthouse/beacon_node/beacon_processor)
+#12 8.336     Checking validator_metrics v0.1.0 (/lighthouse/validator_client/validator_metrics)
+#12 8.350     Checking slashing_protection v0.1.0 (/lighthouse/validator_client/slashing_protection)
+#12 8.423     Checking malloc_utils v0.1.0 (/lighthouse/common/malloc_utils)
+#12 8.439     Checking validator_store v0.1.0 (/lighthouse/validator_client/validator_store)
+#12 8.453     Checking network v0.2.0 (/lighthouse/beacon_node/network)
+#12 8.496     Checking beacon_node_fallback v0.1.0 (/lighthouse/validator_client/beacon_node_fallback)
+#12 8.617     Checking signing_method v0.1.0 (/lighthouse/validator_client/signing_method)
+#12 8.668     Checking monitoring_api v0.1.0 (/lighthouse/common/monitoring_api)
+#12 8.746     Checking initialized_validators v0.1.0 (/lighthouse/validator_client/initialized_validators)
+#12 8.827     Checking doppelganger_service v0.1.0 (/lighthouse/validator_client/doppelganger_service)
+#12 8.901     Checking http_metrics v0.1.0 (/lighthouse/beacon_node/http_metrics)
+#12 9.009     Checking builder_store v0.1.0 (/lighthouse/validator_client/builder_store)
+#12 9.064     Checking timer v0.2.0 (/lighthouse/beacon_node/timer)
+#12 9.117     Checking graffiti_file v0.1.0 (/lighthouse/validator_client/graffiti_file)
+#12 9.148     Checking validator_services v0.1.0 (/lighthouse/validator_client/validator_services)
+#12 9.369     Checking http_api v0.1.0 (/lighthouse/beacon_node/http_api)
+#12 9.622     Checking slasher_service v0.1.0 (/lighthouse/slasher/service)
+#12 9.694     Checking lighthouse_validator_store v0.1.0 (/lighthouse/validator_client/lighthouse_validator_store)
+#12 9.802     Checking client v0.2.0 (/lighthouse/beacon_node/client)
+#12 9.910     Checking validator_http_api v0.1.0 (/lighthouse/validator_client/http_api)
+#12 10.04     Checking beacon_node v8.4.0-rc.0 (/lighthouse/beacon_node)
+#12 10.19     Checking validator_http_metrics v0.1.0 (/lighthouse/validator_client/http_metrics)
+#12 10.27     Checking eth2_wallet_manager v0.1.0 (/lighthouse/common/eth2_wallet_manager)
+#12 10.29    Compiling lighthouse v8.4.0-rc.0 (/lighthouse/lighthouse)
+#12 10.32     Checking account_manager v8.4.0-rc.0 (/lighthouse/account_manager)
+#12 10.41     Checking database_manager v0.1.0 (/lighthouse/database_manager)
+#12 10.53     Checking boot_node v8.4.0-rc.0 (/lighthouse/boot_node)
+#12 10.63     Checking validator_manager v0.1.0 (/lighthouse/validator_manager)
+#12 10.74     Checking tracing_samplers v0.1.0 (/lighthouse/common/tracing_samplers)
+#12 11.99     Checking validator_client v8.4.0-rc.0 (/lighthouse/validator_client)
+#12 12.54 beacon_node/beacon_chain/tests/inclusion_list_store.rs:272:18: error[E0061]: this method takes 4 arguments but 3 arguments were supplied
+#12 12.55 beacon_node/beacon_chain/tests/inclusion_list_store.rs:291:14: error[E0061]: this method takes 4 arguments but 3 arguments were supplied
+#12 12.55 beacon_node/beacon_chain/tests/inclusion_list_store.rs:460:14: error[E0061]: this method takes 4 arguments but 3 arguments were supplied
+#12 12.72 beacon_node/beacon_chain/tests/inclusion_list_store.rs:742:9: error[E0027]: pattern does not mention field `materials`: missing field `materials`
+#12 12.72 beacon_node/beacon_chain/tests/inclusion_list_store.rs:788:9: error[E0027]: pattern does not mention field `materials`: missing field `materials`
+#12 13.19 error: could not compile `beacon_chain` (test "beacon_chain_tests") due to 5 previous errors
+#12 13.19 warning: build failed, waiting for other jobs to finish...
+#12 13.63 error: could not compile `beacon_chain` (test "beacon_chain_spec_minimal_tests") due to 5 previous errors
+#12 ERROR: process "/bin/sh -c cargo check --locked --release --tests -p lighthouse -p beacon_chain -p http_api -p eth2 --features portable,spec-minimal --message-format=short" did not complete successfully: exit code: 101
+------
+ > [stage-0 6/6] RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,id=lighthouse-target-cgu1,target=/lighthouse/target,sharing=locked cargo check --locked --release --tests -p lighthouse -p beacon_chain -p http_api -p eth2 --features portable,spec-minimal --message-format=short:
+10.74     Checking tracing_samplers v0.1.0 (/lighthouse/common/tracing_samplers)
+11.99     Checking validator_client v8.4.0-rc.0 (/lighthouse/validator_client)
+12.54 beacon_node/beacon_chain/tests/inclusion_list_store.rs:272:18: error[E0061]: this method takes 4 arguments but 3 arguments were supplied
+12.55 beacon_node/beacon_chain/tests/inclusion_list_store.rs:291:14: error[E0061]: this method takes 4 arguments but 3 arguments were supplied
+12.55 beacon_node/beacon_chain/tests/inclusion_list_store.rs:460:14: error[E0061]: this method takes 4 arguments but 3 arguments were supplied
+12.72 beacon_node/beacon_chain/tests/inclusion_list_store.rs:742:9: error[E0027]: pattern does not mention field `materials`: missing field `materials`
+12.72 beacon_node/beacon_chain/tests/inclusion_list_store.rs:788:9: error[E0027]: pattern does not mention field `materials`: missing field `materials`
+13.19 error: could not compile `beacon_chain` (test "beacon_chain_tests") due to 5 previous errors
+13.19 warning: build failed, waiting for other jobs to finish...
+13.63 error: could not compile `beacon_chain` (test "beacon_chain_spec_minimal_tests") due to 5 previous errors
+------
+CL.pq022-native-builder-inputs.Dockerfile:8
+--------------------
+   6 |     ARG SOURCE_EPOCH
+   7 |     RUN test -n "$SOURCE_EPOCH" && find . -path ./refs -prune -o -path ./target -prune -o -path ./.git -prune -o -type f \( -name '*.rs' -o -name Cargo.toml -o -name Cargo.lock \) -exec touch {} +
+   8 | >>> RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,id=lighthouse-target-cgu1,target=/lighthouse/target,sharing=locked cargo check --locked --release --tests -p lighthouse -p beacon_chain -p http_api -p eth2 --features portable,spec-minimal --message-format=short
+   9 |     
+--------------------
+ERROR: failed to build: failed to solve: process "/bin/sh -c cargo check --locked --release --tests -p lighthouse -p beacon_chain -p http_api -p eth2 --features portable,spec-minimal --message-format=short" did not complete successfully: exit code: 101

@@ -13,6 +13,7 @@ use crate::{
 
 mod bid_selection;
 mod gloas;
+pub(crate) mod native_builder;
 pub(crate) mod pq;
 
 pub use gloas::PayloadEnvelopeContents;

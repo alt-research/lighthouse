@@ -14,6 +14,12 @@ use types::{
 type E = MinimalEthSpec;
 type Harness = BeaconChainHarness<EphemeralHarnessType<E>>;
 pub(crate) fn setup(full: bool) -> (Harness, Vec<xmss::v022::XmssSecretKey>, Arc<ChainSpec>) {
+    setup_with_genesis_mutator(full, |_| {})
+}
+pub(crate) fn setup_with_genesis_mutator(
+    full: bool,
+    mutate: impl FnOnce(&mut types::BeaconState<E>),
+) -> (Harness, Vec<xmss::v022::XmssSecretKey>, Arc<ChainSpec>) {
     let mut spec = ForkName::Pq022.make_genesis_spec(ChainSpec::minimal());
     if full {
         spec.consensus_profile = ConsensusProfile::Dependency8288Pq022Material;
@@ -38,7 +44,7 @@ pub(crate) fn setup(full: bool) -> (Harness, Vec<xmss::v022::XmssSecretKey>, Arc
         })
         .collect();
     let header = execution_layer::test_utils::generate_genesis_header::<E>(&spec).unwrap();
-    let state = state_processing::genesis::initialize_pq_genesis(
+    let mut state = state_processing::genesis::initialize_pq_genesis(
         header.block_hash().0,
         HARNESS_GENESIS_TIME,
         validators,
@@ -46,6 +52,7 @@ pub(crate) fn setup(full: bool) -> (Harness, Vec<xmss::v022::XmssSecretKey>, Arc
         &spec,
     )
     .unwrap();
+    mutate(&mut state);
     let harness = BeaconChainHarness::<EphemeralHarnessType<E>>::builder(E::default())
         .spec(spec.clone())
         .deterministic_keypairs(16)

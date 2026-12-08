@@ -329,7 +329,12 @@ async fn run_current_activation(profile: ConsensusProfile) {
             .await
             .unwrap();
             included += contents.block.body().attestations_pq().unwrap().len();
-            (contents.block, contents.envelope)
+            (
+                contents.block,
+                contents
+                    .envelope
+                    .expect("this activation fixture self-builds"),
+            )
         } else {
             let randao = harness.sign_randao_reveal(&state, proposer, slot);
             let (block, _, _, _, _, _) =
@@ -451,19 +456,11 @@ async fn run_current_activation(profile: ConsensusProfile) {
                     message,
                 })
             }
-            ExecutionPayloadEnvelope::Pq022(message) => {
-                let leaf = state_processing::pq::slot_leaf_index(
-                    slot,
-                    state_processing::pq::LEAF_OFFSET_PAYLOAD_ENVELOPE,
-                )
-                .unwrap();
-                SignedExecutionPayloadEnvelope::Pq022(SignedExecutionPayloadEnvelopePq022 {
-                    signature: keys[proposer]
-                        .xmss
-                        .sign(&message.signing_root(domain).0, leaf.try_into().unwrap())
-                        .unwrap(),
-                    message,
-                })
+            // Both profiles selected by this test migrate registered SDK019
+            // keys. Native SDK022 needs its own registered keys and carried
+            // signing history; an SDK019 signature cannot authenticate it.
+            ExecutionPayloadEnvelope::Pq022(_) => {
+                panic!("SDK019 activation unexpectedly produced an SDK022 envelope")
             }
             _ => panic!("unexpected native envelope"),
         };

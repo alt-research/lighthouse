@@ -138,28 +138,29 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
         ))
     }
 
-    fn authenticate_native_coverage_parent(
+    /// Shared actual-branch state resolution for coverage and native builder
+    /// inputs. Call only from bounded blocking work; no sender state is trusted.
+    pub(crate) fn native_parent_proposal_state(
         &self,
-        signed: Arc<SignedNativeILCoverage8288>,
-        seen: Duration,
-    ) -> Result<VerifiedNativeILCoverage, NativeCoverageIngressError> {
-        let message = &signed.message;
-        arrival(self, message.slot, seen)?;
-        self.native_coverage_parent(message.slot, message.parent_block_root)?;
+        parent_root: Hash256,
+        slot: Slot,
+    ) -> Result<types::BeaconState<T::EthSpec>, NativeCoverageIngressError> {
+        if !self.spec.consensus_profile.requires_native_il_materials() {
+            return Err(NativeCoverageError::ProfileRequired.into());
+        }
+        self.native_coverage_parent(slot, parent_root)?;
         let head = self.canonical_head.cached_head();
         let parent = {
             let fork_choice = self.canonical_head.fork_choice_read_lock();
-            fork_choice
-                .get_block(&message.parent_block_root)
-                .ok_or_else(|| {
-                    NativeCoverageIngressError::Unavailable("coverage parent disappeared".into())
-                })?
+            fork_choice.get_block(&parent_root).ok_or_else(|| {
+                NativeCoverageIngressError::Unavailable("coverage parent disappeared".into())
+            })?
         };
-        let mut state = if message.parent_block_root == head.head_block_root() {
+        let mut state = if parent_root == head.head_block_root() {
             head.snapshot.beacon_state.clone()
         } else {
             self.store
-                .get_advanced_hot_state(message.parent_block_root, parent.slot, parent.state_root)
+                .get_advanced_hot_state(parent_root, parent.slot, parent.state_root)
                 .map_err(|error| {
                     NativeCoverageIngressError::Unavailable(format!(
                         "coverage parent state: {error:?}"
@@ -172,7 +173,7 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
                 })?
                 .1
         };
-        if message.slot.epoch(T::EthSpec::slots_per_epoch())
+        if slot.epoch(T::EthSpec::slots_per_epoch())
             > state
                 .current_epoch()
                 .saturating_add(self.spec.min_seed_lookahead)
@@ -181,24 +182,36 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
                 "coverage exceeds parent proposer lookahead".into(),
             ));
         }
-        let (committee, dependent_root) = self
-            .inclusion_list_committee(message.parent_block_root, message.inclusion_list_slot)
-            .map_err(|error| {
-                NativeCoverageIngressError::Unavailable(format!("coverage committee: {error:?}"))
-            })?;
         state.build_all_caches(&self.spec).map_err(|error| {
             NativeCoverageIngressError::Unavailable(format!("coverage parent caches: {error:?}"))
         })?;
         complete_state_advance(
             &mut state,
             None,
-            message.slot,
+            slot,
             self.builder_onboarding_cache.as_deref(),
             &self.spec,
         )
         .map_err(|error| {
             NativeCoverageIngressError::Unavailable(format!("coverage parent advance: {error:?}"))
         })?;
+        Ok(state)
+    }
+
+    fn authenticate_native_coverage_parent(
+        &self,
+        signed: Arc<SignedNativeILCoverage8288>,
+        seen: Duration,
+    ) -> Result<VerifiedNativeILCoverage, NativeCoverageIngressError> {
+        let message = &signed.message;
+        arrival(self, message.slot, seen)?;
+        self.native_coverage_parent(message.slot, message.parent_block_root)?;
+        let (committee, dependent_root) = self
+            .inclusion_list_committee(message.parent_block_root, message.inclusion_list_slot)
+            .map_err(|error| {
+                NativeCoverageIngressError::Unavailable(format!("coverage committee: {error:?}"))
+            })?;
+        let state = self.native_parent_proposal_state(message.parent_block_root, message.slot)?;
         let context = NativeCoverageContext {
             proposal_state: &state,
             parent_root: message.parent_block_root,

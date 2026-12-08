@@ -189,14 +189,13 @@ async fn native_builder_inputs_http_uses_real_preferences_and_reports_inactive_r
     let invalid: serde_json::Value = invalid.json().await.unwrap();
     assert_eq!(invalid["message"], "BAD_REQUEST: invalid PQ RANDAO proof");
     // Missing required Engine capabilities must remain a production failure.
-    // The old route ordering hid this behind "Unsupported endpoint version: v4".
+    // The private prefix handler hid this behind "Unsupported endpoint version: v4".
     let reveal = vrf.proof(Slot::new(1)).unwrap();
     let error = tester
         .client
         .post_validator_blocks_pq022_proposal::<E>(Slot::new(1), &reveal, None)
         .await
-        .err()
-        .expect("missing native IL Engine capability must fail");
+        .expect_err("missing native IL Engine capability must fail");
     let message = format!("{error:?}");
     assert!(message.contains("engine_newPayloadPqIlV2"), "{message}");
     assert!(

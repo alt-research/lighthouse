@@ -2000,3 +2000,13 @@ Stop cleanly and preserve all newly consumed leaves/histories/fences. Add explic
 SDK022 gossip verification and extend the actual native HTTP producer test through
 signed v2 publication, including corrupt-signature and unknown-proposer rejection.
 Build/lint/tests, replacement shipping image and same-genesis resume are pending.
+
+The actual shipping image `eth2030cl:native-http-34afe6020701` is built and
+verified: image sha256:214fe2a6840301b9954e65596bc1f52c3d2cd2113be37ed7ce04d66b6946c04b,
+Lighthouse/lcli actual version34afe60, source file full34afe6020, SDK pin9d84a9bf,
+and all shared libraries present. `upgrade-cl` preserved the stopped campaign and
+recorded its source change. The network resumed; both real ELs advertised all four
+required native methods and IL duties became active. Live block publication then
+exposed the separate gossip dispatcher gap documented above. It is stopped again
+with all three signer DB checks passing and newly consumed leaves retained. See
+`docs/reviews/native-http-20261209/shipping.json`; no live acceptance is claimed.

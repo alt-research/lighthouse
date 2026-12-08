@@ -348,6 +348,20 @@ pub fn verify_block_signature<E: EthSpec, Payload: AbstractExecPayload<E>>(
         );
         return Ok(());
     }
+    if let SignedBeaconBlock::Pq022(block) = block {
+        verify!(
+            block.message.proposer_index == proposer_index,
+            HeaderInvalid::ProposerIndexMismatch {
+                block_proposer_index: block.message.proposer_index,
+                state_proposer_index: proposer_index,
+            }
+        );
+        verify!(
+            pq::verify_proposer_signature_v022(state, block, block_root, spec)?,
+            HeaderInvalid::ProposalSignatureInvalid
+        );
+        return Ok(());
+    }
     verify!(
         block_proposal_signature_set(
             state,
@@ -376,6 +390,7 @@ pub fn process_randao<E: EthSpec, Payload: AbstractExecPayload<E>>(
     let vrf_reveal = match block.body() {
         BeaconBlockBodyRef::Pq(body) => Some(&body.randao_reveal),
         BeaconBlockBodyRef::PqCurrent(body) => Some(&body.randao_reveal),
+        BeaconBlockBodyRef::Pq022(body) => Some(&body.randao_reveal),
         _ => None,
     };
     if let Some(reveal) = vrf_reveal {
@@ -649,6 +664,9 @@ pub fn process_parent_execution_payload<E: EthSpec, Payload: AbstractExecPayload
             BeaconBlockBodyRef::PqCurrent(body) => {
                 ExecutionRequests::PqCurrent(body.parent_execution_requests.clone())
             }
+            BeaconBlockBodyRef::Pq022(body) => {
+                ExecutionRequests::Pq022(body.parent_execution_requests.clone())
+            }
             _ => return Err(BeaconStateError::IncorrectStateVariant.into()),
         };
         verify_current_parent_requests(&requests, parent_bid, bid_parent_block_hash, spec)?;
@@ -794,6 +812,33 @@ pub fn verify_current_parent_requests<E: EthSpec>(
             };
             (*requests == ExecutionRequestsPqCurrent::default(), root)
         }
+        ExecutionRequests::Pq022(requests) => {
+            let root = if epoch
+                < spec
+                    .pq_fork_epoch
+                    .ok_or(BeaconStateError::IncorrectStateVariant)?
+            {
+                block_verify!(
+                    requests.validator_preregistrations.is_empty()
+                        && requests.builder_preregistrations.is_empty()
+                        && requests.voluntary_exits.is_empty(),
+                    BlockProcessingError::NonEmptyParentExecutionRequests
+                );
+                ExecutionRequestsEip8483Current::<E> {
+                    deposits: requests.deposits.clone(),
+                    withdrawals: requests.withdrawals.clone(),
+                    consolidations: requests.consolidations.clone(),
+                    builder_deposits: requests.builder_deposits.clone(),
+                    builder_exits: requests.builder_exits.clone(),
+                    validator_pq_registrations: requests.validator_pq_registrations.clone(),
+                    builder_pq_registrations: requests.builder_pq_registrations.clone(),
+                }
+                .tree_hash_root()
+            } else {
+                requests.tree_hash_root()
+            };
+            (*requests == ExecutionRequestsPq022::default(), root)
+        }
         _ => return Err(BeaconStateError::IncorrectStateVariant.into()),
     };
     if child_parent_hash != parent_bid.block_hash() {
@@ -824,6 +869,7 @@ pub fn apply_parent_execution_payload_current<E: EthSpec>(
             requests.common_requests()
         }
         (ForkName::PqCurrent, ExecutionRequests::PqCurrent(requests)) => requests.common_requests(),
+        (ForkName::Pq022, ExecutionRequests::Pq022(requests)) => requests.common_requests(),
         _ => return Err(BeaconStateError::IncorrectStateVariant.into()),
     };
     verify_execution_request_list_lengths(&common)?;
@@ -847,6 +893,25 @@ pub fn apply_parent_execution_payload_current<E: EthSpec>(
         }
         ExecutionRequests::PqCurrent(requests) => {
             verify_pq_current_execution_request_list_lengths(requests)?;
+            // Registration lists 5/6 remain committed but have no post-PQ effects.
+            process_operations::process_validator_preregistration_requests(
+                state,
+                &requests.validator_preregistrations,
+                spec,
+            )?;
+            process_operations::process_builder_preregistration_requests(
+                state,
+                &requests.builder_preregistrations,
+                spec,
+            )?;
+            process_operations::process_voluntary_exit_requests(
+                state,
+                &requests.voluntary_exits,
+                spec,
+            )?;
+        }
+        ExecutionRequests::Pq022(requests) => {
+            verify_pq022_execution_request_list_lengths(requests)?;
             // Registration lists 5/6 remain committed but have no post-PQ effects.
             process_operations::process_validator_preregistration_requests(
                 state,
@@ -1094,6 +1159,45 @@ pub fn verify_pq_current_execution_request_list_lengths<E: EthSpec>(
     Ok(())
 }
 
+pub fn verify_pq022_execution_request_list_lengths<E: EthSpec>(
+    requests: &types::ExecutionRequestsPq022<E>,
+) -> Result<(), BlockProcessingError> {
+    verify_execution_request_list_lengths(&requests.common_requests())?;
+    for (kind, length, max) in [
+        (
+            "validator_pq_registrations",
+            requests.validator_pq_registrations.len(),
+            1024,
+        ),
+        (
+            "builder_pq_registrations",
+            requests.builder_pq_registrations.len(),
+            1024,
+        ),
+        (
+            "validator_preregistrations",
+            requests.validator_preregistrations.len(),
+            E::max_validator_preregistration_requests_per_payload(),
+        ),
+        (
+            "builder_preregistrations",
+            requests.builder_preregistrations.len(),
+            E::max_builder_preregistration_requests_per_payload(),
+        ),
+        (
+            "voluntary_exits",
+            requests.voluntary_exits.len(),
+            E::max_voluntary_exit_requests_per_payload(),
+        ),
+    ] {
+        block_verify!(
+            length <= max,
+            BlockProcessingError::OperationListTooLong { kind, length, max }
+        );
+    }
+    Ok(())
+}
+
 pub fn verify_pq_execution_request_list_lengths<E: EthSpec>(
     requests: &ExecutionRequestsPq<E>,
 ) -> Result<(), BlockProcessingError> {
@@ -1214,6 +1318,8 @@ pub fn process_execution_payload_bid<E: EthSpec>(
         block_verify!(
             match signed_bid {
                 SignedExecutionPayloadBidRef::Pq(bid) => bid.signature == XmssSignature::empty(),
+                SignedExecutionPayloadBidRef::Pq022(bid) =>
+                    bid.signature == XmssSignatureV022::empty(),
                 _ => signed_bid
                     .signature()
                     .is_ok_and(|signature| signature.is_infinity()),
@@ -1263,6 +1369,22 @@ pub fn process_execution_payload_bid<E: EthSpec>(
                     && pq::verify_signature(
                         &builder.pubkey,
                         leaf,
+                        bid.signing_root(domain),
+                        &signed.signature
+                    ),
+                ExecutionPayloadBidInvalid::BadSignature.into()
+            );
+        } else if let SignedExecutionPayloadBidRef::Pq022(signed) = signed_bid {
+            let domain = spec.get_domain(
+                state.current_epoch(),
+                Domain::BeaconBuilder,
+                &state.fork(),
+                state.genesis_validators_root(),
+            );
+            block_verify!(
+                state.fork_name_unchecked() == ForkName::Pq022
+                    && pq::verify_signature_v022(
+                        &builder.pubkey,
                         bid.signing_root(domain),
                         &signed.signature
                     ),

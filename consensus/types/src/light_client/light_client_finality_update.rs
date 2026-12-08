@@ -287,6 +287,7 @@ impl<E: EthSpec> LightClientFinalityUpdate<E> {
             }),
             ForkName::Pq => return Err(LightClientError::PqNotImplemented),
             ForkName::PqCurrent => return Err(LightClientError::PqNotImplemented),
+            ForkName::Pq022 => return Err(LightClientError::PqNotImplemented),
             ForkName::Heze => return Err(LightClientError::HezeNotImplemented),
             ForkName::Base => return Err(LightClientError::AltairForkNotActive),
         };
@@ -357,6 +358,11 @@ impl<E: EthSpec> LightClientFinalityUpdate<E> {
                     "LightClientFinalityUpdate decoding for {fork_name} not implemented"
                 )));
             }
+            ForkName::Pq022 => {
+                return Err(ssz::DecodeError::BytesInvalid(format!(
+                    "LightClientFinalityUpdate decoding for {fork_name} not implemented"
+                )));
+            }
         };
 
         Ok(finality_update)
@@ -380,6 +386,7 @@ impl<E: EthSpec> LightClientFinalityUpdate<E> {
                 <LightClientFinalityUpdateGloas<E> as Encode>::ssz_fixed_len()
             }
             ForkName::Pq | ForkName::Heze | ForkName::PqCurrent => 0,
+            ForkName::Pq022 => 0,
         };
         // `2 *` because there are two headers in the update
         fixed_size + 2 * LightClientHeader::<E>::ssz_max_var_len_for_fork(fork_name)
@@ -445,6 +452,12 @@ impl<'de, E: EthSpec> ContextDeserialize<'de, ForkName> for LightClientFinalityU
                 Self::Gloas(Deserialize::deserialize(deserializer).map_err(convert_err)?)
             }
             ForkName::Pq | ForkName::Heze | ForkName::PqCurrent => {
+                return Err(serde::de::Error::custom(format!(
+                    "LightClientBootstrap failed to deserialize: unsupported fork '{}'",
+                    context
+                )));
+            }
+            ForkName::Pq022 => {
                 return Err(serde::de::Error::custom(format!(
                     "LightClientBootstrap failed to deserialize: unsupported fork '{}'",
                     context

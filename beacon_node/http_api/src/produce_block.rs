@@ -147,6 +147,22 @@ pub async fn produce_block_v4<T: BeaconChainTypes>(
                     pq_block_reply(block, metadata, accept_header)?
                 }
             }
+            (BeaconBlock::Pq022(block), types::ExecutionPayloadEnvelope::Pq022(envelope)) => {
+                if include_payload {
+                    pq_block_reply(
+                        api_types::PqCurrentBlockAndEnvelope {
+                            block,
+                            execution_payload_envelope: envelope,
+                            kzg_proofs,
+                            blobs,
+                        },
+                        metadata,
+                        accept_header,
+                    )?
+                } else {
+                    pq_block_reply(block, metadata, accept_header)?
+                }
+            }
             _ => {
                 return Err(warp_utils::reject::custom_server_error(
                     "unexpected PQ block/envelope fork".into(),

@@ -304,6 +304,12 @@ mod tests {
             .merge_for_statements(&children, &statements, 1_000_000)
             .unwrap();
         assert!(backend.verify(&statements, &merged).unwrap());
+        let mut unscheduled = statements.clone();
+        for statement in &mut unscheduled {
+            statement.leaf_index = 0;
+        }
+        assert!(!crate::verify_statements_v022(&unscheduled, &merged).unwrap());
+
         assert!(!backend.verify(&statements[..1], &merged).unwrap());
         assert!(
             !backend

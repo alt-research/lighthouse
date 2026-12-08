@@ -353,6 +353,7 @@ impl<E: EthSpec> FullPayload<E> {
             | ForkName::Heze
             | ForkName::HezeCurrent
             | ForkName::PqCurrent => Err(BeaconStateError::IncorrectStateVariant),
+            ForkName::Pq022 => Err(BeaconStateError::IncorrectStateVariant),
             ForkName::Eip8483 => Err(BeaconStateError::IncorrectStateVariant),
             ForkName::Eip8483Current => Err(BeaconStateError::IncorrectStateVariant),
         }

@@ -1,3 +1,4 @@
+use crate::XmssSignatureV022;
 use std::{
     collections::HashSet,
     hash::{Hash, Hasher},
@@ -46,7 +47,7 @@ impl From<ssz_types::Error> for Error {
 }
 
 #[superstruct(
-    variants(Base, Electra, Gloas, Pq),
+    variants(Base, Electra, Gloas, Pq, Pq022),
     variant_attributes(
         derive(
             Debug,
@@ -76,6 +77,10 @@ impl From<ssz_types::Error> for Error {
         Pq(tree_hash(
             struct_behaviour = "progressive_container",
             active_fields(1, 1, 0, 1)
+        )),
+        Pq022(tree_hash(
+            struct_behaviour = "progressive_container",
+            active_fields(1, 1, 0, 1)
         ))
     ),
     ref_attributes(derive(TreeHash), tree_hash(enum_behaviour = "transparent")),
@@ -99,7 +104,10 @@ pub struct Attestation<E: EthSpec> {
     #[superstruct(only(Electra), partial_getter(rename = "aggregation_bits_electra"))]
     pub aggregation_bits: BitList<E::MaxValidatorsPerSlot>,
     // [Modified in Gloas:EIP7688]
-    #[superstruct(only(Gloas, Pq), partial_getter(rename = "aggregation_bits_gloas"))]
+    #[superstruct(
+        only(Gloas, Pq, Pq022),
+        partial_getter(rename = "aggregation_bits_gloas")
+    )]
     pub aggregation_bits: ProgressiveBitList,
     pub data: AttestationData,
     // [Modified in Pq] Removed `signature`.
@@ -108,7 +116,7 @@ pub struct Attestation<E: EthSpec> {
     #[superstruct(only(Electra, Gloas))]
     pub committee_bits: BitVector<E::MaxCommitteesPerSlot>,
     // [Modified in Pq] `CommitteeBits` has length `MAX_COMMITTEES_PER_SLOT_PQ`.
-    #[superstruct(only(Pq), partial_getter(rename = "committee_bits_pq"))]
+    #[superstruct(only(Pq, Pq022), partial_getter(rename = "committee_bits_pq"))]
     pub committee_bits: CommitteeBitsPq<E>,
 }
 
@@ -122,6 +130,7 @@ impl<E: EthSpec> Hash for Attestation<E> {
             Attestation::Electra(att) => att.hash(state),
             Attestation::Gloas(att) => att.hash(state),
             Attestation::Pq(att) => att.hash(state),
+            Attestation::Pq022(att) => att.hash(state),
         }
     }
 }
@@ -147,17 +156,26 @@ impl<E: EthSpec> Attestation<E> {
                 .map_err(|_| Error::InvalidCommitteeIndex)?;
             // As in Gloas, the attestation data index indicates payload presence.
             let index = if payload_present { 1u64 } else { 0u64 };
-            Ok(Attestation::Pq(AttestationPq {
-                aggregation_bits: ProgressiveBitList::with_capacity(committee_length),
-                data: AttestationData {
-                    slot,
-                    index,
-                    beacon_block_root,
-                    source,
-                    target,
-                },
-                committee_bits,
-            }))
+            let data = AttestationData {
+                slot,
+                index,
+                beacon_block_root,
+                source,
+                target,
+            };
+            if fork_name == ForkName::Pq022 {
+                Ok(Attestation::Pq022(AttestationPq022 {
+                    aggregation_bits: ProgressiveBitList::with_capacity(committee_length),
+                    data,
+                    committee_bits,
+                }))
+            } else {
+                Ok(Attestation::Pq(AttestationPq {
+                    aggregation_bits: ProgressiveBitList::with_capacity(committee_length),
+                    data,
+                    committee_bits,
+                }))
+            }
         } else if fork_name.gloas_enabled() {
             let mut committee_bits: BitVector<E::MaxCommitteesPerSlot> = BitVector::default();
             committee_bits
@@ -224,12 +242,18 @@ impl<E: EthSpec> Attestation<E> {
                 AttestationRef::Electra(_) | AttestationRef::Gloas(_) | AttestationRef::Pq(_) => {
                     debug_assert!(false, "Cannot aggregate attestations from different forks");
                 }
+                AttestationRef::Pq022(_) => {
+                    debug_assert!(false, "Cannot aggregate attestations from different forks");
+                }
             },
             Attestation::Electra(att) => match other {
                 AttestationRef::Electra(oth) => {
                     att.aggregate(oth);
                 }
                 AttestationRef::Base(_) | AttestationRef::Gloas(_) | AttestationRef::Pq(_) => {
+                    debug_assert!(false, "Cannot aggregate attestations from different forks");
+                }
+                AttestationRef::Pq022(_) => {
                     debug_assert!(false, "Cannot aggregate attestations from different forks");
                 }
             },
@@ -240,10 +264,19 @@ impl<E: EthSpec> Attestation<E> {
                 AttestationRef::Base(_) | AttestationRef::Electra(_) | AttestationRef::Pq(_) => {
                     debug_assert!(false, "Cannot aggregate attestations from different forks");
                 }
+                AttestationRef::Pq022(_) => {
+                    debug_assert!(false, "Cannot aggregate attestations from different forks");
+                }
             },
             // Pq attestations carry no signature. Combining two of them means merging the STARK
             // proofs that cover their signatures, which is not something this method can do.
             Attestation::Pq(_) => {
+                debug_assert!(
+                    false,
+                    "Pq attestations are aggregated by proof, not by signature"
+                );
+            }
+            Attestation::Pq022(_) => {
                 debug_assert!(
                     false,
                     "Pq attestations are aggregated by proof, not by signature"
@@ -286,6 +319,7 @@ impl<E: EthSpec> Attestation<E> {
                 spec,
             ),
             Attestation::Pq(_) => Err(Error::PqAttestationHasNoSignature),
+            Attestation::Pq022(_) => Err(Error::PqAttestationHasNoSignature),
         }
     }
 
@@ -300,6 +334,7 @@ impl<E: EthSpec> Attestation<E> {
             Attestation::Electra(att) => att.add_signature(signature, committee_position),
             Attestation::Gloas(att) => att.add_signature(signature, committee_position),
             Attestation::Pq(_) => Err(Error::PqAttestationHasNoSignature),
+            Attestation::Pq022(_) => Err(Error::PqAttestationHasNoSignature),
         }
     }
 
@@ -309,6 +344,7 @@ impl<E: EthSpec> Attestation<E> {
             Attestation::Electra(att) => att.committee_index(),
             Attestation::Gloas(att) => att.committee_index(),
             Attestation::Pq(att) => att.committee_index(),
+            Attestation::Pq022(att) => att.committee_index(),
         }
     }
 
@@ -318,6 +354,7 @@ impl<E: EthSpec> Attestation<E> {
             Attestation::Electra(att) => att.get_committee_indices().into_iter().collect(),
             Attestation::Gloas(att) => att.get_committee_indices().into_iter().collect(),
             Attestation::Pq(att) => att.get_committee_indices().into_iter().collect(),
+            Attestation::Pq022(att) => att.get_committee_indices().into_iter().collect(),
         }
     }
 
@@ -335,6 +372,7 @@ impl<E: EthSpec> Attestation<E> {
             Attestation::Electra(att) => att.aggregation_bits.get(index),
             Attestation::Gloas(att) => att.aggregation_bits.get(index),
             Attestation::Pq(att) => att.aggregation_bits.get(index),
+            Attestation::Pq022(att) => att.aggregation_bits.get(index),
         }
     }
 
@@ -348,6 +386,7 @@ impl<E: EthSpec> Attestation<E> {
             Attestation::Electra(att) => att.aggregation_bits.set(index, value),
             Attestation::Gloas(att) => att.aggregation_bits.set(index, value),
             Attestation::Pq(att) => att.aggregation_bits.set(index, value),
+            Attestation::Pq022(att) => att.aggregation_bits.set(index, value),
         }
     }
 
@@ -362,6 +401,7 @@ impl<E: EthSpec> Attestation<E> {
             // A Pq `SingleAttestation` carries the attester's XMSS signature, which an
             // (unsigned) Pq `Attestation` does not have.
             Self::Pq(_) => Err(Error::PqAttestationHasNoSignature),
+            Self::Pq022(_) => Err(Error::PqAttestationHasNoSignature),
         }
     }
 
@@ -392,6 +432,7 @@ impl<'a, E: EthSpec> AttestationRefMut<'a, E> {
             Self::Electra(attestation) => Ok(&mut attestation.signature),
             Self::Gloas(attestation) => Ok(&mut attestation.signature),
             Self::Pq(_) => Err(Error::PqAttestationHasNoSignature),
+            Self::Pq022(_) => Err(Error::PqAttestationHasNoSignature),
         }
     }
 }
@@ -424,6 +465,7 @@ impl<'a, E: EthSpec> AttestationRef<'a, E> {
             AttestationRef::Electra(att) => att.committee_index(),
             AttestationRef::Gloas(att) => att.committee_index(),
             AttestationRef::Pq(att) => att.committee_index(),
+            AttestationRef::Pq022(att) => att.committee_index(),
         }
     }
 
@@ -664,6 +706,32 @@ impl<E: EthSpec> AttestationPq<E> {
     }
 }
 
+impl<E: EthSpec> AttestationPq022<E> {
+    pub fn committee_index(&self) -> Option<u64> {
+        self.committee_bits
+            .iter()
+            .enumerate()
+            .find(|&(_, bit)| bit)
+            .map(|(index, _)| index as u64)
+    }
+
+    pub fn get_aggregation_bits(&self) -> Vec<u64> {
+        self.aggregation_bits
+            .iter()
+            .enumerate()
+            .filter_map(|(index, bit)| if bit { Some(index as u64) } else { None })
+            .collect()
+    }
+
+    pub fn get_committee_indices(&self) -> Vec<u64> {
+        self.committee_bits
+            .iter()
+            .enumerate()
+            .filter_map(|(index, bit)| if bit { Some(index as u64) } else { None })
+            .collect()
+    }
+}
+
 impl<E: EthSpec> AttestationBase<E> {
     /// Aggregate another Attestation into this one.
     ///
@@ -767,6 +835,7 @@ pub enum AttestationOnDisk<E: EthSpec> {
     Electra(AttestationElectra<E>),
     Gloas(AttestationGloas<E>),
     Pq(AttestationPq<E>),
+    Pq022(AttestationPq022<E>),
 }
 
 impl<E: EthSpec> AttestationOnDisk<E> {
@@ -776,6 +845,7 @@ impl<E: EthSpec> AttestationOnDisk<E> {
             AttestationOnDisk::Electra(att) => AttestationRefOnDisk::Electra(att),
             AttestationOnDisk::Gloas(att) => AttestationRefOnDisk::Gloas(att),
             AttestationOnDisk::Pq(att) => AttestationRefOnDisk::Pq(att),
+            AttestationOnDisk::Pq022(att) => AttestationRefOnDisk::Pq022(att),
         }
     }
 }
@@ -787,6 +857,7 @@ pub enum AttestationRefOnDisk<'a, E: EthSpec> {
     Electra(&'a AttestationElectra<E>),
     Gloas(&'a AttestationGloas<E>),
     Pq(&'a AttestationPq<E>),
+    Pq022(&'a AttestationPq022<E>),
 }
 
 impl<E: EthSpec> From<Attestation<E>> for AttestationOnDisk<E> {
@@ -796,6 +867,7 @@ impl<E: EthSpec> From<Attestation<E>> for AttestationOnDisk<E> {
             Attestation::Electra(attestation) => Self::Electra(attestation),
             Attestation::Gloas(attestation) => Self::Gloas(attestation),
             Attestation::Pq(attestation) => Self::Pq(attestation),
+            Attestation::Pq022(attestation) => Self::Pq022(attestation),
         }
     }
 }
@@ -807,6 +879,7 @@ impl<E: EthSpec> From<AttestationOnDisk<E>> for Attestation<E> {
             AttestationOnDisk::Electra(attestation) => Self::Electra(attestation),
             AttestationOnDisk::Gloas(attestation) => Self::Gloas(attestation),
             AttestationOnDisk::Pq(attestation) => Self::Pq(attestation),
+            AttestationOnDisk::Pq022(attestation) => Self::Pq022(attestation),
         }
     }
 }
@@ -818,6 +891,7 @@ impl<'a, E: EthSpec> From<AttestationRef<'a, E>> for AttestationRefOnDisk<'a, E>
             AttestationRef::Electra(attestation) => Self::Electra(attestation),
             AttestationRef::Gloas(attestation) => Self::Gloas(attestation),
             AttestationRef::Pq(attestation) => Self::Pq(attestation),
+            AttestationRef::Pq022(attestation) => Self::Pq022(attestation),
         }
     }
 }
@@ -829,6 +903,7 @@ impl<'a, E: EthSpec> From<AttestationRefOnDisk<'a, E>> for AttestationRef<'a, E>
             AttestationRefOnDisk::Electra(attestation) => Self::Electra(attestation),
             AttestationRefOnDisk::Gloas(attestation) => Self::Gloas(attestation),
             AttestationRefOnDisk::Pq(attestation) => Self::Pq(attestation),
+            AttestationRefOnDisk::Pq022(attestation) => Self::Pq022(attestation),
         }
     }
 }
@@ -839,7 +914,11 @@ impl<'de, E: EthSpec> ContextDeserialize<'de, ForkName> for Attestation<E> {
         D: Deserializer<'de>,
     {
         // Both PQ profiles share this sparse attestation; other Gloas descendants retain BLS.
-        if context.pq_enabled() {
+        if context == ForkName::Pq022 {
+            AttestationPq022::<E>::deserialize(deserializer)
+                .map_err(serde::de::Error::custom)
+                .map(Attestation::Pq022)
+        } else if context.pq_enabled() {
             AttestationPq::<E>::deserialize(deserializer)
                 .map_err(serde::de::Error::custom)
                 .map(Attestation::Pq)
@@ -886,7 +965,7 @@ impl<'de, E: EthSpec> ContextDeserialize<'de, ForkName> for Vec<Attestation<E>> 
 /// The `Electra` variant is used from Electra through Gloas (and Heze). The `Pq` variant carries
 /// the attester's XMSS signature.
 #[superstruct(
-    variants(Electra, Pq),
+    variants(Electra, Pq, Pq022),
     variant_attributes(
         derive(
             Debug,
@@ -924,6 +1003,8 @@ pub struct SingleAttestation {
     // [Modified in Pq]
     #[superstruct(only(Pq), partial_getter(rename = "signature_pq"))]
     pub signature: XmssSignature,
+    #[superstruct(only(Pq022), partial_getter(rename = "signature_pq022"))]
+    pub signature: XmssSignatureV022,
 }
 
 impl SingleAttestation {
@@ -933,8 +1014,10 @@ impl SingleAttestation {
         fork_name: ForkName,
     ) -> Result<Self, ssz::DecodeError> {
         use ssz::Decode;
-        // Both PQ profiles share this wire type; historical FOCIL Heze retains BLS.
-        if fork_name.pq_enabled() {
+        // Select the signature family explicitly; historical FOCIL Heze retains BLS.
+        if fork_name == ForkName::Pq022 {
+            SingleAttestationPq022::from_ssz_bytes(bytes).map(Self::Pq022)
+        } else if fork_name.pq_enabled() {
             SingleAttestationPq::from_ssz_bytes(bytes).map(Self::Pq)
         } else {
             SingleAttestationElectra::from_ssz_bytes(bytes).map(Self::Electra)
@@ -952,6 +1035,11 @@ impl SingleAttestation {
         let attestation = match self {
             Self::Electra(attestation) => attestation,
             Self::Pq(_) => {
+                return Err(Error::PqUnsupported(
+                    "a Pq SingleAttestation cannot be converted to an IndexedAttestation without a proof",
+                ));
+            }
+            Self::Pq022(_) => {
                 return Err(Error::PqUnsupported(
                     "a Pq SingleAttestation cannot be converted to an IndexedAttestation without a proof",
                 ));
@@ -988,8 +1076,12 @@ impl<'de> ContextDeserialize<'de, ForkName> for SingleAttestation {
     where
         D: Deserializer<'de>,
     {
-        // Both PQ profiles share this wire type; historical FOCIL Heze retains BLS.
-        if context.pq_enabled() {
+        // Select the signature family explicitly; historical FOCIL Heze retains BLS.
+        if context == ForkName::Pq022 {
+            SingleAttestationPq022::deserialize(deserializer)
+                .map_err(serde::de::Error::custom)
+                .map(SingleAttestation::Pq022)
+        } else if context.pq_enabled() {
             SingleAttestationPq::deserialize(deserializer)
                 .map_err(serde::de::Error::custom)
                 .map(SingleAttestation::Pq)

@@ -326,6 +326,22 @@ impl<E: EthSpec> TryFrom<engine_api::GetPayloadResponsePqCurrent<E>>
     }
 }
 
+impl<E: EthSpec> TryFrom<engine_api::GetPayloadResponsePq022<E>> for BlockProposalContentsGloas<E> {
+    type Error = ssz_types::Error;
+    fn try_from(response: engine_api::GetPayloadResponsePq022<E>) -> Result<Self, Self::Error> {
+        let common = response.requests.common_requests();
+        let mut contents = Self::try_from(GetPayloadResponseGloas {
+            execution_payload: response.execution_payload,
+            block_value: response.block_value,
+            blobs_bundle: response.blobs_bundle,
+            should_override_builder: response.should_override_builder,
+            requests: common,
+        })?;
+        contents.current_requests = Some(types::ExecutionRequests::Pq022(response.requests));
+        Ok(contents)
+    }
+}
+
 pub enum BlockProposalContents<E: EthSpec, Payload: AbstractExecPayload<E>> {
     Payload {
         payload: Payload,
@@ -396,6 +412,9 @@ impl<E: EthSpec, Payload: AbstractExecPayload<E>> TryFrom<GetPayloadResponse<E>>
                         | ExecutionRequests::Eip8483Current(_)
                         | ExecutionRequests::PqCurrent(_),
                     ) => {
+                        return Err(Error::InvalidPayloadConversion);
+                    }
+                    Some(ExecutionRequests::Pq022(_)) => {
                         return Err(Error::InvalidPayloadConversion);
                     }
                     None => None,
@@ -1062,6 +1081,7 @@ impl<E: EthSpec> ExecutionLayer<E> {
             GetPayloadResponse::HezeCurrent(response) => response.try_into()?,
             GetPayloadResponse::Eip8483Current(response) => response.try_into()?,
             GetPayloadResponse::PqCurrent(response) => response.try_into()?,
+            GetPayloadResponse::Pq022(response) => response.try_into()?,
             _ => {
                 return Err(Error::Unexpected(
                     "post-Gloas payload response required".to_owned(),

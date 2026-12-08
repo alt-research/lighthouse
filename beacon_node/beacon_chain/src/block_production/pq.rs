@@ -62,7 +62,12 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
                     let should_build_on_full = chain
                         .canonical_head
                         .fork_choice_read_lock()
-                        .should_build_on_full(&parent_root, parent_payload_status, slot)?;
+                        .should_build_on_full(
+                            &parent_root,
+                            parent_payload_status,
+                            slot,
+                            &chain.spec,
+                        )?;
                     complete_state_advance(
                         &mut state,
                         state_root,
@@ -237,6 +242,7 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
         let execution_requests = if state.fork_name_unchecked() == ForkName::PqCurrent {
             match current_requests {
                 Some(requests @ types::ExecutionRequests::PqCurrent(_)) => requests,
+                Some(requests @ types::ExecutionRequests::Pq022(_)) => requests,
                 _ => return Err(BlockProductionError::MissingExecutionRequests),
             }
         } else {
@@ -271,6 +277,9 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
                 *block
                     .body_mut()
                     .parent_execution_requests_pq_current_mut()? = requests
+            }
+            types::ExecutionRequests::Pq022(requests) => {
+                *block.body_mut().parent_execution_requests_pq022_mut()? = requests
             }
             _ => return Err(BlockProductionError::MissingExecutionRequests),
         }
@@ -309,6 +318,17 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
                         types::ExecutionRequests::PqCurrent(execution_requests) => {
                             types::ExecutionPayloadEnvelope::PqCurrent(
                                 types::ExecutionPayloadEnvelopePqCurrent {
+                                    payload,
+                                    execution_requests,
+                                    builder_index: BUILDER_INDEX_SELF_BUILD,
+                                    beacon_block_root: block.canonical_root(),
+                                    parent_beacon_block_root: block.parent_root(),
+                                },
+                            )
+                        }
+                        types::ExecutionRequests::Pq022(execution_requests) => {
+                            types::ExecutionPayloadEnvelope::Pq022(
+                                types::ExecutionPayloadEnvelopePq022 {
                                     payload,
                                     execution_requests,
                                     builder_index: BUILDER_INDEX_SELF_BUILD,

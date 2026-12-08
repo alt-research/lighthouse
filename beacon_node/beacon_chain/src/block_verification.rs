@@ -1849,28 +1849,78 @@ impl<T: BeaconChainTypes> ExecutionPendingBlock<T> {
         let pq_body = match block.as_block() {
             SignedBeaconBlock::Pq(block) => {
                 verify_pq_block_operation_lengths(&block.message.body)?;
-                Some((&block.message.body.attestations, &block.message.body.proof))
+                let mut statements = Vec::new();
+                for attestation in &block.message.body.attestations {
+                    statements.extend(state_processing::pq::attestation_statements(
+                        &state,
+                        attestation,
+                        &chain.spec,
+                    )?);
+                }
+                Some((
+                    statements,
+                    &block.message.body.proof,
+                    block
+                        .message
+                        .body
+                        .attestations
+                        .iter()
+                        .map(|att| att.data.slot)
+                        .collect::<Vec<_>>(),
+                ))
             }
             SignedBeaconBlock::PqCurrent(block) => {
                 verify_pq_current_block_operation_lengths(&block.message.body)?;
-                Some((&block.message.body.attestations, &block.message.body.proof))
+                let mut statements = Vec::new();
+                for attestation in &block.message.body.attestations {
+                    statements.extend(state_processing::pq::attestation_statements(
+                        &state,
+                        attestation,
+                        &chain.spec,
+                    )?);
+                }
+                Some((
+                    statements,
+                    &block.message.body.proof,
+                    block
+                        .message
+                        .body
+                        .attestations
+                        .iter()
+                        .map(|att| att.data.slot)
+                        .collect::<Vec<_>>(),
+                ))
+            }
+            SignedBeaconBlock::Pq022(block) => {
+                verify_pq022_block_operation_lengths(&block.message.body)?;
+                let mut statements = Vec::new();
+                for attestation in &block.message.body.attestations {
+                    statements.extend(state_processing::pq::attestation_statements_pq022(
+                        &state,
+                        attestation,
+                        &chain.spec,
+                    )?);
+                }
+                Some((
+                    statements,
+                    &block.message.body.proof,
+                    block
+                        .message
+                        .body
+                        .attestations
+                        .iter()
+                        .map(|att| att.data.slot)
+                        .collect::<Vec<_>>(),
+                ))
             }
             _ => None,
         };
-        if let Some((attestations, proof)) = pq_body {
+        if let Some((statements, proof, attestation_slots)) = pq_body {
             let backend = &chain
                 .pq_provers
                 .as_ref()
                 .ok_or(BeaconChainError::MissingPqProver)?
                 .block;
-            let mut statements = Vec::new();
-            for attestation in attestations {
-                statements.extend(state_processing::pq::attestation_statements(
-                    &state,
-                    attestation,
-                    &chain.spec,
-                )?);
-            }
             let timer = metrics::start_timer(&metrics::PQ_BLOCK_VERIFY_SECONDS);
             metrics::observe(
                 &metrics::PQ_BLOCK_VERIFY_CLAIMS,
@@ -1879,23 +1929,34 @@ impl<T: BeaconChainTypes> ExecutionPendingBlock<T> {
                     .map(|statement| statement.pubkeys.len())
                     .sum::<usize>() as f64,
             );
-            if !backend
-                .verify(&statements, &pq_prover::Proof::from_bytes(proof.to_vec()))
-                .map_err(BeaconChainError::PqProverError)?
+            if state.fork_name_unchecked() == types::ForkName::Pq022 && !backend.uses_sdk022() {
+                return Err(BlockError::InvalidSignature(
+                    InvalidSignature::BlockBodySignatures,
+                ));
+            }
+            let valid = if state.fork_name_unchecked() == types::ForkName::Pq022
+                && attestation_slots.is_empty()
             {
+                proof.is_empty()
+            } else {
+                backend
+                    .verify(&statements, &pq_prover::Proof::from_bytes(proof.to_vec()))
+                    .map_err(BeaconChainError::PqProverError)?
+            };
+            if !valid {
                 return Err(BlockError::InvalidSignature(
                     InvalidSignature::BlockBodySignatures,
                 ));
             }
             drop(timer);
-            for attestation in attestations {
+            for attestation_slot in attestation_slots {
                 metrics::observe(
                     &metrics::PQ_ATTESTATION_INCLUSION_DELAY,
                     block
                         .as_block()
                         .slot()
                         .as_u64()
-                        .saturating_sub(attestation.data.slot.as_u64()) as f64,
+                        .saturating_sub(attestation_slot.as_u64()) as f64,
                 );
             }
         }
@@ -1910,6 +1971,26 @@ impl<T: BeaconChainTypes> ExecutionPendingBlock<T> {
                 state_processing::per_block_processing::verify_attester_slashing_with_backend(
                     &state,
                     types::AttesterSlashingRef::PqCurrent(slashing),
+                    state_processing::VerifySignatures::True,
+                    &chain.spec,
+                    Some(backend.as_ref()),
+                )
+                .map_err(|error| {
+                    BlockError::PerBlockProcessingError(error.into_with_index(index))
+                })?;
+            }
+        }
+
+        if let SignedBeaconBlock::Pq022(current) = block.as_block() {
+            let backend = &chain
+                .pq_provers
+                .as_ref()
+                .ok_or(BeaconChainError::MissingPqProver)?
+                .aggregate;
+            for (index, slashing) in current.message.body.attester_slashings.iter().enumerate() {
+                state_processing::per_block_processing::verify_attester_slashing_with_backend(
+                    &state,
+                    types::AttesterSlashingRef::Pq022(slashing),
                     state_processing::VerifySignatures::True,
                     &chain.spec,
                     Some(backend.as_ref()),
@@ -2468,6 +2549,9 @@ fn verify_pq_proposer_signature<E: EthSpec>(
                 spec,
             )?
         }
+        SignedBeaconBlock::Pq022(block) => {
+            state_processing::pq::verify_proposer_signature_v022(state, block, object_root, spec)?
+        }
         _ => return Err(BeaconStateError::IncorrectStateVariant.into()),
     };
     if valid {
@@ -2485,6 +2569,17 @@ fn verify_pq_current_block_operation_lengths<E: EthSpec>(
     verify_operation_list_lengths(types::BeaconBlockBodyRef::PqCurrent(body))
         .map_err(BlockError::PerBlockProcessingError)?;
     state_processing::per_block_processing::verify_pq_current_execution_request_list_lengths(
+        &body.parent_execution_requests,
+    )
+    .map_err(BlockError::PerBlockProcessingError)
+}
+
+fn verify_pq022_block_operation_lengths<E: EthSpec>(
+    body: &types::BeaconBlockBodyPq022<E, types::FullPayload<E>>,
+) -> Result<(), BlockError> {
+    verify_operation_list_lengths(types::BeaconBlockBodyRef::Pq022(body))
+        .map_err(BlockError::PerBlockProcessingError)?;
+    state_processing::per_block_processing::verify_pq022_execution_request_list_lengths(
         &body.parent_execution_requests,
     )
     .map_err(BlockError::PerBlockProcessingError)

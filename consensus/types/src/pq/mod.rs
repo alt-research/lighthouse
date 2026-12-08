@@ -30,3 +30,5 @@ pub use proof_chunk::{
 };
 pub use voluntary_exit_request::VoluntaryExitRequest;
 pub use xmss::{XmssPublicKey, XmssSignature};
+
+pub use xmss::v022::XmssSignature as XmssSignatureV022;

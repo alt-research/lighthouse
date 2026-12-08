@@ -312,6 +312,7 @@ async fn run_current_activation(profile: ConsensusProfile) {
                 Default::default()
             }),
             ForkName::PqCurrent => ExecutionRequests::PqCurrent(Default::default()),
+            ForkName::Pq022 => ExecutionRequests::Pq022(Default::default()),
             _ => panic!("unexpected scheduled fork {fork}"),
         };
         if let Some(mock) = &harness.mock_execution_layer {
@@ -443,6 +444,20 @@ async fn run_current_activation(profile: ConsensusProfile) {
                 )
                 .unwrap();
                 SignedExecutionPayloadEnvelope::PqCurrent(SignedExecutionPayloadEnvelopePqCurrent {
+                    signature: keys[proposer]
+                        .xmss
+                        .sign(&message.signing_root(domain).0, leaf.try_into().unwrap())
+                        .unwrap(),
+                    message,
+                })
+            }
+            ExecutionPayloadEnvelope::Pq022(message) => {
+                let leaf = state_processing::pq::slot_leaf_index(
+                    slot,
+                    state_processing::pq::LEAF_OFFSET_PAYLOAD_ENVELOPE,
+                )
+                .unwrap();
+                SignedExecutionPayloadEnvelope::Pq022(SignedExecutionPayloadEnvelopePq022 {
                     signature: keys[proposer]
                         .xmss
                         .sign(&message.signing_root(domain).0, leaf.try_into().unwrap())

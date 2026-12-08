@@ -255,6 +255,32 @@ pub fn verify_current_execution_payload_envelope<E: EthSpec>(
                 }
             }
         }
+        types::SignedExecutionPayloadEnvelope::Pq022(envelope) => {
+            state.as_pq022()?;
+            if verify_signatures.is_true() {
+                let message = &envelope.message;
+                let pubkey = if message.builder_index == BUILDER_INDEX_SELF_BUILD {
+                    state
+                        .get_validator(state.latest_block_header().proposer_index as usize)?
+                        .pubkey
+                } else {
+                    state.get_builder(message.builder_index)?.pubkey
+                };
+                let domain = spec.get_domain(
+                    message.payload.slot_number.epoch(E::slots_per_epoch()),
+                    Domain::BeaconBuilder,
+                    &state.fork(),
+                    state.genesis_validators_root(),
+                );
+                if !crate::pq::verify_signature_v022(
+                    &pubkey,
+                    message.signing_root(domain),
+                    &envelope.signature,
+                ) {
+                    return Err(EnvelopeProcessingError::BadSignature);
+                }
+            }
+        }
         _ => return Err(BeaconStateError::IncorrectStateVariant.into()),
     }
     verify_execution_payload_envelope_fields(
@@ -268,6 +294,9 @@ pub fn verify_current_execution_payload_envelope<E: EthSpec>(
                 envelope.message.builder_index
             }
             types::SignedExecutionPayloadEnvelope::PqCurrent(envelope) => {
+                envelope.message.builder_index
+            }
+            types::SignedExecutionPayloadEnvelope::Pq022(envelope) => {
                 envelope.message.builder_index
             }
             _ => return Err(BeaconStateError::IncorrectStateVariant.into()),

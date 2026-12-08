@@ -1110,6 +1110,11 @@ async fn invalid_signature_attester_slashing() {
                     "this fixture mutates BLS signatures; PQ proof mutations are tested separately"
                 )
             }
+            BeaconBlockBodyRefMut::Pq022(_) => {
+                unreachable!(
+                    "this fixture mutates BLS signatures; PQ proof mutations are tested separately"
+                )
+            }
             BeaconBlockBodyRefMut::Heze(blk) => {
                 // Convert the Electra slashing into the Gloas type (EIP-7688). The SSZ bytes are
                 // the same, only the hash tree root differs.
@@ -1803,6 +1808,7 @@ async fn verify_block_for_gossip_doppelganger_detection() {
                 attesting_indices_gloas::get_indexed_attestation_from_state(&state, att).unwrap()
             }
             Attestation::Pq(_) => unreachable!("Pq attestation verification is not implemented"),
+            Attestation::Pq022(_) => unreachable!("Pq attestation verification is not implemented"),
         };
 
         for index in match indexed_attestation {
@@ -1811,6 +1817,7 @@ async fn verify_block_for_gossip_doppelganger_detection() {
             IndexedAttestation::Gloas(att) => att.attesting_indices.into_iter(),
             IndexedAttestation::Pq(att) => att.attesting_indices.into_iter(),
             IndexedAttestation::PqCurrent(att) => att.attesting_indices.into_iter(),
+            IndexedAttestation::Pq022(att) => att.attesting_indices.into_iter(),
         } {
             let index = index as usize;
 

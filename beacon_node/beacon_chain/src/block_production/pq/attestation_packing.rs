@@ -83,6 +83,20 @@ impl<'a, E: EthSpec> ProposalView<'a, E> {
                     spec,
                 })
             }
+            Some(requests @ types::ExecutionRequests::Pq022(_)) => {
+                let mut post_parent = state.clone();
+                state_processing::per_block_processing::apply_parent_execution_payload_current(
+                    &mut post_parent,
+                    requests,
+                    spec,
+                )
+                .map_err(BeaconChainError::PrepareProposerFailed)?;
+                Ok(Self {
+                    pre_parent: state,
+                    post_parent,
+                    spec,
+                })
+            }
             _ => Err(BeaconChainError::BeaconStateError(
                 types::BeaconStateError::IncorrectStateVariant,
             )),

@@ -308,7 +308,11 @@ fn complete_genesis_upgrades<E: EthSpec>(
         let bid = state.latest_execution_payload_bid_gloas_mut()?;
         bid.parent_block_hash = el_genesis_hash;
         bid.execution_requests_root = if current_profile {
-            types::ExecutionRequestsPqCurrent::<E>::default().tree_hash_root()
+            if spec.consensus_profile.is_pq022() {
+                types::ExecutionRequestsPq022::<E>::default().tree_hash_root()
+            } else {
+                types::ExecutionRequestsPqCurrent::<E>::default().tree_hash_root()
+            }
         } else {
             ExecutionRequestsPq::<E>::default().tree_hash_root()
         };
@@ -377,6 +381,10 @@ pub fn genesis_block<E: EthSpec>(
                 state.latest_execution_payload_bid_gloas()?.clone();
         }
         BeaconBlock::PqCurrent(block) => {
+            block.body.signed_execution_payload_bid.message =
+                state.latest_execution_payload_bid_gloas()?.clone();
+        }
+        BeaconBlock::Pq022(block) => {
             block.body.signed_execution_payload_bid.message =
                 state.latest_execution_payload_bid_gloas()?.clone();
         }

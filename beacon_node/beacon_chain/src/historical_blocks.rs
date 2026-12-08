@@ -461,6 +461,25 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
                         &envelope.signature,
                     )
                 }
+                SignedExecutionPayloadEnvelope::Pq022(envelope) => {
+                    let pubkey = pubkey_cache.get(*proposer_index as usize).ok_or(
+                        HistoricalBlockError::MissingProposerPubkey {
+                            block_root: *envelope_block_root,
+                            proposer_index: *proposer_index,
+                        },
+                    )?;
+                    let domain = self.spec.get_domain(
+                        *epoch,
+                        Domain::BeaconBuilder,
+                        &fork,
+                        self.genesis_validators_root,
+                    );
+                    state_processing::pq::verify_signature_v022(
+                        pubkey,
+                        envelope.message.signing_root(domain),
+                        &envelope.signature,
+                    )
+                }
                 _ => {
                     let pubkey = pubkey_cache
                         .get_bls(*proposer_index as usize)
@@ -505,6 +524,31 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
             .zip_eq(block_roots)
             .filter(|&(_block, block_root)| block_root != self.genesis_block_root)
             .map(|(block, block_root)| {
+                if let SignedBeaconBlock::Pq022(native) = block.as_ref() {
+                    let index = native.message.proposer_index;
+                    let pubkey = pubkey_cache.get(index as usize).ok_or(
+                        HistoricalBlockError::MissingProposerPubkey {
+                            block_root,
+                            proposer_index: index,
+                        },
+                    )?;
+                    let epoch = native.message.slot.epoch(T::EthSpec::slots_per_epoch());
+                    let domain = self.spec.get_domain(
+                        epoch,
+                        Domain::BeaconProposer,
+                        &self.spec.fork_at_epoch(epoch),
+                        self.genesis_validators_root,
+                    );
+                    if !state_processing::pq::verify_signature_v022(
+                        pubkey,
+                        block_root.signing_root(domain),
+                        &native.signature,
+                    ) {
+                        return Err(HistoricalBlockError::InvalidSignature);
+                    }
+                    pq_signatures_verified = true;
+                    return Ok(None);
+                }
                 let signature = match block.as_ref() {
                     SignedBeaconBlock::Pq(block) => Some((&block.signature, false)),
                     SignedBeaconBlock::PqCurrent(block) => Some((&block.signature, true)),

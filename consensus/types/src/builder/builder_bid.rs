@@ -102,6 +102,11 @@ impl<E: EthSpec> ForkVersionDecode for BuilderBid<E> {
                     "unsupported fork for ExecutionPayloadHeader: {fork_name}",
                 )));
             }
+            ForkName::Pq022 => {
+                return Err(ssz::DecodeError::BytesInvalid(format!(
+                    "unsupported fork for ExecutionPayloadHeader: {fork_name}",
+                )));
+            }
             ForkName::Eip8483 => {
                 return Err(ssz::DecodeError::BytesInvalid(format!(
                     "unsupported fork for ExecutionPayloadHeader: {fork_name}",
@@ -181,6 +186,12 @@ impl<'de, E: EthSpec> ContextDeserialize<'de, ForkName> for BuilderBid<E> {
             | ForkName::Heze
             | ForkName::HezeCurrent
             | ForkName::PqCurrent => {
+                return Err(serde::de::Error::custom(format!(
+                    "BuilderBid failed to deserialize: unsupported fork '{}'",
+                    context
+                )));
+            }
+            ForkName::Pq022 => {
                 return Err(serde::de::Error::custom(format!(
                     "BuilderBid failed to deserialize: unsupported fork '{}'",
                     context

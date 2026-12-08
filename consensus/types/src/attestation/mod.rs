@@ -19,13 +19,13 @@ mod subnet_id;
 
 pub use aggregate_and_proof::{
     AggregateAndProof, AggregateAndProofBase, AggregateAndProofElectra, AggregateAndProofGloas,
-    AggregateAndProofPq, AggregateAndProofRef,
+    AggregateAndProofPq, AggregateAndProofPq022, AggregateAndProofRef,
 };
 pub use attestation::{
     Attestation, AttestationBase, AttestationElectra, AttestationGloas, AttestationOnDisk,
-    AttestationPq, AttestationRef, AttestationRefMut, AttestationRefOnDisk,
+    AttestationPq, AttestationPq022, AttestationRef, AttestationRefMut, AttestationRefOnDisk,
     Error as AttestationError, SingleAttestation, SingleAttestationElectra, SingleAttestationPq,
-    SingleAttestationRef,
+    SingleAttestationPq022, SingleAttestationRef,
 };
 pub use attestation_data::AttestationData;
 pub use attestation_duty::AttestationDuty;
@@ -33,7 +33,8 @@ pub use beacon_committee::{BeaconCommittee, OwnedBeaconCommittee};
 pub use checkpoint::Checkpoint;
 pub use indexed_attestation::{
     IndexedAttestation, IndexedAttestationBase, IndexedAttestationElectra, IndexedAttestationGloas,
-    IndexedAttestationPq, IndexedAttestationPqCurrent, IndexedAttestationRef,
+    IndexedAttestationPq, IndexedAttestationPq022, IndexedAttestationPqCurrent,
+    IndexedAttestationRef,
 };
 pub use indexed_payload_attestation::IndexedPayloadAttestation;
 pub use participation_flags::ParticipationFlags;
@@ -41,6 +42,7 @@ pub use payload_attestation::PayloadAttestation;
 pub use payload_attestation_data::PayloadAttestationData;
 pub use payload_attestation_message::{
     PayloadAttestationMessage, PayloadAttestationMessageGloas, PayloadAttestationMessagePq,
+    PayloadAttestationMessagePq022,
 };
 pub use pending_attestation::PendingAttestation;
 pub use ptc::PTC;
@@ -48,8 +50,8 @@ pub use selection_proof::SelectionProof;
 pub use shuffling_id::AttestationShufflingId;
 pub use signed_aggregate_and_proof::{
     SignedAggregateAndProof, SignedAggregateAndProofBase, SignedAggregateAndProofElectra,
-    SignedAggregateAndProofGloas, SignedAggregateAndProofPq, SignedAggregateAndProofRef,
-    SignedAggregateAndProofRefMut,
+    SignedAggregateAndProofGloas, SignedAggregateAndProofPq, SignedAggregateAndProofPq022,
+    SignedAggregateAndProofRef, SignedAggregateAndProofRefMut,
 };
 pub use subnet_id::SubnetId;
 

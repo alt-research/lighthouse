@@ -9,6 +9,7 @@ fake_crypto = ["xmss/fake_crypto"]
 
 [dependencies]
 lean_vm = { workspace = true }
+lean_vm_v022 = { workspace = true }
 lean_xmss = { workspace = true }
 leanvm_claims = { workspace = true }
 pq_measurement = { workspace = true }

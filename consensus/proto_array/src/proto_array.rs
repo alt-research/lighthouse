@@ -254,7 +254,11 @@ impl ProtoNode {
     /// Returns whether the execution payload for the node is considered `timely`
     /// (or not `timely` when `timely` is `false`), taking into consideration local
     /// availability and PTC votes.
-    pub fn payload_timeliness<E: EthSpec>(&self, timely: bool) -> Result<bool, Error> {
+    pub fn payload_timeliness<E: EthSpec>(
+        &self,
+        timely: bool,
+        spec: &ChainSpec,
+    ) -> Result<bool, Error> {
         let Ok(node) = self.as_v29() else {
             return Err(Error::InvalidNodeVariant {
                 block_root: self.root(),
@@ -266,7 +270,7 @@ impl ProtoNode {
             return Ok(!timely);
         }
 
-        self.ptc_votes_timeliness::<E>(timely)
+        self.ptc_votes_timeliness::<E>(timely, spec)
     }
 
     /// The PTC's verdict on payload timeliness, from votes alone.
@@ -274,7 +278,11 @@ impl ProtoNode {
     /// Unlike [`Self::payload_timeliness`] this does NOT consult local payload availability, so it
     /// can answer "did the PTC see the payload?" even when this node never received it. Returns
     /// whether more than `PAYLOAD_TIMELY_THRESHOLD` PTC members voted `timely`.
-    pub fn ptc_votes_timeliness<E: EthSpec>(&self, timely: bool) -> Result<bool, Error> {
+    pub fn ptc_votes_timeliness<E: EthSpec>(
+        &self,
+        timely: bool,
+        spec: &ChainSpec,
+    ) -> Result<bool, Error> {
         let Ok(node) = self.as_v29() else {
             return Err(Error::InvalidNodeVariant {
                 block_root: self.root(),
@@ -290,14 +298,18 @@ impl ProtoNode {
                 .num_set_bits()
                 .saturating_sub(node.payload_timeliness_votes.num_set_bits())
         };
-        Ok(matching_votes > E::payload_timely_threshold())
+        Ok(matching_votes > spec.ptc_size_at_slot::<E>(node.slot) / 2)
     }
 
     /// Checks if `available` matches our view of payload data availability.
     /// Return whether the blob data for the node is considered `available`
     /// (or not, when `available` is `False`), taking into consideration local
     /// availability and PTC votes.
-    pub fn payload_data_availability<E: EthSpec>(&self, available: bool) -> Result<bool, Error> {
+    pub fn payload_data_availability<E: EthSpec>(
+        &self,
+        available: bool,
+        spec: &ChainSpec,
+    ) -> Result<bool, Error> {
         let Ok(node) = self.as_v29() else {
             return Err(Error::InvalidNodeVariant {
                 block_root: self.root(),
@@ -309,7 +321,7 @@ impl ProtoNode {
             return Ok(!available);
         }
 
-        self.ptc_votes_data_availability::<E>(available)
+        self.ptc_votes_data_availability::<E>(available, spec)
     }
 
     /// The PTC's verdict on blob data availability, from votes alone.
@@ -318,7 +330,11 @@ impl ProtoNode {
     /// availability, so it can answer "did the PTC see the data?" even when this node never
     /// received the payload. Returns whether more than `DATA_AVAILABILITY_TIMELY_THRESHOLD`
     /// PTC members voted `available`.
-    pub fn ptc_votes_data_availability<E: EthSpec>(&self, available: bool) -> Result<bool, Error> {
+    pub fn ptc_votes_data_availability<E: EthSpec>(
+        &self,
+        available: bool,
+        spec: &ChainSpec,
+    ) -> Result<bool, Error> {
         let Ok(node) = self.as_v29() else {
             return Err(Error::InvalidNodeVariant {
                 block_root: self.root(),
@@ -334,7 +350,7 @@ impl ProtoNode {
                 .num_set_bits()
                 .saturating_sub(node.payload_data_availability_votes.num_set_bits())
         };
-        Ok(matching_votes > E::data_availability_timely_threshold())
+        Ok(matching_votes > spec.ptc_size_at_slot::<E>(node.slot) / 2)
     }
 }
 
@@ -1515,6 +1531,7 @@ impl ProtoArray {
                         proto_node,
                         current_slot,
                         proposer_boost_root,
+                        spec,
                     )?;
                     Ok((child, weight, payload_status_tiebreaker))
                 })
@@ -1773,12 +1790,14 @@ impl ProtoArray {
                     proto_node,
                     current_slot,
                     proposer_boost_root,
+                    spec,
                 )?;
                 let empty_tb = self.get_payload_status_tiebreaker::<E>(
                     &empty_fc,
                     proto_node,
                     current_slot,
                     proposer_boost_root,
+                    spec,
                 )?;
                 if full_tb >= empty_tb {
                     Ok(PayloadStatus::Full)
@@ -1972,6 +1991,7 @@ impl ProtoArray {
         proto_node: &ProtoNode,
         current_slot: Slot,
         proposer_boost_root: Hash256,
+        spec: &ChainSpec,
     ) -> Result<u8, Error> {
         if fc_node.payload_status == PayloadStatus::Pending
             || proto_node.slot().saturating_add(1_u64) != current_slot
@@ -1984,6 +2004,7 @@ impl ProtoArray {
             proto_node,
             current_slot,
             proposer_boost_root,
+            spec,
         )? {
             Ok(2)
         } else {
@@ -2000,6 +2021,7 @@ impl ProtoArray {
         fc_node: &IndexedForkChoiceNode,
         proto_node: &ProtoNode,
         current_slot: Slot,
+        spec: &ChainSpec,
     ) -> Result<bool, Error> {
         if fc_node.payload_status == PayloadStatus::Pending {
             return Err(Error::InvalidPayloadStatus {
@@ -2021,11 +2043,11 @@ impl ProtoArray {
         // Check that false votes have not achieved an absolute majority. This allows the payload to be
         // considered available when either a majority have voted true or not enough votes have
         // been cast either way.
-        if proto_node.payload_data_availability::<E>(false)? {
+        if proto_node.payload_data_availability::<E>(false, spec)? {
             return Ok(false);
         }
 
-        if proto_node.payload_timeliness::<E>(false)? {
+        if proto_node.payload_timeliness::<E>(false, spec)? {
             return Ok(false);
         }
 
@@ -2038,6 +2060,7 @@ impl ProtoArray {
         proto_node: &ProtoNode,
         current_slot: Slot,
         proposer_boost_root: Hash256,
+        spec: &ChainSpec,
     ) -> Result<bool, Error> {
         if proto_node.slot().saturating_add(1u64) != current_slot {
             return Err(Error::ShouldExtendPayloadInvalidSlot {
@@ -2082,8 +2105,8 @@ impl ProtoArray {
             .ok_or(Error::InvalidNodeIndex(parent_index))?
             .root();
 
-        Ok((proto_node.payload_timeliness::<E>(true)?
-            && proto_node.payload_data_availability::<E>(true)?)
+        Ok((proto_node.payload_timeliness::<E>(true, spec)?
+            && proto_node.payload_data_availability::<E>(true, spec)?)
             || proposer_boost_parent_root != fc_node.root
             || proposer_boost_node.is_parent_node_full())
     }
@@ -2551,5 +2574,110 @@ mod committee_equivocation_reference_tests {
     fn shuffled_head_committee_equivocation_matches_independent_reference() {
         reference_case::<MinimalEthSpec>("minimal");
         reference_case::<MainnetEthSpec>("mainnet");
+    }
+}
+
+#[cfg(test)]
+mod pq022_ptc_threshold_tests {
+    use super::*;
+    use types::{ForkName, MainnetEthSpec, MinimalEthSpec};
+
+    fn check_majority<E: EthSpec>() {
+        let spec = ForkName::Pq022.make_genesis_spec(E::default_spec());
+        let legacy = ForkName::PqCurrent.make_genesis_spec(E::default_spec());
+        let root = Hash256::repeat_byte(0x42);
+        let mut dag = ProtoArray {
+            prune_threshold: 0,
+            nodes: vec![],
+            indices: HashMap::new(),
+            unsatisfied_inclusion_lists: BTreeSet::new(),
+            children: vec![],
+        };
+        let shuffling = AttestationShufflingId::from_components(Epoch::new(0), root);
+        dag.on_block::<E>(
+            Block {
+                slot: Slot::new(0),
+                root,
+                parent_root: None,
+                state_root: Hash256::zero(),
+                target_root: root,
+                current_epoch_shuffling_id: shuffling.clone(),
+                next_epoch_shuffling_id: shuffling,
+                justified_checkpoint: Checkpoint::default(),
+                finalized_checkpoint: Checkpoint::default(),
+                execution_status: ExecutionStatus::Valid(ExecutionBlockHash::zero()),
+                unrealized_justified_checkpoint: Some(Checkpoint::default()),
+                unrealized_finalized_checkpoint: Some(Checkpoint::default()),
+                execution_payload_parent_hash: Some(ExecutionBlockHash::zero()),
+                execution_payload_block_hash: Some(ExecutionBlockHash::zero()),
+                proposer_index: Some(0),
+                payload_received: true,
+            },
+            Slot::new(0),
+            &spec,
+            Duration::ZERO,
+        )
+        .unwrap();
+
+        let half = E::ptc_size_pq() / 2;
+        let node = dag.nodes[0].as_v29_mut().unwrap();
+        for index in 0..half {
+            node.payload_timeliness_votes.set(index, true).unwrap();
+            node.payload_data_availability_votes
+                .set(index, true)
+                .unwrap();
+            node.ptc_participation.set(index, true).unwrap();
+        }
+        let node = &dag.nodes[0];
+        assert!(!node.ptc_votes_timeliness::<E>(true, &spec).unwrap());
+        assert!(!node.ptc_votes_data_availability::<E>(true, &spec).unwrap());
+        let node = dag.nodes[0].as_v29_mut().unwrap();
+        node.payload_timeliness_votes.set(half, true).unwrap();
+        node.payload_data_availability_votes
+            .set(half, true)
+            .unwrap();
+        node.ptc_participation.set(half, true).unwrap();
+        let node = &dag.nodes[0];
+        assert!(node.ptc_votes_timeliness::<E>(true, &spec).unwrap());
+        assert!(node.ptc_votes_data_availability::<E>(true, &spec).unwrap());
+        assert!(!node.ptc_votes_timeliness::<E>(true, &legacy).unwrap());
+        assert!(
+            !node
+                .ptc_votes_data_availability::<E>(true, &legacy)
+                .unwrap()
+        );
+        assert!(!node.payload_timeliness::<E>(true, &spec).unwrap());
+        assert!(!node.payload_data_availability::<E>(true, &spec).unwrap());
+        dag.on_payload_envelope_received(root, ExecutionStatus::Valid(ExecutionBlockHash::zero()))
+            .unwrap();
+        let node = &dag.nodes[0];
+        assert!(node.payload_timeliness::<E>(true, &spec).unwrap());
+        assert!(node.payload_data_availability::<E>(true, &spec).unwrap());
+        // The retained V29 storage format is unchanged. Restoring it still uses
+        // the configured fork's threshold rather than the physical bit capacity.
+        let restored: ProtoArray =
+            serde_json::from_str(&serde_json::to_string(&dag).unwrap()).unwrap();
+        assert!(
+            restored.nodes[0]
+                .ptc_votes_timeliness::<E>(true, &spec)
+                .unwrap()
+        );
+        let node = dag.nodes[0].as_v29_mut().unwrap();
+        node.payload_timeliness_votes = BitVector::default();
+        node.payload_data_availability_votes = BitVector::default();
+        let node = &dag.nodes[0];
+        assert!(node.ptc_votes_timeliness::<E>(false, &spec).unwrap());
+        assert!(node.ptc_votes_data_availability::<E>(false, &spec).unwrap());
+        assert!(!node.ptc_votes_timeliness::<E>(false, &legacy).unwrap());
+    }
+
+    #[test]
+    fn mainnet_majority_is_seventeen_of_thirty_two() {
+        check_majority::<MainnetEthSpec>();
+    }
+
+    #[test]
+    fn minimal_majority_is_five_of_eight() {
+        check_majority::<MinimalEthSpec>();
     }
 }

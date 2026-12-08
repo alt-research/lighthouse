@@ -27,7 +27,8 @@ pub use chain_spec::{
 };
 pub use config_and_preset::{
     ConfigAndPreset, ConfigAndPresetDeneb, ConfigAndPresetElectra, ConfigAndPresetFulu,
-    ConfigAndPresetGloas, ConfigAndPresetHeze, ConfigAndPresetPq, get_extra_fields,
+    ConfigAndPresetGloas, ConfigAndPresetHeze, ConfigAndPresetPq, ConfigAndPresetPq022,
+    get_extra_fields,
 };
 pub use enr_fork_id::EnrForkId;
 pub use eth_spec::{EthSpec, EthSpecId, GNOSIS, GnosisEthSpec, MainnetEthSpec, MinimalEthSpec};

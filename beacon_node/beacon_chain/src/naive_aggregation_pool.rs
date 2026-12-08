@@ -102,6 +102,7 @@ impl AttestationKey {
             }
             // This pool aggregates BLS signatures, which Pq attestations do not have.
             AttestationRef::Pq(_) => Err(Error::PqUnsupported),
+            AttestationRef::Pq022(_) => Err(Error::PqUnsupported),
         }
     }
 
@@ -679,6 +680,10 @@ mod tests {
                 .set(i, false)
                 .expect("should unset aggregation bit"),
             Attestation::Pq(att) => att
+                .aggregation_bits
+                .set(i, false)
+                .expect("should unset aggregation bit"),
+            Attestation::Pq022(att) => att
                 .aggregation_bits
                 .set(i, false)
                 .expect("should unset aggregation bit"),

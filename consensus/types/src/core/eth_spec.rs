@@ -172,6 +172,8 @@ pub trait EthSpec: 'static + Default + Sync + Send + Clone + Debug + PartialEq +
      * New in Gloas
      */
     type PTCSize: Unsigned + Clone + Sync + Send + Debug + PartialEq;
+    /// Latest PQ780d3d1f committee size; historical PTCSize is unchanged.
+    type PTCSizePq: Unsigned + Clone + Sync + Send + Debug + PartialEq;
     type PtcWindowLength: Unsigned + Clone + Sync + Send + Debug + PartialEq;
     type MaxPayloadAttestations: Unsigned + Clone + Sync + Send + Debug + PartialEq;
     type BuilderPendingPaymentsLimit: Unsigned + Clone + Sync + Send + Debug + PartialEq;
@@ -481,6 +483,11 @@ pub trait EthSpec: 'static + Default + Sync + Send + Clone + Debug + PartialEq +
         Self::PTCSize::to_usize()
     }
 
+    /// Returns the latest PQ fork payload timeliness committee size.
+    fn ptc_size_pq() -> usize {
+        Self::PTCSizePq::to_usize()
+    }
+
     /// Returns the `PtcWindowLength` constant for this specification.
     fn ptc_window_length() -> usize {
         Self::PtcWindowLength::to_usize()
@@ -583,6 +590,20 @@ pub trait EthSpec: 'static + Default + Sync + Send + Clone + Debug + PartialEq +
             .saturating_add(32)
     }
 
+    /// Native SDK0.22 containers replace only the fixed signature's length.
+    /// Historical getters remain unchanged for retained wire profiles.
+    fn max_signed_aggregate_and_proof_size_pq022() -> usize {
+        Self::max_signed_aggregate_and_proof_size_pq().saturating_sub(848)
+    }
+
+    fn max_signed_aggregate_header_size_pq022() -> usize {
+        Self::max_signed_aggregate_header_size().saturating_sub(848)
+    }
+
+    fn max_signed_execution_payload_bid_size_pq022() -> usize {
+        Self::max_signed_execution_payload_bid_size_pq().saturating_sub(848)
+    }
+
     /// Returns the `MAX_ATTESTER_SLASHING_SIZE_PQ` constant for this specification.
     fn max_attester_slashing_size_pq() -> usize;
 
@@ -677,6 +698,7 @@ impl EthSpec for MainnetEthSpec {
     type MaxWithdrawalRequestsPerPayload = U16;
     type MaxPendingDepositsPerEpoch = U16;
     type PTCSize = U512;
+    type PTCSizePq = U32;
     type PtcWindowLength = U96; // (2 + MIN_SEED_LOOKAHEAD) * SLOTS_PER_EPOCH
     type MaxPayloadAttestations = U4;
     type MaxBuildersPerWithdrawalsSweep = U16384;
@@ -769,6 +791,7 @@ impl EthSpec for MinimalEthSpec {
     type ProposerLookaheadSlots = U16; // Derived from (MIN_SEED_LOOKAHEAD + 1) * SLOTS_PER_EPOCH
     type BuilderPendingPaymentsLimit = U16; // 2 * SLOTS_PER_EPOCH = 2 * 8 = 16
     type PTCSize = U16;
+    type PTCSizePq = U8;
     type PtcWindowLength = U24; // (2 + MIN_SEED_LOOKAHEAD) * SLOTS_PER_EPOCH
     type MaxBuildersPerWithdrawalsSweep = U16;
     type MaxCommitteesPerSlotPq = U4;
@@ -918,6 +941,7 @@ impl EthSpec for GnosisEthSpec {
     type NumberOfColumns = U128;
     type ProposerLookaheadSlots = U32; // Derived from (MIN_SEED_LOOKAHEAD + 1) * SLOTS_PER_EPOCH
     type PTCSize = U512;
+    type PTCSizePq = U32;
     type PtcWindowLength = U48; // (2 + MIN_SEED_LOOKAHEAD) * SLOTS_PER_EPOCH
     type MaxPayloadAttestations = U2;
     type MaxBuildersPerWithdrawalsSweep = U16384;

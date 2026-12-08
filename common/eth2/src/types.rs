@@ -683,6 +683,7 @@ pub struct BlockHeaderAndSignature {
 pub enum BlockHeaderSignature {
     Bls(SignatureBytes),
     Xmss(Box<XmssSignature>),
+    Xmss022(Box<types::XmssSignatureV022>),
 }
 
 impl From<SignedBeaconBlockHeader> for BlockHeaderAndSignature {
@@ -695,6 +696,10 @@ impl From<SignedBeaconBlockHeader> for BlockHeaderAndSignature {
             SignedBeaconBlockHeader::Pq(header) => Self {
                 message: header.message,
                 signature: BlockHeaderSignature::Xmss(Box::new(header.signature)),
+            },
+            SignedBeaconBlockHeader::Pq022(header) => Self {
+                message: header.message,
+                signature: BlockHeaderSignature::Xmss022(Box::new(header.signature)),
             },
         }
     }
@@ -1614,6 +1619,9 @@ impl<'de> ContextDeserialize<'de, ForkName> for SsePayloadAttributes {
             | ForkName::HezeCurrent
             | ForkName::Eip8483Current
             | ForkName::PqCurrent => {
+                Self::V3(Deserialize::deserialize(deserializer).map_err(convert_err)?)
+            }
+            ForkName::Pq022 => {
                 Self::V3(Deserialize::deserialize(deserializer).map_err(convert_err)?)
             }
         })

@@ -3581,6 +3581,9 @@ impl ApiTester {
             AttesterSlashing::PqCurrent(slashing) => {
                 slashing.attestation_1.data.slot += 1;
             }
+            AttesterSlashing::Pq022(slashing) => {
+                slashing.attestation_1.data.slot += 1;
+            }
         }
 
         self.client
@@ -3612,6 +3615,9 @@ impl ApiTester {
                 slashing.attestation_1.data.slot += 1;
             }
             AttesterSlashing::PqCurrent(slashing) => {
+                slashing.attestation_1.data.slot += 1;
+            }
+            AttesterSlashing::Pq022(slashing) => {
                 slashing.attestation_1.data.slot += 1;
             }
         }
@@ -7527,6 +7533,9 @@ impl ApiTester {
             SignedAggregateAndProof::Pq(aggregate) => {
                 aggregate.message.aggregate.data.slot += 1;
             }
+            SignedAggregateAndProof::Pq022(aggregate) => {
+                aggregate.message.aggregate.data.slot += 1;
+            }
         }
 
         self.client
@@ -7568,6 +7577,9 @@ impl ApiTester {
                 aggregate.message.aggregate.data.slot += 1;
             }
             SignedAggregateAndProof::Pq(aggregate) => {
+                aggregate.message.aggregate.data.slot += 1;
+            }
+            SignedAggregateAndProof::Pq022(aggregate) => {
                 aggregate.message.aggregate.data.slot += 1;
             }
         }
@@ -11630,6 +11642,7 @@ async fn assert_beacon_header_response(
             (96, SignatureBytes::from(header.signature).to_string())
         }
         SignedBeaconBlockHeader::Pq(header) => (2404, header.signature.to_string()),
+        SignedBeaconBlockHeader::Pq022(header) => (2404, header.signature.to_string()),
     };
     let signature = data["header"]["signature"].as_str().unwrap();
     assert_eq!(signature.len(), 2 + 2 * signature_len);

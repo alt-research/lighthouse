@@ -261,6 +261,12 @@ fn make_pq_block<E: EthSpec>(
                     .parent_execution_requests_pq_current_mut()
                     .expect("current PQ parent requests") = requests;
             }
+            ExecutionRequests::Pq022(requests) => {
+                *block
+                    .body_mut()
+                    .parent_execution_requests_pq022_mut()
+                    .expect("current PQ parent requests") = requests;
+            }
             _ => panic!("PQ fixture request schema"),
         }
     }

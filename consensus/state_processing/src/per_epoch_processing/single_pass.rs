@@ -553,10 +553,33 @@ pub fn process_ptc_window<E: EthSpec>(
     state: &mut BeaconState<E>,
     spec: &ChainSpec,
 ) -> Result<Arc<CommitteeCache>, Error> {
+    if matches!(state, BeaconState::Pq022(_)) {
+        let previous = state.ptc_window_pq022()?.clone();
+        let (window, cache) = roll_ptc_window::<E, E::PTCSizePq>(state, spec, previous)?;
+        *state.ptc_window_pq022_mut()? = window;
+        Ok(cache)
+    } else {
+        let previous = state.ptc_window()?.clone();
+        let (window, cache) = roll_ptc_window::<E, E::PTCSize>(state, spec, previous)?;
+        *state.ptc_window_mut()? = window;
+        Ok(cache)
+    }
+}
+
+fn roll_ptc_window<E: EthSpec, N: Unsigned + Clone + Send + Sync + std::fmt::Debug + PartialEq>(
+    state: &mut BeaconState<E>,
+    spec: &ChainSpec,
+    ptc_window: Vector<ssz_types::FixedVector<u64, N>, E::PtcWindowLength>,
+) -> Result<
+    (
+        Vector<ssz_types::FixedVector<u64, N>, E::PtcWindowLength>,
+        Arc<CommitteeCache>,
+    ),
+    Error,
+> {
     let slots_per_epoch = E::slots_per_epoch() as usize;
 
     // Convert Vector -> List to use tree-efficient pop_front.
-    let ptc_window = state.ptc_window()?.clone();
     let mut window: List<_, E::PtcWindowLength> = List::from(ptc_window);
 
     // Drop the oldest epoch from the front (reuses shared tree nodes).
@@ -586,10 +609,10 @@ pub fn process_ptc_window<E: EthSpec>(
     }
 
     // Convert List back to Vector.
-    *state.ptc_window_mut()? = Vector::try_from(window)
+    let window = Vector::try_from(window)
         .map_err(|e| Error::BeaconStateError(BeaconStateError::MilhouseError(e)))?;
 
-    Ok(committee_cache)
+    Ok((window, committee_cache))
 }
 
 /// Calculate the quorum threshold for builder payments based on total active balance.

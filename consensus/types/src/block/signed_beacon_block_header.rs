@@ -1,3 +1,4 @@
+use crate::XmssSignatureV022;
 use bls::{PublicKey, Signature};
 use context_deserialize::{ContextDeserialize, context_deserialize};
 use serde::{Deserialize, Deserializer, Serialize};
@@ -18,7 +19,7 @@ use crate::{
 ///
 /// Spec v0.12.1
 #[superstruct(
-    variants(Base, Pq),
+    variants(Base, Pq, Pq022),
     variant_attributes(
         derive(
             Debug,
@@ -51,11 +52,15 @@ pub struct SignedBeaconBlockHeader {
     pub signature: Signature,
     #[superstruct(only(Pq), partial_getter(rename = "signature_pq"))]
     pub signature: XmssSignature,
+    #[superstruct(only(Pq022), partial_getter(rename = "signature_pq022"))]
+    pub signature: XmssSignatureV022,
 }
 
 impl ForkVersionDecode for SignedBeaconBlockHeader {
     fn from_ssz_bytes_by_fork(bytes: &[u8], fork: ForkName) -> Result<Self, ssz::DecodeError> {
-        if fork.pq_enabled() {
+        if fork == ForkName::Pq022 {
+            SignedBeaconBlockHeaderPq022::from_ssz_bytes(bytes).map(Self::Pq022)
+        } else if fork.pq_enabled() {
             SignedBeaconBlockHeaderPq::from_ssz_bytes(bytes).map(Self::Pq)
         } else {
             SignedBeaconBlockHeaderBase::from_ssz_bytes(bytes).map(Self::Base)
@@ -68,7 +73,9 @@ impl<'de> ContextDeserialize<'de, ForkName> for SignedBeaconBlockHeader {
         deserializer: D,
         fork: ForkName,
     ) -> Result<Self, D::Error> {
-        if fork.pq_enabled() {
+        if fork == ForkName::Pq022 {
+            SignedBeaconBlockHeaderPq022::deserialize(deserializer).map(Self::Pq022)
+        } else if fork.pq_enabled() {
             SignedBeaconBlockHeaderPq::deserialize(deserializer).map(Self::Pq)
         } else {
             SignedBeaconBlockHeaderBase::deserialize(deserializer).map(Self::Base)

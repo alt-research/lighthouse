@@ -272,6 +272,7 @@ fn make_light_client_update<E: EthSpec>(
             LightClientUpdate::Gloas(update)
         }
         ForkName::PqCurrent => panic!("current PQ removes light-client updates"),
+        ForkName::Pq022 => panic!("current PQ removes light-client updates"),
     }
 }
 
@@ -499,6 +500,7 @@ fn set_fork_epoch(spec: &mut ChainSpec, fork_name: ForkName, epoch: Epoch) {
         ForkName::Gloas => spec.gloas_fork_epoch = Some(epoch),
         ForkName::Eip8483 | ForkName::Eip8483Current => spec.eip8483_fork_epoch = Some(epoch),
         ForkName::Pq | ForkName::PqCurrent => spec.pq_fork_epoch = Some(epoch),
+        ForkName::Pq022 => spec.pq_fork_epoch = Some(epoch),
         ForkName::Heze | ForkName::HezeCurrent => spec.heze_fork_epoch = Some(epoch),
     }
 }

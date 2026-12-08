@@ -472,7 +472,8 @@ impl<E: EthSpec> MockBuilder<E> {
             | SignedBlindedBeaconBlock::Pq(_)
             | SignedBlindedBeaconBlock::HezeCurrent(_)
             | SignedBlindedBeaconBlock::Eip8483Current(_)
-            | SignedBlindedBeaconBlock::PqCurrent(_) => {
+            | SignedBlindedBeaconBlock::PqCurrent(_)
+            | SignedBlindedBeaconBlock::Pq022(_) => {
                 // TODO(EIP7732) Check if this is how we want to do error handling for gloas
                 return Err("invalid fork".to_string());
             }
@@ -597,6 +598,10 @@ impl<E: EthSpec> MockBuilder<E> {
                     | ForkName::HezeCurrent
                     | ForkName::Eip8483Current
                     | ForkName::PqCurrent => {
+                        // TODO(heze) Check if this is how we want to do error handling for heze
+                        return Err("invalid fork".to_string());
+                    }
+                    ForkName::Pq022 => {
                         // TODO(heze) Check if this is how we want to do error handling for heze
                         return Err("invalid fork".to_string());
                     }
@@ -935,6 +940,16 @@ impl<E: EthSpec> MockBuilder<E> {
             | ForkName::HezeCurrent
             | ForkName::Eip8483Current
             | ForkName::PqCurrent => PayloadAttributes::new(
+                timestamp,
+                *prev_randao,
+                fee_recipient,
+                expected_withdrawals,
+                Some(head_block_root),
+                Some(slot.as_u64()),
+                None, // TODO(gloas): pass target_gas_limit
+                None,
+            ),
+            ForkName::Pq022 => PayloadAttributes::new(
                 timestamp,
                 *prev_randao,
                 fee_recipient,

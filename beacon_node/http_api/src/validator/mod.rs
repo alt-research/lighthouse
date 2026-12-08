@@ -1485,7 +1485,26 @@ pub fn post_validator_aggregate_and_proofs<T: BeaconChainTypes>(
                                                 ));
                                             }
                                         }
-                                    }
+                                    },
+            SignedAggregateAndProof::Pq022(aggregate)
+                                        if aggregate_dissemination.has_topic(aggregate.message.aggregate.data.target.epoch) => {
+                                        match NewAggregate::new(aggregate) {
+                                            Ok(new_aggregate) => {
+                                                new_aggregates.push((index, new_aggregate))
+                                            }
+                                            Err(e) => {
+                                                error!(
+                                                    error = ?e,
+                                                    request_index = index,
+                                                    "Failure splitting the proof of an aggregate into chunks"
+                                                );
+                                                failures.push(Failure::new(
+                                                    index,
+                                                    format!("Chunking: {:?}", e),
+                                                ));
+                                            }
+                                        }
+                                    },
                                     aggregate => {
                                         messages.push(PubsubMessage::AggregateAndProofAttestation(
                                             Box::new(aggregate.clone()),
@@ -1666,6 +1685,7 @@ pub fn post_validator_proposer_preferences<T: BeaconChainTypes>(
                             .into_iter()
                             .map(|item| match item {
                                 SignedProposerPreferences::Pq(item) => Ok(item),
+                                SignedProposerPreferences::Pq022(item) => Ok(item),
                                 _ => Err(warp_utils::reject::custom_bad_request(
                                     "expected PQ proposer preferences".into(),
                                 )),

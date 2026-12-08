@@ -355,6 +355,9 @@ impl GossipTester {
             SignedAggregateAndProofRefMut::Pq(_) => {
                 unreachable!("Pq aggregate verification is not implemented")
             }
+            SignedAggregateAndProofRefMut::Pq022(_) => {
+                unreachable!("Pq aggregate verification is not implemented")
+            }
         }
 
         Self {
@@ -604,6 +607,7 @@ async fn aggregated_gossip_verification() {
                     att.message.aggregate.data.slot = tester.slot() + 1
                 }
                 SignedAggregateAndProofRefMut::Pq(_) => unreachable!("Pq aggregate verification is not implemented"),
+            SignedAggregateAndProofRefMut::Pq022(_) => unreachable!("Pq aggregate verification is not implemented"),
             },
             |tester, err| {
                 assert!(matches!(
@@ -635,6 +639,7 @@ async fn aggregated_gossip_verification() {
                             too_early_slot.epoch(E::slots_per_epoch());
                     }
                     SignedAggregateAndProofRefMut::Pq(_) => unreachable!("Pq aggregate verification is not implemented"),
+            SignedAggregateAndProofRefMut::Pq022(_) => unreachable!("Pq aggregate verification is not implemented"),
                 }
             },
             |tester, err| {
@@ -670,6 +675,7 @@ async fn aggregated_gossip_verification() {
                     att.message.aggregate.data.target.epoch += 1
                 }
                 SignedAggregateAndProofRefMut::Pq(_) => unreachable!("Pq aggregate verification is not implemented"),
+            SignedAggregateAndProofRefMut::Pq022(_) => unreachable!("Pq aggregate verification is not implemented"),
             },
             |_, err| assert!(matches!(err, AttnError::InvalidTargetEpoch { .. })),
         )
@@ -690,6 +696,7 @@ async fn aggregated_gossip_verification() {
                     att.message.aggregate.data.target.root = Hash256::repeat_byte(42)
                 }
                 SignedAggregateAndProofRefMut::Pq(_) => unreachable!("Pq aggregate verification is not implemented"),
+            SignedAggregateAndProofRefMut::Pq022(_) => unreachable!("Pq aggregate verification is not implemented"),
             },
             |_, err| assert!(matches!(err, AttnError::InvalidTargetRoot { .. })),
         )
@@ -711,6 +718,7 @@ async fn aggregated_gossip_verification() {
                     att.message.aggregate.data.beacon_block_root = Hash256::repeat_byte(42)
                 }
                 SignedAggregateAndProofRefMut::Pq(_) => unreachable!("Pq aggregate verification is not implemented"),
+            SignedAggregateAndProofRefMut::Pq022(_) => unreachable!("Pq aggregate verification is not implemented"),
             },
             |_, err| {
                 assert!(matches!(
@@ -749,6 +757,7 @@ async fn aggregated_gossip_verification() {
                     att.message.aggregate.signature = AggregateSignature::infinity()
                 }
                 SignedAggregateAndProofRefMut::Pq(_) => unreachable!("Pq aggregate verification is not implemented"),
+            SignedAggregateAndProofRefMut::Pq022(_) => unreachable!("Pq aggregate verification is not implemented"),
             },
             |_, err| assert!(matches!(err, AttnError::EmptyAggregationBitfield)),
         )
@@ -770,6 +779,7 @@ async fn aggregated_gossip_verification() {
                     att.signature = tester.aggregator_sk.sign(Hash256::repeat_byte(42))
                 }
                 SignedAggregateAndProofRefMut::Pq(_) => unreachable!("Pq aggregate verification is not implemented"),
+            SignedAggregateAndProofRefMut::Pq022(_) => unreachable!("Pq aggregate verification is not implemented"),
             },
             |_, err| assert!(matches!(err, AttnError::InvalidSignature)),
         )
@@ -844,6 +854,7 @@ async fn aggregated_gossip_verification() {
                         };
                     }
                     SignedAggregateAndProofRefMut::Pq(_) => unreachable!("Pq aggregate verification is not implemented"),
+            SignedAggregateAndProofRefMut::Pq022(_) => unreachable!("Pq aggregate verification is not implemented"),
                 }
             },
             |_, err| assert!(matches!(err, AttnError::InvalidSignature)),
@@ -869,6 +880,7 @@ async fn aggregated_gossip_verification() {
                         att.message.aggregate.signature = agg_sig;
                     }
                     SignedAggregateAndProofRefMut::Pq(_) => unreachable!("Pq aggregate verification is not implemented"),
+            SignedAggregateAndProofRefMut::Pq022(_) => unreachable!("Pq aggregate verification is not implemented"),
                 }
             },
             |_, err| assert!(matches!(err, AttnError::InvalidSignature)),
@@ -892,6 +904,7 @@ async fn aggregated_gossip_verification() {
                         <E as EthSpec>::ValidatorRegistryLimit::to_u64() + 1
                 }
                 SignedAggregateAndProofRefMut::Pq(_) => unreachable!("Pq aggregate verification is not implemented"),
+            SignedAggregateAndProofRefMut::Pq022(_) => unreachable!("Pq aggregate verification is not implemented"),
             },
             |_, err| {
                 assert!(matches!(
@@ -921,6 +934,7 @@ async fn aggregated_gossip_verification() {
                     att.message.aggregator_index = VALIDATOR_COUNT as u64
                 }
                 SignedAggregateAndProofRefMut::Pq(_) => unreachable!("Pq aggregate verification is not implemented"),
+            SignedAggregateAndProofRefMut::Pq022(_) => unreachable!("Pq aggregate verification is not implemented"),
             },
             |_, err| {
                 assert!(matches!(
@@ -987,6 +1001,7 @@ async fn aggregated_gossip_verification() {
                     att.message.aggregate.data.index = 2;
                 }
                 SignedAggregateAndProofRefMut::Pq(_) => unreachable!("Pq aggregate verification is not implemented"),
+            SignedAggregateAndProofRefMut::Pq022(_) => unreachable!("Pq aggregate verification is not implemented"),
             },
             |_, err| {
                 assert!(
@@ -1041,6 +1056,7 @@ async fn aggregated_gossip_verification() {
                     att.message.aggregate.data.beacon_block_root = Hash256::repeat_byte(42)
                 }
                 SignedAggregateAndProofRefMut::Pq(_) => unreachable!("Pq aggregate verification is not implemented"),
+            SignedAggregateAndProofRefMut::Pq022(_) => unreachable!("Pq aggregate verification is not implemented"),
             },
             |tester, err| {
                 assert!(matches!(
@@ -2104,6 +2120,9 @@ async fn gloas_aggregated_attestation_same_slot_index_must_be_zero() {
         SignedAggregateAndProofRefMut::Pq(_) => {
             unreachable!("Pq aggregate verification is not implemented")
         }
+        SignedAggregateAndProofRefMut::Pq022(_) => {
+            unreachable!("Pq aggregate verification is not implemented")
+        }
     }
 
     let result = harness
@@ -2276,6 +2295,9 @@ async fn gloas_aggregated_attestation_unknown_payload_envelope() {
             att.message.aggregate.data.index = 1;
         }
         SignedAggregateAndProofRefMut::Pq(_) => {
+            unreachable!("Pq aggregate verification is not implemented")
+        }
+        SignedAggregateAndProofRefMut::Pq022(_) => {
             unreachable!("Pq aggregate verification is not implemented")
         }
     }

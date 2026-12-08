@@ -63,10 +63,15 @@ pub enum ConsensusProfile {
     Pq8288Genesis,
     #[serde(rename = "eip8288-7188434f-leanvm022-v1")]
     Dependency8288Genesis,
+    #[serde(rename = "eip8288-7188434f-pq780d3d1f-v1")]
+    Dependency8288Pq022,
 }
 
 impl ConsensusProfile {
     pub fn resolve_wire_fork(self, fork: ForkName) -> ForkName {
+        if self.is_pq022() && fork == ForkName::Pq {
+            return ForkName::Pq022;
+        }
         if self.is_historical() {
             return fork;
         }
@@ -93,7 +98,10 @@ impl ConsensusProfile {
     pub fn is_integrated_heze(&self) -> bool {
         matches!(
             self,
-            Self::HezeFe2a31bd | Self::Pq8288Genesis | Self::Dependency8288Genesis
+            Self::HezeFe2a31bd
+                | Self::Pq8288Genesis
+                | Self::Dependency8288Genesis
+                | Self::Dependency8288Pq022
         )
     }
 
@@ -101,8 +109,15 @@ impl ConsensusProfile {
         *self == Self::Pq8288Genesis
     }
 
+    pub fn is_pq022(&self) -> bool {
+        *self == Self::Dependency8288Pq022
+    }
+
     pub fn is_dependency8288(&self) -> bool {
-        *self == Self::Dependency8288Genesis
+        matches!(
+            self,
+            Self::Dependency8288Genesis | Self::Dependency8288Pq022
+        )
     }
     pub fn has_dependency_proof_transport(&self) -> bool {
         self.is_private_pq8288() || self.is_dependency8288()
@@ -120,6 +135,7 @@ impl ConsensusProfile {
     pub fn reference_revision(self) -> Option<&'static str> {
         match self {
             Self::Historical => None,
+            Self::Dependency8288Pq022 => Some("780d3d1f6f2d70e54adf277ae124a53b95011bc2"),
             Self::Heze2f2bf712 => Some("2f2bf7128c2431f947d4c605fbeda819b9301212"),
             Self::HezeFe2a31bd | Self::Pq8288Genesis | Self::Dependency8288Genesis => {
                 Some("fe2a31bd5314a673b4fcb21ae8b6a353ca824f35")
@@ -474,6 +490,16 @@ impl ChainSpec {
         self.consensus_profile.resolve_wire_fork(fork)
     }
 
+    /// Select the committee size by the block's actual fork, keeping retained
+    /// historical PTC windows and their fork-choice thresholds unchanged.
+    pub fn ptc_size_at_slot<E: EthSpec>(&self, slot: Slot) -> usize {
+        if self.fork_name_at_slot::<E>(slot) == ForkName::Pq022 {
+            E::ptc_size_pq()
+        } else {
+            E::ptc_size()
+        }
+    }
+
     pub fn validate_consensus_profile(&self) -> Result<(), String> {
         if self.consensus_profile.is_historical() {
             return Ok(());
@@ -497,10 +523,15 @@ impl ChainSpec {
         if self.consensus_profile.is_dependency8288()
             && (self.pq_fork_epoch != Some(Epoch::new(0))
                 || self.heze_fork_epoch != Some(Epoch::new(0))
-                || self.pq_fork_version != [0x82, 0x88, 0, 2])
+                || self.pq_fork_version
+                    != if self.consensus_profile.is_pq022() {
+                        [0x82, 0x88, 0, 3]
+                    } else {
+                        [0x82, 0x88, 0, 2]
+                    })
         {
             return Err(
-                "Mode5 PQ8288 requires independent PQ/Heze genesis and version0x82880002".into(),
+                "Mode5 PQ8288 requires independent PQ/Heze genesis and its schema-specific version (0x82880002/03)".into(),
             );
         }
         let mut forks = vec![
@@ -652,7 +683,7 @@ impl ChainSpec {
     pub fn fork_name_at_epoch(&self, epoch: Epoch) -> ForkName {
         if !self.consensus_profile.is_historical() {
             for fork in [
-                ForkName::PqCurrent,
+                self.consensus_profile.resolve_wire_fork(ForkName::Pq),
                 ForkName::Eip8483Current,
                 ForkName::HezeCurrent,
             ] {
@@ -711,7 +742,7 @@ impl ChainSpec {
                     self.eip8483_fork_version
                 }
             }
-            ForkName::Pq | ForkName::PqCurrent => self.pq_fork_version,
+            ForkName::Pq | ForkName::PqCurrent | ForkName::Pq022 => self.pq_fork_version,
             ForkName::Heze | ForkName::HezeCurrent => self.heze_fork_version,
         }
     }
@@ -735,7 +766,18 @@ impl ChainSpec {
                     .then_some(self.pq_registration_fork_epoch())
                     .flatten();
             }
-            ForkName::PqCurrent => return current.then_some(self.pq_fork_epoch).flatten(),
+            ForkName::PqCurrent => {
+                return (current && !self.consensus_profile.is_pq022())
+                    .then_some(self.pq_fork_epoch)
+                    .flatten();
+            }
+            ForkName::Pq022 => {
+                return self
+                    .consensus_profile
+                    .is_pq022()
+                    .then_some(self.pq_fork_epoch)
+                    .flatten();
+            }
             ForkName::Heze | ForkName::Eip8483 | ForkName::Pq if current => return None,
             _ => (),
         }
@@ -752,7 +794,10 @@ impl ChainSpec {
             ForkName::Eip8483 => self.eip8483_fork_epoch,
             ForkName::Pq => self.pq_fork_epoch,
             ForkName::Heze => self.heze_fork_epoch,
-            ForkName::HezeCurrent | ForkName::Eip8483Current | ForkName::PqCurrent => None,
+            ForkName::HezeCurrent
+            | ForkName::Eip8483Current
+            | ForkName::PqCurrent
+            | ForkName::Pq022 => None,
         }
     }
 

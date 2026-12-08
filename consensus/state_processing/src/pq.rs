@@ -54,13 +54,24 @@ pub fn verify_current_signature(
     xmss::verify(public_key, signature.leaf_index(), &message.0, signature)
 }
 
+pub fn verify_signature_v022(
+    public_key: &XmssPublicKey,
+    message: Hash256,
+    signature: &types::XmssSignatureV022,
+) -> bool {
+    xmss::v022::verify(public_key, &message.0, signature)
+}
+
 /// Only historical verification derives a duty leaf. Current consensus verifies the
 /// carried leaf, so an overflowing historical schedule cannot reject a current signature.
 pub fn verification_leaf_index<E: EthSpec>(
     state: &BeaconState<E>,
     historical: impl FnOnce() -> Result<u64, ArithError>,
 ) -> Result<u64, ArithError> {
-    if state.fork_name_unchecked() == ForkName::PqCurrent {
+    if matches!(
+        state.fork_name_unchecked(),
+        ForkName::PqCurrent | ForkName::Pq022
+    ) {
         Ok(0)
     } else {
         historical()
@@ -77,6 +88,9 @@ pub fn verify_state_signature<E: EthSpec>(
 ) -> bool {
     if state.fork_name_unchecked() == ForkName::PqCurrent {
         verify_current_signature(public_key, message, signature)
+    } else if state.fork_name_unchecked() == ForkName::Pq022 {
+        // An old typed witness must never be interpreted as an SDK0.22 witness.
+        false
     } else {
         verify_signature(public_key, scheduled_leaf, message, signature)
     }
@@ -122,6 +136,27 @@ pub fn verify_current_proposer_signature<E: EthSpec, Payload: AbstractExecPayloa
     );
     let proposer = state.get_validator(block.message.proposer_index as usize)?;
     Ok(verify_current_signature(
+        &proposer.pubkey,
+        block_root.signing_root(domain),
+        &block.signature,
+    ))
+}
+
+pub fn verify_proposer_signature_v022<E: EthSpec, Payload: AbstractExecPayload<E>>(
+    state: &BeaconState<E>,
+    block: &types::SignedBeaconBlockPq022<E, Payload>,
+    block_root: Hash256,
+    spec: &ChainSpec,
+) -> Result<bool, BeaconStateError> {
+    let slot = block.message.slot;
+    let domain = spec.get_domain(
+        slot.epoch(E::slots_per_epoch()),
+        Domain::BeaconProposer,
+        &state.fork(),
+        state.genesis_validators_root(),
+    );
+    let proposer = state.get_validator(block.message.proposer_index as usize)?;
+    Ok(verify_signature_v022(
         &proposer.pubkey,
         block_root.signing_root(domain),
         &block.signature,
@@ -270,6 +305,36 @@ pub fn committee_attesters<E: EthSpec>(
     Ok(groups)
 }
 
+pub fn committee_attesters_pq022<E: EthSpec>(
+    state: &BeaconState<E>,
+    attestation: &types::AttestationPq022<E>,
+) -> Result<Vec<Vec<u64>>, BeaconStateError> {
+    let mut groups = Vec::new();
+    let mut offset = 0usize;
+    for committee_index in attestation.get_committee_indices() {
+        let committee = state.get_beacon_committee(attestation.data.slot, committee_index)?;
+        let mut attesters = Vec::new();
+        for (position, index) in committee.committee.iter().enumerate() {
+            if attestation
+                .aggregation_bits
+                .get(offset.safe_add(position)?)
+                .map_err(|_| BeaconStateError::InvalidBitfield)?
+            {
+                attesters.push(*index as u64);
+            }
+        }
+        if attesters.is_empty() {
+            return Err(BeaconStateError::EmptyCommittee);
+        }
+        groups.push(attesters);
+        offset.safe_add_assign(committee.committee.len())?;
+    }
+    if offset != attestation.aggregation_bits.len() {
+        return Err(BeaconStateError::InvalidBitfield);
+    }
+    Ok(groups)
+}
+
 pub fn attestation_statement<E: EthSpec>(
     state: &BeaconState<E>,
     data: &AttestationData,
@@ -292,7 +357,10 @@ pub fn attestation_statement<E: EthSpec>(
         .collect::<Result<Vec<_>, _>>()?;
     Ok(Statement {
         pubkeys,
-        leaf_index: if state.fork_name_unchecked() == ForkName::PqCurrent {
+        leaf_index: if matches!(
+            state.fork_name_unchecked(),
+            ForkName::PqCurrent | ForkName::Pq022
+        ) {
             0
         } else {
             attestation_leaf_index(data.target.epoch)?
@@ -307,6 +375,17 @@ pub fn attestation_statements<E: EthSpec>(
     spec: &ChainSpec,
 ) -> Result<Vec<Statement>, BeaconStateError> {
     committee_attesters(state, attestation)?
+        .iter()
+        .map(|indices| attestation_statement(state, &attestation.data, indices, spec))
+        .collect()
+}
+
+pub fn attestation_statements_pq022<E: EthSpec>(
+    state: &BeaconState<E>,
+    attestation: &types::AttestationPq022<E>,
+    spec: &ChainSpec,
+) -> Result<Vec<Statement>, BeaconStateError> {
+    committee_attesters_pq022(state, attestation)?
         .iter()
         .map(|indices| attestation_statement(state, &attestation.data, indices, spec))
         .collect()
@@ -332,6 +411,30 @@ pub(crate) fn process_stark<E: EthSpec, Payload: AbstractExecPayload<E>>(
         statements.extend(attestation_statements(state, attestation, spec)?);
     }
     if !verify_attestation_proof::<E>(&statements, &body.proof) {
+        return Err(BlockProcessingError::InvalidAttestationProof);
+    }
+    Ok(())
+}
+
+pub(crate) fn process_stark_v022<E: EthSpec, Payload: AbstractExecPayload<E>>(
+    state: &BeaconState<E>,
+    body: &types::BeaconBlockBodyPq022<E, Payload>,
+    spec: &ChainSpec,
+) -> Result<(), BlockProcessingError> {
+    if body.attestations.is_empty() {
+        return if body.proof.is_empty() {
+            Ok(())
+        } else {
+            Err(BlockProcessingError::InvalidAttestationProof)
+        };
+    }
+    let mut statements = Vec::new();
+    for attestation in &body.attestations {
+        statements.extend(attestation_statements_pq022(state, attestation, spec)?);
+    }
+    if !pq_prover::verify_statements_v022(&statements, &Proof::from_bytes(body.proof.to_vec()))
+        .unwrap_or(false)
+    {
         return Err(BlockProcessingError::InvalidAttestationProof);
     }
     Ok(())

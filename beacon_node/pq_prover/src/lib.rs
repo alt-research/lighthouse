@@ -10,7 +10,11 @@
 
 mod claims;
 mod current_reference;
+mod reference_v022;
+pub use reference_v022::Reference022Backend;
 mod in_process;
+mod in_process_v022;
+pub use in_process_v022::{Sdk022Backend, verify_statements_v022};
 mod reference;
 pub use current_reference::CurrentReferenceBackend;
 
@@ -22,6 +26,7 @@ pub use xmss::{XMSS_MESSAGE_BYTES_LEN, XMSS_SIGNATURE_BYTES_LEN, XmssPublicKey, 
 
 /// The common leanVM revision for signing, proving and verification.
 pub const LEANVM_REV: &str = env!("LIGHTHOUSE_LEANVM_REVISION");
+pub const LEANVM_V022_REV: &str = xmss::v022::SDK_REVISION;
 
 /// Pinned SDK claims attest (key, message), not the scheduled XMSS leaf.
 /// See https://github.com/leanEthereum/leanVM/issues/787.
@@ -118,6 +123,21 @@ pub trait ProverBackend: Send + Sync {
         statements: &[Statement],
         signatures: &[Vec<XmssSignature>],
     ) -> Result<Proof, Error>;
+
+    /// SDK0.22 witness family. Historical backends cannot consume these bytes.
+    fn prove_v022(
+        &self,
+        _statements: &[Statement],
+        _signatures: &[Vec<xmss::v022::XmssSignature>],
+    ) -> Result<Proof, Error> {
+        Err(Error::InvalidInput(
+            "backend does not support SDK0.22 witnesses".into(),
+        ))
+    }
+
+    fn uses_sdk022(&self) -> bool {
+        false
+    }
 
     /// The spec's `MergeProofs`: one proof of the concatenation, in order, of the children's
     /// statement lists. Each child is the statements it proves and its proof.

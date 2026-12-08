@@ -87,6 +87,7 @@ fn reconstruct_default_header_block<E: EthSpec>(
         | ForkName::HezeCurrent
         | ForkName::Eip8483Current
         | ForkName::PqCurrent => ExecutionPayloadGloas::default().into(),
+        ForkName::Pq022 => ExecutionPayloadGloas::default().into(),
         ForkName::Heze => ExecutionPayloadHeze::default().into(),
         ForkName::Base | ForkName::Altair => {
             return Err(Error::PayloadReconstruction(format!(

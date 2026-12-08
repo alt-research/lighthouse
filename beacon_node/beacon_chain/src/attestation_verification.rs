@@ -775,6 +775,12 @@ impl<'a, T: BeaconChainTypes> IndexedAggregatedAttestation<'a, T> {
                         )
                         .into());
                     }
+                    SignedAggregateAndProof::Pq022(_) => {
+                        return Err(AttestationError::PqUnsupported(
+                            "gossip verification of a Pq SignedAggregateAndProof",
+                        )
+                        .into());
+                    }
                 };
                 let slot = data.slot;
 
@@ -819,6 +825,10 @@ impl<'a, T: BeaconChainTypes> IndexedAggregatedAttestation<'a, T> {
                         .map_err(|e| BeaconChainError::from(e).into())
                     }
                     SignedAggregateAndProof::Pq(_) => Err(AttestationError::PqUnsupported(
+                        "gossip verification of a Pq SignedAggregateAndProof",
+                    )
+                    .into()),
+                    SignedAggregateAndProof::Pq022(_) => Err(AttestationError::PqUnsupported(
                         "gossip verification of a Pq SignedAggregateAndProof",
                     )
                     .into()),
@@ -1745,6 +1755,10 @@ pub fn obtain_indexed_attestation_and_committees_per_slot<T: BeaconChainTypes>(
             // Pq caps the committee count at `MAX_COMMITTEES_PER_SLOT_PQ` and its indexed
             // attestation needs a proof, neither of which is handled yet.
             AttestationRef::Pq(_) => Err(AttestationError::PqUnsupported(
+                "obtaining the indexed attestation of a Pq attestation",
+            )
+            .into()),
+            AttestationRef::Pq022(_) => Err(AttestationError::PqUnsupported(
                 "obtaining the indexed attestation of a Pq attestation",
             )
             .into()),

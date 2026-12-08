@@ -1,0 +1,100 @@
+{
+  "commit": "780d3d1f6f2d70e54adf277ae124a53b95011bc2",
+  "files": [
+    {
+      "path": "specs/_features/pq/beacon-chain.md",
+      "sha256": "e90a4b762c5a8e0e199caea11451398661e403903da32bdfef2e77b64c87f6e9",
+      "lines": 3001
+    },
+    {
+      "path": "specs/_features/pq/validator.md",
+      "sha256": "6e5f280724ca2b47a2646436643ba7a28ec8f54f5a365ac327b9a346c2b56668",
+      "lines": 850
+    },
+    {
+      "path": "specs/_features/pq/builder.md",
+      "sha256": "2bedeaa9f126fe3a92079531de7219c2d7489dcf6074e9b2e1a0aaf801db1ee7",
+      "lines": 122
+    },
+    {
+      "path": "specs/_features/pq/fork-choice.md",
+      "sha256": "903b9bb7add043ee0a3f808633368c063900824a8380d8af8fad616035b503d6",
+      "lines": 314
+    },
+    {
+      "path": "specs/_features/pq/fork.md",
+      "sha256": "02e6d76098c865a70a933ab428613c433b18a6d306313fe4d90c65dbabf5fed5",
+      "lines": 433
+    },
+    {
+      "path": "specs/_features/pq/p2p-interface.md",
+      "sha256": "4be6e81d8438253aec0e0797784c28b27a49b5755942962f957b4c31d3cf580a",
+      "lines": 1113
+    },
+    {
+      "path": "specs/_features/eip8453/beacon-chain.md",
+      "sha256": "e152cb54de12fe3f63576daa8d5912ef5535efb21a9fc0153599197d6982e85d",
+      "lines": 2577
+    },
+    {
+      "path": "specs/_features/eip8453/validator.md",
+      "sha256": "92077717ca0204ebf7ef40d83f122ea7390a6aa21b33f94b1c326d279b3aabc4",
+      "lines": 727
+    },
+    {
+      "path": "specs/_features/eip8453/p2p-interface.md",
+      "sha256": "b93027612cb3381b2419453c9218a716eb6ab7e434f1ce1b0ecfb64f53d900b6",
+      "lines": 1181
+    },
+    {
+      "path": "presets/mainnet/pq.yaml",
+      "sha256": "496886863ee6ef7fec3825f9709b0c49f399425bf3926ec972690b519ccf7400",
+      "lines": 45
+    },
+    {
+      "path": "presets/minimal/pq.yaml",
+      "sha256": "9b7d1c243b27ad9f8350533758ffdb04b9059d31dfac266dce1ff6398c5ef86a",
+      "lines": 45
+    },
+    {
+      "path": "specs/heze/beacon-chain.md",
+      "sha256": "16953b6fed037d89cd6d435babe7138d9b507ff3f7beecb7f3b1151dcf6e9e1b",
+      "lines": 726
+    },
+    {
+      "path": "pyproject.toml",
+      "sha256": "34ce0fa1c211ae26bf16f559e5de1de8b373cff4bf16543b4cdeba0a14c2832b",
+      "lines": 173
+    },
+    {
+      "path": "pysetup/spec_builders/pq.py",
+      "sha256": "8409fd69d10a2fc29dd7b9eaf6d0426fe4a10bc2ba2c8b73207a9522362bdecc",
+      "lines": 181
+    },
+    {
+      "path": "configs/mainnet.yaml",
+      "sha256": "eb59fa11c276e728cb1a56a90ad36714cb17898516cc494ab00dc744293c9f0f",
+      "lines": 289
+    },
+    {
+      "path": "configs/minimal.yaml",
+      "sha256": "8f15340018697fc4a7c61d718215c85c3361dfae4a076e3df081e33038a84208",
+      "lines": 282
+    },
+    {
+      "path": "tests/core/pyspec/eth_consensus_specs/test/pq/networking/test_gossip_attester_slashing.py",
+      "sha256": "f875837b5cb7f40364c4fb19cf1e3c697acf1ec25b03557e3d580df10ead7449",
+      "lines": 329
+    },
+    {
+      "path": "tests/core/pyspec/eth_consensus_specs/test/pq/block_processing/test_process_attester_slashing.py",
+      "sha256": "6f5e8217288c6550f028af26bb0b39ea6219dcd2a495c5c2419b9991a05e5030",
+      "lines": 50
+    },
+    {
+      "path": "tests/core/pyspec/eth_consensus_specs/test/pq/unittests/test_xmss_leaf_counter.py",
+      "sha256": "8c4169716f90bc728cb950cd0cc888ccc3e9fb3c4b8f5da62eb7328a6ae42dd9",
+      "lines": 19
+    }
+  ]
+}

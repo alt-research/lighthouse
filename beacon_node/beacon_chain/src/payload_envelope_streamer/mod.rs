@@ -153,6 +153,27 @@ impl<T: BeaconChainTypes> PayloadEnvelopeStreamer<T> {
                     }
                 }
             }
+            fork @ ForkName::Pq022 => {
+                match self
+                    .adapter
+                    .get_current_payload_envelope_auth(beacon_block_root)
+                {
+                    Ok(Some(auth))
+                        if auth.fork_name() == fork && auth.matches_summary(&summary) =>
+                    {
+                        EnvelopeAuthentication::Current(Box::new(auth))
+                    }
+                    Ok(_) => {
+                        return LoadedEnvelope::Complete(Err(Error::MissingCurrentAuthentication(
+                            *beacon_block_root,
+                        )
+                        .into()));
+                    }
+                    Err(error) => {
+                        return LoadedEnvelope::Complete(Err(BeaconChainError::DBError(error)));
+                    }
+                }
+            }
             ForkName::Pq => match self.adapter.get_pq_payload_envelope_auth(beacon_block_root) {
                 Ok(Some(auth)) => EnvelopeAuthentication::Pq(Box::new(auth)),
                 Ok(None) => {

@@ -167,7 +167,12 @@ impl SubnetId {
             &seed,
             spec.shuffle_round_count,
         )? as u64;
-        Some((0..spec.subnets_per_node).filter_map(move |index| {
+        let subnets_per_node = if spec.consensus_profile.is_pq022() {
+            1
+        } else {
+            spec.subnets_per_node
+        };
+        Some((0..subnets_per_node).filter_map(move |index| {
             permuted
                 .checked_add(index as u64)?
                 .checked_rem(count)
@@ -238,6 +243,24 @@ mod tests {
                 .map(SubnetId::into)
                 .collect::<Vec<u64>>();
             assert_eq!(subnets, expected);
+        }
+    }
+
+    #[test]
+    fn pq022_persistent_assignment_uses_one_subnet_without_changing_old_vectors() {
+        let spec = crate::ForkName::Pq022.make_genesis_spec(MainnetEthSpec::default_spec());
+        for (node, epoch, expected) in [
+            ([0; 32], 0, vec![14]),
+            ([0; 32], 255, vec![14]),
+            ([0; 32], 256, vec![2]),
+            ([255; 32], 180, vec![12]),
+        ] {
+            let actual: Vec<u64> =
+                SubnetId::compute_pq_attestation_subnets(node, Epoch::new(epoch), &spec)
+                    .unwrap()
+                    .map(SubnetId::into)
+                    .collect();
+            assert_eq!(actual, expected);
         }
     }
 

@@ -238,5 +238,13 @@ pub fn get_attesting_indices_from_state<E: EthSpec>(
             indices.sort_unstable();
             Ok(indices)
         }
+        AttestationRef::Pq022(att) => {
+            let mut indices: Vec<_> = crate::pq::committee_attesters_pq022(state, att)?
+                .into_iter()
+                .flatten()
+                .collect();
+            indices.sort_unstable();
+            Ok(indices)
+        }
     }
 }

@@ -180,6 +180,14 @@ impl<E: EthSpec> AvailableEnvelope<E> {
                 envelope.current_auth = Some(Arc::new(auth));
                 Ok(envelope)
             }
+            native @ SignedExecutionPayloadEnvelope::Pq022(_) => {
+                let (projected, auth) = native.into_current_projection().map_err(|_| {
+                    AvailabilityCheckError::Unexpected("current envelope projection failed".into())
+                })?;
+                let mut envelope = Self::new(Arc::new(projected), columns, bid, custody_context)?;
+                envelope.current_auth = Some(Arc::new(auth));
+                Ok(envelope)
+            }
             SignedExecutionPayloadEnvelope::Pq(envelope) => {
                 let (projected, auth) = envelope.into_projection();
                 let mut envelope = Self::new(Arc::new(projected), columns, bid, custody_context)?;

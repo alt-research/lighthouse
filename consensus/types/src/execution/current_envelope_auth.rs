@@ -24,6 +24,15 @@ pub enum CurrentEnvelopeAuth<E: EthSpec> {
             DependencyProof8288,
         )>,
     ),
+    // Append-only selectors: SDK0.22 signatures must not decode as SDK0.19.
+    Pq022(Box<(ExecutionRequestsPq022<E>, XmssSignatureV022)>),
+    Pq022Dependency(
+        Box<(
+            ExecutionRequestsPq022<E>,
+            XmssSignatureV022,
+            DependencyProof8288,
+        )>,
+    ),
 }
 
 // Box changes only the in-memory representation. Keep the stored union's
@@ -53,6 +62,14 @@ impl<E: EthSpec> Decode for CurrentEnvelopeAuth<E> {
                 DependencyProof8288,
             )>::from_ssz_bytes(payload)
             .map(|auth| Self::Pq8288(Box::new(auth))),
+            4 => <(ExecutionRequestsPq022<E>, XmssSignatureV022)>::from_ssz_bytes(payload)
+                .map(|auth| Self::Pq022(Box::new(auth))),
+            5 => <(
+                ExecutionRequestsPq022<E>,
+                XmssSignatureV022,
+                DependencyProof8288,
+            )>::from_ssz_bytes(payload)
+            .map(|auth| Self::Pq022Dependency(Box::new(auth))),
             value => Err(ssz::DecodeError::UnionSelectorInvalid(value)),
         }
     }
@@ -73,7 +90,15 @@ impl<E: EthSpec> CurrentEnvelopeAuth<E> {
                 auth.0.common_requests() == summary.execution_requests
                     && summary.signature == Signature::empty()
             }
+            Self::Pq022Dependency(auth) => {
+                auth.0.common_requests() == summary.execution_requests
+                    && summary.signature == Signature::empty()
+            }
             Self::Pq(auth) => {
+                auth.0.common_requests() == summary.execution_requests
+                    && summary.signature == Signature::empty()
+            }
+            Self::Pq022(auth) => {
                 auth.0.common_requests() == summary.execution_requests
                     && summary.signature == Signature::empty()
             }
@@ -85,7 +110,9 @@ impl<E: EthSpec> CurrentEnvelopeAuth<E> {
             Self::Heze((requests, _)) => ExecutionRequests::HezeCurrent(requests.clone()),
             Self::Eip8483((requests, _)) => ExecutionRequests::Eip8483Current(requests.clone()),
             Self::Pq(auth) => ExecutionRequests::PqCurrent(auth.0.clone()),
+            Self::Pq022(auth) => ExecutionRequests::Pq022(auth.0.clone()),
             Self::Pq8288(auth) => ExecutionRequests::PqCurrent(auth.0.clone()),
+            Self::Pq022Dependency(auth) => ExecutionRequests::Pq022(auth.0.clone()),
         }
     }
 
@@ -94,6 +121,7 @@ impl<E: EthSpec> CurrentEnvelopeAuth<E> {
             Self::Heze(_) => ForkName::HezeCurrent,
             Self::Eip8483(_) => ForkName::Eip8483Current,
             Self::Pq(_) | Self::Pq8288(_) => ForkName::PqCurrent,
+            Self::Pq022(_) | Self::Pq022Dependency(_) => ForkName::Pq022,
         }
     }
 
@@ -136,8 +164,29 @@ impl<E: EthSpec> CurrentEnvelopeAuth<E> {
                     ),
                 )
             }
+            Self::Pq022Dependency(auth) => {
+                message.payload.dependency_proof = Some(auth.2.clone());
+                SignedExecutionPayloadEnvelope::Pq022(
+                    SignedExecutionPayloadEnvelopePq022::from_projection(
+                        SignedExecutionPayloadEnvelopeGloas {
+                            message,
+                            signature: Signature::empty(),
+                        },
+                        (auth.0.clone(), auth.1.clone()),
+                    ),
+                )
+            }
             Self::Pq(auth) => SignedExecutionPayloadEnvelope::PqCurrent(
                 SignedExecutionPayloadEnvelopePqCurrent::from_projection(
+                    SignedExecutionPayloadEnvelopeGloas {
+                        message,
+                        signature: Signature::empty(),
+                    },
+                    auth.as_ref().clone(),
+                ),
+            ),
+            Self::Pq022(auth) => SignedExecutionPayloadEnvelope::Pq022(
+                SignedExecutionPayloadEnvelopePq022::from_projection(
                     SignedExecutionPayloadEnvelopeGloas {
                         message,
                         signature: Signature::empty(),
@@ -195,6 +244,18 @@ impl<E: EthSpec> SignedExecutionPayloadEnvelope<E> {
                         CurrentEnvelopeAuth::Pq8288(Box::new((auth.0, auth.1, proof.clone())))
                     }
                     None => CurrentEnvelopeAuth::Pq(Box::new(auth)),
+                };
+                Ok((projected, authentication))
+            }
+            Self::Pq022(envelope) => {
+                let (projected, auth) = envelope.into_projection();
+                let authentication = match &projected.message.payload.dependency_proof {
+                    Some(proof) => CurrentEnvelopeAuth::Pq022Dependency(Box::new((
+                        auth.0,
+                        auth.1,
+                        proof.clone(),
+                    ))),
+                    None => CurrentEnvelopeAuth::Pq022(Box::new(auth)),
                 };
                 Ok((projected, authentication))
             }

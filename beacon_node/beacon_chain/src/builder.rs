@@ -222,10 +222,27 @@ where
             .is_some())
     }
 
+    /// Configure the new SDK before cold replay can invoke its standalone verifier.
+    /// Replay must share the requested pool rather than initializing a default pool
+    /// which the producer could no longer reconfigure later in this process.
+    fn initialize_configured_pq022_prover(&self) -> Result<(), String> {
+        if self.spec.consensus_profile.is_pq022() {
+            let Some(crate::chain_config::PqProverConfig::InProcess { threads, .. }) =
+                &self.chain_config.pq_prover
+            else {
+                return Err("The SDK0.22 genesis profile requires the in-process protocol5 prover before state loading".into());
+            };
+            pq_prover::Sdk022Backend::new(*threads, 2)
+                .map_err(|error| format!("Unable to initialize SDK0.22 before replay: {error}"))?;
+        }
+        Ok(())
+    }
+
     /// Attempt to load an existing chain from the builder's `Store`.
     ///
     /// May initialize several components; including the op_pool and finalized checkpoints.
     pub fn resume_from_db(mut self) -> Result<Self, String> {
+        self.initialize_configured_pq022_prover()?;
         info!(method = "resume", "Starting beacon chain");
 
         let store = self
@@ -738,6 +755,7 @@ where
     pub fn build(
         mut self,
     ) -> Result<BeaconChain<Witness<TSlotClock, E, THotStore, TColdStore>>, String> {
+        self.initialize_configured_pq022_prover()?;
         let slot_clock = self
             .slot_clock
             .ok_or("Cannot build without a slot_clock.")?;
@@ -1026,9 +1044,14 @@ where
                 .pq_prover
                 .as_ref()
                 .and_then(|config| match config {
-                    crate::chain_config::PqProverConfig::InProcess { threads, .. } => {
-                        Some((pq_prover::LEANVM_REV, (*threads > 0).then_some(*threads)))
-                    }
+                    crate::chain_config::PqProverConfig::InProcess { threads, .. } => Some((
+                        if self.spec.consensus_profile.is_pq022() {
+                            pq_prover::LEANVM_V022_REV
+                        } else {
+                            pq_prover::LEANVM_REV
+                        },
+                        (*threads > 0).then_some(*threads),
+                    )),
                     crate::chain_config::PqProverConfig::Reference => None,
                 });
             pq_measurement::client::start_families(

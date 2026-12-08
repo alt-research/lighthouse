@@ -6,13 +6,13 @@ use superstruct::superstruct;
 use tree_hash_derive::TreeHash;
 
 use crate::{
-    block::{SignedBeaconBlockHeaderBase, SignedBeaconBlockHeaderPq},
+    block::{SignedBeaconBlockHeaderBase, SignedBeaconBlockHeaderPq, SignedBeaconBlockHeaderPq022},
     fork::{ForkName, ForkVersionDecode},
 };
 
 /// Two conflicting proposals from the same proposer (validator).
 #[superstruct(
-    variants(Base, Pq),
+    variants(Base, Pq, Pq022),
     variant_attributes(
         derive(
             Debug,
@@ -40,10 +40,14 @@ pub struct ProposerSlashing {
     pub signed_header_1: SignedBeaconBlockHeaderBase,
     #[superstruct(only(Pq), partial_getter(rename = "signed_header_1_pq"))]
     pub signed_header_1: SignedBeaconBlockHeaderPq,
+    #[superstruct(only(Pq022), partial_getter(rename = "signed_header_1_pq022"))]
+    pub signed_header_1: SignedBeaconBlockHeaderPq022,
     #[superstruct(only(Base))]
     pub signed_header_2: SignedBeaconBlockHeaderBase,
     #[superstruct(only(Pq), partial_getter(rename = "signed_header_2_pq"))]
     pub signed_header_2: SignedBeaconBlockHeaderPq,
+    #[superstruct(only(Pq022), partial_getter(rename = "signed_header_2_pq022"))]
+    pub signed_header_2: SignedBeaconBlockHeaderPq022,
 }
 
 impl ProposerSlashing {
@@ -52,6 +56,7 @@ impl ProposerSlashing {
         match self {
             Self::Base(slashing) => slashing.proposer_index(),
             Self::Pq(slashing) => slashing.signed_header_1.message.proposer_index,
+            Self::Pq022(slashing) => slashing.signed_header_1.message.proposer_index,
         }
     }
 }
@@ -65,7 +70,9 @@ impl ProposerSlashingBase {
 
 impl ForkVersionDecode for ProposerSlashing {
     fn from_ssz_bytes_by_fork(bytes: &[u8], fork: ForkName) -> Result<Self, ssz::DecodeError> {
-        if fork.pq_enabled() {
+        if fork == ForkName::Pq022 {
+            ProposerSlashingPq022::from_ssz_bytes(bytes).map(Self::Pq022)
+        } else if fork.pq_enabled() {
             ProposerSlashingPq::from_ssz_bytes(bytes).map(Self::Pq)
         } else {
             ProposerSlashingBase::from_ssz_bytes(bytes).map(Self::Base)
@@ -78,7 +85,9 @@ impl<'de> ContextDeserialize<'de, ForkName> for ProposerSlashing {
         deserializer: D,
         fork: ForkName,
     ) -> Result<Self, D::Error> {
-        if fork.pq_enabled() {
+        if fork == ForkName::Pq022 {
+            ProposerSlashingPq022::deserialize(deserializer).map(Self::Pq022)
+        } else if fork.pq_enabled() {
             ProposerSlashingPq::deserialize(deserializer).map(Self::Pq)
         } else {
             ProposerSlashingBase::deserialize(deserializer).map(Self::Base)

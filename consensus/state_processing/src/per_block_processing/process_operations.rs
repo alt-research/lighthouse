@@ -47,7 +47,19 @@ pub fn process_operations<E: EthSpec, Payload: AbstractExecPayload<E>>(
         BeaconBlockBodyRef::PqCurrent(body) => Some(&body.proposer_slashings),
         _ => None,
     };
-    if let Some(slashings) = pq_proposer_slashings {
+    if let BeaconBlockBodyRef::Pq022(body) = block_body {
+        for (index, slashing) in body.proposer_slashings.iter().enumerate() {
+            super::verify_proposer_slashing::verify_proposer_slashing_pq022(slashing, state, spec)
+                .map_err(|err| err.into_with_index(index))?;
+            slash_validator(
+                state,
+                slashing.signed_header_1.message.proposer_index as usize,
+                None,
+                ctxt,
+                spec,
+            )?;
+        }
+    } else if let Some(slashings) = pq_proposer_slashings {
         for (index, slashing) in slashings.iter().enumerate() {
             super::verify_proposer_slashing::verify_proposer_slashing_pq(slashing, state, spec)
                 .map_err(|err| err.into_with_index(index))?;
@@ -103,6 +115,18 @@ pub fn process_operations<E: EthSpec, Payload: AbstractExecPayload<E>>(
     if let BeaconBlockBodyRef::PqCurrent(body) = block_body {
         return if verify_signatures.is_true() {
             crate::pq::process_stark_current(state, body, spec)
+        } else {
+            Ok(())
+        };
+    }
+    if let BeaconBlockBodyRef::Pq022(body) = block_body {
+        // Empty-proof shape is a consensus rule, even on the trusted import path.
+        block_verify!(
+            !body.attestations.is_empty() || body.proof.is_empty(),
+            BlockProcessingError::InvalidAttestationProof
+        );
+        return if verify_signatures.is_true() {
+            crate::pq::process_stark_v022(state, body, spec)
         } else {
             Ok(())
         };

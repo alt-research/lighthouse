@@ -13,7 +13,7 @@ use tree_hash_derive::TreeHash;
 
 /// An `ExecutionPayloadBid` and a signature from its builder.
 #[superstruct(
-    variants(Gloas, Pq, Heze),
+    variants(Gloas, Pq, Heze, Pq022),
     variant_attributes(
         derive(Debug, Clone, Serialize, Deserialize, Encode, Decode, TreeHash, Educe),
         educe(PartialEq, Hash(bound(E: EthSpec))),
@@ -41,7 +41,7 @@ pub struct SignedExecutionPayloadBid<E: EthSpec> {
     #[superstruct(only(Gloas), partial_getter(rename = "message_gloas"))]
     pub message: ExecutionPayloadBidGloas<E>,
     // The PQ spec modifies `SignedExecutionPayloadBid` (signature type) but not the inner bid.
-    #[superstruct(only(Pq), partial_getter(rename = "message_pq"))]
+    #[superstruct(only(Pq, Pq022), partial_getter(rename = "message_pq"))]
     pub message: ExecutionPayloadBidGloas<E>,
     #[superstruct(only(Heze), partial_getter(rename = "message_heze"))]
     pub message: ExecutionPayloadBidHeze<E>,
@@ -49,6 +49,8 @@ pub struct SignedExecutionPayloadBid<E: EthSpec> {
     pub signature: Signature,
     #[superstruct(only(Pq), partial_getter(rename = "signature_pq"))]
     pub signature: XmssSignature,
+    #[superstruct(only(Pq022), partial_getter(rename = "signature_pq022"))]
+    pub signature: crate::XmssSignatureV022,
 }
 
 impl<E: EthSpec> SignedExecutionPayloadBid<E> {
@@ -57,6 +59,7 @@ impl<E: EthSpec> SignedExecutionPayloadBid<E> {
         match self {
             Self::Gloas(inner) => ExecutionPayloadBidRef::Gloas(&inner.message),
             Self::Pq(inner) => ExecutionPayloadBidRef::Gloas(&inner.message),
+            Self::Pq022(inner) => ExecutionPayloadBidRef::Gloas(&inner.message),
             Self::Heze(inner) => ExecutionPayloadBidRef::Heze(&inner.message),
         }
     }
@@ -106,6 +109,15 @@ impl<E: EthSpec> SignedExecutionPayloadBidPq<E> {
     }
 }
 
+impl<E: EthSpec> SignedExecutionPayloadBidPq022<E> {
+    pub fn empty() -> Self {
+        Self {
+            message: ExecutionPayloadBidGloas::default(),
+            signature: crate::XmssSignatureV022::empty(),
+        }
+    }
+}
+
 impl<E: EthSpec> SignedExecutionPayloadBidHeze<E> {
     pub fn empty() -> Self {
         Self {
@@ -150,6 +162,7 @@ impl<'a, E: EthSpec> SignedExecutionPayloadBidRef<'a, E> {
         match self {
             SignedExecutionPayloadBidRef::Gloas(_) => ForkName::Gloas,
             SignedExecutionPayloadBidRef::Pq(_) => ForkName::Pq,
+            SignedExecutionPayloadBidRef::Pq022(_) => ForkName::Pq022,
             SignedExecutionPayloadBidRef::Heze(_) => ForkName::Heze,
         }
     }
@@ -175,6 +188,9 @@ impl<'a, E: EthSpec> SignedExecutionPayloadBidRef<'a, E> {
             SignedExecutionPayloadBidRef::Pq(inner) => {
                 ExecutionPayloadBidRef::Gloas(&inner.message)
             }
+            SignedExecutionPayloadBidRef::Pq022(inner) => {
+                ExecutionPayloadBidRef::Gloas(&inner.message)
+            }
             SignedExecutionPayloadBidRef::Heze(inner) => {
                 ExecutionPayloadBidRef::Heze(&inner.message)
             }
@@ -188,6 +204,9 @@ impl<'a, E: EthSpec> SignedExecutionPayloadBidRef<'a, E> {
                 SignedExecutionPayloadBid::Gloas(bid.clone())
             }
             SignedExecutionPayloadBidRef::Pq(bid) => SignedExecutionPayloadBid::Pq(bid.clone()),
+            SignedExecutionPayloadBidRef::Pq022(bid) => {
+                SignedExecutionPayloadBid::Pq022(bid.clone())
+            }
             SignedExecutionPayloadBidRef::Heze(bid) => SignedExecutionPayloadBid::Heze(bid.clone()),
         }
     }
@@ -219,6 +238,9 @@ impl<E: EthSpec> ForkVersionDecode for SignedExecutionPayloadBid<E> {
             }
             ForkName::Pq => SignedExecutionPayloadBidPq::from_ssz_bytes(bytes).map(Self::Pq),
             ForkName::PqCurrent => SignedExecutionPayloadBidPq::from_ssz_bytes(bytes).map(Self::Pq),
+            ForkName::Pq022 => {
+                SignedExecutionPayloadBidPq022::from_ssz_bytes(bytes).map(Self::Pq022)
+            }
             ForkName::Heze => SignedExecutionPayloadBidHeze::from_ssz_bytes(bytes).map(Self::Heze),
         }
     }
@@ -263,6 +285,9 @@ impl<'de, E: EthSpec> ContextDeserialize<'de, ForkName> for SignedExecutionPaylo
             ForkName::Pq => Self::Pq(Deserialize::deserialize(deserializer).map_err(convert_err)?),
             ForkName::PqCurrent => {
                 Self::Pq(Deserialize::deserialize(deserializer).map_err(convert_err)?)
+            }
+            ForkName::Pq022 => {
+                Self::Pq022(Deserialize::deserialize(deserializer).map_err(convert_err)?)
             }
             ForkName::Heze => {
                 Self::Heze(Deserialize::deserialize(deserializer).map_err(convert_err)?)

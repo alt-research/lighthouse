@@ -96,7 +96,7 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
         let full = self
             .canonical_head
             .fork_choice_read_lock()
-            .should_build_on_full(&parent, parent_status, slot)?;
+            .should_build_on_full(&parent, parent_status, slot, &self.spec)?;
         let requests = if full {
             let Some(envelope) = head.snapshot.execution_envelope.as_ref() else {
                 return Ok(None);

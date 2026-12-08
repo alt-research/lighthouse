@@ -13,7 +13,7 @@ use crate::core::{
 ///
 /// Mostly useful for the API.
 #[superstruct(
-    variants(Deneb, Electra, Fulu, Gloas, Pq, Heze),
+    variants(Deneb, Electra, Fulu, Gloas, Pq, Heze, Pq022),
     variant_attributes(derive(Serialize, Deserialize, Debug, PartialEq, Clone))
 )]
 #[derive(Serialize, Deserialize, Debug, PartialEq, Clone)]
@@ -32,16 +32,16 @@ pub struct ConfigAndPreset {
     pub capella_preset: CapellaPreset,
     #[serde(flatten)]
     pub deneb_preset: DenebPreset,
-    #[superstruct(only(Electra, Fulu, Gloas, Pq, Heze))]
+    #[superstruct(only(Electra, Fulu, Gloas, Pq, Heze, Pq022))]
     #[serde(flatten)]
     pub electra_preset: ElectraPreset,
-    #[superstruct(only(Fulu, Gloas, Pq, Heze))]
+    #[superstruct(only(Fulu, Gloas, Pq, Heze, Pq022))]
     #[serde(flatten)]
     pub fulu_preset: FuluPreset,
-    #[superstruct(only(Gloas, Pq, Heze))]
+    #[superstruct(only(Gloas, Pq, Heze, Pq022))]
     #[serde(flatten)]
     pub gloas_preset: GloasPreset,
-    #[superstruct(only(Pq))]
+    #[superstruct(only(Pq, Pq022))]
     #[serde(flatten)]
     pub pq_preset: PqPreset,
     #[superstruct(only(Heze))]
@@ -60,14 +60,43 @@ impl ConfigAndPreset {
         let bellatrix_preset = BellatrixPreset::from_chain_spec::<E>(spec);
         let capella_preset = CapellaPreset::from_chain_spec::<E>(spec);
         let deneb_preset = DenebPreset::from_chain_spec::<E>(spec);
-        let extra_fields = get_extra_fields(spec);
+        let mut extra_fields = get_extra_fields(spec);
+        if spec.consensus_profile.is_pq022() {
+            for (key, value) in [
+                ("XMSS_SIGNATURE_SIZE", 1556u64),
+                ("XMSS_KEY_LEAVES", 1u64 << 32),
+                ("PTC_SIZE_PQ", E::ptc_size_pq() as u64),
+                ("SUBNETS_PER_NODE_PQ", 1),
+            ] {
+                extra_fields.insert(key.into(), value.to_string().into());
+            }
+        }
 
         if !spec.is_gloas_scheduled() {
             // Remove gas limit schedule for backwards-compatibility.
             config.gas_limit_schedule.set_skip_serializing();
         }
 
-        if spec.is_heze_scheduled() {
+        if spec.consensus_profile.is_pq022() {
+            let electra_preset = ElectraPreset::from_chain_spec::<E>(spec);
+            let fulu_preset = FuluPreset::from_chain_spec::<E>(spec);
+            let gloas_preset = GloasPreset::from_chain_spec::<E>(spec);
+            let pq_preset = PqPreset::from_chain_spec::<E>(spec);
+
+            ConfigAndPreset::Pq022(ConfigAndPresetPq022 {
+                config,
+                base_preset,
+                altair_preset,
+                bellatrix_preset,
+                capella_preset,
+                deneb_preset,
+                electra_preset,
+                fulu_preset,
+                gloas_preset,
+                pq_preset,
+                extra_fields,
+            })
+        } else if spec.is_heze_scheduled() {
             let electra_preset = ElectraPreset::from_chain_spec::<E>(spec);
             let fulu_preset = FuluPreset::from_chain_spec::<E>(spec);
             let gloas_preset = GloasPreset::from_chain_spec::<E>(spec);

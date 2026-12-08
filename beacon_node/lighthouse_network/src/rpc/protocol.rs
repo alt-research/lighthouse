@@ -163,6 +163,10 @@ pub fn rpc_block_limits_by_fork(current_fork: ForkName) -> RpcLimits {
             *SIGNED_BEACON_BLOCK_BASE_MIN,
             *SIGNED_BEACON_BLOCK_BELLATRIX_MAX,
         ),
+        ForkName::Pq022 => RpcLimits::new(
+            *SIGNED_BEACON_BLOCK_BASE_MIN,
+            *SIGNED_BEACON_BLOCK_BELLATRIX_MAX,
+        ),
     }
 }
 
@@ -180,6 +184,9 @@ fn rpc_payload_limits(response_fork: Option<ForkName>, spec: &ChainSpec) -> RpcL
         Some(ForkName::PqCurrent) => Some(types::SignedExecutionPayloadEnvelopePqCurrent::<
             MainnetEthSpec,
         >::min_size()),
+        Some(ForkName::Pq022) => {
+            Some(types::SignedExecutionPayloadEnvelopePq022::<MainnetEthSpec>::min_size())
+        }
         _ => None,
     };
     if let Some(minimum) = current_min {
@@ -234,6 +241,9 @@ fn rpc_light_client_updates_by_range_limits_by_fork(current_fork: ForkName) -> R
         | ForkName::PqCurrent => {
             RpcLimits::new(altair_fixed_len, *LIGHT_CLIENT_UPDATES_BY_RANGE_ELECTRA_MAX)
         }
+        ForkName::Pq022 => {
+            RpcLimits::new(altair_fixed_len, *LIGHT_CLIENT_UPDATES_BY_RANGE_ELECTRA_MAX)
+        }
     }
 }
 
@@ -260,6 +270,9 @@ fn rpc_light_client_finality_update_limits_by_fork(current_fork: ForkName) -> Rp
         | ForkName::HezeCurrent
         | ForkName::Eip8483Current
         | ForkName::PqCurrent => {
+            RpcLimits::new(altair_fixed_len, *LIGHT_CLIENT_FINALITY_UPDATE_ELECTRA_MAX)
+        }
+        ForkName::Pq022 => {
             RpcLimits::new(altair_fixed_len, *LIGHT_CLIENT_FINALITY_UPDATE_ELECTRA_MAX)
         }
     }
@@ -292,6 +305,10 @@ fn rpc_light_client_optimistic_update_limits_by_fork(current_fork: ForkName) -> 
             altair_fixed_len,
             *LIGHT_CLIENT_OPTIMISTIC_UPDATE_ELECTRA_MAX,
         ),
+        ForkName::Pq022 => RpcLimits::new(
+            altair_fixed_len,
+            *LIGHT_CLIENT_OPTIMISTIC_UPDATE_ELECTRA_MAX,
+        ),
     }
 }
 
@@ -316,6 +333,7 @@ fn rpc_light_client_bootstrap_limits_by_fork(current_fork: ForkName) -> RpcLimit
         | ForkName::PqCurrent => {
             RpcLimits::new(altair_fixed_len, *LIGHT_CLIENT_BOOTSTRAP_ELECTRA_MAX)
         }
+        ForkName::Pq022 => RpcLimits::new(altair_fixed_len, *LIGHT_CLIENT_BOOTSTRAP_ELECTRA_MAX),
     }
 }
 

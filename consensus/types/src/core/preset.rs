@@ -413,11 +413,17 @@ impl PqPreset {
             preregistration_expiry_epochs: spec.preregistration_expiry_epochs,
             max_voluntary_exit_requests_per_payload: E::max_voluntary_exit_requests_per_payload()
                 as u64,
-            max_signed_aggregate_and_proof_size_pq: E::max_signed_aggregate_and_proof_size_pq()
-                as u64,
+            max_signed_aggregate_and_proof_size_pq: (if spec.consensus_profile.is_pq022() {
+                E::max_signed_aggregate_and_proof_size_pq022()
+            } else {
+                E::max_signed_aggregate_and_proof_size_pq()
+            }) as u64,
             max_attester_slashing_size_pq: E::max_attester_slashing_size_pq() as u64,
-            max_signed_execution_payload_bid_size_pq: E::max_signed_execution_payload_bid_size_pq()
-                as u64,
+            max_signed_execution_payload_bid_size_pq: (if spec.consensus_profile.is_pq022() {
+                E::max_signed_execution_payload_bid_size_pq022()
+            } else {
+                E::max_signed_execution_payload_bid_size_pq()
+            }) as u64,
         }
     }
 }

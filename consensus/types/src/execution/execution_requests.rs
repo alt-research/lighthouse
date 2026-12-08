@@ -41,7 +41,7 @@ pub type BuilderExitRequests<E> =
 /// lists (EIP-7688) with decoder limits, except for deposit requests which are unbounded. The
 /// builder request lists are new in Gloas (EIP-8282).
 #[superstruct(
-    variants(Electra, Gloas, Eip8483, Pq, HezeCurrent, Eip8483Current, PqCurrent),
+    variants(Electra, Gloas, Eip8483, Pq, HezeCurrent, Eip8483Current, PqCurrent, Pq022),
     ref_attributes(derive(Debug, PartialEq)),
     variant_attributes(
         derive(
@@ -76,6 +76,10 @@ pub type BuilderExitRequests<E> =
         PqCurrent(tree_hash(
             struct_behaviour = "progressive_container",
             active_fields(1, 1, 1, 1, 1, 1, 1, 1, 1, 1)
+        )),
+        Pq022(tree_hash(
+            struct_behaviour = "progressive_container",
+            active_fields(1, 1, 1, 1, 1, 1, 1, 1, 1, 1)
         ))),
     cast_error(
         ty = "BeaconStateError",
@@ -100,55 +104,55 @@ pub struct ExecutionRequests<E: EthSpec> {
     #[superstruct(only(Electra), partial_getter(rename = "deposits_electra"))]
     pub deposits: DepositRequests<E>,
     #[superstruct(
-        only(Gloas, Eip8483, Pq, HezeCurrent, Eip8483Current, PqCurrent),
+        only(Gloas, Eip8483, Pq, HezeCurrent, Eip8483Current, PqCurrent, Pq022),
         partial_getter(rename = "deposits_gloas")
     )]
     pub deposits: ProgressiveVariableList<DepositRequest>,
     #[superstruct(only(Electra), partial_getter(rename = "withdrawals_electra"))]
     pub withdrawals: WithdrawalRequests<E>,
     #[superstruct(
-        only(Gloas, Eip8483, Pq, HezeCurrent, Eip8483Current, PqCurrent),
+        only(Gloas, Eip8483, Pq, HezeCurrent, Eip8483Current, PqCurrent, Pq022),
         partial_getter(rename = "withdrawals_gloas")
     )]
     pub withdrawals: ProgressiveVariableList<WithdrawalRequest, E::MaxWithdrawalRequestsPerPayload>,
     #[superstruct(only(Electra), partial_getter(rename = "consolidations_electra"))]
     pub consolidations: ConsolidationRequests<E>,
     #[superstruct(
-        only(Gloas, Eip8483, Pq, HezeCurrent, Eip8483Current, PqCurrent),
+        only(Gloas, Eip8483, Pq, HezeCurrent, Eip8483Current, PqCurrent, Pq022),
         partial_getter(rename = "consolidations_gloas")
     )]
     pub consolidations:
         ProgressiveVariableList<ConsolidationRequest, E::MaxConsolidationRequestsPerPayload>,
     // [New in Gloas:EIP8282] Builder request lists.
-    #[superstruct(only(Gloas, Eip8483, Pq, HezeCurrent, Eip8483Current, PqCurrent))]
+    #[superstruct(only(Gloas, Eip8483, Pq, HezeCurrent, Eip8483Current, PqCurrent, Pq022))]
     pub builder_deposits:
         ProgressiveVariableList<BuilderDepositRequest, E::MaxBuilderDepositRequestsPerPayload>,
-    #[superstruct(only(Gloas, Eip8483, Pq, HezeCurrent, Eip8483Current, PqCurrent))]
+    #[superstruct(only(Gloas, Eip8483, Pq, HezeCurrent, Eip8483Current, PqCurrent, Pq022))]
     pub builder_exits:
         ProgressiveVariableList<BuilderExitRequest, E::MaxBuilderExitRequestsPerPayload>,
-    #[superstruct(only(Eip8483, Eip8483Current, PqCurrent))]
+    #[superstruct(only(Eip8483, Eip8483Current, PqCurrent, Pq022))]
     pub validator_pq_registrations:
         ProgressiveVariableList<crate::ValidatorPqRegistrationRequest, typenum::U1024>,
     #[superstruct(only(Eip8483))]
     pub builder_pq_registrations:
         ProgressiveVariableList<crate::BuilderPqRegistrationRequest, typenum::U16>,
     #[superstruct(
-        only(Eip8483Current, PqCurrent),
+        only(Eip8483Current, PqCurrent, Pq022),
         partial_getter(rename = "builder_pq_registrations_current")
     )]
     pub builder_pq_registrations:
         ProgressiveVariableList<crate::BuilderPqRegistrationRequest, typenum::U1024>,
-    #[superstruct(only(Pq, PqCurrent))]
+    #[superstruct(only(Pq, PqCurrent, Pq022))]
     pub validator_preregistrations: ProgressiveVariableList<
         ValidatorPreregistrationRequest,
         E::MaxValidatorPreregistrationRequestsPerPayload,
     >,
-    #[superstruct(only(Pq, PqCurrent))]
+    #[superstruct(only(Pq, PqCurrent, Pq022))]
     pub builder_preregistrations: ProgressiveVariableList<
         BuilderPreregistrationRequest,
         E::MaxBuilderPreregistrationRequestsPerPayload,
     >,
-    #[superstruct(only(Pq, PqCurrent))]
+    #[superstruct(only(Pq, PqCurrent, Pq022))]
     pub voluntary_exits:
         ProgressiveVariableList<VoluntaryExitRequest, E::MaxVoluntaryExitRequestsPerPayload>,
 }
@@ -210,6 +214,7 @@ impl<E: EthSpec> ForkVersionDecode for ExecutionRequests<E> {
             ForkName::PqCurrent => {
                 ExecutionRequestsPqCurrent::from_ssz_bytes(bytes).map(Self::PqCurrent)
             }
+            ForkName::Pq022 => ExecutionRequestsPq022::from_ssz_bytes(bytes).map(Self::Pq022),
         }
     }
 }
@@ -250,6 +255,9 @@ impl<E: EthSpec> ExecutionRequests<E> {
             (Self::Gloas(requests), ForkName::PqCurrent) => Ok(Self::PqCurrent(
                 (&crate::ExecutionRequestsHezeCurrent::from(&requests)).into(),
             )),
+            (Self::Gloas(requests), ForkName::Pq022) => Ok(Self::Pq022(
+                (&crate::ExecutionRequestsHezeCurrent::from(&requests)).into(),
+            )),
             (Self::HezeCurrent(requests), ForkName::HezeCurrent) => Ok(Self::HezeCurrent(requests)),
             (Self::HezeCurrent(requests), ForkName::Eip8483Current) => {
                 Ok(Self::Eip8483Current((&requests).into()))
@@ -257,13 +265,18 @@ impl<E: EthSpec> ExecutionRequests<E> {
             (Self::HezeCurrent(requests), ForkName::PqCurrent) => {
                 Ok(Self::PqCurrent((&requests).into()))
             }
+            (Self::HezeCurrent(requests), ForkName::Pq022) => Ok(Self::Pq022((&requests).into())),
             (Self::Eip8483Current(requests), ForkName::Eip8483Current) => {
                 Ok(Self::Eip8483Current(requests))
             }
             (Self::Eip8483Current(requests), ForkName::PqCurrent) => {
                 Ok(Self::PqCurrent((&requests).into()))
             }
+            (Self::Eip8483Current(requests), ForkName::Pq022) => {
+                Ok(Self::Pq022((&requests).into()))
+            }
             (Self::PqCurrent(requests), ForkName::PqCurrent) => Ok(Self::PqCurrent(requests)),
+            (Self::Pq022(requests), ForkName::Pq022) => Ok(Self::Pq022(requests)),
             (requests, _) => Err(Box::new(requests)),
         }
     }
@@ -296,6 +309,9 @@ impl<E: EthSpec> ExecutionRequests<E> {
             Self::PqCurrent(requests) => {
                 restore!(requests, PqCurrent, ExecutionPayloadEnvelopePqCurrent)
             }
+            Self::Pq022(requests) => {
+                restore!(requests, Pq022, ExecutionPayloadEnvelopePq022)
+            }
             other => Err(Box::new(other)),
         }
     }
@@ -310,6 +326,7 @@ impl<E: EthSpec> ExecutionRequests<E> {
             Self::Eip8483Current(r) => r.get_execution_requests_list(),
             Self::Pq(r) => r.get_execution_requests_list(),
             Self::PqCurrent(r) => r.get_execution_requests_list(),
+            Self::Pq022(r) => r.get_execution_requests_list(),
         }
     }
 
@@ -330,6 +347,7 @@ impl<'a, E: EthSpec> ExecutionRequestsRef<'a, E> {
             Self::Eip8483Current(r) => r.tree_hash_root(),
             Self::Pq(r) => r.tree_hash_root(),
             Self::PqCurrent(r) => r.tree_hash_root(),
+            Self::Pq022(r) => r.tree_hash_root(),
         }
     }
 
@@ -344,6 +362,7 @@ impl<'a, E: EthSpec> ExecutionRequestsRef<'a, E> {
             Self::Eip8483Current(r) => r.get_execution_requests_list(),
             Self::Pq(r) => r.get_execution_requests_list(),
             Self::PqCurrent(r) => r.get_execution_requests_list(),
+            Self::Pq022(r) => r.get_execution_requests_list(),
         }
     }
 
@@ -714,6 +733,78 @@ impl<E: EthSpec> ExecutionRequestsPqCurrent<E> {
     }
 }
 
+impl<E: EthSpec> ExecutionRequestsPq022<E> {
+    /// Project the common requests for shared execution-payload metadata. The
+    /// three PQ-only request lists must be carried separately on the wire.
+    pub fn common_requests(&self) -> ExecutionRequestsGloas<E> {
+        ExecutionRequestsGloas {
+            deposits: self.deposits.clone(),
+            withdrawals: self.withdrawals.clone(),
+            consolidations: self.consolidations.clone(),
+            builder_deposits: self.builder_deposits.clone(),
+            builder_exits: self.builder_exits.clone(),
+        }
+    }
+
+    /// EIP-7685 requests list to send to the EL over the engine API.
+    pub fn get_execution_requests_list(&self) -> Vec<Bytes> {
+        build_execution_requests_list(vec![
+            (
+                RequestType::Deposit,
+                self.deposits.is_empty(),
+                self.deposits.as_ssz_bytes(),
+            ),
+            (
+                RequestType::Withdrawal,
+                self.withdrawals.is_empty(),
+                self.withdrawals.as_ssz_bytes(),
+            ),
+            (
+                RequestType::Consolidation,
+                self.consolidations.is_empty(),
+                self.consolidations.as_ssz_bytes(),
+            ),
+            // [New in Gloas:EIP8282]
+            (
+                RequestType::BuilderDeposit,
+                self.builder_deposits.is_empty(),
+                self.builder_deposits.as_ssz_bytes(),
+            ),
+            // [New in Gloas:EIP8282]
+            (
+                RequestType::BuilderExit,
+                self.builder_exits.is_empty(),
+                self.builder_exits.as_ssz_bytes(),
+            ),
+            (
+                RequestType::ValidatorPqRegistration,
+                self.validator_pq_registrations.is_empty(),
+                self.validator_pq_registrations.as_ssz_bytes(),
+            ),
+            (
+                RequestType::BuilderPqRegistration,
+                self.builder_pq_registrations.is_empty(),
+                self.builder_pq_registrations.as_ssz_bytes(),
+            ),
+            (
+                RequestType::ValidatorPreregistration,
+                self.validator_preregistrations.is_empty(),
+                self.validator_preregistrations.as_ssz_bytes(),
+            ),
+            (
+                RequestType::BuilderPreregistration,
+                self.builder_preregistrations.is_empty(),
+                self.builder_preregistrations.as_ssz_bytes(),
+            ),
+            (
+                RequestType::VoluntaryExit,
+                self.voluntary_exits.is_empty(),
+                self.voluntary_exits.as_ssz_bytes(),
+            ),
+        ])
+    }
+}
+
 impl<E: EthSpec> From<&ExecutionRequestsGloas<E>> for ExecutionRequestsPq<E> {
     fn from(requests: &ExecutionRequestsGloas<E>) -> Self {
         Self {
@@ -917,7 +1008,35 @@ impl<E: EthSpec> From<&ExecutionRequestsHezeCurrent<E>> for ExecutionRequestsPqC
     }
 }
 
+impl<E: EthSpec> From<&ExecutionRequestsHezeCurrent<E>> for ExecutionRequestsPq022<E> {
+    fn from(requests: &ExecutionRequestsHezeCurrent<E>) -> Self {
+        Self {
+            deposits: requests.deposits.clone(),
+            withdrawals: requests.withdrawals.clone(),
+            consolidations: requests.consolidations.clone(),
+            builder_deposits: requests.builder_deposits.clone(),
+            builder_exits: requests.builder_exits.clone(),
+            ..Self::default()
+        }
+    }
+}
+
 impl<E: EthSpec> From<&ExecutionRequestsEip8483Current<E>> for ExecutionRequestsPqCurrent<E> {
+    fn from(requests: &ExecutionRequestsEip8483Current<E>) -> Self {
+        Self {
+            deposits: requests.deposits.clone(),
+            withdrawals: requests.withdrawals.clone(),
+            consolidations: requests.consolidations.clone(),
+            builder_deposits: requests.builder_deposits.clone(),
+            builder_exits: requests.builder_exits.clone(),
+            validator_pq_registrations: requests.validator_pq_registrations.clone(),
+            builder_pq_registrations: requests.builder_pq_registrations.clone(),
+            ..Self::default()
+        }
+    }
+}
+
+impl<E: EthSpec> From<&ExecutionRequestsEip8483Current<E>> for ExecutionRequestsPq022<E> {
     fn from(requests: &ExecutionRequestsEip8483Current<E>) -> Self {
         Self {
             deposits: requests.deposits.clone(),

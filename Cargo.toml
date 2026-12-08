@@ -183,6 +183,7 @@ lean_vm = { git = "https://github.com/leanEthereum/leanVM", rev = "17cb5cc6bb9af
 # Protocol-5 SDK0.22 is a separate dependency family; never mix their proofs.
 lean_xmss = { git = "https://github.com/leanEthereum/leanVM", rev = "17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b" }
 lean_xmss_v022 = { package = "lean_xmss", git = "https://github.com/leanEthereum/leanVM", rev = "9d84a9bf3f07f812c6ad7b7126787defa8db61f4" }
+lean_vm_v022 = { package = "lean_vm", git = "https://github.com/leanEthereum/leanVM", rev = "9d84a9bf3f07f812c6ad7b7126787defa8db61f4" }
 leanvm_claims = { package = "claims", git = "https://github.com/leanEthereum/leanVM", rev = "17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b" }
 libp2p = { git = "https://github.com/fyInALT/rust-libp2p", rev = "3bf763f9978627d96ef45f9902cd1fcaec103879", default-features = false, features = ["identify", "yamux", "noise", "dns", "tcp", "tokio", "secp256k1", "macros", "metrics", "quic", "upnp", "gossipsub", "gossipsub-partial-messages"] }
 libp2p-mplex = { git = "https://github.com/fyInALT/rust-libp2p", rev = "3bf763f9978627d96ef45f9902cd1fcaec103879" }

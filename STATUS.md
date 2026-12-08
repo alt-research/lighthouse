@@ -1298,3 +1298,33 @@ execution_layer/beacon_chain/lcli/validator_client/slashing_protection cargo
 check passes. New counters are not yet connected to a1556-byte new consensus
 schema/producer or PQ IL: those and full paired devnet/CI remain required.
 
+
+2026-12-08 SDK0.22 native schema/PTC checkpoint: pinned current PQ780d3d1f,
+EIP8288/7188434f and SDK9d84a9bf. Added an independent Pq022 lineage at fresh
+genesis version82880003; existing BLS/PQ2404 profiles, private aggregation,
+persisted selectors and all old expected roots remain intact. Native1556-byte
+containers and PTC32/8 windows match52 frozen full container/state/block vectors
+from the unmodified generated reference and independent stdlib fixed-container
+roots. Full-state direct/cached roots, explicit fork decoding, append-only
+storage tags and proof/signature retention after body pruning are covered.
+Fork choice selects the block's actual committee threshold and keeps the
+local-availability gate. New empty-block proof and cheap slashing gates fail
+before cryptographic work; SDK0.22 uses protocol5 and refuses old witnesses,
+reference proofs and real historical SDK proofs. The old backend remains pinned.
+
+Release cargo check passes for execution_layer, beacon_chain, lcli,
+validator_client and slashing_protection. Types442 library+21 integration,
+proto_array43 and prover15 tests pass unfiltered, plus focused genesis6 and
+transition-guard3 tests; all have zero ignored. Both independent oracle checks
+pass. These are component qualifications, not full node/devnet acceptance.
+Producer/cache/fence integration, latest gossip and proof transports, PQ IL and
+builder/EL registration, complete transition regression and performance remain
+open. No new persistent devnet or review-ready PR has been started. See
+SDK022-SCHEMA-PTC-20261208.json and the current CHECK.md gates.
+
+The new production profile now refuses reference-proof encoding and configures
+its requested SDK pool before cold replay; both focused backend-policy controls
+pass. The full Lighthouse shipping check was also executed and found seven
+remaining HTTP integration type errors (produce_block, beacon/pool and
+validator/mod). They are retained in the evidence and are the next build gate;
+the five-package check is not presented as a successful shipping binary build.

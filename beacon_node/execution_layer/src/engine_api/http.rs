@@ -1174,7 +1174,9 @@ impl HttpJsonRpc {
         fork_name: ForkName,
         payload_id: PayloadId,
     ) -> Result<GetPayloadResponse<E>, Error> {
-        if self.has_dependency_proof_transport() && fork_name != ForkName::PqCurrent {
+        if self.has_dependency_proof_transport()
+            && !matches!(fork_name, ForkName::PqCurrent | ForkName::Pq022)
+        {
             return Err(Error::UnsupportedForkVariant(
                 "private PQ8288 requires PQ from genesis".into(),
             ));
@@ -1238,6 +1240,26 @@ impl HttpJsonRpc {
                         .try_into()
                         .map_err(Error::BadResponse)
                 }
+            }
+            ForkName::Pq022 => {
+                let response: JsonGetPayloadResponseGloas<E> = self
+                    .rpc_request(
+                        method,
+                        params,
+                        ENGINE_GET_PAYLOAD_TIMEOUT * self.execution_timeout_multiplier,
+                    )
+                    .await?;
+                if response.execution_payload.dependency_proof.is_some()
+                    != self.has_dependency_proof_transport()
+                {
+                    return Err(Error::BadResponse(
+                        "built payload has wrong PQ8288 proof presence".into(),
+                    ));
+                }
+                response
+                    .into_pq022()
+                    .map(GetPayloadResponse::Pq022)
+                    .map_err(Error::BadResponse)
             }
             _ => Err(Error::UnsupportedForkVariant(format!(
                 "called get_payload_v6 with {}",
@@ -1697,6 +1719,18 @@ impl HttpJsonRpc {
             | ForkName::HezeCurrent
             | ForkName::Eip8483Current
             | ForkName::PqCurrent => {
+                if (self.has_dependency_proof_transport()
+                    && engine_capabilities.get_payload_v8
+                    && engine_capabilities.new_payload_v7_pq8288)
+                    || (!self.has_dependency_proof_transport()
+                        && engine_capabilities.get_payload_v6)
+                {
+                    self.get_payload_v6(fork_name, payload_id).await
+                } else {
+                    Err(Error::RequiredMethodUnsupported("engine_getPayloadV6"))
+                }
+            }
+            ForkName::Pq022 => {
                 if (self.has_dependency_proof_transport()
                     && engine_capabilities.get_payload_v8
                     && engine_capabilities.new_payload_v7_pq8288)

@@ -67,6 +67,10 @@ macro_rules! map_fork_name_with {
                 let (value, extra_data) = $body;
                 ($t::PqCurrent(value), extra_data)
             }
+            $crate::fork::ForkName::Pq022 => {
+                let (value, extra_data) = $body;
+                ($t::Pq022(value), extra_data)
+            }
             $crate::fork::ForkName::Eip8483 => {
                 let (value, extra_data) = $body;
                 ($t::Eip8483(value), extra_data)

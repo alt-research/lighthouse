@@ -305,6 +305,7 @@ pub(crate) fn is_bid_compatible_with_head<T: BeaconChainTypes>(
             &head_block_root,
             cached_head.head_payload_status(),
             bid.slot(),
+            spec,
         )
         .map_err(|e| {
             PayloadBidError::InternalError(format!("should_build_on_full failed: {e:?}"))
@@ -567,6 +568,23 @@ impl<E: EthSpec> GossipVerifiedPayloadBid<E> {
                     proposal_state,
                     &builder.pubkey,
                     leaf,
+                    signed_bid.message().signing_root(domain),
+                    &signed.signature,
+                )
+            {
+                return Err(PayloadBidError::BadSignature);
+            }
+        } else if let SignedExecutionPayloadBid::Pq022(signed) = signed_bid.as_ref() {
+            let builder = proposal_state.get_builder(signed.message.builder_index)?;
+            let domain = ctx.spec.get_domain(
+                proposal_epoch,
+                Domain::BeaconBuilder,
+                &proposal_state.fork(),
+                proposal_state.genesis_validators_root(),
+            );
+            if proposal_state.fork_name_unchecked() != ForkName::Pq022
+                || !state_processing::pq::verify_signature_v022(
+                    &builder.pubkey,
                     signed_bid.message().signing_root(domain),
                     &signed.signature,
                 )

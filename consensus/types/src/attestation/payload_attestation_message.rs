@@ -1,4 +1,5 @@
 use crate::ForkName;
+use crate::XmssSignatureV022;
 use crate::attestation::payload_attestation_data::PayloadAttestationData;
 use crate::{ForkVersionDecode, XmssSignature};
 use bls::Signature;
@@ -10,7 +11,7 @@ use superstruct::superstruct;
 use tree_hash_derive::TreeHash;
 
 #[superstruct(
-    variants(Gloas, Pq),
+    variants(Gloas, Pq, Pq022),
     variant_attributes(
         derive(
             TreeHash,
@@ -39,6 +40,8 @@ pub struct PayloadAttestationMessage {
     pub signature: Signature,
     #[superstruct(only(Pq), partial_getter(rename = "signature_pq"))]
     pub signature: XmssSignature,
+    #[superstruct(only(Pq022), partial_getter(rename = "signature_pq022"))]
+    pub signature: XmssSignatureV022,
 }
 
 impl ForkVersionDecode for PayloadAttestationMessage {
@@ -46,6 +49,9 @@ impl ForkVersionDecode for PayloadAttestationMessage {
         match fork {
             ForkName::Pq => PayloadAttestationMessagePq::from_ssz_bytes(bytes).map(Self::Pq),
             ForkName::PqCurrent => PayloadAttestationMessagePq::from_ssz_bytes(bytes).map(Self::Pq),
+            ForkName::Pq022 => {
+                PayloadAttestationMessagePq022::from_ssz_bytes(bytes).map(Self::Pq022)
+            }
             ForkName::Gloas | ForkName::Heze | ForkName::HezeCurrent => {
                 PayloadAttestationMessageGloas::from_ssz_bytes(bytes).map(Self::Gloas)
             }
@@ -71,6 +77,9 @@ impl<'de> ContextDeserialize<'de, ForkName> for PayloadAttestationMessage {
             ForkName::Pq => PayloadAttestationMessagePq::deserialize(deserializer).map(Self::Pq),
             ForkName::PqCurrent => {
                 PayloadAttestationMessagePq::deserialize(deserializer).map(Self::Pq)
+            }
+            ForkName::Pq022 => {
+                PayloadAttestationMessagePq022::deserialize(deserializer).map(Self::Pq022)
             }
             ForkName::Gloas | ForkName::Heze | ForkName::HezeCurrent => {
                 PayloadAttestationMessageGloas::deserialize(deserializer).map(Self::Gloas)

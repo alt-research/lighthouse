@@ -38,7 +38,7 @@ pub use execution_payload_bid::{
 pub use execution_payload_envelope::{
     ExecutionPayloadEnvelope, ExecutionPayloadEnvelopeEip8483,
     ExecutionPayloadEnvelopeEip8483Current, ExecutionPayloadEnvelopeGloas,
-    ExecutionPayloadEnvelopeHezeCurrent, ExecutionPayloadEnvelopePq,
+    ExecutionPayloadEnvelopeHezeCurrent, ExecutionPayloadEnvelopePq, ExecutionPayloadEnvelopePq022,
     ExecutionPayloadEnvelopePqCurrent,
 };
 pub use execution_payload_header::{
@@ -54,8 +54,8 @@ pub use execution_requests::{
     BuilderDepositRequests, BuilderExitRequests, ConsolidationRequests, DepositRequests,
     ExecutionRequests, ExecutionRequestsEip8483, ExecutionRequestsEip8483Current,
     ExecutionRequestsElectra, ExecutionRequestsGloas, ExecutionRequestsHezeCurrent,
-    ExecutionRequestsPq, ExecutionRequestsPqCurrent, ExecutionRequestsRef, RequestType,
-    WithdrawalRequests,
+    ExecutionRequestsPq, ExecutionRequestsPq022, ExecutionRequestsPqCurrent, ExecutionRequestsRef,
+    RequestType, WithdrawalRequests,
 };
 pub use inclusion_list::{InclusionList, InclusionListCommittee};
 pub use payload::{
@@ -68,14 +68,15 @@ pub use payload::{
 pub use signed_bls_to_execution_change::SignedBlsToExecutionChange;
 pub use signed_execution_payload_bid::{
     SignedExecutionPayloadBid, SignedExecutionPayloadBidGloas, SignedExecutionPayloadBidHeze,
-    SignedExecutionPayloadBidPq, SignedExecutionPayloadBidRef,
+    SignedExecutionPayloadBidPq, SignedExecutionPayloadBidPq022, SignedExecutionPayloadBidRef,
 };
 pub use signed_execution_payload_envelope::{
     ExecutionPayloadBody, ExecutionPayloadHeaderGloas, SignedExecutionPayloadEnvelope,
     SignedExecutionPayloadEnvelopeEip8483, SignedExecutionPayloadEnvelopeEip8483Current,
     SignedExecutionPayloadEnvelopeGloas, SignedExecutionPayloadEnvelopeHezeCurrent,
-    SignedExecutionPayloadEnvelopePq, SignedExecutionPayloadEnvelopePqCurrent,
-    SignedExecutionPayloadEnvelopeSummary, SignedExecutionPayloadEnvelopeSummaryEip8483,
+    SignedExecutionPayloadEnvelopePq, SignedExecutionPayloadEnvelopePq022,
+    SignedExecutionPayloadEnvelopePqCurrent, SignedExecutionPayloadEnvelopeSummary,
+    SignedExecutionPayloadEnvelopeSummaryEip8483,
     SignedExecutionPayloadEnvelopeSummaryEip8483Current,
     SignedExecutionPayloadEnvelopeSummaryHezeCurrent,
 };

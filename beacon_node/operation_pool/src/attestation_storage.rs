@@ -347,6 +347,7 @@ impl<E: EthSpec> SplitAttestation<E> {
                 })
             }
             Attestation::Pq(_) => return Err(AttestationError::PqAttestationHasNoSignature),
+            Attestation::Pq022(_) => return Err(AttestationError::PqAttestationHasNoSignature),
         };
 
         Ok(Self {

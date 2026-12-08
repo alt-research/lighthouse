@@ -8,7 +8,7 @@ use tree_hash_derive::TreeHash;
 use crate::{
     attestation::{
         Attestation, AttestationBase, AttestationElectra, AttestationError, AttestationGloas,
-        AttestationPq, AttestationRef, SelectionProof,
+        AttestationPq, AttestationPq022, AttestationRef, SelectionProof,
     },
     core::{ChainSpec, Domain, EthSpec, Hash256, SignedRoot},
     fork::{Fork, ForkName},
@@ -16,7 +16,7 @@ use crate::{
 };
 
 #[superstruct(
-    variants(Base, Electra, Gloas, Pq),
+    variants(Base, Electra, Gloas, Pq, Pq022),
     variant_attributes(
         derive(
             Debug,
@@ -75,7 +75,7 @@ pub struct AggregateAndProof<E: EthSpec> {
     #[superstruct(only(Base, Electra, Gloas))]
     pub selection_proof: Signature,
     /// [New in Pq] A STARK proof of the XMSS signatures of the aggregate.
-    #[superstruct(only(Pq))]
+    #[superstruct(only(Pq, Pq022))]
     #[serde(with = "ssz_types::serde_utils::hex_var_list")]
     pub proof: AttestationProof<E>,
 }
@@ -160,6 +160,9 @@ impl<E: EthSpec> AggregateAndProof<E> {
                 selection_proof: selection_proof.into(),
             })),
             Attestation::Pq(_) => Err(AttestationError::PqUnsupported(
+                "a Pq AggregateAndProof has no selection proof",
+            )),
+            Attestation::Pq022(_) => Err(AttestationError::PqUnsupported(
                 "a Pq AggregateAndProof has no selection proof",
             )),
         }

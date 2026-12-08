@@ -242,7 +242,12 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
         let should_build_on_full = self
             .canonical_head
             .fork_choice_read_lock()
-            .should_build_on_full(&parent_root, parent_payload_status, produce_at_slot)
+            .should_build_on_full(
+                &parent_root,
+                parent_payload_status,
+                produce_at_slot,
+                &self.spec,
+            )
             .map_err(|e| {
                 BlockProductionError::BeaconChain(Box::new(BeaconChainError::ForkChoiceError(e)))
             })?;
@@ -764,6 +769,11 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
                             "including a Pq attester slashing in a block",
                         ));
                     }
+                    AttesterSlashing::Pq022(_) => {
+                        return Err(types::AttestationError::PqUnsupported(
+                            "including a Pq attester slashing in a block",
+                        ));
+                    }
                 })
             })
             .collect::<Result<Vec<_>, types::AttestationError>>()
@@ -797,6 +807,7 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
                 // The pool never yields Pq attestations (it rejects them on insertion), and a
                 // block with BLS attestations is not a Pq block.
                 Attestation::Pq(_) => None,
+                Attestation::Pq022(_) => None,
             })
             .collect::<Vec<_>>();
 
@@ -1103,6 +1114,11 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
             // A Pq block needs a VRF randao reveal, proof-carrying attestations from a Pq
             // attestation pool and the merged block `proof`. None of that is produced yet.
             BeaconState::Pq(_) | BeaconState::PqCurrent(_) => {
+                return Err(BlockProductionError::InvalidBlockVariant(
+                    "Pq block production is not implemented".to_string(),
+                ));
+            }
+            BeaconState::Pq022(_) => {
                 return Err(BlockProductionError::InvalidBlockVariant(
                     "Pq block production is not implemented".to_string(),
                 ));
@@ -1497,6 +1513,11 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
                 })
             }
             BeaconState::Pq(_) | BeaconState::PqCurrent(_) => {
+                return Err(BlockProductionError::InvalidBlockVariant(
+                    "Pq execution payload bid production is not implemented".to_owned(),
+                ));
+            }
+            BeaconState::Pq022(_) => {
                 return Err(BlockProductionError::InvalidBlockVariant(
                     "Pq execution payload bid production is not implemented".to_owned(),
                 ));

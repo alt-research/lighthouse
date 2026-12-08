@@ -80,6 +80,39 @@ pub fn verify_proposer_slashing_pq<E: EthSpec>(
     Ok(())
 }
 
+pub fn verify_proposer_slashing_pq022<E: EthSpec>(
+    slashing: &types::ProposerSlashingPq022,
+    state: &BeaconState<E>,
+    spec: &ChainSpec,
+) -> Result<()> {
+    let header_1 = &slashing.signed_header_1.message;
+    let header_2 = &slashing.signed_header_2.message;
+    let proposer = check_headers(state, header_1, header_2)?;
+    let domain = spec.get_domain(
+        header_1.slot.epoch(E::slots_per_epoch()),
+        Domain::BeaconProposer,
+        &state.fork(),
+        state.genesis_validators_root(),
+    );
+    verify!(
+        crate::pq::verify_signature_v022(
+            &proposer.pubkey,
+            header_1.signing_root(domain),
+            &slashing.signed_header_1.signature
+        ),
+        Invalid::BadProposal1Signature
+    );
+    verify!(
+        crate::pq::verify_signature_v022(
+            &proposer.pubkey,
+            header_2.signing_root(domain),
+            &slashing.signed_header_2.signature
+        ),
+        Invalid::BadProposal2Signature
+    );
+    Ok(())
+}
+
 fn check_headers<'a, E: EthSpec>(
     state: &'a BeaconState<E>,
     header_1: &BeaconBlockHeader,

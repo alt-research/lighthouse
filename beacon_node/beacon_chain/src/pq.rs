@@ -28,6 +28,9 @@ impl<E: EthSpec> Provers<E> {
         config: &PqProverConfig,
         profile: types::ConsensusProfile,
     ) -> Result<Self, String> {
+        if profile.is_pq022() && matches!(config, PqProverConfig::Reference) {
+            return Err("The SDK0.22 genesis profile requires protocol5 STARKs; reference proof encoding is not a consensus-compatible backend".into());
+        }
         let current_profile = !profile.is_historical();
         match config {
             PqProverConfig::Reference => Ok(Self {
@@ -48,6 +51,24 @@ impl<E: EthSpec> Provers<E> {
                 threads,
                 allow_unbound_leaves,
             } => {
+                if profile.is_pq022() {
+                    let backend = Arc::new(
+                        pq_prover::Sdk022Backend::new(*threads, 2)
+                            .map_err(|error| format!("Unable to initialize SDK0.22: {error}"))?,
+                    );
+                    tracing::info!(
+                        leanvm_revision = pq_prover::LEANVM_V022_REV,
+                        protocol_version = backend.protocol_version(),
+                        configured_threads = threads,
+                        "Initialized independent SDK0.22 PQ prover"
+                    );
+                    return Ok(Self {
+                        aggregate: backend.clone(),
+                        block: backend,
+                        scheduler: Arc::default(),
+                        local_duties: duties::LocalDuties::default(),
+                    });
+                }
                 if !current_profile
                     && !pq_prover::AGGREGATE_CLAIMS_BIND_LEAF_INDEX
                     && !allow_unbound_leaves
@@ -92,6 +113,22 @@ impl<E: EthSpec> Provers<E> {
 mod leaf_binding_tests {
     use super::*;
     use types::MinimalEthSpec;
+
+    #[test]
+    fn sdk022_genesis_refuses_reference_proof_encoding() {
+        let result = Provers::<MinimalEthSpec>::connect_for_profile(
+            &PqProverConfig::Reference,
+            types::ConsensusProfile::Dependency8288Pq022,
+        );
+        assert!(matches!(result, Err(error) if error.contains("requires protocol5 STARKs")));
+        assert!(
+            Provers::<MinimalEthSpec>::connect_for_profile(
+                &PqProverConfig::Reference,
+                types::ConsensusProfile::Dependency8288Genesis
+            )
+            .is_ok()
+        );
+    }
 
     #[test]
     fn unbound_sdk_is_refused_without_explicit_devnet_exception() {

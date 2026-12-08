@@ -329,6 +329,22 @@ pub fn post_beacon_pool_proposer_slashings<T: BeaconChainTypes>(
                             }
                             return Ok(());
                         }
+                        ProposerSlashing::Pq022(slashing) => {
+                            if chain
+                                .verify_and_import_pq_proposer_slashing(slashing.clone())
+                                .map_err(|e| {
+                                    warp_utils::reject::object_invalid(format!(
+                                        "gossip verification failed: {e:?}"
+                                    ))
+                                })?
+                            {
+                                utils::publish_pubsub_message(
+                                    &network_tx,
+                                    PubsubMessage::ProposerSlashingPq022(Box::new(slashing)),
+                                )?;
+                            }
+                            return Ok(());
+                        }
                     };
                     let outcome = chain
                         .verify_proposer_slashing_for_gossip(slashing.clone())
@@ -692,6 +708,7 @@ pub fn post_beacon_pool_payload_attestations<T: BeaconChainTypes>(
                             .into_iter()
                             .map(|message| match message {
                                 PayloadAttestationMessage::Pq(message) => Ok(message),
+                                PayloadAttestationMessage::Pq022(message) => Ok(message),
                                 _ => Err(warp_utils::reject::custom_bad_request(
                                     "expected PQ payload attestation".into(),
                                 )),

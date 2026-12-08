@@ -771,6 +771,9 @@ async fn invalid_attester_slashing_not_slashable() {
         AttesterSlashing::PqCurrent(attester_slashing) => {
             attester_slashing.attestation_1 = attester_slashing.attestation_2.clone();
         }
+        AttesterSlashing::Pq022(attester_slashing) => {
+            attester_slashing.attestation_1 = attester_slashing.attestation_2.clone();
+        }
     }
 
     let mut state = harness.get_current_state();
@@ -817,6 +820,10 @@ async fn invalid_attester_slashing_1_invalid() {
                 ssz_types::ProgressiveVariableList::new(vec![2, 1]).unwrap();
         }
         AttesterSlashing::PqCurrent(attester_slashing) => {
+            attester_slashing.attestation_1.attesting_indices =
+                ssz_types::ProgressiveVariableList::new(vec![2, 1]).unwrap();
+        }
+        AttesterSlashing::Pq022(attester_slashing) => {
             attester_slashing.attestation_1.attesting_indices =
                 ssz_types::ProgressiveVariableList::new(vec![2, 1]).unwrap();
         }
@@ -869,6 +876,10 @@ async fn invalid_attester_slashing_2_invalid() {
                 ssz_types::ProgressiveVariableList::new(vec![2, 1]).unwrap();
         }
         AttesterSlashing::PqCurrent(attester_slashing) => {
+            attester_slashing.attestation_2.attesting_indices =
+                ssz_types::ProgressiveVariableList::new(vec![2, 1]).unwrap();
+        }
+        AttesterSlashing::Pq022(attester_slashing) => {
             attester_slashing.attestation_2.attesting_indices =
                 ssz_types::ProgressiveVariableList::new(vec![2, 1]).unwrap();
         }

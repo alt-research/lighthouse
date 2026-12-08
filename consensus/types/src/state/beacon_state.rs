@@ -352,7 +352,7 @@ impl From<BeaconStateHash> for Hash256 {
 #[superstruct(
     variants(
         Base, Altair, Bellatrix, Capella, Deneb, Electra, Fulu, Gloas, Eip8483, Pq, Heze
-    , HezeCurrent, Eip8483Current, PqCurrent),
+    , HezeCurrent, Eip8483Current, PqCurrent, Pq022),
     variant_attributes(
         derive(
             Educe,
@@ -630,6 +630,29 @@ impl From<BeaconStateHash> for Hash256 {
                 // only exist between Gloas and PqCurrent.
                 active_fields(1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 1, 1, 1)
             )
+        ),
+        Pq022(
+            metastruct(
+                mappings(
+                    map_beacon_state_pq022_fields(),
+                    map_beacon_state_pq022_tree_list_fields(mutable, fallible, groups(tree_lists)),
+                    map_beacon_state_pq022_tree_list_fields_immutable(groups(tree_lists)),
+                ),
+                bimappings(bimap_beacon_state_pq022_tree_list_fields(
+                    other_type = "BeaconStatePq022",
+                    self_mutable,
+                    fallible,
+                    groups(tree_lists)
+                )),
+                num_fields(all()),
+            ),
+            tree_hash(
+                struct_behaviour = "progressive_container",
+                // [Modified in PqCurrent] `active_fields(1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 1, 1, 1)`: the sync
+                // committees are removed, and so are the two EIP-8483 registration lists that
+                // only exist between Gloas and PqCurrent.
+                active_fields(1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 1, 1, 1)
+            )
         )),
     cast_error(
         ty = "BeaconStateError",
@@ -721,7 +744,7 @@ where
     pub validators: ValidatorsGloas,
     #[compare_fields(as_iter)]
     #[cfg_attr(feature = "arbitrary", arbitrary(default))]
-    #[superstruct(only(Pq, PqCurrent), partial_getter(rename = "validators_pq"))]
+    #[superstruct(only(Pq, PqCurrent, Pq022), partial_getter(rename = "validators_pq"))]
     pub validators: ValidatorsPq,
     #[serde(with = "ssz_types::serde_utils::quoted_u64_var_list")]
     #[compare_fields(as_iter)]
@@ -735,7 +758,16 @@ where
     #[compare_fields(as_iter)]
     #[cfg_attr(feature = "arbitrary", arbitrary(default))]
     #[superstruct(
-        only(Gloas, Eip8483, Pq, Heze, HezeCurrent, Eip8483Current, PqCurrent),
+        only(
+            Gloas,
+            Eip8483,
+            Pq,
+            Heze,
+            HezeCurrent,
+            Eip8483Current,
+            PqCurrent,
+            Pq022
+        ),
         partial_getter(rename = "balances_progressive")
     )]
     pub balances: BalancesGloas,
@@ -767,7 +799,16 @@ where
     pub previous_epoch_participation: List<ParticipationFlags, E::ValidatorRegistryLimit>,
     #[compare_fields(as_iter)]
     #[superstruct(
-        only(Gloas, Eip8483, Pq, Heze, HezeCurrent, Eip8483Current, PqCurrent),
+        only(
+            Gloas,
+            Eip8483,
+            Pq,
+            Heze,
+            HezeCurrent,
+            Eip8483Current,
+            PqCurrent,
+            Pq022
+        ),
         partial_getter(rename = "previous_epoch_participation_progressive")
     )]
     #[cfg_attr(feature = "arbitrary", arbitrary(default))]
@@ -779,7 +820,16 @@ where
     #[cfg_attr(feature = "arbitrary", arbitrary(default))]
     pub current_epoch_participation: List<ParticipationFlags, E::ValidatorRegistryLimit>,
     #[superstruct(
-        only(Gloas, Eip8483, Pq, Heze, HezeCurrent, Eip8483Current, PqCurrent),
+        only(
+            Gloas,
+            Eip8483,
+            Pq,
+            Heze,
+            HezeCurrent,
+            Eip8483Current,
+            PqCurrent,
+            Pq022
+        ),
         partial_getter(rename = "current_epoch_participation_progressive")
     )]
     #[cfg_attr(feature = "arbitrary", arbitrary(default))]
@@ -809,7 +859,16 @@ where
     pub inactivity_scores: List<u64, E::ValidatorRegistryLimit>,
     #[serde(with = "ssz_types::serde_utils::quoted_u64_var_list")]
     #[superstruct(
-        only(Gloas, Eip8483, Pq, Heze, HezeCurrent, Eip8483Current, PqCurrent),
+        only(
+            Gloas,
+            Eip8483,
+            Pq,
+            Heze,
+            HezeCurrent,
+            Eip8483Current,
+            PqCurrent,
+            Pq022
+        ),
         partial_getter(rename = "inactivity_scores_progressive")
     )]
     #[cfg_attr(feature = "arbitrary", arbitrary(default))]
@@ -880,7 +939,16 @@ where
     #[metastruct(exclude_from(tree_lists))]
     pub latest_execution_payload_header: ExecutionPayloadHeaderFulu<E>,
     #[cfg_attr(feature = "arbitrary", arbitrary(default))]
-    #[superstruct(only(Gloas, Eip8483, Pq, Heze, HezeCurrent, Eip8483Current, PqCurrent))]
+    #[superstruct(only(
+        Gloas,
+        Eip8483,
+        Pq,
+        Heze,
+        HezeCurrent,
+        Eip8483Current,
+        PqCurrent,
+        Pq022
+    ))]
     #[metastruct(exclude_from(tree_lists))]
     pub latest_block_hash: ExecutionBlockHash,
     #[superstruct(
@@ -895,7 +963,8 @@ where
             Heze,
             HezeCurrent,
             Eip8483Current,
-            PqCurrent
+            PqCurrent,
+            Pq022
         ),
         partial_getter(copy)
     )]
@@ -914,7 +983,8 @@ where
             Heze,
             HezeCurrent,
             Eip8483Current,
-            PqCurrent
+            PqCurrent,
+            Pq022
         ),
         partial_getter(copy)
     )]
@@ -933,7 +1003,8 @@ where
         Heze,
         HezeCurrent,
         Eip8483Current,
-        PqCurrent
+        PqCurrent,
+        Pq022
     ))]
     #[cfg_attr(feature = "arbitrary", arbitrary(default))]
     pub historical_summaries: List<HistoricalSummary, E::HistoricalRootsLimit>,
@@ -953,7 +1024,8 @@ where
             Heze,
             HezeCurrent,
             Eip8483Current,
-            PqCurrent
+            PqCurrent,
+            Pq022
         ),
         partial_getter(copy)
     )]
@@ -970,7 +1042,8 @@ where
             Heze,
             HezeCurrent,
             Eip8483Current,
-            PqCurrent
+            PqCurrent,
+            Pq022
         ),
         partial_getter(copy)
     )]
@@ -987,7 +1060,8 @@ where
             Heze,
             HezeCurrent,
             Eip8483Current,
-            PqCurrent
+            PqCurrent,
+            Pq022
         ),
         partial_getter(copy)
     )]
@@ -1003,7 +1077,8 @@ where
             Heze,
             HezeCurrent,
             Eip8483Current,
-            PqCurrent
+            PqCurrent,
+            Pq022
         ),
         partial_getter(copy)
     )]
@@ -1020,7 +1095,8 @@ where
             Heze,
             HezeCurrent,
             Eip8483Current,
-            PqCurrent
+            PqCurrent,
+            Pq022
         ),
         partial_getter(copy)
     )]
@@ -1033,7 +1109,16 @@ where
     #[compare_fields(as_iter)]
     #[cfg_attr(feature = "arbitrary", arbitrary(default))]
     #[superstruct(
-        only(Gloas, Eip8483, Pq, Heze, HezeCurrent, Eip8483Current, PqCurrent),
+        only(
+            Gloas,
+            Eip8483,
+            Pq,
+            Heze,
+            HezeCurrent,
+            Eip8483Current,
+            PqCurrent,
+            Pq022
+        ),
         partial_getter(rename = "pending_deposits_progressive")
     )]
     pub pending_deposits: ProgressiveList<PendingDeposit>,
@@ -1048,7 +1133,16 @@ where
     #[compare_fields(as_iter)]
     #[cfg_attr(feature = "arbitrary", arbitrary(default))]
     #[superstruct(
-        only(Gloas, Eip8483, Pq, Heze, HezeCurrent, Eip8483Current, PqCurrent),
+        only(
+            Gloas,
+            Eip8483,
+            Pq,
+            Heze,
+            HezeCurrent,
+            Eip8483Current,
+            PqCurrent,
+            Pq022
+        ),
         partial_getter(rename = "pending_partial_withdrawals_progressive")
     )]
     pub pending_partial_withdrawals: ProgressiveList<PendingPartialWithdrawal>,
@@ -1062,7 +1156,16 @@ where
     #[compare_fields(as_iter)]
     #[cfg_attr(feature = "arbitrary", arbitrary(default))]
     #[superstruct(
-        only(Gloas, Eip8483, Pq, Heze, HezeCurrent, Eip8483Current, PqCurrent),
+        only(
+            Gloas,
+            Eip8483,
+            Pq,
+            Heze,
+            HezeCurrent,
+            Eip8483Current,
+            PqCurrent,
+            Pq022
+        ),
         partial_getter(rename = "pending_consolidations_progressive")
     )]
     pub pending_consolidations: ProgressiveList<PendingConsolidation>,
@@ -1070,7 +1173,17 @@ where
     // Fulu
     #[compare_fields(as_iter)]
     #[cfg_attr(feature = "arbitrary", arbitrary(default))]
-    #[superstruct(only(Fulu, Gloas, Eip8483, Pq, Heze, HezeCurrent, Eip8483Current, PqCurrent))]
+    #[superstruct(only(
+        Fulu,
+        Gloas,
+        Eip8483,
+        Pq,
+        Heze,
+        HezeCurrent,
+        Eip8483Current,
+        PqCurrent,
+        Pq022
+    ))]
     #[serde(with = "ssz_types::serde_utils::quoted_u64_fixed_vec")]
     pub proposer_lookahead: Vector<u64, E::ProposerLookaheadSlots>,
     // Gloas
@@ -1083,35 +1196,71 @@ where
     pub builders: ProgressiveList<LegacyBuilder>,
     #[compare_fields(as_iter)]
     #[cfg_attr(feature = "arbitrary", arbitrary(default))]
-    #[superstruct(only(Pq, PqCurrent), partial_getter(rename = "builders_pq"))]
+    #[superstruct(only(Pq, PqCurrent, Pq022), partial_getter(rename = "builders_pq"))]
     pub builders: ProgressiveList<Builder>,
 
     #[metastruct(exclude_from(tree_lists))]
     #[serde(with = "serde_utils::quoted_u64")]
     #[superstruct(
-        only(Gloas, Eip8483, Pq, Heze, HezeCurrent, Eip8483Current, PqCurrent),
+        only(
+            Gloas,
+            Eip8483,
+            Pq,
+            Heze,
+            HezeCurrent,
+            Eip8483Current,
+            PqCurrent,
+            Pq022
+        ),
         partial_getter(copy)
     )]
     pub next_withdrawal_builder_index: BuilderIndex,
 
     #[cfg_attr(feature = "arbitrary", arbitrary(default))]
-    #[superstruct(only(Gloas, Eip8483, Pq, Heze, HezeCurrent, Eip8483Current, PqCurrent))]
+    #[superstruct(only(
+        Gloas,
+        Eip8483,
+        Pq,
+        Heze,
+        HezeCurrent,
+        Eip8483Current,
+        PqCurrent,
+        Pq022
+    ))]
     #[metastruct(exclude_from(tree_lists))]
     pub execution_payload_availability: BitVector<E::SlotsPerHistoricalRoot>,
 
     #[compare_fields(as_iter)]
     #[cfg_attr(feature = "arbitrary", arbitrary(default))]
-    #[superstruct(only(Gloas, Eip8483, Pq, Heze, HezeCurrent, Eip8483Current, PqCurrent))]
+    #[superstruct(only(
+        Gloas,
+        Eip8483,
+        Pq,
+        Heze,
+        HezeCurrent,
+        Eip8483Current,
+        PqCurrent,
+        Pq022
+    ))]
     pub builder_pending_payments: Vector<BuilderPendingPayment, E::BuilderPendingPaymentsLimit>,
 
     #[compare_fields(as_iter)]
     #[cfg_attr(feature = "arbitrary", arbitrary(default))]
-    #[superstruct(only(Gloas, Eip8483, Pq, Heze, HezeCurrent, Eip8483Current, PqCurrent))]
+    #[superstruct(only(
+        Gloas,
+        Eip8483,
+        Pq,
+        Heze,
+        HezeCurrent,
+        Eip8483Current,
+        PqCurrent,
+        Pq022
+    ))]
     pub builder_pending_withdrawals: ProgressiveList<BuilderPendingWithdrawal>,
 
     #[cfg_attr(feature = "arbitrary", arbitrary(default))]
     #[superstruct(
-        only(Gloas, Eip8483, Pq, HezeCurrent, Eip8483Current, PqCurrent),
+        only(Gloas, Eip8483, Pq, HezeCurrent, Eip8483Current, PqCurrent, Pq022),
         partial_getter(rename = "latest_execution_payload_bid_gloas")
     )]
     #[metastruct(exclude_from(tree_lists))]
@@ -1126,13 +1275,26 @@ where
 
     #[compare_fields(as_iter)]
     #[cfg_attr(feature = "arbitrary", arbitrary(default))]
-    #[superstruct(only(Gloas, Eip8483, Pq, Heze, HezeCurrent, Eip8483Current, PqCurrent))]
+    #[superstruct(only(
+        Gloas,
+        Eip8483,
+        Pq,
+        Heze,
+        HezeCurrent,
+        Eip8483Current,
+        PqCurrent,
+        Pq022
+    ))]
     pub payload_expected_withdrawals: ProgressiveList<Withdrawal>,
 
     #[compare_fields(as_iter)]
     #[cfg_attr(feature = "arbitrary", arbitrary(default))]
     #[superstruct(only(Gloas, Eip8483, Pq, Heze, HezeCurrent, Eip8483Current, PqCurrent))]
     pub ptc_window: Vector<FixedVector<u64, E::PTCSize>, E::PtcWindowLength>,
+    #[compare_fields(as_iter)]
+    #[cfg_attr(feature = "arbitrary", arbitrary(default))]
+    #[superstruct(only(Pq022), partial_getter(rename = "ptc_window_pq022"))]
+    pub ptc_window: Vector<FixedVector<u64, E::PTCSizePq>, E::PtcWindowLength>,
 
     #[superstruct(only(Eip8483, Eip8483Current))]
     #[compare_fields(as_iter)]
@@ -1147,17 +1309,17 @@ where
     // [New in Pq:EIP8205]
     #[compare_fields(as_iter)]
     #[cfg_attr(feature = "arbitrary", arbitrary(default))]
-    #[superstruct(only(Pq, PqCurrent))]
+    #[superstruct(only(Pq, PqCurrent, Pq022))]
     pub validator_preregistrations: ProgressiveList<ValidatorPreregistration>,
     // [New in Pq:EIP8205]
     #[compare_fields(as_iter)]
     #[cfg_attr(feature = "arbitrary", arbitrary(default))]
-    #[superstruct(only(Pq, PqCurrent))]
+    #[superstruct(only(Pq, PqCurrent, Pq022))]
     pub builder_preregistrations: ProgressiveList<BuilderPreregistration>,
     // [New in Pq]
     #[compare_fields(as_iter)]
     #[cfg_attr(feature = "arbitrary", arbitrary(default))]
-    #[superstruct(only(Pq, PqCurrent))]
+    #[superstruct(only(Pq, PqCurrent, Pq022))]
     pub aggregation_committee_window: AggregationCommitteeWindow<E>,
 
     // Caching (not in the spec)
@@ -1274,6 +1436,7 @@ impl<E: EthSpec> BeaconState<E> {
             Self::Heze(s) => RegistryRef::Legacy(AnyListRef::Progressive(&s.validators)),
             Self::Pq(s) => RegistryRef::Pq(&s.validators),
             Self::PqCurrent(s) => RegistryRef::Pq(&s.validators),
+            Self::Pq022(s) => RegistryRef::Pq(&s.validators),
         }
     }
     pub fn validators_mut(&mut self) -> ValidatorsMut<'_, E> {
@@ -1294,6 +1457,7 @@ impl<E: EthSpec> BeaconState<E> {
             Self::Heze(s) => RegistryMut::Legacy(AnyListMut::Progressive(&mut s.validators)),
             Self::Pq(s) => RegistryMut::Pq(&mut s.validators),
             Self::PqCurrent(s) => RegistryMut::Pq(&mut s.validators),
+            Self::Pq022(s) => RegistryMut::Pq(&mut s.validators),
         }
     }
     pub fn builders(&self) -> Result<BuildersRef<'_>, BeaconStateError> {
@@ -1307,6 +1471,7 @@ impl<E: EthSpec> BeaconState<E> {
             Self::Heze(s) => Ok(RegistryRef::Legacy(AnyListRef::Progressive(&s.builders))),
             Self::Pq(s) => Ok(RegistryRef::Pq(&s.builders)),
             Self::PqCurrent(s) => Ok(RegistryRef::Pq(&s.builders)),
+            Self::Pq022(s) => Ok(RegistryRef::Pq(&s.builders)),
             _ => Err(BeaconStateError::IncorrectStateVariant),
         }
     }
@@ -1329,6 +1494,7 @@ impl<E: EthSpec> BeaconState<E> {
             ))),
             Self::Pq(s) => Ok(RegistryMut::Pq(&mut s.builders)),
             Self::PqCurrent(s) => Ok(RegistryMut::Pq(&mut s.builders)),
+            Self::Pq022(s) => Ok(RegistryMut::Pq(&mut s.builders)),
             _ => Err(BeaconStateError::IncorrectStateVariant),
         }
     }
@@ -1374,7 +1540,8 @@ impl<E: EthSpec> BeaconState<E> {
             Heze,
             HezeCurrent,
             Eip8483Current,
-            PqCurrent
+            PqCurrent,
+            Pq022
         )
     );
 
@@ -1391,7 +1558,8 @@ impl<E: EthSpec> BeaconState<E> {
             Heze,
             HezeCurrent,
             Eip8483Current,
-            PqCurrent
+            PqCurrent,
+            Pq022
         ),
         absent(Base)
     );
@@ -1409,7 +1577,8 @@ impl<E: EthSpec> BeaconState<E> {
             Heze,
             HezeCurrent,
             Eip8483Current,
-            PqCurrent
+            PqCurrent,
+            Pq022
         ),
         absent(Base)
     );
@@ -1427,7 +1596,8 @@ impl<E: EthSpec> BeaconState<E> {
             Heze,
             HezeCurrent,
             Eip8483Current,
-            PqCurrent
+            PqCurrent,
+            Pq022
         ),
         absent(Base)
     );
@@ -1445,7 +1615,8 @@ impl<E: EthSpec> BeaconState<E> {
             Heze,
             HezeCurrent,
             Eip8483Current,
-            PqCurrent
+            PqCurrent,
+            Pq022
         ),
         absent(Base, Altair, Bellatrix, Capella, Deneb)
     );
@@ -1463,7 +1634,8 @@ impl<E: EthSpec> BeaconState<E> {
             Heze,
             HezeCurrent,
             Eip8483Current,
-            PqCurrent
+            PqCurrent,
+            Pq022
         ),
         absent(Base, Altair, Bellatrix, Capella, Deneb)
     );
@@ -1481,7 +1653,8 @@ impl<E: EthSpec> BeaconState<E> {
             Heze,
             HezeCurrent,
             Eip8483Current,
-            PqCurrent
+            PqCurrent,
+            Pq022
         ),
         absent(Base, Altair, Bellatrix, Capella, Deneb)
     );
@@ -1582,6 +1755,7 @@ impl<E: EthSpec> BeaconState<E> {
             BeaconState::HezeCurrent { .. } => ForkName::HezeCurrent,
             BeaconState::Eip8483Current { .. } => ForkName::Eip8483Current,
             BeaconState::PqCurrent { .. } => ForkName::PqCurrent,
+            BeaconState::Pq022 { .. } => ForkName::Pq022,
 
             BeaconState::Eip8483 { .. } => ForkName::Eip8483,
             BeaconState::Pq { .. } => ForkName::Pq,
@@ -2104,6 +2278,7 @@ impl<E: EthSpec> BeaconState<E> {
             BeaconState::Eip8483Current(_) => Err(BeaconStateError::IncorrectStateVariant),
             BeaconState::Pq(_) => Err(BeaconStateError::IncorrectStateVariant),
             BeaconState::PqCurrent(_) => Err(BeaconStateError::IncorrectStateVariant),
+            BeaconState::Pq022(_) => Err(BeaconStateError::IncorrectStateVariant),
             BeaconState::Heze(_) => Err(BeaconStateError::IncorrectStateVariant),
         }
     }
@@ -2137,6 +2312,7 @@ impl<E: EthSpec> BeaconState<E> {
             BeaconState::Eip8483Current(_) => Err(BeaconStateError::IncorrectStateVariant),
             BeaconState::Pq(_) => Err(BeaconStateError::IncorrectStateVariant),
             BeaconState::PqCurrent(_) => Err(BeaconStateError::IncorrectStateVariant),
+            BeaconState::Pq022(_) => Err(BeaconStateError::IncorrectStateVariant),
             BeaconState::Heze(_) => Err(BeaconStateError::IncorrectStateVariant),
         }
     }
@@ -2169,6 +2345,9 @@ impl<E: EthSpec> BeaconState<E> {
                 &state.latest_execution_payload_bid,
             )),
             BeaconState::PqCurrent(state) => Ok(ExecutionPayloadBidRef::Gloas(
+                &state.latest_execution_payload_bid,
+            )),
+            BeaconState::Pq022(state) => Ok(ExecutionPayloadBidRef::Gloas(
                 &state.latest_execution_payload_bid,
             )),
             BeaconState::Heze(state) => Ok(ExecutionPayloadBidRef::Heze(
@@ -2204,6 +2383,9 @@ impl<E: EthSpec> BeaconState<E> {
                 &mut state.latest_execution_payload_bid,
             )),
             BeaconState::PqCurrent(state) => Ok(ExecutionPayloadBidRefMut::Gloas(
+                &mut state.latest_execution_payload_bid,
+            )),
+            BeaconState::Pq022(state) => Ok(ExecutionPayloadBidRefMut::Gloas(
                 &mut state.latest_execution_payload_bid,
             )),
             BeaconState::Heze(state) => Ok(ExecutionPayloadBidRefMut::Heze(
@@ -2742,6 +2924,11 @@ impl<E: EthSpec> BeaconState<E> {
                 AnyListMut::Progressive(&mut state.balances),
                 &mut state.progressive_balances_cache,
             ),
+            Self::Pq022(state) => (
+                RegistryMut::Pq(&mut state.validators),
+                AnyListMut::Progressive(&mut state.balances),
+                &mut state.progressive_balances_cache,
+            ),
             Self::Heze(state) => validators_and_balances!(state, Progressive),
         }
     }
@@ -2811,6 +2998,16 @@ impl<E: EthSpec> BeaconState<E> {
                 &mut state.exit_cache,
                 &mut state.epoch_cache,
             )),
+            BeaconState::Pq022(state) => Ok((
+                RegistryMut::Pq(&mut state.validators),
+                AnyListMut::Progressive(&mut state.balances),
+                AnyListRef::Progressive(&state.previous_epoch_participation),
+                AnyListRef::Progressive(&state.current_epoch_participation),
+                AnyListMut::Progressive(&mut state.inactivity_scores),
+                &mut state.progressive_balances_cache,
+                &mut state.exit_cache,
+                &mut state.epoch_cache,
+            )),
             BeaconState::Heze(state) => mutable_validator_fields!(state, Progressive),
         }
     }
@@ -2847,6 +3044,7 @@ impl<E: EthSpec> BeaconState<E> {
             }
             Self::Pq(s) => RegistryOwned::Pq(mem::take(&mut s.validators)),
             Self::PqCurrent(s) => RegistryOwned::Pq(mem::take(&mut s.validators)),
+            Self::Pq022(s) => RegistryOwned::Pq(mem::take(&mut s.validators)),
         }
     }
     pub fn set_validators_from_iter<V: Into<ValidatorRegistryEntry>>(
@@ -2867,6 +3065,7 @@ impl<E: EthSpec> BeaconState<E> {
             match self {
                 Self::Pq(s) => s.validators = values,
                 Self::PqCurrent(s) => s.validators = values,
+                Self::Pq022(s) => s.validators = values,
                 _ => return Err(BeaconStateError::IncorrectStateVariant),
             }
         } else {
@@ -2892,6 +3091,7 @@ impl<E: EthSpec> BeaconState<E> {
                 Self::Heze(s) => s.validators = ProgressiveList::try_from_iter(values)?,
                 Self::Pq(_) => return Err(BeaconStateError::IncorrectStateVariant),
                 Self::PqCurrent(_) => return Err(BeaconStateError::IncorrectStateVariant),
+                Self::Pq022(_) => return Err(BeaconStateError::IncorrectStateVariant),
             }
         }
         self.drop_pubkey_cache();
@@ -2927,6 +3127,7 @@ impl<E: EthSpec> BeaconState<E> {
             Self::Eip8483Current(state) => state.balances = ProgressiveList::try_from_iter(iter)?,
             Self::Pq(state) => state.balances = ProgressiveList::try_from_iter(iter)?,
             Self::PqCurrent(state) => state.balances = ProgressiveList::try_from_iter(iter)?,
+            Self::Pq022(state) => state.balances = ProgressiveList::try_from_iter(iter)?,
             Self::Heze(state) => state.balances = ProgressiveList::try_from_iter(iter)?,
         }
         Ok(())
@@ -2968,6 +3169,9 @@ impl<E: EthSpec> BeaconState<E> {
                 &mut state.inactivity_scores,
             ))),
             Self::PqCurrent(state) => Ok(AnyList::Progressive(std::mem::take(
+                &mut state.inactivity_scores,
+            ))),
+            Self::Pq022(state) => Ok(AnyList::Progressive(std::mem::take(
                 &mut state.inactivity_scores,
             ))),
             Self::Heze(state) => Ok(AnyList::Progressive(std::mem::take(
@@ -3042,6 +3246,13 @@ impl<E: EthSpec> BeaconState<E> {
                     std::iter::repeat_n(ParticipationFlags::default(), num_validators),
                 )?;
             }
+            Self::Pq022(state) => {
+                state.previous_epoch_participation =
+                    std::mem::take(&mut state.current_epoch_participation);
+                state.current_epoch_participation = ProgressiveList::try_from_iter(
+                    std::iter::repeat_n(ParticipationFlags::default(), num_validators),
+                )?;
+            }
             Self::Heze(state) => {
                 state.previous_epoch_participation =
                     std::mem::take(&mut state.current_epoch_participation);
@@ -3078,6 +3289,7 @@ impl<E: EthSpec> BeaconState<E> {
             Self::PqCurrent(state) => {
                 state.pending_deposits = ProgressiveList::try_from_iter(iter)?
             }
+            Self::Pq022(state) => state.pending_deposits = ProgressiveList::try_from_iter(iter)?,
             Self::Heze(state) => state.pending_deposits = ProgressiveList::try_from_iter(iter)?,
         }
         Ok(())
@@ -3108,6 +3320,7 @@ impl<E: EthSpec> BeaconState<E> {
             Self::PqCurrent(state) => {
                 state.inactivity_scores = ProgressiveList::try_from_iter(iter)?
             }
+            Self::Pq022(state) => state.inactivity_scores = ProgressiveList::try_from_iter(iter)?,
             Self::Heze(state) => state.inactivity_scores = ProgressiveList::try_from_iter(iter)?,
         }
         Ok(())
@@ -3443,6 +3656,10 @@ impl<E: EthSpec> BeaconState<E> {
             | BeaconState::Heze(_)
             | BeaconState::HezeCurrent(_)
             | BeaconState::PqCurrent(_) => std::cmp::min(
+                spec.max_per_epoch_activation_churn_limit,
+                self.get_validator_churn_limit(spec)?,
+            ),
+            BeaconState::Pq022(_) => std::cmp::min(
                 spec.max_per_epoch_activation_churn_limit,
                 self.get_validator_churn_limit(spec)?,
             ),
@@ -3933,6 +4150,11 @@ impl<E: EthSpec> BeaconState<E> {
                     }
                 );
             }
+            Self::Pq022(self_inner) => {
+                map_beacon_state_pq022_tree_list_fields_immutable!(self_inner, |_, self_field| {
+                    any_pending_mutations |= self_field.has_pending_updates();
+                });
+            }
             Self::Heze(self_inner) => {
                 map_beacon_state_heze_tree_list_fields_immutable!(self_inner, |_, self_field| {
                     any_pending_mutations |= self_field.has_pending_updates();
@@ -4257,6 +4479,13 @@ impl<E: EthSpec> BeaconState<E> {
                 *self.earliest_exit_epoch_mut()? = earliest_exit_epoch;
                 self.earliest_exit_epoch()
             }
+            BeaconState::Pq022(_) => {
+                // Consume the balance and update state variables
+                *self.exit_balance_to_consume_mut()? =
+                    exit_balance_to_consume.safe_sub(exit_balance)?;
+                *self.earliest_exit_epoch_mut()? = earliest_exit_epoch;
+                self.earliest_exit_epoch()
+            }
             BeaconState::Eip8483(_) => {
                 // Consume the balance and update state variables
                 *self.exit_balance_to_consume_mut()? =
@@ -4318,6 +4547,13 @@ impl<E: EthSpec> BeaconState<E> {
             | BeaconState::Heze(_)
             | BeaconState::HezeCurrent(_)
             | BeaconState::PqCurrent(_) => {
+                // Consume the balance and update state variables.
+                *self.consolidation_balance_to_consume_mut()? =
+                    consolidation_balance_to_consume.safe_sub(consolidation_balance)?;
+                *self.earliest_consolidation_epoch_mut()? = earliest_consolidation_epoch;
+                self.earliest_consolidation_epoch()
+            }
+            BeaconState::Pq022(_) => {
                 // Consume the balance and update state variables.
                 *self.consolidation_balance_to_consume_mut()? =
                     consolidation_balance_to_consume.safe_sub(consolidation_balance)?;
@@ -4447,6 +4683,13 @@ impl<E: EthSpec> BeaconState<E> {
                     |_, self_field, base_field| { self_field.rebase_on(base_field) }
                 );
             }
+            (Self::Pq022(self_inner), Self::Pq022(base_inner)) => {
+                bimap_beacon_state_pq022_tree_list_fields!(
+                    self_inner,
+                    base_inner,
+                    |_, self_field, base_field| { self_field.rebase_on(base_field) }
+                );
+            }
             (Self::Heze(self_inner), Self::Heze(base_inner)) => {
                 bimap_beacon_state_heze_tree_list_fields!(
                     self_inner,
@@ -4456,6 +4699,7 @@ impl<E: EthSpec> BeaconState<E> {
             }
             (Self::Pq(_), _) => (),
             (Self::PqCurrent(_), _) => (),
+            (Self::Pq022(_), _) => (),
             (Self::Heze(_), _) => (),
         }
 
@@ -4557,7 +4801,6 @@ impl<E: EthSpec> BeaconState<E> {
 
     /// Get the payload timeliness committee for the given `slot` from the `ptc_window`.
     pub fn get_ptc(&self, slot: Slot, spec: &ChainSpec) -> Result<PTC<E>, BeaconStateError> {
-        let ptc_window = self.ptc_window()?;
         let epoch = slot.epoch(E::slots_per_epoch());
         if spec
             .gloas_fork_epoch
@@ -4586,13 +4829,16 @@ impl<E: EthSpec> BeaconState<E> {
             offset.safe_add(slot_in_epoch)?
         };
 
-        let entry = ptc_window
-            .get(index)
-            .ok_or(BeaconStateError::SlotOutOfBounds)?;
-
-        // Convert from FixedVector<u64, PTCSize> to PTC<E> (FixedVector<usize, PTCSize>)
+        let entry: &[u64] = match self {
+            Self::Pq022(state) => state.ptc_window.get(index).map(|entry| entry.as_ref()),
+            _ => self.ptc_window()?.get(index).map(|entry| entry.as_ref()),
+        }
+        .ok_or(BeaconStateError::SlotOutOfBounds)?;
         let indices: Vec<usize> = entry.iter().map(|&v| v as usize).collect();
-        Ok(PTC(FixedVector::new(indices)?))
+        Ok(PTC::from_members(
+            indices,
+            self.fork_name_unchecked() == ForkName::Pq022,
+        )?)
     }
 
     /// Sample up to four aggregators without replacement from each committee at the slot.
@@ -4667,12 +4913,19 @@ impl<E: EthSpec> BeaconState<E> {
         let selected_indices = self.compute_balance_weighted_selection(
             &committee_indices,
             &seed,
-            E::ptc_size(),
+            if self.fork_name_unchecked() == ForkName::Pq022 {
+                E::ptc_size_pq()
+            } else {
+                E::ptc_size()
+            },
             false,
             spec,
         )?;
 
-        Ok(PTC(FixedVector::new(selected_indices)?))
+        Ok(PTC::from_members(
+            selected_indices,
+            self.fork_name_unchecked() == ForkName::Pq022,
+        )?)
     }
 
     /// Compute the seed to use for the ptc attester selection at the given `slot`.
@@ -4885,6 +5138,7 @@ impl<E: EthSpec> BeaconState<E> {
             }
             ForkName::Pq => BeaconStatePq::<E>::NUM_FIELDS.next_power_of_two(),
             ForkName::PqCurrent => BeaconStatePqCurrent::<E>::NUM_FIELDS.next_power_of_two(),
+            ForkName::Pq022 => BeaconStatePq022::<E>::NUM_FIELDS.next_power_of_two(),
             ForkName::Heze => BeaconStateHeze::<E>::NUM_FIELDS.next_power_of_two(),
         }
     }
@@ -4955,6 +5209,9 @@ impl<E: EthSpec> BeaconState<E> {
             }
             Self::PqCurrent(inner) => {
                 map_beacon_state_pq_current_tree_list_fields!(inner, |_, x| { x.apply_updates() })
+            }
+            Self::Pq022(inner) => {
+                map_beacon_state_pq022_tree_list_fields!(inner, |_, x| { x.apply_updates() })
             }
             Self::Heze(inner) => {
                 map_beacon_state_heze_tree_list_fields!(inner, |_, x| { x.apply_updates() })
@@ -5034,6 +5291,7 @@ impl<E: EthSpec> BeaconState<E> {
             BeaconState::Eip8483Current(_) => Some(&BEACON_STATE_ACTIVE_FIELDS_EIP8483_CURRENT),
             BeaconState::Pq(_) => Some(&BEACON_STATE_ACTIVE_FIELDS_PQ),
             BeaconState::PqCurrent(_) => Some(&BEACON_STATE_ACTIVE_FIELDS_PQ_CURRENT),
+            BeaconState::Pq022(_) => Some(&BEACON_STATE_ACTIVE_FIELDS_PQ_CURRENT),
         }
     }
 
@@ -5130,6 +5388,11 @@ impl<E: EthSpec> BeaconState<E> {
             }
             BeaconState::PqCurrent(state) => {
                 map_beacon_state_pq_current_fields!(state, |_, field| {
+                    leaves.push(field.tree_hash_root());
+                });
+            }
+            BeaconState::Pq022(state) => {
+                map_beacon_state_pq022_fields!(state, |_, field| {
                     leaves.push(field.tree_hash_root());
                 });
             }
@@ -5403,5 +5666,86 @@ mod weak_subjectivity_tests {
             total_active_balance / spec.churn_limit_quotient,
         );
         churn - (churn % spec.effective_balance_increment)
+    }
+}
+
+impl<E: EthSpec> BeaconStatePqCurrent<E> {
+    /// Fresh-genesis schema boundary. Never reinterpret a retained old state.
+    /// Old/native selectors and historical SSZ roots stay unchanged.
+    pub fn into_pq022_genesis(
+        self,
+        spec: &ChainSpec,
+    ) -> Result<BeaconStatePq022<E>, BeaconStateError> {
+        if !spec.consensus_profile.is_pq022()
+            || spec.validate_consensus_profile().is_err()
+            || self.fork.current_version != spec.pq_fork_version
+            || self.slot != spec.genesis_slot
+            || spec.pq_fork_epoch != Some(E::genesis_epoch())
+            || E::ptc_size_pq() > E::ptc_size()
+        {
+            return Err(BeaconStateError::IncorrectStateVariant);
+        }
+        let ptc_window = Vector::new(
+            self.ptc_window
+                .iter()
+                .map(|committee| {
+                    FixedVector::<u64, E::PTCSizePq>::new(
+                        committee.iter().copied().take(E::ptc_size_pq()).collect(),
+                    )
+                })
+                .collect::<Result<Vec<_>, _>>()?,
+        )?;
+        Ok(BeaconStatePq022 {
+            genesis_time: self.genesis_time,
+            genesis_validators_root: self.genesis_validators_root,
+            slot: self.slot,
+            fork: self.fork,
+            latest_block_header: self.latest_block_header,
+            block_roots: self.block_roots,
+            state_roots: self.state_roots,
+            historical_roots: self.historical_roots,
+            validators: self.validators,
+            balances: self.balances,
+            randao_mixes: self.randao_mixes,
+            slashings: self.slashings,
+            previous_epoch_participation: self.previous_epoch_participation,
+            current_epoch_participation: self.current_epoch_participation,
+            justification_bits: self.justification_bits,
+            previous_justified_checkpoint: self.previous_justified_checkpoint,
+            current_justified_checkpoint: self.current_justified_checkpoint,
+            finalized_checkpoint: self.finalized_checkpoint,
+            inactivity_scores: self.inactivity_scores,
+            latest_block_hash: self.latest_block_hash,
+            next_withdrawal_index: self.next_withdrawal_index,
+            next_withdrawal_validator_index: self.next_withdrawal_validator_index,
+            historical_summaries: self.historical_summaries,
+            deposit_balance_to_consume: self.deposit_balance_to_consume,
+            exit_balance_to_consume: self.exit_balance_to_consume,
+            earliest_exit_epoch: self.earliest_exit_epoch,
+            consolidation_balance_to_consume: self.consolidation_balance_to_consume,
+            earliest_consolidation_epoch: self.earliest_consolidation_epoch,
+            pending_deposits: self.pending_deposits,
+            pending_partial_withdrawals: self.pending_partial_withdrawals,
+            pending_consolidations: self.pending_consolidations,
+            proposer_lookahead: self.proposer_lookahead,
+            builders: self.builders,
+            next_withdrawal_builder_index: self.next_withdrawal_builder_index,
+            execution_payload_availability: self.execution_payload_availability,
+            builder_pending_payments: self.builder_pending_payments,
+            builder_pending_withdrawals: self.builder_pending_withdrawals,
+            latest_execution_payload_bid: self.latest_execution_payload_bid,
+            payload_expected_withdrawals: self.payload_expected_withdrawals,
+            ptc_window,
+            validator_preregistrations: self.validator_preregistrations,
+            builder_preregistrations: self.builder_preregistrations,
+            aggregation_committee_window: self.aggregation_committee_window,
+            total_active_balance: self.total_active_balance,
+            committee_caches: self.committee_caches,
+            progressive_balances_cache: self.progressive_balances_cache,
+            pubkey_cache: self.pubkey_cache,
+            exit_cache: self.exit_cache,
+            slashings_cache: self.slashings_cache,
+            epoch_cache: self.epoch_cache,
+        })
     }
 }

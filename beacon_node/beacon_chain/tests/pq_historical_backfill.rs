@@ -231,6 +231,7 @@ async fn run_backfill(current: bool, prune_payloads: bool) {
                 match &mut block {
                     SignedBeaconBlock::Pq(b) => b.signature = XmssSignature::empty(),
                     SignedBeaconBlock::PqCurrent(b) => b.signature = XmssSignature::empty(),
+                    SignedBeaconBlock::Pq022(b) => b.signature = types::XmssSignatureV022::empty(),
                     _ => panic!("PQ fixture"),
                 }
             }
@@ -239,6 +240,9 @@ async fn run_backfill(current: bool, prune_payloads: bool) {
                     SignedExecutionPayloadEnvelope::Pq(e) => e.signature = XmssSignature::empty(),
                     SignedExecutionPayloadEnvelope::PqCurrent(e) => {
                         e.signature = XmssSignature::empty()
+                    }
+                    SignedExecutionPayloadEnvelope::Pq022(e) => {
+                        e.signature = types::XmssSignatureV022::empty()
                     }
                     _ => panic!("PQ fixture"),
                 }

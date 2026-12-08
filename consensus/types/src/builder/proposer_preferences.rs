@@ -1,3 +1,4 @@
+use crate::XmssSignatureV022;
 use crate::{Address, ChainSpec, Domain, EthSpec, Fork, ForkName, Hash256, SignedRoot, Slot};
 use crate::{ForkVersionDecode, XmssSignature};
 use bls::{PublicKey, Signature};
@@ -28,7 +29,7 @@ impl SignedRoot for ProposerPreferences {}
 
 // https://github.com/ethereum/consensus-specs/blob/master/specs/gloas/p2p-interface.md#new-signedproposerpreferences
 #[superstruct(
-    variants(Gloas, Pq),
+    variants(Gloas, Pq, Pq022),
     variant_attributes(
         derive(TreeHash, Debug, Clone, Encode, Decode, Serialize, Deserialize, Educe),
         context_deserialize(ForkName),
@@ -48,6 +49,8 @@ pub struct SignedProposerPreferences {
     pub signature: Signature,
     #[superstruct(only(Pq), partial_getter(rename = "signature_pq"))]
     pub signature: XmssSignature,
+    #[superstruct(only(Pq022), partial_getter(rename = "signature_pq022"))]
+    pub signature: XmssSignatureV022,
 }
 
 impl ForkVersionDecode for SignedProposerPreferences {
@@ -55,6 +58,9 @@ impl ForkVersionDecode for SignedProposerPreferences {
         match fork {
             ForkName::Pq => SignedProposerPreferencesPq::from_ssz_bytes(bytes).map(Self::Pq),
             ForkName::PqCurrent => SignedProposerPreferencesPq::from_ssz_bytes(bytes).map(Self::Pq),
+            ForkName::Pq022 => {
+                SignedProposerPreferencesPq022::from_ssz_bytes(bytes).map(Self::Pq022)
+            }
             ForkName::Gloas | ForkName::Heze | ForkName::HezeCurrent => {
                 SignedProposerPreferencesGloas::from_ssz_bytes(bytes).map(Self::Gloas)
             }
@@ -80,6 +86,9 @@ impl<'de> ContextDeserialize<'de, ForkName> for SignedProposerPreferences {
             ForkName::Pq => SignedProposerPreferencesPq::deserialize(deserializer).map(Self::Pq),
             ForkName::PqCurrent => {
                 SignedProposerPreferencesPq::deserialize(deserializer).map(Self::Pq)
+            }
+            ForkName::Pq022 => {
+                SignedProposerPreferencesPq022::deserialize(deserializer).map(Self::Pq022)
             }
             ForkName::Gloas | ForkName::Heze | ForkName::HezeCurrent => {
                 SignedProposerPreferencesGloas::deserialize(deserializer).map(Self::Gloas)

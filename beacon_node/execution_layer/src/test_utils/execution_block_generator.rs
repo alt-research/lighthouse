@@ -1148,6 +1148,17 @@ pub fn generate_genesis_header<E: EthSpec>(spec: &ChainSpec) -> Option<Execution
             *header.gas_limit_mut() = DEFAULT_GAS_LIMIT;
             Some(header)
         }
+        ForkName::Pq022 => {
+            // TODO(gloas): we are using a Fulu header for now, but this gets fixed up by the
+            // genesis builder anyway which translates it to bid/latest_block_hash.
+            let mut header = ExecutionPayloadHeader::Fulu(<_>::default());
+            *header.block_hash_mut() = genesis_block_hash.unwrap_or_default();
+            *header.transactions_root_mut() = empty_transactions_root;
+            // A full genesis parent must allow the mock EL's nonempty payloads.
+            // Preserve the separately pinned PQ genesis profile below.
+            *header.gas_limit_mut() = DEFAULT_GAS_LIMIT;
+            Some(header)
+        }
         ForkName::Pq => {
             // Retain the original selected-profile PQ genesis bytes and roots.
             let mut header = ExecutionPayloadHeader::Fulu(<_>::default());

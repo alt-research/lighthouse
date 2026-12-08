@@ -28,6 +28,7 @@ pub enum ForkName {
     HezeCurrent,
     Eip8483Current,
     PqCurrent,
+    Pq022,
 }
 
 impl PartialOrd for ForkName {
@@ -52,6 +53,7 @@ impl Ord for ForkName {
             Self::HezeCurrent => 11,
             Self::Eip8483Current => 12,
             Self::PqCurrent => 13,
+            Self::Pq022 => 14,
         };
         rank(self).cmp(&rank(other))
     }
@@ -64,6 +66,7 @@ impl ForkName {
             Self::HezeCurrent => "heze".into(),
             Self::Eip8483Current => "eip8483".into(),
             Self::PqCurrent => "pq".into(),
+            Self::Pq022 => "pq".into(),
             other => other.to_string(),
         }
     }
@@ -84,6 +87,7 @@ impl ForkName {
             ForkName::HezeCurrent,
             ForkName::Eip8483Current,
             ForkName::PqCurrent,
+            ForkName::Pq022,
         ]
     }
 
@@ -109,6 +113,15 @@ impl ForkName {
     /// Set the activation slots in the given `ChainSpec` so that the fork named by `self`
     /// is the only fork in effect from genesis.
     pub fn make_genesis_spec(&self, mut spec: ChainSpec) -> ChainSpec {
+        if *self == Self::Pq022 {
+            spec = Self::Gloas.make_genesis_spec(spec);
+            spec.consensus_profile = crate::ConsensusProfile::Dependency8288Pq022;
+            spec.heze_fork_epoch = Some(Epoch::new(0));
+            spec.eip8483_fork_epoch = None;
+            spec.pq_fork_epoch = Some(Epoch::new(0));
+            spec.pq_fork_version = [0x82, 0x88, 0, 3];
+            return spec;
+        }
         if matches!(
             self,
             Self::HezeCurrent | Self::Eip8483Current | Self::PqCurrent
@@ -123,7 +136,7 @@ impl ForkName {
         spec.consensus_profile = crate::ConsensusProfile::Historical;
         // Assumes GENESIS_EPOCH = 0, which is safe because it's a constant.
         match self {
-            Self::HezeCurrent | Self::Eip8483Current | Self::PqCurrent => spec,
+            Self::HezeCurrent | Self::Eip8483Current | Self::PqCurrent | Self::Pq022 => spec,
             ForkName::Base => {
                 spec.altair_fork_epoch = None;
                 spec.bellatrix_fork_epoch = None;
@@ -289,6 +302,7 @@ impl ForkName {
             Self::HezeCurrent => Some(Self::Heze),
             Self::Eip8483Current => Some(Self::HezeCurrent),
             Self::PqCurrent => Some(Self::Eip8483Current),
+            Self::Pq022 => Some(Self::PqCurrent),
         }
     }
 
@@ -310,7 +324,8 @@ impl ForkName {
             ForkName::Heze => Some(Self::HezeCurrent),
             Self::HezeCurrent => Some(Self::Eip8483Current),
             Self::Eip8483Current => Some(Self::PqCurrent),
-            Self::PqCurrent => None,
+            Self::PqCurrent => Some(Self::Pq022),
+            Self::Pq022 => None,
         }
     }
 
@@ -345,7 +360,7 @@ impl ForkName {
     pub fn is_current_profile(self) -> bool {
         matches!(
             self,
-            Self::HezeCurrent | Self::Eip8483Current | Self::PqCurrent
+            Self::HezeCurrent | Self::Eip8483Current | Self::PqCurrent | Self::Pq022
         )
     }
 
@@ -355,7 +370,7 @@ impl ForkName {
 
     pub fn pq_enabled(self) -> bool {
         // Heze is an independent BLS upgrade from Gloas, not a PQ successor.
-        matches!(self, ForkName::Pq | ForkName::PqCurrent)
+        matches!(self, ForkName::Pq | ForkName::PqCurrent | ForkName::Pq022)
     }
 
     pub fn heze_enabled(self) -> bool {
@@ -419,6 +434,7 @@ impl FromStr for ForkName {
             "heze-current" => Self::HezeCurrent,
             "eip8483-current" => Self::Eip8483Current,
             "pq-current" => Self::PqCurrent,
+            "pq-022" => Self::Pq022,
             "eip8483" => ForkName::Eip8483,
             "pq" => ForkName::Pq,
             "heze" => ForkName::Heze,
@@ -441,6 +457,7 @@ impl Display for ForkName {
             Self::HezeCurrent => "heze-current".fmt(f),
             Self::Eip8483Current => "eip8483-current".fmt(f),
             Self::PqCurrent => "pq-current".fmt(f),
+            Self::Pq022 => "pq-022".fmt(f),
             ForkName::Eip8483 => "eip8483".fmt(f),
             ForkName::Pq => "pq".fmt(f),
             ForkName::Heze => "heze".fmt(f),
@@ -477,10 +494,21 @@ mod test {
     fn persisted_fork_selectors_remain_stable() {
         use ssz::{Decode, Encode};
         for (fork, selector) in [
+            (ForkName::Base, 0),
+            (ForkName::Altair, 1),
+            (ForkName::Bellatrix, 2),
+            (ForkName::Capella, 3),
+            (ForkName::Deneb, 4),
+            (ForkName::Electra, 5),
+            (ForkName::Fulu, 6),
             (ForkName::Gloas, 7),
             (ForkName::Pq, 8),
             (ForkName::Heze, 9),
             (ForkName::Eip8483, 10),
+            (ForkName::HezeCurrent, 11),
+            (ForkName::Eip8483Current, 12),
+            (ForkName::PqCurrent, 13),
+            (ForkName::Pq022, 14),
         ] {
             assert_eq!(fork.as_ssz_bytes(), vec![selector]);
             assert_eq!(ForkName::from_ssz_bytes(&[selector]), Ok(fork));

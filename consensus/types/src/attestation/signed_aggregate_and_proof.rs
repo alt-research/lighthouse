@@ -1,3 +1,4 @@
+use crate::XmssSignatureV022;
 use bls::{SecretKey, Signature};
 use context_deserialize::{ContextDeserialize, context_deserialize};
 use serde::{Deserialize, Deserializer, Serialize};
@@ -9,8 +10,8 @@ use xmss::XmssSignature;
 use crate::{
     attestation::{
         AggregateAndProof, AggregateAndProofBase, AggregateAndProofElectra, AggregateAndProofGloas,
-        AggregateAndProofPq, AggregateAndProofRef, Attestation, AttestationError, AttestationRef,
-        SelectionProof,
+        AggregateAndProofPq, AggregateAndProofPq022, AggregateAndProofRef, Attestation,
+        AttestationError, AttestationRef, SelectionProof,
     },
     core::{ChainSpec, Domain, EthSpec, Hash256, SignedRoot},
     fork::{Fork, ForkName},
@@ -21,7 +22,7 @@ use crate::{
 ///
 /// Spec v0.12.1
 #[superstruct(
-    variants(Base, Electra, Gloas, Pq),
+    variants(Base, Electra, Gloas, Pq, Pq022),
     variant_attributes(
         derive(
             Debug,
@@ -72,6 +73,8 @@ pub struct SignedAggregateAndProof<E: EthSpec> {
     // [Modified in Pq]
     #[superstruct(only(Pq), partial_getter(rename = "signature_pq"))]
     pub signature: XmssSignature,
+    #[superstruct(only(Pq022), partial_getter(rename = "signature_pq022"))]
+    pub signature: XmssSignatureV022,
 }
 
 impl<E: EthSpec> SignedAggregateAndProof<E> {
@@ -135,6 +138,9 @@ impl<E: EthSpec> SignedAggregateAndProof<E> {
             AggregateAndProof::Pq(_) => Err(AttestationError::PqUnsupported(
                 "a Pq SignedAggregateAndProof carries an XMSS signature",
             )),
+            AggregateAndProof::Pq022(_) => Err(AttestationError::PqUnsupported(
+                "a Pq SignedAggregateAndProof carries an XMSS signature",
+            )),
         }
     }
 
@@ -169,7 +175,11 @@ impl<'de, E: EthSpec> ContextDeserialize<'de, ForkName> for SignedAggregateAndPr
         // [Modified in Gloas:EIP7688] Electra and Gloas serialize identically in JSON, so the
         // fork context must pick the variant.
         // Both PQ profiles share this wire type; non-PQ Gloas descendants retain BLS.
-        if context.pq_enabled() {
+        if context == ForkName::Pq022 {
+            SignedAggregateAndProofPq022::<E>::deserialize(deserializer)
+                .map_err(serde::de::Error::custom)
+                .map(SignedAggregateAndProof::Pq022)
+        } else if context.pq_enabled() {
             SignedAggregateAndProofPq::<E>::deserialize(deserializer)
                 .map_err(serde::de::Error::custom)
                 .map(SignedAggregateAndProof::Pq)

@@ -1,4 +1,5 @@
-use crate::{BeaconBlockHezeCurrent, BeaconBlockPqCurrent};
+use crate::XmssSignatureV022;
+use crate::{BeaconBlockHezeCurrent, BeaconBlockPq022, BeaconBlockPqCurrent};
 use std::fmt;
 
 use bls::{PublicKey, Signature};
@@ -22,7 +23,7 @@ use crate::{
         BeaconBlockBodyDeneb, BeaconBlockBodyElectra, BeaconBlockBodyFulu, BeaconBlockCapella,
         BeaconBlockDeneb, BeaconBlockElectra, BeaconBlockFulu, BeaconBlockGloas, BeaconBlockHeader,
         BeaconBlockHeze, BeaconBlockPq, BeaconBlockRef, BeaconBlockRefMut, SignedBeaconBlockHeader,
-        SignedBeaconBlockHeaderBase, SignedBeaconBlockHeaderPq,
+        SignedBeaconBlockHeaderBase, SignedBeaconBlockHeaderPq, SignedBeaconBlockHeaderPq022,
     },
     core::{ChainSpec, Domain, Epoch, EthSpec, Hash256, SignedRoot, SigningData, Slot},
     execution::{
@@ -71,7 +72,7 @@ impl From<SignedBeaconBlockHash> for Hash256 {
 
 /// A `BeaconBlock` and a signature from its proposer.
 #[superstruct(
-    variants(Base, Altair, Bellatrix, Capella, Deneb, Electra, Fulu, Gloas, Eip8483, Pq, Heze, HezeCurrent, Eip8483Current, PqCurrent),
+    variants(Base, Altair, Bellatrix, Capella, Deneb, Electra, Fulu, Gloas, Eip8483, Pq, Heze, HezeCurrent, Eip8483Current, PqCurrent, Pq022),
     variant_attributes(
         derive(
             Debug,
@@ -140,6 +141,8 @@ pub struct SignedBeaconBlock<E: EthSpec, Payload: AbstractExecPayload<E> = FullP
     pub message: BeaconBlockPq<E, Payload>,
     #[superstruct(only(PqCurrent), partial_getter(rename = "message_pq_current"))]
     pub message: BeaconBlockPqCurrent<E, Payload>,
+    #[superstruct(only(Pq022), partial_getter(rename = "message_pq022"))]
+    pub message: BeaconBlockPq022<E, Payload>,
     #[superstruct(only(Heze), partial_getter(rename = "message_heze"))]
     pub message: BeaconBlockHeze<E, Payload>,
     #[superstruct(only(
@@ -159,12 +162,15 @@ pub struct SignedBeaconBlock<E: EthSpec, Payload: AbstractExecPayload<E> = FullP
     pub signature: Signature,
     #[superstruct(only(Pq, PqCurrent), partial_getter(rename = "signature_pq"))]
     pub signature: XmssSignature,
+    #[superstruct(only(Pq022), partial_getter(rename = "signature_pq022"))]
+    pub signature: XmssSignatureV022,
 }
 
 /// A block signature paired with its scheme until the block fork has been selected.
 pub enum BlockSignature {
     Bls(Signature),
     Xmss(Box<XmssSignature>),
+    Xmss022(Box<XmssSignatureV022>),
 }
 
 impl From<Signature> for BlockSignature {
@@ -176,6 +182,12 @@ impl From<Signature> for BlockSignature {
 impl From<XmssSignature> for BlockSignature {
     fn from(signature: XmssSignature) -> Self {
         Self::Xmss(Box::new(signature))
+    }
+}
+
+impl From<XmssSignatureV022> for BlockSignature {
+    fn from(signature: XmssSignatureV022) -> Self {
+        Self::Xmss022(Box::new(signature))
     }
 }
 
@@ -214,7 +226,9 @@ impl<E: EthSpec, Payload: AbstractExecPayload<E>> SignedBeaconBlock<E, Payload> 
 
     /// SSZ decode which attempts to decode all variants (slow).
     pub fn any_from_ssz_bytes(bytes: &[u8]) -> Result<Self, ssz::DecodeError> {
-        if ssz::read_offset(bytes)? == XMSS_SIGNED_BLOCK_FIXED_LEN {
+        if ssz::read_offset(bytes)? == 4 + xmss::v022::XMSS_SIGNATURE_BYTES_LEN {
+            SignedBeaconBlockPq022::from_ssz_bytes(bytes).map(Self::Pq022)
+        } else if ssz::read_offset(bytes)? == XMSS_SIGNED_BLOCK_FIXED_LEN {
             SignedBeaconBlockPq::from_ssz_bytes(bytes).map(Self::Pq)
         } else {
             Self::from_ssz_bytes_with(bytes, BeaconBlock::any_from_ssz_bytes)
@@ -230,9 +244,12 @@ impl<E: EthSpec, Payload: AbstractExecPayload<E>> SignedBeaconBlock<E, Payload> 
         // the fork-specific signature. The decoded block must use the corresponding scheme.
         let offset = ssz::read_offset(bytes)?;
         let is_xmss = offset == XMSS_SIGNED_BLOCK_FIXED_LEN;
+        let is_xmss022 = offset == 4 + xmss::v022::XMSS_SIGNATURE_BYTES_LEN;
         let mut builder = ssz::SszDecoderBuilder::new(bytes);
         builder.register_anonymous_variable_length_item()?;
-        if is_xmss {
+        if is_xmss022 {
+            builder.register_type::<XmssSignatureV022>()?;
+        } else if is_xmss {
             builder.register_type::<XmssSignature>()?;
         } else {
             builder.register_type::<Signature>()?;
@@ -240,7 +257,9 @@ impl<E: EthSpec, Payload: AbstractExecPayload<E>> SignedBeaconBlock<E, Payload> 
 
         let mut decoder = builder.build()?;
         let message = decoder.decode_next_with(block_decoder)?;
-        let signature = if is_xmss {
+        let signature = if is_xmss022 {
+            BlockSignature::from(decoder.decode_next::<XmssSignatureV022>()?)
+        } else if is_xmss {
             BlockSignature::from(decoder.decode_next::<XmssSignature>()?)
         } else {
             BlockSignature::from(decoder.decode_next::<Signature>()?)
@@ -255,7 +274,7 @@ impl<E: EthSpec, Payload: AbstractExecPayload<E>> SignedBeaconBlock<E, Payload> 
         block: BeaconBlock<E, Payload>,
         signature: impl Into<BlockSignature>,
     ) -> Result<Self, BeaconStateError> {
-        use BlockSignature::{Bls, Xmss};
+        use BlockSignature::{Bls, Xmss, Xmss022};
 
         let signed_block = match (block, signature.into()) {
             (BeaconBlock::Base(message), Bls(signature)) => {
@@ -304,6 +323,12 @@ impl<E: EthSpec, Payload: AbstractExecPayload<E>> SignedBeaconBlock<E, Payload> 
                     signature: *signature,
                 })
             }
+            (BeaconBlock::Pq022(message), Xmss022(signature)) => {
+                Self::Pq022(SignedBeaconBlockPq022 {
+                    message,
+                    signature: *signature,
+                })
+            }
             (BeaconBlock::Pq(_), Bls(_)) => {
                 return Err(BeaconStateError::PqUnsupported(
                     "BLS signature on a Pq block",
@@ -312,6 +337,16 @@ impl<E: EthSpec, Payload: AbstractExecPayload<E>> SignedBeaconBlock<E, Payload> 
             (BeaconBlock::PqCurrent(_), Bls(_)) => {
                 return Err(BeaconStateError::PqUnsupported(
                     "BLS signature on a Pq block",
+                ));
+            }
+            (BeaconBlock::Pq022(_), Bls(_)) => {
+                return Err(BeaconStateError::PqUnsupported(
+                    "BLS signature on a Pq block",
+                ));
+            }
+            (_, Xmss022(_)) => {
+                return Err(BeaconStateError::PqUnsupported(
+                    "SDK0.22 signature on a historical block",
                 ));
             }
             (_, Xmss(_)) => {
@@ -379,6 +414,10 @@ impl<E: EthSpec, Payload: AbstractExecPayload<E>> SignedBeaconBlock<E, Payload> 
             BeaconBlock::PqCurrent(message) => Self::PqCurrent(SignedBeaconBlockPqCurrent {
                 message,
                 signature: XmssSignature::empty(),
+            }),
+            BeaconBlock::Pq022(message) => Self::Pq022(SignedBeaconBlockPq022 {
+                message,
+                signature: XmssSignatureV022::empty(),
             }),
             BeaconBlock::Heze(message) => Self::Heze(SignedBeaconBlockHeze {
                 message,
@@ -461,6 +500,10 @@ impl<E: EthSpec, Payload: AbstractExecPayload<E>> SignedBeaconBlock<E, Payload> 
                 signature: block.signature.clone(),
             }),
             Self::PqCurrent(block) => SignedBeaconBlockHeader::Pq(SignedBeaconBlockHeaderPq {
+                message,
+                signature: block.signature.clone(),
+            }),
+            Self::Pq022(block) => SignedBeaconBlockHeader::Pq022(SignedBeaconBlockHeaderPq022 {
                 message,
                 signature: block.signature.clone(),
             }),
@@ -843,6 +886,18 @@ impl<E: EthSpec> From<SignedBeaconBlockPqCurrent<E, BlindedPayload<E>>>
     }
 }
 
+impl<E: EthSpec> From<SignedBeaconBlockPq022<E, BlindedPayload<E>>>
+    for SignedBeaconBlockPq022<E, FullPayload<E>>
+{
+    fn from(signed_block: SignedBeaconBlockPq022<E, BlindedPayload<E>>) -> Self {
+        let SignedBeaconBlockPq022 { message, signature } = signed_block;
+        SignedBeaconBlockPq022 {
+            message: message.into(),
+            signature,
+        }
+    }
+}
+
 // TODO(heze) Look into whether we can remove this in the future since no blinded blocks post-gloas
 impl<E: EthSpec> From<SignedBeaconBlockHeze<E, BlindedPayload<E>>>
     for SignedBeaconBlockHeze<E, FullPayload<E>>
@@ -889,6 +944,7 @@ impl<E: EthSpec> SignedBeaconBlock<E, BlindedPayload<E>> {
             }
             (SignedBeaconBlock::Pq(block), _) => SignedBeaconBlock::Pq(block.into()),
             (SignedBeaconBlock::PqCurrent(block), _) => SignedBeaconBlock::PqCurrent(block.into()),
+            (SignedBeaconBlock::Pq022(block), _) => SignedBeaconBlock::Pq022(block.into()),
             (SignedBeaconBlock::Heze(block), _) => SignedBeaconBlock::Heze(block.into()),
             // avoid wildcard matching forks so that compiler will
             // direct us here when a new fork has been added
@@ -1041,6 +1097,16 @@ impl<E: EthSpec> From<SignedBeaconBlock<E>>
                     payload,
                 )
             }
+            SignedBeaconBlock::Pq022(block) => {
+                let (message, payload) = block.message.into();
+                (
+                    SignedBeaconBlock::Pq022(SignedBeaconBlockPq022 {
+                        message,
+                        signature: block.signature,
+                    }),
+                    payload,
+                )
+            }
             SignedBeaconBlock::Heze(block) => {
                 let (message, payload) = block.message.into();
                 (
@@ -1135,6 +1201,10 @@ impl<E: EthSpec> SignedBeaconBlock<E> {
                     signature: block.signature.clone(),
                 })
             }
+            SignedBeaconBlock::Pq022(block) => SignedBeaconBlock::Pq022(SignedBeaconBlockPq022 {
+                message: block.message.clone_as_blinded(),
+                signature: block.signature.clone(),
+            }),
             SignedBeaconBlock::Heze(block) => SignedBeaconBlock::Heze(SignedBeaconBlockHeze {
                 message: block.message.clone_as_blinded(),
                 signature: block.signature.clone(),
@@ -1321,7 +1391,9 @@ mod test {
         // Historical and current lineage coverage is checked separately below.
         assert!(chain_spec.fork_epoch(ForkName::Heze).is_some());
         let current = ForkName::PqCurrent.make_genesis_spec(E::default_spec());
-        assert!(current.fork_epoch(ForkName::latest()).is_some());
+        assert!(current.fork_epoch(ForkName::PqCurrent).is_some());
+        let latest = ForkName::Pq022.make_genesis_spec(E::default_spec());
+        assert!(latest.fork_epoch(ForkName::latest()).is_some());
         chain_spec
     }
 
@@ -1384,6 +1456,7 @@ mod test {
             ForkName::HezeCurrent,
             ForkName::Eip8483Current,
             ForkName::PqCurrent,
+            ForkName::Pq022,
         ] {
             blocks.push(SignedBeaconBlock::with_empty_signature(BeaconBlock::empty(
                 &fork.make_genesis_spec(E::default_spec()),

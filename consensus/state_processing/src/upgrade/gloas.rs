@@ -206,9 +206,26 @@ pub(crate) fn initialize_ptc_window<E: EthSpec>(
     state: &mut BeaconState<E>,
     spec: &ChainSpec,
 ) -> Result<(), Error> {
+    if matches!(state, BeaconState::Pq022(_)) {
+        let window = initial_ptc_window::<E, E::PTCSizePq>(state, spec)?;
+        *state.ptc_window_pq022_mut()? = window;
+    } else {
+        let window = initial_ptc_window::<E, E::PTCSize>(state, spec)?;
+        *state.ptc_window_mut()? = window;
+    }
+    Ok(())
+}
+
+fn initial_ptc_window<
+    E: EthSpec,
+    N: Unsigned + Clone + Send + Sync + std::fmt::Debug + PartialEq,
+>(
+    state: &mut BeaconState<E>,
+    spec: &ChainSpec,
+) -> Result<Vector<FixedVector<u64, N>, E::PtcWindowLength>, Error> {
     let slots_per_epoch = E::slots_per_epoch() as usize;
 
-    let empty_previous_epoch = vec![FixedVector::<u64, E::PTCSize>::from_elem(0); slots_per_epoch];
+    let empty_previous_epoch = vec![FixedVector::<u64, N>::from_elem(0); slots_per_epoch];
     let mut ptcs = empty_previous_epoch;
 
     // Compute PTC for current epoch + lookahead epochs
@@ -226,9 +243,7 @@ pub(crate) fn initialize_ptc_window<E: EthSpec>(
         }
     }
 
-    *state.ptc_window_mut()? = Vector::new(ptcs)?;
-
-    Ok(())
+    Ok(Vector::new(ptcs)?)
 }
 
 /// Applies any pending deposit for builders, effectively onboarding builders at the fork.

@@ -59,8 +59,11 @@ fn build<E: EthSpec>(input: Input<E>, spec: &ChainSpec) -> Result<BeaconState<E>
         ConsensusProfile::HezeFe2a31bd
             | ConsensusProfile::Pq8288Genesis
             | ConsensusProfile::Dependency8288Genesis
-    ) || spec.fork_name_at_slot::<E>(spec.genesis_slot) != ForkName::PqCurrent
-    {
+            | ConsensusProfile::Dependency8288Pq022
+    ) || !matches!(
+        spec.fork_name_at_slot::<E>(spec.genesis_slot),
+        ForkName::PqCurrent | ForkName::Pq022
+    ) {
         return Err("pq-genesis requires explicit latest integrated Heze/PQ at genesis".into());
     }
     if input.execution_payload_header.block_hash.0 == Hash256::ZERO
@@ -239,6 +242,30 @@ mod tests {
             state.as_ssz_bytes()
         );
         spec.pq_fork_version = [0x82, 0x88, 0, 1];
+        assert!(build(input(), &spec).is_err());
+    }
+
+    #[test]
+    fn sdk022_genesis_uses_native_schema_and_correct_ptc_window() {
+        let mut spec = ForkName::Pq022.make_genesis_spec(E::default_spec());
+        spec.x_committee_counts = vec![1];
+        spec.min_genesis_active_validator_count = 8;
+        spec.min_genesis_time = 0;
+        let state = build(input(), &spec).unwrap();
+        assert_eq!(state.fork_name_unchecked(), ForkName::Pq022);
+        assert_eq!(state.fork().current_version, [0x82, 0x88, 0, 3]);
+        let window = &state.as_pq022().unwrap().ptc_window;
+        assert_eq!(window.len(), E::ptc_window_length());
+        for committee in window.iter() {
+            assert_eq!(committee.len(), 8);
+        }
+        assert_eq!(state.get_ptc(state.slot(), &spec).unwrap().0.len(), 8);
+        let bytes = state.as_ssz_bytes();
+        let restored = BeaconState::<E>::from_ssz_bytes(&bytes, &spec).unwrap();
+        assert_eq!(restored.as_ssz_bytes(), bytes);
+        assert_eq!(restored.fork_name_unchecked(), ForkName::Pq022);
+        validate_pq_rotation_genesis(&restored, &spec).unwrap();
+        spec.pq_fork_version = [0x82, 0x88, 0, 2];
         assert!(build(input(), &spec).is_err());
     }
 

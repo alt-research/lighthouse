@@ -1981,6 +1981,9 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
             AttestationRef::Pq(_) => Err(Error::AttestationError(
                 types::AttestationError::PqUnsupported("getting an aggregated Pq attestation"),
             )),
+            AttestationRef::Pq022(_) => Err(Error::AttestationError(
+                types::AttestationError::PqUnsupported("getting an aggregated Pq attestation"),
+            )),
         }
     }
 
@@ -2923,6 +2926,10 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
                 indexed.proof.clone(),
             )),
             IndexedAttestation::PqCurrent(indexed) => Some((
+                indexed.attesting_indices.iter().copied().collect(),
+                indexed.proof.clone(),
+            )),
+            IndexedAttestation::Pq022(indexed) => Some((
                 indexed.attesting_indices.iter().copied().collect(),
                 indexed.proof.clone(),
             )),
@@ -6560,6 +6567,13 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
                         );
                         continue;
                     }
+                    AttesterSlashing::Pq022(_) => {
+                        warn!(
+                            block_slot = %slot,
+                            "Dropping Pq attester slashing in pre-Gloas block production"
+                        );
+                        continue;
+                    }
                 };
                 match (attestation_1.to_electra(), attestation_2.to_electra()) {
                     (Ok(attestation_1), Ok(attestation_2)) => {
@@ -6584,6 +6598,10 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
                         block_slot = %slot,
                         "Dropping post-Electra attester slashing in pre-Electra block production"
                     ),
+                    AttesterSlashing::Pq022(_) => warn!(
+                        block_slot = %slot,
+                        "Dropping post-Electra attester slashing in pre-Electra block production"
+                    ),
                 }
             }
         }
@@ -6601,6 +6619,11 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
                     ));
                 }
                 Attestation::Pq(_) => {
+                    return Err(BlockProductionError::InvalidBlockVariant(
+                        "Pq attestation in pre-Gloas block production".to_owned(),
+                    ));
+                }
+                Attestation::Pq022(_) => {
                     return Err(BlockProductionError::InvalidBlockVariant(
                         "Pq attestation in pre-Gloas block production".to_owned(),
                     ));
@@ -6935,6 +6958,11 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
                     "Attempting to produce pq beacon block via non gloas code path".to_owned(),
                 ));
             }
+            BeaconState::Pq022(_) => {
+                return Err(BlockProductionError::PqNotImplemented(
+                    "Attempting to produce pq beacon block via non gloas code path".to_owned(),
+                ));
+            }
             BeaconState::Heze(_) => {
                 return Err(BlockProductionError::HezeNotImplemented(
                     "Attempting to produce heze beacon block via non heze code path".to_owned(),
@@ -7254,6 +7282,7 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
                                 &fcu_params.head_root,
                                 head_payload_status,
                                 prepare_slot,
+                                &chain.spec,
                             ) {
                                 Ok(should_build_on_full) => {
                                     build_payload_status = if should_build_on_full {
@@ -8570,8 +8599,8 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
         let (ptc_votes_timely, ptc_votes_data_available, block_weight, total_effective_balance) = {
             let fork_choice = self.canonical_head.fork_choice_read_lock();
             (
-                fork_choice.ptc_votes_payload_timely(&block_root),
-                fork_choice.ptc_votes_data_available(&block_root),
+                fork_choice.ptc_votes_payload_timely(&block_root, &self.spec),
+                fork_choice.ptc_votes_data_available(&block_root, &self.spec),
                 fork_choice.get_block_weight(&block_root),
                 fork_choice
                     .fc_store()

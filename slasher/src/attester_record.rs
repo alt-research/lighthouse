@@ -108,6 +108,12 @@ impl<E: EthSpec> From<IndexedAttestation<E>> for AttesterRecord {
                     indexed_attestation_hash: att.tree_hash_root(),
                 };
             }
+            IndexedAttestation::Pq022(att) => {
+                return AttesterRecord {
+                    attestation_data_hash,
+                    indexed_attestation_hash: att.tree_hash_root(),
+                };
+            }
         };
         let attesting_indices =
             VariableList::new(indexed_attestation.attesting_indices_to_vec()).unwrap_or_default();

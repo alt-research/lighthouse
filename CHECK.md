@@ -523,5 +523,22 @@ starts at PQ genesis and uses a distinct private PQ fork version 0x82880001.
 - [x] Add a separate real SDK0.22 1556-byte signature type, actual-leaf verification, bounded explicit pruned-key generation and authenticated cache loading.
 - [x] Verify the unchanged official full-tree KAT, independent SSZ roots, wrong key/message/leaf/path and historical-length refusal.
 - [x] Connect committed key-global counter reservations to SDK0.22 signing; test reopen/fence/range/slashability failures without signing.
-- [ ] Introduce independent current PQ wire/state containers and PTC128/8; preserve old BLS/PQ2404 containers and every existing root.
+- [x] Supersede the unimplemented97ce1a2d PTC128/8 plan with the newer780d3d1f PTC32/8 plan below; retain historical BLS/PQ2404 roots.
 - [ ] Complete producer, gossip/RPC, Engine, PQ IL and builder paths before persistent devnet acceptance.
+
+### Latest PQ780d3d1f independent node integration
+
+- [x] Pin780d3d1f, SDK9d84a9bf and EIP8288/7188434f; audit the native schema, actual-leaf rules, PTC, empty-block proof and cheap slashing checks.
+- [x] Append Pq022 persisted selectors; keep all historical selectors, SSZ fields and predecessor fixtures/roots unchanged.
+- [x] Add independently typed1556-byte containers, native PTC32/8 state windows, fork-choice thresholds and fresh-genesis profile82880003.
+- [x] Match52 full container/state/block vectors from unmodified latest pyspec, independent stdlib fixed vectors, cached/uncached roots and storage/proof restoration.
+- [x] Add the independent real SDK0.22/protocol5 backend, strict two-family lock guard, native recursion and cross-family rejection; refuse reference encoding for the new production profile and configure the requested pool before replay; retain the old SDK backend.
+- [x] Pass five-package release cargo check, types442+21, proto_array43, focused genesis6, prover15, focused transition guards3 and both independent oracle checks; no ignored tests or changed expected roots.
+- [ ] Close the full Lighthouse shipping check: seven remaining HTTP integration type errors in produce_block, beacon/pool and validator/mod; add native response/message consumers without weakening validation.
+- [ ] Complete remaining p2p/8453 review and every latest-profile ingress/egress consumer; component type checking alone does not qualify live protocol behavior.
+- [ ] Wire real SDK0.22 commit-before-sign producers across blocks, attestations, PTC, preferences, bids/envelopes, registration and IL.
+- [ ] Persist and advance an independent per-key recovery fence after reservation and before SDK signing; test concurrency, fsync failure, rollback and key/genesis/range mismatches.
+- [ ] Complete SDK0.22 cache/keystore/genesis tooling, restored-history gates, signature pools, proof preparation and new-schema block/envelope production.
+- [ ] Complete authenticated proof-aware PQ IL gossip/RPC/Engine/attester/builder and registration/PoP; retain old BLS IL and private aggregation.
+- [ ] Qualify complete current-profile state transitions and original full regressions without changing existing fixtures or roots.
+- [ ] Finish scheduler/reorg/performance, Dora and the private-network runbook, then run full independent devnet and final hosted CI before review-ready PRs.

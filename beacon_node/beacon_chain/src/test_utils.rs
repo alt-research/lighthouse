@@ -1840,6 +1840,9 @@ where
                 | types::ExecutionPayloadEnvelope::PqCurrent(_) => {
                     panic!("native BLS producer returned PQ envelope")
                 }
+                types::ExecutionPayloadEnvelope::Pq022(_) => {
+                    panic!("native BLS producer returned PQ envelope")
+                }
             }
         });
 
@@ -2148,6 +2151,12 @@ where
                     .set(aggregation_bit_index, true)
                     .unwrap();
                 Attestation::Pq(attn)
+            }
+            Attestation::Pq022(mut attn) => {
+                attn.aggregation_bits
+                    .set(aggregation_bit_index, true)
+                    .unwrap();
+                Attestation::Pq022(attn)
             }
             Attestation::Base(mut attn) => {
                 attn.aggregation_bits
@@ -3708,6 +3717,9 @@ where
             | types::SignedExecutionPayloadEnvelope::PqCurrent(_) => {
                 panic!("BLS harness received PQ envelope")
             }
+            types::SignedExecutionPayloadEnvelope::Pq022(_) => {
+                panic!("BLS harness received PQ envelope")
+            }
         };
         let payload_block_hash = signed_envelope.message.payload.block_hash;
 
@@ -3748,6 +3760,12 @@ where
                 }
                 Some(types::CurrentEnvelopeAuth::Pq8288(auth)) => {
                     types::ExecutionRequestsRef::PqCurrent(&auth.0)
+                }
+                Some(types::CurrentEnvelopeAuth::Pq022(auth)) => {
+                    types::ExecutionRequestsRef::Pq022(&auth.0)
+                }
+                Some(types::CurrentEnvelopeAuth::Pq022Dependency(auth)) => {
+                    types::ExecutionRequestsRef::Pq022(&auth.0)
                 }
                 None => match &eip8483_requests {
                     Some(requests) => types::ExecutionRequestsRef::Eip8483(requests),

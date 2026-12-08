@@ -8,6 +8,7 @@ use crate::per_block_processing::errors::{
 };
 use std::collections::{HashMap, hash_map::Entry};
 use tree_hash::TreeHash;
+use types::IndexedAttestationPq022;
 use types::{
     AbstractExecPayload, AttestationRef, BeaconState, BeaconStateError, ChainSpec, Epoch, EthSpec,
     Hash256, IndexedAttestation, IndexedAttestationPq, IndexedAttestationPqCurrent,
@@ -201,6 +202,31 @@ impl<E: EthSpec> ConsensusContext<E> {
                     let indexed_attestation =
                         if state.fork_name_unchecked() == types::ForkName::PqCurrent {
                             IndexedAttestation::PqCurrent(IndexedAttestationPqCurrent {
+                                attesting_indices,
+                                data: attn.data.clone(),
+                                proof: Default::default(),
+                            })
+                        } else {
+                            IndexedAttestation::Pq(IndexedAttestationPq {
+                                attesting_indices,
+                                data: attn.data.clone(),
+                                proof: Default::default(),
+                            })
+                        };
+                    Ok(vacant.insert(indexed_attestation))
+                }
+            },
+            AttestationRef::Pq022(attn) => match self.indexed_attestations.entry(key) {
+                Entry::Occupied(occupied) => Ok(occupied.into_mut()),
+                Entry::Vacant(vacant) => {
+                    let indices =
+                        crate::common::get_attesting_indices_from_state(state, attestation)?;
+                    let attesting_indices = ssz_types::ProgressiveVariableList::new(indices)
+                        .map_err(BeaconStateError::SszTypesError)?;
+                    // Block attestations are collectively authenticated by process_stark.
+                    let indexed_attestation =
+                        if state.fork_name_unchecked() == types::ForkName::Pq022 {
+                            IndexedAttestation::Pq022(IndexedAttestationPq022 {
                                 attesting_indices,
                                 data: attn.data.clone(),
                                 proof: Default::default(),

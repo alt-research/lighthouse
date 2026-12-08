@@ -867,6 +867,9 @@ async fn invalid_attestation_empty_bitfield() {
                 IndexedAttestation::PqCurrent(att) => {
                     att.attesting_indices = Default::default();
                 }
+                IndexedAttestation::Pq022(att) => {
+                    att.attesting_indices = Default::default();
+                }
             },
             |result| {
                 assert_invalid_attestation!(result, InvalidAttestation::EmptyAggregationBitfield)

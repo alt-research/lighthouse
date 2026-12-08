@@ -153,6 +153,12 @@ impl<'de, E: EthSpec> ContextDeserialize<'de, ForkName> for LightClientUpdate<E>
                     context
                 )));
             }
+            ForkName::Pq022 => {
+                return Err(serde::de::Error::custom(format!(
+                    "LightClientUpdate failed to deserialize: unsupported fork '{}'",
+                    context
+                )));
+            }
             ForkName::Altair | ForkName::Bellatrix => {
                 Self::Altair(Deserialize::deserialize(deserializer).map_err(convert_err)?)
             }
@@ -425,6 +431,7 @@ impl<E: EthSpec> LightClientUpdate<E> {
             // if you need to test or support lightclient usages
             ForkName::Pq => return Err(LightClientError::PqNotImplemented),
             ForkName::PqCurrent => return Err(LightClientError::PqNotImplemented),
+            ForkName::Pq022 => return Err(LightClientError::PqNotImplemented),
             ForkName::Heze => return Err(LightClientError::HezeNotImplemented),
         };
 
@@ -445,6 +452,11 @@ impl<E: EthSpec> LightClientUpdate<E> {
             ForkName::Eip8483 => Self::Gloas(LightClientUpdateGloas::from_ssz_bytes(bytes)?),
             ForkName::Eip8483Current => Self::Gloas(LightClientUpdateGloas::from_ssz_bytes(bytes)?),
             ForkName::Base | ForkName::Pq | ForkName::Heze | ForkName::PqCurrent => {
+                return Err(ssz::DecodeError::BytesInvalid(format!(
+                    "LightClientUpdate decoding for {fork_name} not implemented"
+                )));
+            }
+            ForkName::Pq022 => {
                 return Err(ssz::DecodeError::BytesInvalid(format!(
                     "LightClientUpdate decoding for {fork_name} not implemented"
                 )));
@@ -614,6 +626,7 @@ impl<E: EthSpec> LightClientUpdate<E> {
             ForkName::Eip8483 => min_len!(LightClientUpdateGloas),
             ForkName::Eip8483Current => min_len!(LightClientUpdateGloas),
             ForkName::Pq | ForkName::Heze | ForkName::PqCurrent => 0,
+            ForkName::Pq022 => 0,
         };
         min_len + 2 * LightClientHeader::<E>::ssz_max_var_len_for_fork(fork_name)
     }

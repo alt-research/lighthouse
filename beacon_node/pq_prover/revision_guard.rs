@@ -36,17 +36,37 @@ pub fn validate(
             "lean_vm" | "lean_xmss" => historical,
             "leanvm_claims" if line.contains("package = \"claims\"") => historical,
             "lean_xmss_v022" if line.contains("package = \"lean_xmss\"") => current,
+            "lean_vm_v022" if line.contains("package = \"lean_vm\"") => current,
             _ => return Err("unrecognized leanVM dependency family or package alias"),
         };
         if !names.insert(name) || !line.contains(&format!("rev = \"{pin}\"")) {
             return Err("leanVM manifest dependency does not match its pinned family");
         }
     }
-    if names.len() != 4 {
+    if names.len() != 5 {
         return Err("missing leanVM workspace dependency");
     }
     let old_source = format!("source = \"git+{UPSTREAM}?rev={historical}#{historical}\"");
     let new_source = format!("source = \"git+{UPSTREAM}?rev={current}#{current}\"");
+    let allowed_new = BTreeSet::from([
+        "aggregation",
+        "claims",
+        "fiat_shamir_prover",
+        "isa",
+        "keccak256",
+        "lean_da",
+        "lean_sphincs",
+        "lean_vm",
+        "lean_vrf",
+        "lean_xmss",
+        "stable_keccak_gkr",
+        "stable_lean_vm_core",
+        "stable_parallel",
+        "stable_pcs",
+        "stable_primitives",
+        "verifier",
+        "zkdsl_compiler",
+    ]);
     let mut old_packages = BTreeSet::new();
     let mut new_packages = BTreeSet::new();
     for package in lock.split("[[package]]") {
@@ -62,7 +82,7 @@ pub fn validate(
             if !old_packages.insert(name) {
                 return Err("duplicate historical leanVM lock package");
             }
-        } else if source == new_source && matches!(name, "lean_xmss" | "keccak256") {
+        } else if source == new_source && allowed_new.contains(name) {
             if !new_packages.insert(name) {
                 return Err("duplicate SDK0.22 lock package");
             }
@@ -73,7 +93,7 @@ pub fn validate(
     if !["lean_vm", "lean_xmss", "claims"]
         .iter()
         .all(|name| old_packages.contains(name))
-        || new_packages != BTreeSet::from(["lean_xmss", "keccak256"])
+        || new_packages != allowed_new
     {
         return Err("missing leanVM lock packages");
     }

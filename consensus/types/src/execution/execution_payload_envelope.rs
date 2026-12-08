@@ -3,7 +3,8 @@ use crate::ForkVersionDecode;
 use crate::execution::{ExecutionPayloadGloas, ExecutionRequestsGloas, ExecutionRequestsPq};
 use crate::{EthSpec, ForkName, Hash256, SignedRoot, Slot};
 use crate::{
-    ExecutionRequestsEip8483Current, ExecutionRequestsHezeCurrent, ExecutionRequestsPqCurrent,
+    ExecutionRequestsEip8483Current, ExecutionRequestsHezeCurrent, ExecutionRequestsPq022,
+    ExecutionRequestsPqCurrent,
 };
 use context_deserialize::{ContextDeserialize, context_deserialize};
 use educe::Educe;
@@ -15,7 +16,7 @@ use superstruct::superstruct;
 use tree_hash_derive::TreeHash;
 
 #[superstruct(
-    variants(Gloas, Eip8483, Pq, HezeCurrent, Eip8483Current, PqCurrent),
+    variants(Gloas, Eip8483, Pq, HezeCurrent, Eip8483Current, PqCurrent, Pq022),
     variant_attributes(
         derive(Debug, Clone, Serialize, Encode, Decode, Deserialize, TreeHash, Educe),
         serde(bound = "E: EthSpec"),
@@ -33,7 +34,8 @@ use tree_hash_derive::TreeHash;
         Pq(tree_hash(struct_behaviour = "progressive_container", active_fields(1, 1, 1, 1, 1))),
         HezeCurrent(tree_hash(struct_behaviour = "progressive_container", active_fields(1, 1, 1, 1, 1))),
         Eip8483Current(tree_hash(struct_behaviour = "progressive_container", active_fields(1, 1, 1, 1, 1))),
-        PqCurrent(tree_hash(struct_behaviour = "progressive_container", active_fields(1, 1, 1, 1, 1)))),
+        PqCurrent(tree_hash(struct_behaviour = "progressive_container", active_fields(1, 1, 1, 1, 1))),
+        Pq022(tree_hash(struct_behaviour = "progressive_container", active_fields(1, 1, 1, 1, 1)))),
 )]
 #[cfg_attr(
     feature = "arbitrary",
@@ -68,6 +70,8 @@ pub struct ExecutionPayloadEnvelope<E: EthSpec> {
         partial_getter(rename = "execution_requests_pq_current")
     )]
     pub execution_requests: ExecutionRequestsPqCurrent<E>,
+    #[superstruct(only(Pq022), partial_getter(rename = "execution_requests_pq022"))]
+    pub execution_requests: ExecutionRequestsPq022<E>,
     #[serde(with = "serde_utils::quoted_u64")]
     pub builder_index: u64,
     pub beacon_block_root: Hash256,
@@ -257,6 +261,8 @@ impl<E: EthSpec> SignedRoot for crate::ExecutionPayloadEnvelopeEip8483Current<E>
 impl<E: EthSpec> SignedRoot for ExecutionPayloadEnvelopePq<E> {}
 
 impl<E: EthSpec> SignedRoot for ExecutionPayloadEnvelopePqCurrent<E> {}
+
+impl<E: EthSpec> SignedRoot for ExecutionPayloadEnvelopePq022<E> {}
 
 #[cfg(test)]
 mod tests {

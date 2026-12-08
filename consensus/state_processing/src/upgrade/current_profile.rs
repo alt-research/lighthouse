@@ -52,6 +52,11 @@ pub fn upgrade_to_pq<E: EthSpec>(
     require_current(spec)?;
     let pre = BeaconStateEip8483Wire::from(state.as_eip8483current()?);
     let wire = super::heze_pq_profile::upgrade_to_pq(&pre, spec)?;
-    *state = BeaconState::PqCurrent(wire.into());
+    let current: types::BeaconStatePqCurrent<E> = wire.into();
+    *state = if spec.consensus_profile.is_pq022() {
+        BeaconState::Pq022(current.into_pq022_genesis(spec)?)
+    } else {
+        BeaconState::PqCurrent(current)
+    };
     Ok(())
 }

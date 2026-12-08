@@ -621,6 +621,8 @@ fn parse_execution_requests<E: EthSpec>(
         ExecutionRequests::HezeCurrent(Default::default())
     } else if fork_name == ForkName::Eip8483Current {
         ExecutionRequests::Eip8483Current(Default::default())
+    } else if fork_name == ForkName::Pq022 {
+        ExecutionRequests::Pq022(Default::default())
     } else if fork_name == ForkName::PqCurrent {
         ExecutionRequests::PqCurrent(Default::default())
     } else if fork_name == ForkName::Pq {
@@ -812,6 +814,38 @@ fn parse_execution_requests<E: EthSpec>(
                 }
             },
             ExecutionRequests::PqCurrent(requests) => match current_prefix {
+                RequestType::ValidatorPqRegistration => {
+                    requests.validator_pq_registrations = decode(request_bytes, current_prefix)?;
+                }
+                RequestType::BuilderPqRegistration => {
+                    requests.builder_pq_registrations = decode(request_bytes, current_prefix)?;
+                }
+                RequestType::Deposit => {
+                    requests.deposits = decode(request_bytes, current_prefix)?;
+                }
+                RequestType::Withdrawal => {
+                    requests.withdrawals = decode(request_bytes, current_prefix)?;
+                }
+                RequestType::Consolidation => {
+                    requests.consolidations = decode(request_bytes, current_prefix)?;
+                }
+                RequestType::BuilderDeposit => {
+                    requests.builder_deposits = decode(request_bytes, current_prefix)?;
+                }
+                RequestType::BuilderExit => {
+                    requests.builder_exits = decode(request_bytes, current_prefix)?;
+                }
+                RequestType::ValidatorPreregistration => {
+                    requests.validator_preregistrations = decode(request_bytes, current_prefix)?;
+                }
+                RequestType::BuilderPreregistration => {
+                    requests.builder_preregistrations = decode(request_bytes, current_prefix)?;
+                }
+                RequestType::VoluntaryExit => {
+                    requests.voluntary_exits = decode(request_bytes, current_prefix)?;
+                }
+            },
+            ExecutionRequests::Pq022(requests) => match current_prefix {
                 RequestType::ValidatorPqRegistration => {
                     requests.validator_pq_registrations = decode(request_bytes, current_prefix)?;
                 }
@@ -2448,6 +2482,33 @@ impl<E: EthSpec> TryFrom<JsonExecutionRequests> for types::ExecutionRequestsPqCu
 impl<E: EthSpec> JsonGetPayloadResponseGloas<E> {
     pub fn into_pq_current(self) -> Result<GetPayloadResponsePqCurrent<E>, String> {
         Ok(GetPayloadResponsePqCurrent {
+            execution_payload: self
+                .execution_payload
+                .try_into()
+                .map_err(|e| format!("Failed to convert current-profile payload: {e:?}"))?,
+            block_value: self.block_value,
+            blobs_bundle: self.blobs_bundle.into(),
+            should_override_builder: self.should_override_builder,
+            requests: self
+                .execution_requests
+                .try_into()
+                .map_err(|e| format!("Failed to decode current-profile requests: {e:?}"))?,
+        })
+    }
+}
+
+impl<E: EthSpec> TryFrom<JsonExecutionRequests> for types::ExecutionRequestsPq022<E> {
+    type Error = RequestsError;
+    fn try_from(value: JsonExecutionRequests) -> Result<Self, Self::Error> {
+        match parse_execution_requests::<E>(value, ForkName::Pq022)? {
+            ExecutionRequests::Pq022(requests) => Ok(requests),
+            _ => Err(RequestsError::VariantMismatch),
+        }
+    }
+}
+impl<E: EthSpec> JsonGetPayloadResponseGloas<E> {
+    pub fn into_pq022(self) -> Result<GetPayloadResponsePq022<E>, String> {
+        Ok(GetPayloadResponsePq022 {
             execution_payload: self
                 .execution_payload
                 .try_into()

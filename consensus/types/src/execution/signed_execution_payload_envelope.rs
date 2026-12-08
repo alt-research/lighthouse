@@ -1,5 +1,6 @@
 use crate::ExecutionPayloadEnvelopeEip8483;
 use crate::ForkVersionDecode;
+use crate::XmssSignatureV022;
 use crate::{
     Address, BeaconState, BeaconStateError, BlockAccessList, ChainSpec, Domain, Epoch, EthSpec,
     ExecutionBlockHash, ExecutionPayloadEnvelopeGloas, ExecutionPayloadEnvelopePq,
@@ -9,9 +10,9 @@ use crate::{
 };
 use crate::{
     ExecutionPayloadEnvelopeEip8483Current, ExecutionPayloadEnvelopeHezeCurrent,
-    ExecutionPayloadEnvelopePqCurrent,
+    ExecutionPayloadEnvelopePq022, ExecutionPayloadEnvelopePqCurrent,
 };
-use crate::{ExecutionRequestsHezeCurrent, ExecutionRequestsPqCurrent};
+use crate::{ExecutionRequestsHezeCurrent, ExecutionRequestsPq022, ExecutionRequestsPqCurrent};
 use bls::{PublicKey, Signature};
 use context_deserialize::{ContextDeserialize, context_deserialize};
 use educe::Educe;
@@ -23,7 +24,7 @@ use superstruct::superstruct;
 use tree_hash_derive::TreeHash;
 
 #[superstruct(
-    variants(Gloas, Eip8483, Pq, HezeCurrent, Eip8483Current, PqCurrent),
+    variants(Gloas, Eip8483, Pq, HezeCurrent, Eip8483Current, PqCurrent, Pq022),
     variant_attributes(
         derive(Debug, Clone, Serialize, Encode, Decode, Deserialize, TreeHash, Educe),
         serde(bound = "E: EthSpec"),
@@ -62,10 +63,14 @@ pub struct SignedExecutionPayloadEnvelope<E: EthSpec> {
     pub message: ExecutionPayloadEnvelopePq<E>,
     #[superstruct(only(PqCurrent), partial_getter(rename = "message_pq_current"))]
     pub message: ExecutionPayloadEnvelopePqCurrent<E>,
+    #[superstruct(only(Pq022), partial_getter(rename = "message_pq022"))]
+    pub message: ExecutionPayloadEnvelopePq022<E>,
     #[superstruct(only(Gloas, Eip8483, HezeCurrent, Eip8483Current))]
     pub signature: Signature,
     #[superstruct(only(Pq, PqCurrent), partial_getter(rename = "signature_pq"))]
     pub signature: XmssSignature,
+    #[superstruct(only(Pq022), partial_getter(rename = "signature_pq022"))]
+    pub signature: XmssSignatureV022,
 }
 
 impl<E: EthSpec> SignedExecutionPayloadEnvelope<E> {
@@ -74,6 +79,7 @@ impl<E: EthSpec> SignedExecutionPayloadEnvelope<E> {
             Self::HezeCurrent(_) => Some(ForkName::HezeCurrent),
             Self::Eip8483Current(_) => Some(ForkName::Eip8483Current),
             Self::PqCurrent(_) => Some(ForkName::PqCurrent),
+            Self::Pq022(_) => Some(ForkName::Pq022),
             _ => None,
         }
     }
@@ -86,6 +92,7 @@ impl<E: EthSpec> SignedExecutionPayloadEnvelope<E> {
             Self::HezeCurrent(envelope) => envelope.message.builder_index,
             Self::Eip8483Current(envelope) => envelope.message.builder_index,
             Self::PqCurrent(envelope) => envelope.message.builder_index,
+            Self::Pq022(envelope) => envelope.message.builder_index,
         }
     }
 
@@ -101,6 +108,7 @@ impl<E: EthSpec> SignedExecutionPayloadEnvelope<E> {
             Self::Eip8483Current(envelope) => &envelope.message.payload,
             Self::Pq(envelope) => &envelope.message.payload,
             Self::PqCurrent(envelope) => &envelope.message.payload,
+            Self::Pq022(envelope) => &envelope.message.payload,
         }
     }
 
@@ -112,6 +120,7 @@ impl<E: EthSpec> SignedExecutionPayloadEnvelope<E> {
             Self::Eip8483Current(envelope) => envelope.message.beacon_block_root,
             Self::Pq(envelope) => envelope.message.beacon_block_root,
             Self::PqCurrent(envelope) => envelope.message.beacon_block_root,
+            Self::Pq022(envelope) => envelope.message.beacon_block_root,
         }
     }
 
@@ -123,6 +132,7 @@ impl<E: EthSpec> SignedExecutionPayloadEnvelope<E> {
             Self::Eip8483Current(envelope) => envelope.message.parent_beacon_block_root,
             Self::Pq(envelope) => envelope.message.parent_beacon_block_root,
             Self::PqCurrent(envelope) => envelope.message.parent_beacon_block_root,
+            Self::Pq022(envelope) => envelope.message.parent_beacon_block_root,
         }
     }
 
@@ -143,6 +153,9 @@ impl<E: EthSpec> SignedExecutionPayloadEnvelope<E> {
             Self::Pq(envelope) => ExecutionRequestsRef::Pq(&envelope.message.execution_requests),
             Self::PqCurrent(envelope) => {
                 ExecutionRequestsRef::PqCurrent(&envelope.message.execution_requests)
+            }
+            Self::Pq022(envelope) => {
+                ExecutionRequestsRef::Pq022(&envelope.message.execution_requests)
             }
         }
     }
@@ -251,6 +264,60 @@ impl<E: EthSpec> SignedExecutionPayloadEnvelopePqCurrent<E> {
                 parent_beacon_block_root: Hash256::ZERO,
             },
             signature: XmssSignature::empty(),
+        }
+        .ssz_bytes_len()
+    }
+}
+
+impl<E: EthSpec> SignedExecutionPayloadEnvelopePq022<E> {
+    pub fn from_projection(
+        projected: SignedExecutionPayloadEnvelopeGloas<E>,
+        (execution_requests, signature): (ExecutionRequestsPq022<E>, XmssSignatureV022),
+    ) -> Self {
+        let message = projected.message;
+        Self {
+            message: ExecutionPayloadEnvelopePq022 {
+                payload: message.payload,
+                execution_requests,
+                builder_index: message.builder_index,
+                beacon_block_root: message.beacon_block_root,
+                parent_beacon_block_root: message.parent_beacon_block_root,
+            },
+            signature,
+        }
+    }
+
+    /// Shared payload storage separates the exact PQ authentication from its Gloas metadata.
+    pub fn into_projection(
+        self,
+    ) -> (
+        SignedExecutionPayloadEnvelopeGloas<E>,
+        (ExecutionRequestsPq022<E>, XmssSignatureV022),
+    ) {
+        let message = self.message;
+        let projected = SignedExecutionPayloadEnvelopeGloas {
+            message: ExecutionPayloadEnvelopeGloas {
+                payload: message.payload,
+                execution_requests: message.execution_requests.common_requests(),
+                builder_index: message.builder_index,
+                beacon_block_root: message.beacon_block_root,
+                parent_beacon_block_root: message.parent_beacon_block_root,
+            },
+            signature: Signature::empty(),
+        };
+        (projected, (message.execution_requests, self.signature))
+    }
+
+    pub fn min_size() -> usize {
+        Self {
+            message: ExecutionPayloadEnvelopePq022 {
+                payload: ExecutionPayloadGloas::default(),
+                execution_requests: Default::default(),
+                builder_index: 0,
+                beacon_block_root: Hash256::ZERO,
+                parent_beacon_block_root: Hash256::ZERO,
+            },
+            signature: XmssSignatureV022::empty(),
         }
         .ssz_bytes_len()
     }

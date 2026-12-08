@@ -87,3 +87,8 @@ pub use native_inclusion_material::{
     DecodedNativeInclusionMaterial8288, MAX_NATIVE_IL_MATERIAL_BYTES, MAX_NATIVE_IL_MATERIALS,
     MAX_NATIVE_IL_TRANSACTION_BYTES, NativeInclusionMaterial8288,
 };
+
+mod native_inclusion_package;
+pub use native_inclusion_package::{
+    MAX_NATIVE_IL_PACKAGE_BYTES, MAX_NATIVE_SIGNED_IL_BYTES, NativeInclusionPackage8288,
+};

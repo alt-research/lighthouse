@@ -6,13 +6,14 @@ use alloy_rlp::{Header, RlpEncodable};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use ssz::{Decode, DecodeError, Encode};
 use ssz_types::ProgressiveVariableList;
+use std::sync::Arc;
 
 pub const MAX_NATIVE_IL_TRANSACTION_BYTES: usize = 8192;
 pub const MAX_NATIVE_IL_MATERIAL_BYTES: usize = 1_048_576 + 2 * 8192 + 64;
 pub const MAX_NATIVE_IL_MATERIALS: usize = 16;
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
-pub struct NativeInclusionMaterial8288(Vec<u8>);
+pub struct NativeInclusionMaterial8288(Arc<[u8]>);
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct DecodedNativeInclusionMaterial8288 {
@@ -97,7 +98,7 @@ fn decode(raw: &[u8]) -> Result<DecodedNativeInclusionMaterial8288, String> {
 impl NativeInclusionMaterial8288 {
     pub fn from_rlp_bytes(raw: Vec<u8>) -> Result<Self, String> {
         decode(&raw)?;
-        Ok(Self(raw))
+        Ok(Self(raw.into()))
     }
     pub fn from_parts(
         transactions: &ProgressiveTransactions,

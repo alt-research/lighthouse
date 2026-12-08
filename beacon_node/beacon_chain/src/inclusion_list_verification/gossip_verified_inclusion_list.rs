@@ -229,7 +229,7 @@ fn verify_message<T: BeaconChainTypes>(
 }
 
 impl GossipVerifiedInclusionList<types::SignedInclusionListPq022> {
-    fn verify_native<T: BeaconChainTypes>(
+    pub(super) fn verify_native<T: BeaconChainTypes>(
         signed_inclusion_list: types::SignedInclusionListPq022,
         seen_timestamp: Duration,
         ctx: &GossipVerificationContext<'_, T>,
@@ -276,7 +276,7 @@ impl GossipVerifiedInclusionList<types::SignedInclusionListPq022> {
 /// to the current slot of the clock.
 ///
 /// Accounts for `MAXIMUM_GOSSIP_CLOCK_DISPARITY`.
-fn verify_propagation_slot_range<S: SlotClock>(
+pub(super) fn verify_propagation_slot_range<S: SlotClock>(
     slot_clock: &S,
     message_slot: Slot,
     spec: &ChainSpec,
@@ -340,6 +340,9 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
         GossipVerifiedInclusionList<types::SignedInclusionListPq022>,
         InclusionListVerificationError,
     > {
+        if self.spec.consensus_profile.requires_native_il_materials() {
+            return Err(InclusionListVerificationError::InvalidSignature);
+        }
         metrics::inc_counter(&metrics::INCLUSION_LIST_PROCESSING_REQUESTS);
         let result = GossipVerifiedInclusionList::verify_native(
             list,
@@ -361,6 +364,9 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
         GossipVerifiedInclusionList<types::SignedInclusionListPq022>,
         InclusionListVerificationError,
     > {
+        if self.spec.consensus_profile.requires_native_il_materials() {
+            return Err(InclusionListVerificationError::InvalidSignature);
+        }
         GossipVerifiedInclusionList::verify_native(
             list,
             seen,

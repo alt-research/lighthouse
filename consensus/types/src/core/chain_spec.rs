@@ -65,6 +65,8 @@ pub enum ConsensusProfile {
     Dependency8288Genesis,
     #[serde(rename = "eip8288-7188434f-pq780d3d1f-v1")]
     Dependency8288Pq022,
+    #[serde(rename = "eip8288-7188434f-pq780d3d1f-il-v1")]
+    Dependency8288Pq022Material,
 }
 
 impl ConsensusProfile {
@@ -102,6 +104,7 @@ impl ConsensusProfile {
                 | Self::Pq8288Genesis
                 | Self::Dependency8288Genesis
                 | Self::Dependency8288Pq022
+                | Self::Dependency8288Pq022Material
         )
     }
 
@@ -110,13 +113,21 @@ impl ConsensusProfile {
     }
 
     pub fn is_pq022(&self) -> bool {
-        *self == Self::Dependency8288Pq022
+        matches!(
+            self,
+            Self::Dependency8288Pq022 | Self::Dependency8288Pq022Material
+        )
+    }
+    pub fn requires_native_il_materials(&self) -> bool {
+        *self == Self::Dependency8288Pq022Material
     }
 
     pub fn is_dependency8288(&self) -> bool {
         matches!(
             self,
-            Self::Dependency8288Genesis | Self::Dependency8288Pq022
+            Self::Dependency8288Genesis
+                | Self::Dependency8288Pq022
+                | Self::Dependency8288Pq022Material
         )
     }
     pub fn has_dependency_proof_transport(&self) -> bool {
@@ -135,7 +146,9 @@ impl ConsensusProfile {
     pub fn reference_revision(self) -> Option<&'static str> {
         match self {
             Self::Historical => None,
-            Self::Dependency8288Pq022 => Some("780d3d1f6f2d70e54adf277ae124a53b95011bc2"),
+            Self::Dependency8288Pq022 | Self::Dependency8288Pq022Material => {
+                Some("780d3d1f6f2d70e54adf277ae124a53b95011bc2")
+            }
             Self::Heze2f2bf712 => Some("2f2bf7128c2431f947d4c605fbeda819b9301212"),
             Self::HezeFe2a31bd | Self::Pq8288Genesis | Self::Dependency8288Genesis => {
                 Some("fe2a31bd5314a673b4fcb21ae8b6a353ca824f35")
@@ -524,14 +537,24 @@ impl ChainSpec {
             && (self.pq_fork_epoch != Some(Epoch::new(0))
                 || self.heze_fork_epoch != Some(Epoch::new(0))
                 || self.pq_fork_version
-                    != if self.consensus_profile.is_pq022() {
+                    != if self.consensus_profile.requires_native_il_materials() {
+                        [0x82, 0x88, 0, 4]
+                    } else if self.consensus_profile.is_pq022() {
                         [0x82, 0x88, 0, 3]
                     } else {
                         [0x82, 0x88, 0, 2]
                     })
         {
             return Err(
-                "Mode5 PQ8288 requires independent PQ/Heze genesis and its schema-specific version (0x82880002/03)".into(),
+                "Mode5 PQ8288 requires independent PQ/Heze genesis and its schema-specific version (0x82880002/03/04)".into(),
+            );
+        }
+        if self.consensus_profile.requires_native_il_materials()
+            && self.max_transactions_bytes_per_inclusion_list != 8192
+        {
+            return Err(
+                "Private complete IL profile requires the pinned8192-byte transaction budget"
+                    .into(),
             );
         }
         let mut forks = vec![
@@ -5806,5 +5829,42 @@ mod native_il_schedule_tests {
         spec.heze_fork_epoch = Some(Epoch::new(0));
         spec.consensus_profile = ConsensusProfile::Historical;
         assert!(spec.inclusion_lists_scheduled());
+    }
+}
+
+#[cfg(test)]
+mod native_il_material_profile_tests {
+    use super::*;
+    #[test]
+    fn native_il_material_profile_has_distinct_persisted_genesis_without_schema_reinterpretation() {
+        let mut spec =
+            crate::ForkName::Pq022.make_genesis_spec(crate::MinimalEthSpec::default_spec());
+        let old = spec.clone();
+        assert!(!old.consensus_profile.requires_native_il_materials());
+        spec.consensus_profile = ConsensusProfile::Dependency8288Pq022Material;
+        assert!(spec.validate_consensus_profile().is_err());
+        spec.pq_fork_version = [0x82, 0x88, 0, 4];
+        spec.validate_consensus_profile().unwrap();
+        assert!(spec.consensus_profile.is_pq022() && spec.consensus_profile.is_dependency8288());
+        assert_eq!(
+            spec.resolve_wire_fork(crate::ForkName::Pq),
+            crate::ForkName::Pq022
+        );
+        assert_eq!(
+            spec.ptc_size_at_slot::<crate::MinimalEthSpec>(crate::Slot::new(0)),
+            old.ptc_size_at_slot::<crate::MinimalEthSpec>(crate::Slot::new(0))
+        );
+        let config = crate::Config::from_chain_spec::<crate::MinimalEthSpec>(&spec);
+        let encoded = config.to_yaml_string().unwrap();
+        assert!(encoded.contains("eip8288-7188434f-pq780d3d1f-il-v1"));
+        let decoded: crate::Config = yaml_serde::from_str(&encoded).unwrap();
+        let restored = decoded
+            .apply_to_chain_spec::<crate::MinimalEthSpec>(&crate::ChainSpec::minimal())
+            .unwrap();
+        assert!(restored.consensus_profile.requires_native_il_materials());
+        assert_eq!(restored.pq_fork_version, [0x82, 0x88, 0, 4]);
+        spec.max_transactions_bytes_per_inclusion_list = 8193;
+        assert!(spec.validate_consensus_profile().is_err());
+        old.validate_consensus_profile().unwrap();
     }
 }

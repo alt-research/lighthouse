@@ -289,21 +289,46 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
                         .cached_head()
                         .finalized_checkpoint()
                         .root;
-            let transactions = if is_trusted_anchor {
-                Vec::new()
+            if self.spec.consensus_profile.requires_native_il_materials() {
+                let snapshot = if is_trusted_anchor {
+                    crate::inclusion_list_store::NativeILMaterialSnapshot {
+                        transactions: Vec::new(),
+                        materials: Vec::new(),
+                    }
+                } else {
+                    let chain = self.clone();
+                    self.spawn_blocking_handle(
+                        move || {
+                            chain.native_inclusion_material_snapshot(parent_root, list_slot, true)
+                        },
+                        "native_envelope_complete_il_snapshot",
+                    )
+                    .await??
+                };
+                if let NewPayloadRequest::Gloas(base) = &mut request {
+                    base.native_inclusion_list_transactions = Some(
+                        types::ProgressiveTransactions::new(snapshot.transactions)
+                            .map_err(BeaconChainError::from)?,
+                    );
+                    base.native_inclusion_list_materials = Some(snapshot.materials);
+                }
             } else {
-                let chain = self.clone();
-                self.spawn_blocking_handle(
-                    move || chain.get_inclusion_list_transactions(parent_root, list_slot, true),
-                    "native_envelope_inclusion_list_transactions",
-                )
-                .await??
-            };
-            if let NewPayloadRequest::Gloas(base) = &mut request {
-                base.native_inclusion_list_transactions = Some(
-                    types::ProgressiveTransactions::new(transactions)
-                        .map_err(BeaconChainError::from)?,
-                );
+                let transactions = if is_trusted_anchor {
+                    Vec::new()
+                } else {
+                    let chain = self.clone();
+                    self.spawn_blocking_handle(
+                        move || chain.get_inclusion_list_transactions(parent_root, list_slot, true),
+                        "native_envelope_inclusion_list_transactions",
+                    )
+                    .await??
+                };
+                if let NewPayloadRequest::Gloas(base) = &mut request {
+                    base.native_inclusion_list_transactions = Some(
+                        types::ProgressiveTransactions::new(transactions)
+                            .map_err(BeaconChainError::from)?,
+                    );
+                }
             }
         }
         if self.execution_layer.is_none() {

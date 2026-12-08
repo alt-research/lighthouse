@@ -5353,7 +5353,9 @@ impl<T: BeaconChainTypes> NetworkBeaconProcessor<T> {
                     | InsertOutcome::Equivocating => MessageAcceptance::Accept,
                     InsertOutcome::Seen
                     | InsertOutcome::SubsequentEquivocation
-                    | InsertOutcome::Old => MessageAcceptance::Ignore,
+                    | InsertOutcome::Old
+                    | InsertOutcome::MaterialRequired
+                    | InsertOutcome::Capacity => MessageAcceptance::Ignore,
                 };
                 self.propagate_validation_result(message_id, peer_id, acceptance);
             }
@@ -5422,7 +5424,9 @@ impl<T: BeaconChainTypes> NetworkBeaconProcessor<T> {
                     | InsertOutcome::Equivocating => MessageAcceptance::Accept,
                     InsertOutcome::Seen
                     | InsertOutcome::SubsequentEquivocation
-                    | InsertOutcome::Old => MessageAcceptance::Ignore,
+                    | InsertOutcome::Old
+                    | InsertOutcome::MaterialRequired
+                    | InsertOutcome::Capacity => MessageAcceptance::Ignore,
                 };
                 self.propagate_validation_result(message_id, peer_id, acceptance);
             }

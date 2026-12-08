@@ -156,6 +156,7 @@ impl<E: EthSpec> MockServer<E> {
         } = config;
         let last_echo_request = Arc::new(RwLock::new(None));
         let preloaded_responses = Arc::new(Mutex::new(vec![]));
+        let method_responses = Arc::new(Mutex::new(HashMap::new()));
         let execution_block_generator = ExecutionBlockGenerator::new(
             shanghai_time,
             cancun_time,
@@ -173,6 +174,7 @@ impl<E: EthSpec> MockServer<E> {
             execution_block_generator: RwLock::new(execution_block_generator),
             previous_request: <_>::default(),
             preloaded_responses,
+            method_responses,
             static_new_payload_response: <_>::default(),
             static_forkchoice_updated_response: <_>::default(),
             hook: <_>::default(),
@@ -263,6 +265,17 @@ impl<E: EthSpec> MockServer<E> {
 
     pub fn push_preloaded_response(&self, response: serde_json::Value) {
         self.ctx.preloaded_responses.lock().push(response)
+    }
+
+    /// Isolate a test verdict from concurrent capability/health checks.
+    /// This only controls the mock; it never supplies consensus authority.
+    pub fn push_method_response(&self, method: &str, response: serde_json::Value) {
+        self.ctx
+            .method_responses
+            .lock()
+            .entry(method.to_owned())
+            .or_default()
+            .push_back(response);
     }
 
     pub fn take_previous_request(&self) -> Option<serde_json::Value> {
@@ -592,6 +605,8 @@ pub struct Context<E: EthSpec> {
     pub last_echo_request: Arc<RwLock<Option<Bytes>>>,
     pub execution_block_generator: RwLock<ExecutionBlockGenerator<E>>,
     pub preloaded_responses: Arc<Mutex<Vec<serde_json::Value>>>,
+    pub method_responses:
+        Arc<Mutex<HashMap<String, std::collections::VecDeque<serde_json::Value>>>>,
     pub previous_request: Arc<Mutex<Option<serde_json::Value>>>,
     pub static_new_payload_response: Arc<Mutex<Option<StaticNewPayloadResponse>>>,
     pub static_forkchoice_updated_response: Arc<Mutex<Option<PayloadStatusV1>>>,
@@ -743,14 +758,20 @@ pub fn serve<E: EthSpec>(
                 .get("id")
                 .and_then(serde_json::Value::as_u64)
                 .ok_or_else(|| warp::reject::custom(MissingIdField))?;
-            let preloaded_response = {
+            let method_response = body.get("method").and_then(|method| {
+                ctx.method_responses
+                    .lock()
+                    .get_mut(method.as_str()?)
+                    .and_then(|responses| responses.pop_front())
+            });
+            let preloaded_response = method_response.or_else(|| {
                 let mut preloaded_responses = ctx.preloaded_responses.lock();
                 if !preloaded_responses.is_empty() {
                     Some(preloaded_responses.remove(0))
                 } else {
                     None
                 }
-            };
+            });
 
             let response = if let Some(preloaded_response) = preloaded_response {
                 preloaded_response

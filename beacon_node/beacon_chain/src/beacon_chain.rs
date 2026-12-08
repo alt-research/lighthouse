@@ -7421,7 +7421,27 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
 
         // The inclusion list transactions for `prepare_slot` keep updating as lists arrive towards
         // the end of `current_slot`, so they are read on every call rather than served from the cache
-        let inclusion_list_transactions = if prepare_slot_fork.inclusion_lists_enabled() {
+        let native_material_snapshot = if self.spec.consensus_profile.requires_native_il_materials()
+        {
+            let chain = self.clone();
+            Some(
+                self.spawn_blocking_handle(
+                    move || {
+                        chain.native_inclusion_material_snapshot(head_root, current_slot, false)
+                    },
+                    "prepare_native_il_complete_snapshot",
+                )
+                .await??,
+            )
+        } else {
+            None
+        };
+        let native_materials = native_material_snapshot
+            .as_ref()
+            .map(|snapshot| snapshot.materials.clone());
+        let inclusion_list_transactions = if let Some(snapshot) = native_material_snapshot {
+            Some(ProgressiveTransactions::new(snapshot.transactions)?)
+        } else if prepare_slot_fork.inclusion_lists_enabled() {
             let chain = self.clone();
             let transactions = self
                 .spawn_blocking_handle(
@@ -7460,9 +7480,11 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
             // rather than using the value here, so the entry is updated as well
             if let PayloadAttributes::V5(attributes) = &mut payload_attributes
                 && let Some(new_inclusion_list_transactions) = inclusion_list_transactions
-                && attributes.inclusion_list_transactions != new_inclusion_list_transactions
+                && (attributes.inclusion_list_transactions != new_inclusion_list_transactions
+                    || attributes.dependency_inclusion_materials != native_materials)
             {
                 attributes.inclusion_list_transactions = new_inclusion_list_transactions;
+                attributes.dependency_inclusion_materials = native_materials;
 
                 execution_layer
                     .insert_proposer(
@@ -7531,7 +7553,7 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
                 None
             };
 
-            let payload_attributes = PayloadAttributes::new(
+            let mut payload_attributes = PayloadAttributes::new(
                 self.slot_clock
                     .start_of(prepare_slot)
                     .ok_or(Error::InvalidSlot(prepare_slot))?
@@ -7546,6 +7568,10 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
                     inclusion_list_transactions.unwrap_or_else(ProgressiveTransactions::empty)
                 }),
             );
+
+            if let PayloadAttributes::V5(attributes) = &mut payload_attributes {
+                attributes.dependency_inclusion_materials = native_materials;
+            }
 
             execution_layer
                 .insert_proposer(
@@ -8163,6 +8189,18 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
         slot: Slot,
         only_timely: bool,
     ) -> Result<Vec<ProgressiveVariableList<u8>>, Error> {
+        let dependent_root = self.inclusion_list_dependent_root(parent_block_root, slot)?;
+        Ok(self
+            .inclusion_list_store
+            .read()
+            .get_inclusion_list_transactions(slot, dependent_root, only_timely))
+    }
+
+    fn inclusion_list_dependent_root(
+        &self,
+        parent_block_root: Hash256,
+        slot: Slot,
+    ) -> Result<Hash256, Error> {
         let shuffling_epoch = slot.epoch(T::EthSpec::slots_per_epoch());
         let parent_block = self
             .canonical_head
@@ -8183,10 +8221,19 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
             head_block_epoch: parent_block.slot.epoch(T::EthSpec::slots_per_epoch()),
         })?;
 
-        Ok(self
-            .inclusion_list_store
+        Ok(dependent_root)
+    }
+    pub fn native_inclusion_material_snapshot(
+        &self,
+        parent_block_root: Hash256,
+        slot: Slot,
+        only_timely: bool,
+    ) -> Result<crate::inclusion_list_store::NativeILMaterialSnapshot, Error> {
+        let root = self.inclusion_list_dependent_root(parent_block_root, slot)?;
+        self.inclusion_list_store
             .read()
-            .get_inclusion_list_transactions(slot, dependent_root, only_timely))
+            .native_material_snapshot(slot, root, only_timely)
+            .map_err(Into::into)
     }
 
     /// The inclusion list committee bits for `slot` as observed by this node.
@@ -8237,11 +8284,21 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
         let il_slot = proposal_slot.saturating_sub(1u64);
         let (committee, dependent_root) = self.inclusion_list_committee(parent_root, il_slot)?;
         let store = self.inclusion_list_store.read();
-        let transactions = store.get_inclusion_list_transactions(il_slot, dependent_root, false);
+        let native = if self.spec.consensus_profile.requires_native_il_materials() {
+            Some(store.native_material_snapshot(il_slot, dependent_root, false)?)
+        } else {
+            None
+        };
+        let transactions = if let Some(snapshot) = native.as_ref() {
+            snapshot.transactions.clone()
+        } else {
+            store.get_inclusion_list_transactions(il_slot, dependent_root, false)
+        };
         let bits = store.get_inclusion_list_bits(il_slot, dependent_root, &committee, false)?;
         Ok(ProposerInclusionLists {
             transactions: ProgressiveTransactions::new(transactions)?,
             bits,
+            materials: native.map(|snapshot| snapshot.materials),
         })
     }
 

@@ -60,6 +60,7 @@ fn build<E: EthSpec>(input: Input<E>, spec: &ChainSpec) -> Result<BeaconState<E>
             | ConsensusProfile::Pq8288Genesis
             | ConsensusProfile::Dependency8288Genesis
             | ConsensusProfile::Dependency8288Pq022
+            | ConsensusProfile::Dependency8288Pq022Material
     ) || !matches!(
         spec.fork_name_at_slot::<E>(spec.genesis_slot),
         ForkName::PqCurrent | ForkName::Pq022
@@ -266,6 +267,31 @@ mod tests {
         assert_eq!(restored.fork_name_unchecked(), ForkName::Pq022);
         validate_pq_rotation_genesis(&restored, &spec).unwrap();
         spec.pq_fork_version = [0x82, 0x88, 0, 2];
+        assert!(build(input(), &spec).is_err());
+    }
+
+    #[test]
+    fn native_material_genesis_preserves_schema_ptc_and_distinct_network_identity() {
+        let mut spec = ForkName::Pq022.make_genesis_spec(E::default_spec());
+        spec.x_committee_counts = vec![1];
+        spec.min_genesis_active_validator_count = 8;
+        spec.min_genesis_time = 0;
+        let legacy = build(input(), &spec).unwrap();
+        spec.consensus_profile = ConsensusProfile::Dependency8288Pq022Material;
+        spec.pq_fork_version = [0x82, 0x88, 0, 4];
+        let state = build(input(), &spec).unwrap();
+        assert_eq!(state.fork_name_unchecked(), ForkName::Pq022);
+        assert_eq!(state.fork().current_version, [0x82, 0x88, 0, 4]);
+        assert_eq!(state.get_ptc(state.slot(), &spec).unwrap().0.len(), 8);
+        assert_eq!(
+            state.as_pq022().unwrap().ptc_window,
+            legacy.as_pq022().unwrap().ptc_window
+        );
+        let bytes = state.as_ssz_bytes();
+        let restored = BeaconState::<E>::from_ssz_bytes(&bytes, &spec).unwrap();
+        assert_eq!(restored.as_ssz_bytes(), bytes);
+        validate_pq_rotation_genesis(&restored, &spec).unwrap();
+        spec.pq_fork_version = [0x82, 0x88, 0, 3];
         assert!(build(input(), &spec).is_err());
     }
 

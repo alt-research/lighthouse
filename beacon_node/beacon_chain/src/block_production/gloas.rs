@@ -2012,40 +2012,46 @@ where
     let suggested_fee_recipient = execution_layer
         .get_suggested_fee_recipient(proposer_index)
         .await;
-    let (inclusion_list_transactions, inclusion_list_bits) = if fork.inclusion_lists_enabled() {
-        let inner_chain = chain.clone();
-        let prepared_lists = chain
-            .spawn_blocking_handle(
-                move || inner_chain.proposer_inclusion_lists(parent_beacon_block_root, slot),
-                "prepare_execution_payload_inclusion_lists",
-            )
-            .instrument(debug_span!("proposer_inclusion_lists"))
-            .await
-            .map_err(|e| BlockProductionError::BeaconChain(Box::new(e)))?;
-        let ProposerInclusionLists { transactions, bits } = match prepared_lists {
-            Ok(lists) => lists,
-            Err(error) if fork == types::ForkName::Pq022 => {
-                return Err(BlockProductionError::BeaconChain(Box::new(error)));
-            }
-            Err(error) => {
-                warn!(?parent_beacon_block_root, %slot, ?error,
-                    "Failed to read inclusion lists, building payload without them");
-                ProposerInclusionLists {
-                    transactions: ProgressiveTransactions::empty(),
-                    bits: BitVector::new(),
+    let (inclusion_list_transactions, inclusion_list_bits, native_materials) =
+        if fork.inclusion_lists_enabled() {
+            let inner_chain = chain.clone();
+            let prepared_lists = chain
+                .spawn_blocking_handle(
+                    move || inner_chain.proposer_inclusion_lists(parent_beacon_block_root, slot),
+                    "prepare_execution_payload_inclusion_lists",
+                )
+                .instrument(debug_span!("proposer_inclusion_lists"))
+                .await
+                .map_err(|e| BlockProductionError::BeaconChain(Box::new(e)))?;
+            let ProposerInclusionLists {
+                transactions,
+                bits,
+                materials,
+            } = match prepared_lists {
+                Ok(lists) => lists,
+                Err(error) if fork == types::ForkName::Pq022 => {
+                    return Err(BlockProductionError::BeaconChain(Box::new(error)));
                 }
-            }
+                Err(error) => {
+                    warn!(?parent_beacon_block_root, %slot, ?error,
+                    "Failed to read inclusion lists, building payload without them");
+                    ProposerInclusionLists {
+                        transactions: ProgressiveTransactions::empty(),
+                        bits: BitVector::new(),
+                        materials: None,
+                    }
+                }
+            };
+            metrics::inc_counter_by(
+                &metrics::INCLUSION_LIST_TRANSACTIONS_PREPARE_EXECUTION_PAYLOAD_TOTAL,
+                transactions.len() as u64,
+            );
+            (Some(transactions), bits, materials)
+        } else {
+            (None, BitVector::new(), None)
         };
-        metrics::inc_counter_by(
-            &metrics::INCLUSION_LIST_TRANSACTIONS_PREPARE_EXECUTION_PAYLOAD_TOTAL,
-            transactions.len() as u64,
-        );
-        (Some(transactions), bits)
-    } else {
-        (None, BitVector::new())
-    };
 
-    let payload_attributes = PayloadAttributes::new(
+    let mut payload_attributes = PayloadAttributes::new(
         timestamp,
         random,
         suggested_fee_recipient,
@@ -2055,6 +2061,9 @@ where
         Some(target_gas_limit),
         inclusion_list_transactions,
     );
+    if let PayloadAttributes::V5(attributes) = &mut payload_attributes {
+        attributes.dependency_inclusion_materials = native_materials;
+    }
     let payload_parameters = PayloadParameters {
         parent_hash: parent_block_hash,
         parent_gas_limit: None,

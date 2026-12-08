@@ -70,3 +70,46 @@ obtain transactions and their complete original materials under one store view,
 with absent mandatory material reported as local unavailable, never an empty
 fallback. Proof-package authentication still does not authorize a builder bid:
 its independent native coverage metadata and fenced builder role remain required.
+
+## Complete-package store and Engine activation
+
+The distinct private genesis profile
+`eip8288-7188434f-pq780d3d1f-il-v1` uses fork version `0x82880004`.
+Existing versions02/03 and every native consensus bid/block/PTC field remain
+unchanged. Full packages pair the unchanged native signed list with bounded
+canonical original material. Parsing grants no signature or proof authority.
+
+The chain gateway checks exact scope, original arrival eligibility, real native
+signature, committee and branch, then explicit EL crypto. Only its sealed token
+can update the complete-material store. Genesis/profile are rechecked on import.
+False proofs and local Engine errors stay distinct; neither consumes seen or
+equivocation state. Native signature verification runs off async workers.
+Pending admission is bounded to16 packages with4 concurrent jobs. A canceled
+caller cannot release a CPU permit while its blocking SDK call is still running.
+The retained store is bounded to256 original packages and64 MiB of proof material;
+capacity failure precedes every seen mutation. Identical immutable material bytes
+are shared with snapshots rather than copied for each builder.
+
+Fresh gossip/RPC eligibility is checked before queueing. In-flight authentication
+uses EIP7805's extra retained slot, without widening fresh RPC eligibility or
+changing global chain configuration. The original arrival time determines
+whether a verified list is timely. Proof bytes do not create a second native
+message; signed-message budgets and unsigned-content equivocation retain their
+existing distinction.
+
+Proposer preparation, direct block production and envelope import now obtain
+transactions plus every complete original material from the same branch-scoped
+store snapshot. Material-only changes refresh proposer attributes even when the
+transaction union is unchanged. A known signed entry without its material is a
+local availability error. The full-material profile requires explicit material
+snapshots (including available-empty) and V2/native service capabilities; it
+cannot fall back to bare V1. Old profiles keep their prior optional sidecars.
+
+These are component interfaces, not proof of producer/gossip/cold retrieval or
+external-builder completion. Gateway boundary tests use genuine SDK signatures
+and controlled EL verdicts over deliberately opaque codec proofs. Actual EL SDK
+proof interoperability remains a separate mandatory qualification gate. The
+complete-package tests explicitly select a profile-gated mock Engine client.
+Existing consensus-only tests keep their historical payload-generator double;
+it implements neither native proof production nor native satisfaction. This
+distinction is not a qualification of native EL block construction.

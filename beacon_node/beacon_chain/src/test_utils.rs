@@ -702,6 +702,21 @@ where
         self
     }
 
+    /// Explicit native transport boundary tests must select the shipping
+    /// profile. This does not turn the historical payload generator into an EL
+    /// proof verifier or silently change existing consensus-only test doubles.
+    pub fn mock_execution_layer_with_profile(mut self) -> Self {
+        let spec = self.spec.clone().expect("cannot build without spec");
+        let mock = mock_execution_layer_from_parts_with_profile::<E>(
+            spec.clone(),
+            self.runtime.task_executor.clone(),
+            spec.consensus_profile,
+        );
+        self.execution_layer = Some(mock.el.clone());
+        self.mock_execution_layer = Some(mock);
+        self
+    }
+
     /// Run with this Gloas builder service.
     pub fn builders(mut self, builders: Arc<builder_client::Builders<E>>) -> Self {
         self.builders = Some(builders);
@@ -836,6 +851,18 @@ pub fn mock_execution_layer_from_parts<E: EthSpec>(
     spec: Arc<ChainSpec>,
     task_executor: TaskExecutor,
 ) -> MockExecutionLayer<E> {
+    mock_execution_layer_from_parts_with_profile(
+        spec,
+        task_executor,
+        types::ConsensusProfile::Historical,
+    )
+}
+
+fn mock_execution_layer_from_parts_with_profile<E: EthSpec>(
+    spec: Arc<ChainSpec>,
+    task_executor: TaskExecutor,
+    profile: types::ConsensusProfile,
+) -> MockExecutionLayer<E> {
     let shanghai_time = spec.capella_fork_epoch.map(|epoch| {
         HARNESS_GENESIS_TIME
             + (spec.get_slot_duration().as_secs()) * E::slots_per_epoch() * epoch.as_u64()
@@ -875,7 +902,7 @@ pub fn mock_execution_layer_from_parts<E: EthSpec>(
 
     let kzg = get_kzg(&spec);
 
-    MockExecutionLayer::new(
+    MockExecutionLayer::new_with_profile(
         task_executor,
         shanghai_time,
         cancun_time,
@@ -886,6 +913,7 @@ pub fn mock_execution_layer_from_parts<E: EthSpec>(
         Some(JwtKey::from_slice(&DEFAULT_JWT_SECRET).unwrap()),
         spec,
         Some(kzg),
+        profile,
     )
 }
 

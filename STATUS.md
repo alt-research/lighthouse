@@ -1,3 +1,41 @@
+## 2026-12-08: Authenticated full-material native IL store and Engine activation
+
+The distinct persisted private profile eip8288-7188434f-pq780d3d1f-il-v1 uses
+fork version0x82880004 and the unchanged native schema/PTC. The fresh-genesis
+builder accepts it explicitly and round-trips the actual state; old versions
+and frozen roots remain unchanged. Complete JSON/SSZ packages preserve exact
+original statements and grant structural authority only.
+
+A sealed gateway requires native signature/committee/branch/arrival checks plus
+an explicit EL crypto verdict before atomic store/seen mutation. False proofs,
+local outages, wrong genesis, canceled work and capacity failures cannot consume
+valid-message budgets. In-flight SDK work retains its permit after cancellation;
+original timely arrivals retain EIP7805's extra slot without widening fresh RPC.
+The bounded store keeps256 originals/64 MiB, shared immutable raw materials,
+and independent native signature versus unsigned-content equivocation budgets.
+
+Proposer preparation/direct production and envelope import now obtain union and
+all originals from one branch-scoped snapshot. Material-only changes refresh
+proposer attributes; known missing material fails locally. The new profile
+requires explicit V2 snapshots plus native service capabilities with no V1
+fallback. Existing profiles and consensus-only test doubles retain their scope;
+new transport tests explicitly select the shipping method gates.
+
+Locked shipping cargo check and998 unique executed tests pass:450 types,
+72 execution-layer,459 beacon-chain,15 lcli plus both existing isolated cases.
+No new skip or expected-root change; all52 independent native vectors across
+both presets and the independent Go material bytes still agree. Evidence,
+source hashes and every failed/successful attempt are retained in
+SDK022-NATIVE-IL-PACKAGE-20261208.json. The component image has not relinked the
+new shipping release executable and is not deployment-qualified.
+
+Next: complete signed package producer/gossip/public/cold transport and native
+external-builder coverage/selection/process; close general Frame IL predicates,
+multi-wrapper scheduling, real deadlines/performance, paired request lifecycle,
+Dora and exact shipping images. Gateway boundary tests use real SDK signatures
+but controlled EL verdicts over opaque codec proofs; actual EL proof interop,
+full own devnet and exact-head hosted CI remain mandatory before PR.
+
 ## 2026-12-08: Complete native IL material transport foundation
 
 The CL can now encode/decode complete original IL statements with borrowed RLP

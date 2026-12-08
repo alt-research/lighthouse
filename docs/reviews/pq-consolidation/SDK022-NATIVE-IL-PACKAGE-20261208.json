@@ -1,0 +1,103 @@
+{
+  "date": "2026-12-08",
+  "parent": "2d5a1d6f7c5003821b11e60fe5a676156b6508c2",
+  "scope": "Distinct complete-material fresh-genesis profile, bounded structural package, sealed native signature plus EL verdict gate, immutable branch-scoped proposer/import snapshots and strict Engine V2. Producer/gossip/cold/builder/real EL proof interoperability and full devnet remain open.",
+  "source_sha256": {
+    ".github/workflows/woof-protocol-components.yml": "338a3d11442410a98a8abffa44c4b614306978cee18b1c78a8b46d3b9be55b20",
+    "beacon_node/beacon_chain/src/beacon_chain.rs": "966e18c9574b906803bc2f831f90537f56a71adf59e4e6da9d31578d55728b11",
+    "beacon_node/beacon_chain/src/block_production/gloas.rs": "435cf91d60b383c987e939a86a29c2dd06857be864f97ee28ee420aa7faf40eb",
+    "beacon_node/beacon_chain/src/inclusion_list_store.rs": "7a3742807825ff5728e2092ff7d6f7e8e84f4087d6a20d1a1e933a1a479c05ec",
+    "beacon_node/beacon_chain/src/inclusion_list_verification/gossip_verified_inclusion_list.rs": "ca2ac86172da4d8c2578c3a61e98c315beb18d4c2b114cb60da3617a1b09a16a",
+    "beacon_node/beacon_chain/src/inclusion_list_verification/mod.rs": "b9b5a5d061cbd667b8acf0073d23871e3e28e65a86d402437e86d331fcc5ebab",
+    "beacon_node/beacon_chain/src/inclusion_list_verification/native_package.rs": "30939e4cb9d30f8893563cf920bbeeff23c68a26e6fa0494da718508ab0bbf58",
+    "beacon_node/beacon_chain/src/inclusion_list_verification/native_package_tests.rs": "bbb717d229f5659fe9aa359804f5edc36f9f22003649489ab3fa5878a4128a90",
+    "beacon_node/beacon_chain/src/payload_envelope_verification/current.rs": "e7528f35e292ab11097015ca0da04307c71488fe539ead169b3eb22a805b6c7d",
+    "beacon_node/beacon_chain/src/test_utils.rs": "3517faec9df4b0039e4cd46c89590f4f929e165cb5965aa41a1e1ed6ef173df4",
+    "beacon_node/execution_layer/src/engine_api/http.rs": "cc2eab3f11a18306a976683e68b151a4555d278a509cf6bc3c3875c568e070f8",
+    "beacon_node/execution_layer/src/test_utils/mock_execution_layer.rs": "26d4d375c0a639dca24a0a878b469a6cfbae3b4db77fc60d1ab3af6ebbc8d02a",
+    "beacon_node/execution_layer/src/test_utils/mod.rs": "adb7c8cfd757caba78bdb5a27d1c5a7da637bfb1c678edd0a51ef50abd242155",
+    "beacon_node/http_api/src/validator/mod.rs": "a4c1fd06e1ba3ec17a68a09352eb2af42a910f351a88625e7e501c5f20ac711c",
+    "beacon_node/network/src/network_beacon_processor/gossip_methods.rs": "fbed9336219bba4336b821cc531a22743d1d8e5050ad5e7a9bc396d83ea30f9d",
+    "consensus/types/src/core/chain_spec.rs": "642078baef7853f1795e03b6f4bc7295ebf73bf4ea414529eab5479a70888cbd",
+    "consensus/types/src/execution/mod.rs": "e39d603c5970acf29ccf063f41b3996bf2fea8b9e854ace812b10d3e73731bf5",
+    "consensus/types/src/execution/native_inclusion_material.rs": "1a7bde2bd60031f5b6c518ea28146be999e4701e3c453c2c50ead12e50a1f941",
+    "consensus/types/src/execution/native_inclusion_package.rs": "04fbb83076c5c4706e65f622afaad8f958537c04832fddbb8b071c8a76598366",
+    "lcli/src/pq_genesis.rs": "aa5656d555427cf10aa2c4070ddea928f914ffe766007d092be90dbc56e0276b"
+  },
+  "checks": {
+    "shipping_locked_check": true,
+    "all_types_library": 450,
+    "all_execution_layer_library": 72,
+    "all_beacon_chain_library": 459,
+    "all_lcli_binary_tests": 15,
+    "existing_isolated_cases_explicitly_executed": 2,
+    "unique_executed_tests": 998,
+    "failed": 0,
+    "new_skips": 0,
+    "unexecuted_existing_ignored_cases": 0,
+    "fixed_schema": "unchanged",
+    "independent_native_vectors": 52,
+    "presets": 2,
+    "independent_go_material_codec": "byte-identical"
+  },
+  "image": {
+    "tag": "lighthouse:pq022-native-il-package",
+    "component_manifest": "sha256:038059f0e73fa76f1674c0a8d3584bfb88ae16744fb308de10714efbce16503b",
+    "deployment_qualified": false,
+    "new_release_executable_relinked": false
+  },
+  "logs": {
+    "docs/reviews/pq-consolidation/sdk022-native-il-package-20261208/first.log.gz": {
+      "sha256": "247d62f2899536caec81ba1cddc4bbdb113d99976110778032b9e95a07b850e3",
+      "uncompressed_sha256": "27e56d63fb1f364c9ca2c04621f0e23d2cd1e679c8af36fa830b4cc2c31e5eb5"
+    },
+    "docs/reviews/pq-consolidation/sdk022-native-il-package-20261208/second.log.gz": {
+      "sha256": "1d653a7e44758ad0b17aed4f6b7bbe975e7c6749d793161f05d0ac23c021a73d",
+      "uncompressed_sha256": "0b84eb45298b15c7a6c15c837346d1e0d03a76558b6a1e524aec829162a21919"
+    },
+    "docs/reviews/pq-consolidation/sdk022-native-il-package-20261208/third.log.gz": {
+      "sha256": "da97d079a3fe265a89186ad32a7d5f19f0c590a35aedc744f169bd853d092a3a",
+      "uncompressed_sha256": "5564f54621cacf97bd54d7388445dcd4ad11a2287ced595c747b245dbb00c55e"
+    },
+    "docs/reviews/pq-consolidation/sdk022-native-il-package-20261208/fourth.log.gz": {
+      "sha256": "49c19f4ed2f53ff07bca54dd020a552c4284b2eb17b53ba70fc7b467870e9eb6",
+      "uncompressed_sha256": "3faa058c669753d1ade7ba40f92cdfaa4acd8bf917fe92f696288d67aea42025"
+    },
+    "docs/reviews/pq-consolidation/sdk022-native-il-package-20261208/fifth.log.gz": {
+      "sha256": "ce588829585e2f8848e348870049ee581da8b77563d84e19561334f4958b64fd",
+      "uncompressed_sha256": "d4565e772e54907df06c059220372aa131f5594b661b757603f58f08a5cd0b2c"
+    },
+    "docs/reviews/pq-consolidation/sdk022-native-il-package-20261208/sixth.log.gz": {
+      "sha256": "8f66714d19174c2a6035fc01d92e7891b02be8ba6987d90c493833660a6dce73",
+      "uncompressed_sha256": "d7b990fe5e90b92339a2c60720f1cb72f71281f8d6a91c897b6165604936ba4d"
+    },
+    "docs/reviews/pq-consolidation/sdk022-native-il-package-20261208/seventh.log.gz": {
+      "sha256": "e89007d1168019f88340d49b95b80089bf04952f280bca2fd35a14d24e1c2f47",
+      "uncompressed_sha256": "fdb90eac84522158c0753e24fb1c437864875c97a828318ee232e15f48b1a4bb"
+    },
+    "docs/reviews/pq-consolidation/sdk022-native-il-package-20261208/eighth.log.gz": {
+      "sha256": "be453d54db78560fcefcfad1b7e8ce0fad34fe43ce859a4cce61c49bda2930c0",
+      "uncompressed_sha256": "97f9705902837854310421e4a14008fd45ec2cbdf68b7022ed892f591dbe95eb"
+    },
+    "docs/reviews/pq-consolidation/sdk022-native-il-package-20261208/fixed-oracle.log.gz": {
+      "sha256": "5b8252d788e1938035546cffc0d0bb6fbe4c652422a644626e8c89a38f887b2f",
+      "uncompressed_sha256": "50a28523f826b5fb7379939c520242c239e1e62c763f4a44f059159bfd3ffc86"
+    },
+    "docs/reviews/pq-consolidation/sdk022-native-il-package-20261208/native-oracle.log.gz": {
+      "sha256": "4dd60abe408133dc7516782676e7966f2a393de59da2fcdac2fcd6c943730cbe",
+      "uncompressed_sha256": "ef545980c7b5ce9f65348cdad60e3abcb0c3a502e895dc70ce62cb0fff22a386"
+    }
+  },
+  "initial_failures_retained": [
+    "Initial slot-clock dereference and exhaustive HTTP import matches required correction.",
+    "The native transport gateway initially used the historical mock transport client; complete boundary tests now explicitly use the shipping profile, while existing consensus-only payload-generator doubles retain their original scope.",
+    "Generic queued mock responses raced background health checks after an injected error; new method-scoped mock responses isolate only their intended RPC and preserve the health checks.",
+    "The first source-guard Dockerfile contained a literal newline in printf and did not parse; the escaped guard was corrected.",
+    "The seventh full regression exposed the overly broad mock-profile change; the final explicit native transport opt-in preserves all existing consensus-only tests and their assertions."
+  ],
+  "qualification_limits": [
+    "Gateway signatures use the genuine SDK022 and carried leaves. Its deliberately opaque EL material fixture plus controlled EL Boolean proves authority/error/store boundaries only, not native EL proof validity.",
+    "Native profile4 network production, gossip, cold retrieval, public full-package APIs, external builder coverage/process and exact shipping binaries remain required.",
+    "No persistent/fresh devnet, push, PR or hosted CI qualification has occurred in this phase."
+  ]
+}

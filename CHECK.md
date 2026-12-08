@@ -1,3 +1,12 @@
+## 2026-12-08: Authenticated full-material native IL activation
+
+- [x] Add a distinct persisted private genesis profile/version for complete IL packages; preserve existing SDK022 signature-only profiles and frozen schemas.
+- [x] Bind unchanged signed IL messages to bounded complete material packages across JSON/SSZ without granting crypto authority from parsing.
+- [x] Verify native signature/committee/branch and EL crypto before atomic store/seen updates; bound local validation and retained package resources.
+- [x] Obtain immutable full-material proposer/attester snapshots and enforce material-aware Engine transport without empty fallback.
+- [ ] Connect complete package production, gossip, public API and cold retrieval; keep external builder and whole-network gates explicit.
+- [x] Run genuine SDK, source-bound regressions/checks and frozen oracles, retain evidence and commit.
+
 ## 2026-12-08: Complete native IL material transport foundation
 
 - [x] Add bounded canonical self-contained RLP material types with independent EL vectors; do not change native bid/block consensus schemas.

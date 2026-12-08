@@ -2102,6 +2102,11 @@ fn publish_native_inclusion_list<T: BeaconChainTypes>(
                 InsertOutcome::Seen
                 | InsertOutcome::SubsequentEquivocation
                 | InsertOutcome::Old => false,
+                InsertOutcome::MaterialRequired | InsertOutcome::Capacity => {
+                    return Err(warp_utils::reject::custom_server_error(
+                        "Native IL material import unavailable".into(),
+                    ));
+                }
             };
             if publish {
                 crate::utils::publish_pubsub_message(
@@ -2182,6 +2187,11 @@ fn publish_inclusion_list<T: BeaconChainTypes>(
                 InsertOutcome::Seen
                 | InsertOutcome::SubsequentEquivocation
                 | InsertOutcome::Old => false,
+                InsertOutcome::MaterialRequired | InsertOutcome::Capacity => {
+                    return Err(warp_utils::reject::custom_server_error(
+                        "Native IL material import unavailable".into(),
+                    ));
+                }
             };
             if publish {
                 crate::utils::publish_pubsub_message(

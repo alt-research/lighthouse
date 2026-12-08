@@ -10,6 +10,8 @@ use crate::inclusion_list_verification::gossip_verified_inclusion_list::GossipVe
 use ssz_types::{BitVector, ProgressiveVariableList};
 use std::collections::{HashMap, HashSet};
 use std::marker::PhantomData;
+use std::sync::Arc;
+use tokio::sync::Semaphore;
 use tree_hash::TreeHash;
 use types::{
     ChainSpec, EthSpec, Hash256, InclusionListCommittee, ProgressiveTransactions,
@@ -53,6 +55,13 @@ pub struct ObservedInclusionListPq022 {
 pub struct ProposerInclusionLists<E: EthSpec> {
     pub transactions: ProgressiveTransactions,
     pub bits: BitVector<E::InclusionListCommitteeSize>,
+    pub materials: Option<Vec<types::NativeInclusionMaterial8288>>,
+}
+
+#[derive(Debug, Clone)]
+pub struct NativeILMaterialSnapshot {
+    pub transactions: Vec<ProgressiveVariableList<u8>>,
+    pub materials: Vec<types::NativeInclusionMaterial8288>,
 }
 
 /// The result of inserting a `SignedInclusionList`. Drives the gossip accept/ignore verdict.
@@ -72,12 +81,22 @@ pub enum InsertOutcome {
     SubsequentEquivocation,
     /// The inclusion list's slot is older than the retained window.
     Old,
+    /// This private profile cannot import an authenticated signature alone.
+    MaterialRequired,
+    /// Local bounded storage is full; do not penalize a valid remote package.
+    Capacity,
 }
 
 #[derive(Debug, PartialEq)]
 pub enum Error {
     /// A bit index was out of range for the committee bitvector.
     Bitfield(ssz::BitfieldError),
+    NativeMaterialUnavailable {
+        slot: Slot,
+        dependent_root: Hash256,
+        validator_index: u64,
+    },
+    NativeMaterialProfileRequired,
 }
 
 impl From<ssz::BitfieldError> for Error {
@@ -97,6 +116,7 @@ struct SlotEntry {
     /// messages. Count at most two distinct authenticated wire roots separately
     /// from equivocation, so this cannot bypass the gossip signature budget.
     native_message_roots: HashMap<DependentRoot, HashMap<u64, HashSet<Hash256>>>,
+    native_materials: HashMap<DependentRoot, HashMap<u64, types::NativeInclusionMaterial8288>>,
 }
 
 pub struct InclusionListStore<E: EthSpec> {
@@ -105,6 +125,9 @@ pub struct InclusionListStore<E: EthSpec> {
     /// One more than `MIN_SLOTS_FOR_INCLUSION_LISTS_REQUESTS` requires. A slot `S` payload
     /// envelope reads the slot `S-1` lists, and might not be processed until the clock is at `S+1`.
     slots_retained: u64,
+    native_materials_required: bool,
+    native_admissions: Arc<Semaphore>,
+    native_work: Arc<Semaphore>,
     _phantom: PhantomData<E>,
 }
 
@@ -125,6 +148,9 @@ impl<E: EthSpec> InclusionListStore<E> {
             slots_retained: spec
                 .min_slots_for_inclusion_lists_requests
                 .saturating_add(1),
+            native_materials_required: spec.consensus_profile.requires_native_il_materials(),
+            native_admissions: Arc::new(Semaphore::new(16)),
+            native_work: Arc::new(Semaphore::new(4)),
             _phantom: PhantomData,
         }
     }
@@ -144,10 +170,125 @@ impl<E: EthSpec> InclusionListStore<E> {
         &mut self,
         verified: GossipVerifiedInclusionList<SignedInclusionListPq022>,
     ) -> InsertOutcome {
+        if self.native_materials_required {
+            return InsertOutcome::MaterialRequired;
+        }
         self.process_authenticated(
             AuthenticatedInclusionList::Pq022(verified.signed_inclusion_list),
             verified.is_timely,
         )
+    }
+
+    pub(crate) fn native_validation_limits(&self) -> (Arc<Semaphore>, Arc<Semaphore>) {
+        (self.native_admissions.clone(), self.native_work.clone())
+    }
+
+    // A package token can only be constructed by the signature + EL verifier
+    // module. Budget checks precede every seen/equivocation mutation.
+    pub(crate) fn process_native_package(
+        &mut self,
+        verified: crate::inclusion_list_verification::native_package::VerifiedNativeILPackage,
+    ) -> InsertOutcome {
+        let (auth, material) = verified.into_parts();
+        let message = &auth.signed_inclusion_list.message;
+        let (slot, root, index) = (
+            message.slot,
+            message.dependent_root,
+            message.validator_index,
+        );
+        if slot < self.lowest_permissible_slot {
+            return InsertOutcome::Old;
+        }
+        let exists = self
+            .slots
+            .get(&slot)
+            .and_then(|entry| entry.native_materials.get(&root))
+            .is_some_and(|by_validator| by_validator.contains_key(&index));
+        if !exists {
+            let mut count = 0usize;
+            let mut bytes = 0usize;
+            for entry in self.slots.values() {
+                for material in entry
+                    .native_materials
+                    .values()
+                    .flat_map(|values| values.values())
+                {
+                    count = count.saturating_add(1);
+                    bytes = bytes.saturating_add(material.as_rlp_bytes().len());
+                }
+            }
+            if count >= 256
+                || bytes.saturating_add(material.as_rlp_bytes().len()) > 64 * 1024 * 1024
+            {
+                return InsertOutcome::Capacity;
+            }
+        }
+        let outcome = self.process_authenticated(
+            AuthenticatedInclusionList::Pq022(auth.signed_inclusion_list),
+            auth.is_timely,
+        );
+        if outcome == InsertOutcome::New {
+            self.slots
+                .entry(slot)
+                .or_default()
+                .native_materials
+                .entry(root)
+                .or_default()
+                .insert(index, material);
+        }
+        outcome
+    }
+
+    /// All original verified materials and their union come from one retained
+    /// view. A missing package is an availability error, never an empty view.
+    pub fn native_material_snapshot(
+        &self,
+        slot: Slot,
+        root: Hash256,
+        only_timely: bool,
+    ) -> Result<NativeILMaterialSnapshot, Error> {
+        if !self.native_materials_required {
+            return Err(Error::NativeMaterialProfileRequired);
+        }
+        let mut snapshot = NativeILMaterialSnapshot {
+            transactions: Vec::new(),
+            materials: Vec::new(),
+        };
+        let Some(entry) = self.slots.get(&slot) else {
+            return Ok(snapshot);
+        };
+        let Some(lists) = entry.by_dependent_root.get(&root) else {
+            return Ok(snapshot);
+        };
+        let mut ordered = lists.iter().collect::<Vec<_>>();
+        ordered.sort_by_key(|(index, _)| **index);
+        let mut seen = HashSet::new();
+        for (index, (list, timely)) in ordered {
+            if only_timely && !*timely
+                || entry
+                    .equivocators
+                    .get(&root)
+                    .is_some_and(|set| set.contains(index))
+            {
+                continue;
+            }
+            let material = entry
+                .native_materials
+                .get(&root)
+                .and_then(|values| values.get(index))
+                .ok_or(Error::NativeMaterialUnavailable {
+                    slot,
+                    dependent_root: root,
+                    validator_index: *index,
+                })?;
+            snapshot.materials.push(material.clone());
+            for wire in list.message().transactions.iter() {
+                if seen.insert(wire.to_vec()) {
+                    snapshot.transactions.push(wire.clone());
+                }
+            }
+        }
+        Ok(snapshot)
     }
 
     fn process_authenticated(
@@ -836,6 +977,180 @@ mod tests {
         assert_eq!(
             store.process_inclusion_list(verified(signed_il(10, 1, root(1), &[0xaa]), true)),
             InsertOutcome::New
+        );
+    }
+}
+
+#[cfg(test)]
+mod native_complete_storage_tests {
+    use super::*;
+    use crate::inclusion_list_verification::native_package::VerifiedNativeILPackage;
+    fn material(tag: u8, proof: Vec<u8>) -> types::NativeInclusionMaterial8288 {
+        let transactions =
+            ProgressiveTransactions::new(vec![ProgressiveVariableList::new(vec![tag]).unwrap()])
+                .unwrap();
+        types::NativeInclusionMaterial8288::from_parts(
+            &transactions,
+            Hash256::ZERO,
+            &types::DependencyProof8288::new(proof).unwrap(),
+        )
+        .unwrap()
+    }
+    // Explicit store-only double: these tests grant no crypto/signature authority.
+    fn auth(
+        slot: Slot,
+        root: Hash256,
+        index: u64,
+        material: &types::NativeInclusionMaterial8288,
+    ) -> GossipVerifiedInclusionList<types::SignedInclusionListPq022> {
+        GossipVerifiedInclusionList {
+            signed_inclusion_list: types::SignedInclusionListPq022 {
+                message: types::InclusionList {
+                    slot,
+                    dependent_root: root,
+                    validator_index: index,
+                    transactions: material.decode().unwrap().transactions,
+                },
+                signature: types::XmssSignatureV022::empty(),
+            },
+            is_timely: true,
+        }
+    }
+    fn store() -> InclusionListStore<types::MinimalEthSpec> {
+        let mut spec = ChainSpec::minimal();
+        spec.consensus_profile = types::ConsensusProfile::Dependency8288Pq022Material;
+        InclusionListStore::new(&spec)
+    }
+    #[test]
+    fn native_complete_store_requires_both_authorities_and_keeps_original_material() {
+        let mut store = store();
+        let slot = Slot::new(1);
+        let root = Hash256::repeat_byte(7);
+        let material = material(1, vec![2]);
+        assert_eq!(
+            store.process_native_inclusion_list(auth(slot, root, 0, &material)),
+            InsertOutcome::MaterialRequired
+        );
+        assert!(!store.seen_two_valid_messages(slot, root, 0));
+        assert!(
+            store
+                .native_material_snapshot(slot, root, true)
+                .unwrap()
+                .transactions
+                .is_empty()
+        );
+        let verified = VerifiedNativeILPackage::store_test_double(
+            auth(slot, root, 0, &material),
+            material.clone(),
+        );
+        assert_eq!(store.process_native_package(verified), InsertOutcome::New);
+        let mut snapshot = store.native_material_snapshot(slot, root, true).unwrap();
+        assert_eq!(snapshot.transactions.len(), 1);
+        assert_eq!(snapshot.materials, vec![material.clone()]);
+        snapshot.transactions.clear();
+        snapshot.materials.clear();
+        assert_eq!(
+            store
+                .native_material_snapshot(slot, root, true)
+                .unwrap()
+                .materials,
+            vec![material.clone()]
+        );
+        let alternate = types::NativeInclusionMaterial8288::from_parts(
+            &material.decode().unwrap().transactions,
+            Hash256::ZERO,
+            &types::DependencyProof8288::new(vec![9]).unwrap(),
+        )
+        .unwrap();
+        assert_eq!(
+            store.process_native_package(VerifiedNativeILPackage::store_test_double(
+                auth(slot, root, 0, &alternate),
+                alternate
+            )),
+            InsertOutcome::Seen
+        );
+        assert!(!store.seen_two_valid_messages(slot, root, 0));
+        assert_eq!(
+            store
+                .native_material_snapshot(slot, root, true)
+                .unwrap()
+                .materials,
+            vec![material]
+        );
+        store.slots.get_mut(&slot).unwrap().native_materials.clear();
+        assert!(matches!(
+            store.native_material_snapshot(slot, root, true),
+            Err(Error::NativeMaterialUnavailable { .. })
+        ));
+    }
+    #[test]
+    fn native_complete_store_capacity_is_local_atomic_and_released_on_prune() {
+        let mut store = store();
+        let slot = Slot::new(1);
+        let material = material(1, vec![2]);
+        for branch in 0..16_u8 {
+            for index in 0..16_u64 {
+                let root = Hash256::repeat_byte(branch);
+                assert_eq!(
+                    store.process_native_package(VerifiedNativeILPackage::store_test_double(
+                        auth(slot, root, index, &material),
+                        material.clone()
+                    )),
+                    InsertOutcome::New
+                );
+            }
+        }
+        let root = Hash256::repeat_byte(17);
+        assert_eq!(
+            store.process_native_package(VerifiedNativeILPackage::store_test_double(
+                auth(slot, root, 0, &material),
+                material.clone()
+            )),
+            InsertOutcome::Capacity
+        );
+        assert!(!store.seen_two_valid_messages(slot, root, 0));
+        assert!(
+            store
+                .get_inclusion_list_transactions(slot, root, false)
+                .is_empty()
+        );
+        store.prune(Slot::new(100));
+        assert_eq!(
+            store.process_native_package(VerifiedNativeILPackage::store_test_double(
+                auth(Slot::new(100), root, 0, &material),
+                material
+            )),
+            InsertOutcome::New
+        );
+    }
+    #[test]
+    fn native_complete_store_enforces_proof_byte_capacity_without_consuming_seen_budget() {
+        let mut store = store();
+        let slot = Slot::new(1);
+        let material = material(1, vec![0; 1_048_576]);
+        for index in 0..63_u64 {
+            let root = Hash256::repeat_byte(index as u8);
+            assert_eq!(
+                store.process_native_package(VerifiedNativeILPackage::store_test_double(
+                    auth(slot, root, 0, &material),
+                    material.clone()
+                )),
+                InsertOutcome::New
+            );
+        }
+        let root = Hash256::repeat_byte(64);
+        assert_eq!(
+            store.process_native_package(VerifiedNativeILPackage::store_test_double(
+                auth(slot, root, 0, &material),
+                material
+            )),
+            InsertOutcome::Capacity
+        );
+        assert!(!store.seen_two_valid_messages(slot, root, 0));
+        assert!(
+            store
+                .get_inclusion_list_transactions(slot, root, false)
+                .is_empty()
         );
     }
 }

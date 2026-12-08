@@ -641,6 +641,7 @@ pub struct HttpJsonRpc {
     private_pq8288: bool,
     dependency8288: bool,
     native_pq_il: bool,
+    native_pq_material: bool,
     pub client: Client,
     pub url: SensitiveUrl,
     pub execution_timeout_multiplier: u32,
@@ -664,6 +665,7 @@ impl HttpJsonRpc {
             private_pq8288: false,
             dependency8288: false,
             native_pq_il: false,
+            native_pq_material: false,
         })
     }
 
@@ -682,6 +684,7 @@ impl HttpJsonRpc {
             private_pq8288: false,
             dependency8288: false,
             native_pq_il: false,
+            native_pq_material: false,
         })
     }
 
@@ -698,6 +701,7 @@ impl HttpJsonRpc {
         self.private_pq8288 = profile.is_private_pq8288();
         self.dependency8288 = profile.is_dependency8288();
         self.native_pq_il = profile.is_pq022();
+        self.native_pq_material = profile.requires_native_il_materials();
         self
     }
 
@@ -1029,6 +1033,15 @@ impl HttpJsonRpc {
         {
             return Err(Error::BadResponse(
                 "native PQ IL sidecar/profile mismatch".into(),
+            ));
+        }
+        if self.native_pq_material
+            && new_payload_request_gloas
+                .native_inclusion_list_materials
+                .is_none()
+        {
+            return Err(Error::BadResponse(
+                "complete native IL profile requires explicit material snapshot".into(),
             ));
         }
         if let Some(materials) = new_payload_request_gloas
@@ -1864,7 +1877,11 @@ impl HttpJsonRpc {
             ForkName::Pq022 => {
                 if (self.native_pq_il
                     && engine_capabilities.get_payload_v8
-                    && engine_capabilities.new_payload_pq_il_v1)
+                    && if self.native_pq_material {
+                        engine_capabilities.new_payload_pq_il_v2
+                    } else {
+                        engine_capabilities.new_payload_pq_il_v1
+                    })
                     || (!self.has_dependency_proof_transport()
                         && engine_capabilities.get_payload_v6)
                 {
@@ -1903,6 +1920,23 @@ impl HttpJsonRpc {
                 }
             }
         }
+        if self.native_pq_material {
+            if !engine_capabilities.new_payload_pq_il_v2
+                || !engine_capabilities.get_inclusion_list_pq_v1
+                || !engine_capabilities.verify_inclusion_list_pq_v1
+            {
+                return Err(Error::RequiredMethodUnsupported(
+                    ENGINE_NEW_PAYLOAD_PQ_IL_V2,
+                ));
+            }
+            if let Some(PayloadAttributes::V5(attributes)) = maybe_payload_attributes.as_ref() {
+                if attributes.dependency_inclusion_materials.is_none() {
+                    return Err(Error::BadResponse(
+                        "complete native IL FCU requires explicit materials".into(),
+                    ));
+                }
+            }
+        }
         if self.native_pq_il {
             if maybe_payload_attributes
                 .as_ref()
@@ -1913,7 +1947,11 @@ impl HttpJsonRpc {
                 ));
             }
             if !engine_capabilities.forkchoice_updated_v5
-                || !engine_capabilities.new_payload_pq_il_v1
+                || if self.native_pq_material {
+                    !engine_capabilities.new_payload_pq_il_v2
+                } else {
+                    !engine_capabilities.new_payload_pq_il_v1
+                }
             {
                 return Err(Error::RequiredMethodUnsupported(
                     "native PQ IL Engine capability",
@@ -3446,5 +3484,79 @@ mod native_pq_il_engine_tests {
             assert!(advertised.contains(&json!(method)));
             assert!(capabilities.to_response().contains(&method));
         }
+    }
+    #[tokio::test]
+    async fn native_complete_profile_requires_explicit_material_snapshot_and_service_capabilities()
+    {
+        let server = MockServer::<E>::unit_testing();
+        let api =
+            client(&server).with_consensus_profile(ConsensusProfile::Dependency8288Pq022Material);
+        let payload = types::ExecutionPayloadGloas::<E> {
+            dependency_proof: Some(types::DependencyProof8288::empty()),
+            ..Default::default()
+        };
+        let requests = ExecutionRequestsPq022::<E>::default();
+        let mut request = NewPayloadRequestGloas {
+            execution_payload: &payload,
+            versioned_hashes: vec![],
+            parent_beacon_block_root: Hash256::ZERO,
+            execution_requests: ExecutionRequestsRef::Pq022(&requests),
+            native_inclusion_list_transactions: Some(ProgressiveTransactions::empty()),
+            native_inclusion_list_materials: None,
+        };
+        assert!(matches!(
+            api.new_payload_v5_gloas(request.clone()).await,
+            Err(Error::BadResponse(_))
+        ));
+        request.native_inclusion_list_materials = Some(vec![]);
+        server.push_preloaded_response(response("VALID", Some(true)));
+        assert!(api.new_payload_v5_gloas(request).await.is_ok());
+        let sent = server.ctx.previous_request.lock().clone().unwrap();
+        assert_eq!(sent["method"], ENGINE_NEW_PAYLOAD_PQ_IL_V2);
+        assert_eq!(sent["params"][5], json!([]));
+        let mut caps = DEFAULT_ENGINE_CAPABILITIES;
+        caps.forkchoice_updated_v5 = true;
+        caps.new_payload_pq_il_v1 = true;
+        caps.new_payload_pq_il_v2 = true;
+        *api.engine_capabilities_cache.lock().await = Some(CachedResponse::new(caps));
+        let state = ForkchoiceState {
+            head_block_hash: ExecutionBlockHash::default(),
+            safe_block_hash: ExecutionBlockHash::default(),
+            finalized_block_hash: ExecutionBlockHash::default(),
+        };
+        assert!(matches!(
+            api.forkchoice_updated(state, None, None).await,
+            Err(Error::RequiredMethodUnsupported(_))
+        ));
+        caps.get_inclusion_list_pq_v1 = true;
+        caps.verify_inclusion_list_pq_v1 = true;
+        *api.engine_capabilities_cache.lock().await = Some(CachedResponse::new(caps));
+        let mut attrs = PayloadAttributes::new(
+            12,
+            Hash256::ZERO,
+            types::Address::ZERO,
+            Some(vec![]),
+            Some(Hash256::ZERO),
+            Some(1),
+            Some(30_000_000),
+            Some(ProgressiveTransactions::empty()),
+        );
+        assert!(matches!(
+            api.forkchoice_updated(state, Some(attrs.clone()), None)
+                .await,
+            Err(Error::BadResponse(_))
+        ));
+        if let PayloadAttributes::V5(value) = &mut attrs {
+            value.dependency_inclusion_materials = Some(vec![]);
+        }
+        caps.new_payload_pq_il_v1 = false;
+        caps.get_payload_v8 = true;
+        *api.engine_capabilities_cache.lock().await = Some(CachedResponse::new(caps));
+        server.push_preloaded_response(json!({"id":STATIC_ID,"jsonrpc":JSONRPC_VERSION,"result":{"payloadStatus":{"status":"VALID","latestValidHash":null,"validationError":null,"inclusionListSatisfied":true},"payloadId":null}}));
+        assert!(
+            api.forkchoice_updated(state, Some(attrs), None)
+                .await
+                .is_ok()
+        );
     }
 }

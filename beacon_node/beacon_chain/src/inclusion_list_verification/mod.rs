@@ -15,6 +15,7 @@ use strum::AsRefStr;
 use types::{BeaconStateError, ChainSpec, Hash256, ProgressiveTransactions, Slot};
 
 pub mod gossip_verified_inclusion_list;
+pub mod native_package;
 
 #[cfg(test)]
 mod tests;

@@ -43,6 +43,37 @@ impl<E: EthSpec> MockExecutionLayer<E> {
         spec: Arc<ChainSpec>,
         kzg: Option<Arc<Kzg>>,
     ) -> Self {
+        Self::new_with_profile(
+            executor,
+            shanghai_time,
+            cancun_time,
+            prague_time,
+            osaka_time,
+            amsterdam_time,
+            heze_time,
+            jwt_key,
+            spec,
+            kzg,
+            types::ConsensusProfile::Historical,
+        )
+    }
+
+    /// Opt in to a shipping profile's method gates. The generic payload
+    /// generator remains a historical transport test double, not a native EL.
+    #[allow(clippy::too_many_arguments)]
+    pub fn new_with_profile(
+        executor: TaskExecutor,
+        shanghai_time: Option<u64>,
+        cancun_time: Option<u64>,
+        prague_time: Option<u64>,
+        osaka_time: Option<u64>,
+        amsterdam_time: Option<u64>,
+        heze_time: Option<u64>,
+        jwt_key: Option<JwtKey>,
+        spec: Arc<ChainSpec>,
+        kzg: Option<Arc<Kzg>>,
+        profile: types::ConsensusProfile,
+    ) -> Self {
         let handle = executor.handle().unwrap();
 
         let jwt_key = jwt_key.unwrap_or_else(JwtKey::random);
@@ -70,7 +101,8 @@ impl<E: EthSpec> MockExecutionLayer<E> {
             suggested_fee_recipient: Some(Address::repeat_byte(42)),
             ..Default::default()
         };
-        let el = ExecutionLayer::from_config(config, executor.clone()).unwrap();
+        let el =
+            ExecutionLayer::from_config_with_profile(config, executor.clone(), profile).unwrap();
 
         Self {
             server,

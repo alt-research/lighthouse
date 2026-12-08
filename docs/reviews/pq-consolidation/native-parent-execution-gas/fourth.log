@@ -1,0 +1,860 @@
+#0 building with "default" instance using docker driver
+
+#1 [internal] load build definition from CL.native-parent-gas.Dockerfile
+#1 transferring dockerfile: 2.38kB done
+#1 DONE 0.0s
+
+#2 resolve image config for docker-image://docker.io/docker/dockerfile:1@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183
+#2 DONE 0.0s
+
+#3 docker-image://docker.io/docker/dockerfile:1@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183
+#3 resolve docker.io/docker/dockerfile:1@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183 done
+#3 CACHED
+
+#4 [internal] load metadata for docker.io/library/lighthouse:pq022-native-builder-journal-store-integration
+#4 DONE 3.3s
+
+#5 [internal] load .dockerignore
+#5 transferring context: 157B done
+#5 DONE 0.0s
+
+#6 [stage-0 1/5] FROM docker.io/library/lighthouse:pq022-native-builder-journal-store-integration@sha256:7e9ec057629b1e807794864371203ece44171b01933023ebcff1607476d5e427
+#6 resolve docker.io/library/lighthouse:pq022-native-builder-journal-store-integration@sha256:7e9ec057629b1e807794864371203ece44171b01933023ebcff1607476d5e427 0.0s done
+#6 DONE 0.0s
+
+#7 [internal] load build context
+#7 transferring context: 234.15kB 0.1s done
+#7 DONE 0.1s
+
+#8 [stage-0 2/5] WORKDIR /lighthouse
+#8 CACHED
+
+#9 [stage-0 3/5] COPY --exclude=.git . .
+#9 DONE 0.5s
+
+#10 [stage-0 4/5] RUN printf '%s\n' '8cb70bcf655c28623447cf56f8f1017f0bdbed6f39fce7392148091989bb1dc4  beacon_node/beacon_chain/src/block_production/native_builder.rs' 'a7f1733f417d180104f483a7b3b37779f9b398bf8b07aa416756fe4b7f2e9910  beacon_node/beacon_chain/src/block_production/native_builder/tests.rs' 'd62723b12f21065b58a9a8af083a09adec99ad380df2be118aaf4b4347c52fdd  beacon_node/beacon_chain/src/observed_execution_payloads.rs' 'd1cd281408a455763352b3963dd1bde1144c8d6ed2524b9e21ea4ad8482933e6  beacon_node/beacon_chain/src/payload_bid_verification/gossip_verified_bid.rs' 'd43b1700375c17234f173ebb37ba6d1d3cc6172c44fa680638173c71732ba050  beacon_node/beacon_chain/src/payload_bid_verification/native_coverage/selection.rs' 'c63171cd8cf5da40e30cc447527ddc75794c0badea2fbf12bf0f34b152aeaa23  beacon_node/store/src/hot_cold_store.rs' 'd53891265d6a2fa035cdaf0f3f02a60d1ca938eeec2822e6e5220a7d52da6bc2  beacon_node/store/src/lib.rs' 'a310c8ad57e4ed9b284830525f1d0be23e6e417e9ba835052e75df9a7d76d867  common/eth2/src/native_builder.rs' '08fdafdd4bb80138d7c10dd48be4123d8a61b28b015898b2e8b23dae6f840cc5  common/eth2/src/native_builder/tests.rs' '6b0caee02cd61cb50b58403f212c0c789a52d8630fda2be9a677710d6bee37a1  beacon_node/store/src/payload_execution_index_tests.rs' | sha256sum --check
+#10 0.072 beacon_node/beacon_chain/src/block_production/native_builder.rs: OK
+#10 0.072 beacon_node/beacon_chain/src/block_production/native_builder/tests.rs: OK
+#10 0.072 beacon_node/beacon_chain/src/observed_execution_payloads.rs: OK
+#10 0.072 beacon_node/beacon_chain/src/payload_bid_verification/gossip_verified_bid.rs: OK
+#10 0.072 beacon_node/beacon_chain/src/payload_bid_verification/native_coverage/selection.rs: OK
+#10 0.072 beacon_node/store/src/hot_cold_store.rs: OK
+#10 0.072 beacon_node/store/src/lib.rs: OK
+#10 0.073 common/eth2/src/native_builder.rs: OK
+#10 0.073 common/eth2/src/native_builder/tests.rs: OK
+#10 0.073 beacon_node/store/src/payload_execution_index_tests.rs: OK
+#10 DONE 0.1s
+
+#11 [stage-0 5/5] RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,id=lighthouse-target-cgu1,target=/lighthouse/target,sharing=locked test -n "parent-gas-fourth-20261209-a" && find . -path ./refs -prune -o -path ./target -prune -o -path ./.git -prune -o -type f \( -name '*.rs' -o -name Cargo.toml -o -name Cargo.lock \) -exec touch {} + && cargo check --locked --release --tests -p lighthouse -p lcli -p beacon_chain -p store -p eth2 --features portable,spec-minimal --message-format=short && cargo test --locked --release -p store --lib --features types/portable,spec-minimal --message-format=short && FORK_NAME=heze cargo test --locked --release -p beacon_chain --lib --features portable,spec-minimal --message-format=short && cargo test --locked --release -p eth2 --lib --features types/portable,spec-minimal --message-format=short
+#11 1.382     Checking fixed_bytes v0.1.0 (/lighthouse/consensus/fixed_bytes)
+#11 1.385     Checking xmss v0.1.0 (/lighthouse/crypto/xmss)
+#11 1.398     Checking bls v0.2.0 (/lighthouse/crypto/bls)
+#11 1.409     Checking merkle_proof v0.2.0 (/lighthouse/consensus/merkle_proof)
+#11 1.427     Checking swap_or_not_shuffle v0.2.0 (/lighthouse/consensus/swap_or_not_shuffle)
+#11 1.433     Checking eth2_interop_keypairs v0.2.0 (/lighthouse/common/eth2_interop_keypairs)
+#11 1.445     Checking kzg v0.1.0 (/lighthouse/crypto/kzg)
+#11 1.451     Checking int_to_bytes v0.2.0 (/lighthouse/consensus/int_to_bytes)
+#11 1.464     Checking metrics v0.2.0 (/lighthouse/common/metrics)
+#11 1.476     Checking types v0.2.1 (/lighthouse/consensus/types)
+#11 1.483     Checking eth2_key_derivation v0.1.0 (/lighthouse/crypto/eth2_key_derivation)
+#11 1.505     Checking eth2_keystore v0.1.0 (/lighthouse/crypto/eth2_keystore)
+#11 1.561    Compiling pq_prover v0.1.0 (/lighthouse/beacon_node/pq_prover)
+#11 1.631     Checking pq_measurement v0.1.0 (/lighthouse/common/pq_measurement)
+#11 1.709     Checking pretty_reqwest_error v0.1.0 (/lighthouse/common/pretty_reqwest_error)
+#11 1.772    Compiling workspace_members v0.1.0 (/lighthouse/common/workspace_members)
+#11 1.863     Checking logging v0.2.0 (/lighthouse/common/logging)
+#11 1.946    Compiling lighthouse_version v8.4.0-rc.0 (/lighthouse/common/lighthouse_version)
+#11 4.977     Checking state_processing v0.2.0 (/lighthouse/consensus/state_processing)
+#11 5.182     Checking builder_types v0.1.0 (/lighthouse/common/builder_types)
+#11 5.259     Checking proto_array v0.2.0 (/lighthouse/consensus/proto_array)
+#11 5.388     Checking eip_3076 v0.1.0 (/lighthouse/common/eip_3076)
+#11 5.427     Checking fork_choice v0.1.0 (/lighthouse/consensus/fork_choice)
+#11 5.509     Checking eth2 v0.1.0 (/lighthouse/common/eth2)
+#11 6.040    Compiling eth2_config v0.2.0 (/lighthouse/common/eth2_config)
+#11 6.074    Compiling eth2_network_config v0.2.0 (/lighthouse/common/eth2_network_config)
+#11 6.155     Checking task_executor v0.1.0 (/lighthouse/common/task_executor)
+#11 6.212     Checking filesystem v0.1.0 (/lighthouse/common/filesystem)
+#11 6.226     Checking slot_clock v0.2.0 (/lighthouse/common/slot_clock)
+#11 6.256     Checking genesis v0.2.0 (/lighthouse/beacon_node/genesis)
+#11 6.317     Checking builder_client v0.1.0 (/lighthouse/beacon_node/builder_client)
+#11 6.451     Checking execution_layer v0.1.0 (/lighthouse/beacon_node/execution_layer)
+#11 6.520     Checking clap_utils v0.1.0 (/lighthouse/common/clap_utils)
+#11 6.552     Checking directory v0.1.0 (/lighthouse/common/directory)
+#11 6.579     Checking store v0.2.0 (/lighthouse/beacon_node/store)
+#11 6.878     Checking slasher v0.1.0 (/lighthouse/slasher)
+#11 6.965     Checking operation_pool v0.2.0 (/lighthouse/beacon_node/operation_pool)
+#11 7.004    Compiling deposit_contract v0.2.0 (/lighthouse/common/deposit_contract)
+#11 7.067     Checking lockfile v0.1.0 (/lighthouse/common/lockfile)
+#11 7.081     Checking fast_confirmation v0.1.0 (/lighthouse/consensus/fast_confirmation)
+#11 7.138     Checking proof_engine v0.1.0 (/lighthouse/beacon_node/proof_engine)
+#11 7.178     Checking oneshot_broadcast v0.1.0 (/lighthouse/common/oneshot_broadcast)
+#11 7.193     Checking beacon_chain v0.2.0 (/lighthouse/beacon_node/beacon_chain)
+#11 7.416     Checking eth2_wallet v0.1.0 (/lighthouse/crypto/eth2_wallet)
+#11 7.441     Checking lru_cache v0.1.0 (/lighthouse/common/lru_cache)
+#11 7.455     Checking network_utils v0.1.0 (/lighthouse/common/network_utils)
+#11 7.486     Checking validator_dir v0.1.0 (/lighthouse/common/validator_dir)
+#11 7.522     Checking lighthouse_network v0.2.0 (/lighthouse/beacon_node/lighthouse_network)
+#11 8.039     Checking account_utils v0.1.0 (/lighthouse/common/account_utils)
+#11 8.099     Checking environment v0.1.2 (/lighthouse/lighthouse/environment)
+#11 8.161     Checking health_metrics v0.1.0 (/lighthouse/common/health_metrics)
+#11 8.203     Checking slashing_protection v0.1.0 (/lighthouse/validator_client/slashing_protection)
+#11 8.295     Checking axum_utils v0.1.0 (/lighthouse/common/axum_utils)
+#11 8.327     Checking validator_metrics v0.1.0 (/lighthouse/validator_client/validator_metrics)
+#11 8.343     Checking malloc_utils v0.1.0 (/lighthouse/common/malloc_utils)
+#11 8.363     Checking system_health v0.1.0 (/lighthouse/common/system_health)
+#11 8.446     Checking warp_utils v0.1.0 (/lighthouse/common/warp_utils)
+#11 8.461     Checking beacon_processor v0.1.0 (/lighthouse/beacon_node/beacon_processor)
+#11 8.507     Checking beacon_node_fallback v0.1.0 (/lighthouse/validator_client/beacon_node_fallback)
+#11 8.623     Checking network v0.2.0 (/lighthouse/beacon_node/network)
+#11 8.655     Checking validator_store v0.1.0 (/lighthouse/validator_client/validator_store)
+#11 8.715     Checking signing_method v0.1.0 (/lighthouse/validator_client/signing_method)
+#11 8.773     Checking monitoring_api v0.1.0 (/lighthouse/common/monitoring_api)
+#11 8.861     Checking initialized_validators v0.1.0 (/lighthouse/validator_client/initialized_validators)
+#11 8.950     Checking doppelganger_service v0.1.0 (/lighthouse/validator_client/doppelganger_service)
+#11 9.035     Checking http_metrics v0.1.0 (/lighthouse/beacon_node/http_metrics)
+#11 9.158     Checking timer v0.2.0 (/lighthouse/beacon_node/timer)
+#11 9.219     Checking builder_store v0.1.0 (/lighthouse/validator_client/builder_store)
+#11 9.283     Checking graffiti_file v0.1.0 (/lighthouse/validator_client/graffiti_file)
+#11 9.318     Checking validator_services v0.1.0 (/lighthouse/validator_client/validator_services)
+#11 9.666     Checking http_api v0.1.0 (/lighthouse/beacon_node/http_api)
+#11 9.852     Checking slasher_service v0.1.0 (/lighthouse/slasher/service)
+#11 9.941     Checking lighthouse_validator_store v0.1.0 (/lighthouse/validator_client/lighthouse_validator_store)
+#11 10.16     Checking client v0.2.0 (/lighthouse/beacon_node/client)
+#11 10.18     Checking validator_http_metrics v0.1.0 (/lighthouse/validator_client/http_metrics)
+#11 10.28     Checking validator_http_api v0.1.0 (/lighthouse/validator_client/http_api)
+#11 10.41     Checking beacon_node v8.4.0-rc.0 (/lighthouse/beacon_node)
+#11 10.57     Checking eth2_wallet_manager v0.1.0 (/lighthouse/common/eth2_wallet_manager)
+#11 10.59    Compiling lighthouse v8.4.0-rc.0 (/lighthouse/lighthouse)
+#11 10.63     Checking account_manager v8.4.0-rc.0 (/lighthouse/account_manager)
+#11 10.72     Checking database_manager v0.1.0 (/lighthouse/database_manager)
+#11 10.85     Checking boot_node v8.4.0-rc.0 (/lighthouse/boot_node)
+#11 10.95     Checking validator_manager v0.1.0 (/lighthouse/validator_manager)
+#11 11.07     Checking tracing_samplers v0.1.0 (/lighthouse/common/tracing_samplers)
+#11 12.55     Checking validator_client v8.4.0-rc.0 (/lighthouse/validator_client)
+#11 13.57     Checking lcli v8.4.0-rc.0 (/lighthouse/lcli)
+#11 15.20     Finished `release` profile [optimized] target(s) in 14.23s
+#11 15.92    Compiling fixed_bytes v0.1.0 (/lighthouse/consensus/fixed_bytes)
+#11 15.92    Compiling xmss v0.1.0 (/lighthouse/crypto/xmss)
+#11 15.97    Compiling bls v0.2.0 (/lighthouse/crypto/bls)
+#11 16.01    Compiling milhouse v0.9.0 (https://github.com/sigp/milhouse?rev=d67aabd2a7c405b3c16f4aaff159b137dc5b5e38#d67aabd2)
+#11 16.27    Compiling eth2_interop_keypairs v0.2.0 (/lighthouse/common/eth2_interop_keypairs)
+#11 16.36    Compiling swap_or_not_shuffle v0.2.0 (/lighthouse/consensus/swap_or_not_shuffle)
+#11 16.38    Compiling merkle_proof v0.2.0 (/lighthouse/consensus/merkle_proof)
+#11 16.41    Compiling kzg v0.1.0 (/lighthouse/crypto/kzg)
+#11 16.61    Compiling int_to_bytes v0.2.0 (/lighthouse/consensus/int_to_bytes)
+#11 16.77    Compiling libp2p-identity v0.3.1
+#11 17.33    Compiling types v0.2.1 (/lighthouse/consensus/types)
+#11 17.52    Compiling multiaddr v0.19.1
+#11 18.19    Compiling libp2p-core v0.44.0 (https://github.com/fyInALT/rust-libp2p?rev=3bf763f9978627d96ef45f9902cd1fcaec103879#3bf763f9)
+#11 18.82    Compiling metrics v0.2.0 (/lighthouse/common/metrics)
+#11 18.86    Compiling libp2p-swarm v0.49.0 (https://github.com/fyInALT/rust-libp2p?rev=3bf763f9978627d96ef45f9902cd1fcaec103879#3bf763f9)
+#11 20.10    Compiling pq_measurement v0.1.0 (/lighthouse/common/pq_measurement)
+#11 24.47    Compiling pq_prover v0.1.0 (/lighthouse/beacon_node/pq_prover)
+#11 25.82    Compiling enr v0.14.0
+#11 26.52    Compiling pretty_reqwest_error v0.1.0 (/lighthouse/common/pretty_reqwest_error)
+#11 26.54    Compiling eth2_config v0.2.0 (/lighthouse/common/eth2_config)
+#11 26.57    Compiling eth2_network_config v0.2.0 (/lighthouse/common/eth2_network_config)
+#11 27.04    Compiling logging v0.2.0 (/lighthouse/common/logging)
+#11 28.90    Compiling state_processing v0.2.0 (/lighthouse/consensus/state_processing)
+#11 30.87    Compiling libp2p-gossipsub v0.51.0 (https://github.com/fyInALT/rust-libp2p?rev=3bf763f9978627d96ef45f9902cd1fcaec103879#3bf763f9)
+#11 34.58    Compiling libp2p-tls v0.7.0 (https://github.com/fyInALT/rust-libp2p?rev=3bf763f9978627d96ef45f9902cd1fcaec103879#3bf763f9)
+#11 34.98    Compiling num-bigint-dig v0.8.6
+#11 35.03    Compiling libp2p-identify v0.49.0 (https://github.com/fyInALT/rust-libp2p?rev=3bf763f9978627d96ef45f9902cd1fcaec103879#3bf763f9)
+#11 36.11    Compiling proto_array v0.2.0 (/lighthouse/consensus/proto_array)
+#11 36.37    Compiling alloy-consensus v1.8.3
+#11 37.78    Compiling libp2p-noise v0.47.0 (https://github.com/fyInALT/rust-libp2p?rev=3bf763f9978627d96ef45f9902cd1fcaec103879#3bf763f9)
+#11 38.27    Compiling libp2p-upnp v0.8.0 (https://github.com/fyInALT/rust-libp2p?rev=3bf763f9978627d96ef45f9902cd1fcaec103879#3bf763f9)
+#11 40.96    Compiling libp2p-quic v0.14.0 (https://github.com/fyInALT/rust-libp2p?rev=3bf763f9978627d96ef45f9902cd1fcaec103879#3bf763f9)
+#11 42.49    Compiling eth2_key_derivation v0.1.0 (/lighthouse/crypto/eth2_key_derivation)
+#11 42.70    Compiling libp2p-metrics v0.19.0 (https://github.com/fyInALT/rust-libp2p?rev=3bf763f9978627d96ef45f9902cd1fcaec103879#3bf763f9)
+#11 43.41    Compiling libp2p-yamux v0.48.0 (https://github.com/fyInALT/rust-libp2p?rev=3bf763f9978627d96ef45f9902cd1fcaec103879#3bf763f9)
+#11 43.48    Compiling libp2p-dns v0.45.1 (https://github.com/fyInALT/rust-libp2p?rev=3bf763f9978627d96ef45f9902cd1fcaec103879#3bf763f9)
+#11 43.60    Compiling libp2p-tcp v0.45.0 (https://github.com/fyInALT/rust-libp2p?rev=3bf763f9978627d96ef45f9902cd1fcaec103879#3bf763f9)
+#11 43.97    Compiling libp2p-allow-block-list v0.8.0 (https://github.com/fyInALT/rust-libp2p?rev=3bf763f9978627d96ef45f9902cd1fcaec103879#3bf763f9)
+#11 44.07    Compiling libp2p-connection-limits v0.8.0 (https://github.com/fyInALT/rust-libp2p?rev=3bf763f9978627d96ef45f9902cd1fcaec103879#3bf763f9)
+#11 44.30    Compiling eth2_keystore v0.1.0 (/lighthouse/crypto/eth2_keystore)
+#11 44.61    Compiling libp2p v0.58.0 (https://github.com/fyInALT/rust-libp2p?rev=3bf763f9978627d96ef45f9902cd1fcaec103879#3bf763f9)
+#11 44.97    Compiling clap_utils v0.1.0 (/lighthouse/common/clap_utils)
+#11 45.08    Compiling fork_choice v0.1.0 (/lighthouse/consensus/fork_choice)
+#11 45.50    Compiling lighthouse_version v8.4.0-rc.0 (/lighthouse/common/lighthouse_version)
+#11 45.51    Compiling builder_types v0.1.0 (/lighthouse/common/builder_types)
+#11 46.05    Compiling eip_3076 v0.1.0 (/lighthouse/common/eip_3076)
+#11 46.19    Compiling eth2 v0.1.0 (/lighthouse/common/eth2)
+#11 46.33    Compiling directory v0.1.0 (/lighthouse/common/directory)
+#11 46.42    Compiling alloy-sol-types v1.7.3
+#11 47.24    Compiling alloy-network-primitives v1.8.3
+#11 47.30    Compiling alloy-consensus-any v1.8.3
+#11 47.42    Compiling slot_clock v0.2.0 (/lighthouse/common/slot_clock)
+#11 47.51    Compiling task_executor v0.1.0 (/lighthouse/common/task_executor)
+#11 47.56    Compiling alloy-rpc-types-eth v1.8.3
+#11 49.20    Compiling builder_client v0.1.0 (/lighthouse/beacon_node/builder_client)
+#11 49.60    Compiling store v0.2.0 (/lighthouse/beacon_node/store)
+#11 50.25    Compiling filesystem v0.1.0 (/lighthouse/common/filesystem)
+#11 50.26    Compiling slasher v0.1.0 (/lighthouse/slasher)
+#11 50.99    Compiling operation_pool v0.2.0 (/lighthouse/beacon_node/operation_pool)
+#11 51.31    Compiling execution_layer v0.1.0 (/lighthouse/beacon_node/execution_layer)
+#11 51.81    Compiling plotters v0.3.7
+#11 52.21    Compiling fast_confirmation v0.1.0 (/lighthouse/consensus/fast_confirmation)
+#11 52.66    Compiling genesis v0.2.0 (/lighthouse/beacon_node/genesis)
+#11 53.18    Compiling proof_engine v0.1.0 (/lighthouse/beacon_node/proof_engine)
+#11 53.26    Compiling oneshot_broadcast v0.1.0 (/lighthouse/common/oneshot_broadcast)
+#11 53.28    Compiling criterion v0.8.2
+#11 56.70    Compiling beacon_chain v0.2.0 (/lighthouse/beacon_node/beacon_chain)
+#11 91.25     Finished `release` profile [optimized] target(s) in 1m 15s
+#11 91.27      Running unittests src/lib.rs (target/release/deps/store-7fa15cd89340f29e)
+#11 91.27 
+#11 91.27 running 33 tests
+#11 91.27 test config::test::check_compatibility_hierarchy_config_incompatible ... ok
+#11 91.27 test config::test::check_compatibility_ok ... ok
+#11 91.27 test config::test::on_disk_config_v22_roundtrip ... ok
+#11 91.27 test hdiff::tests::compressed_validators_diff ... ok
+#11 91.27 test hdiff::tests::compressed_u64_vs_bytes_diff ... ok
+#11 91.27 test hdiff::tests::default_storage_strategy ... ok
+#11 91.27 test hdiff::tests::empty_registry_fork_diff_and_malformed_transition_are_atomic ... ok
+#11 91.27 test hdiff::tests::hdiff_version_stability ... ok
+#11 91.27 test hdiff::tests::next_snapshot_slot ... ok
+#11 91.27 test hdiff::tests::legacy_registry_diff_retains_historical_bytes_and_crosses_pq_boundary ... ok
+#11 91.28 test hdiff::tests::pq_state_diff_round_trip ... ok
+#11 91.28 test hot_cold_store::tests::current_profile_identity_rejects_reinterpretation_before_metadata_writes ... ok
+#11 91.28 test hot_cold_store::tests::eip8483_registry_history_checks_native_hot_cold_and_malformed_records ... ok
+#11 91.28 test hot_cold_store::tests::payload_pruning_fast_path_skips_withheld_gloas_blocks ... ok
+#11 91.28 test hdiff::tests::slots_retained_invariant ... ok
+#11 91.28 test hot_cold_store::tests::pq_registry_history_checks_hot_and_cold_slots_and_retained_authentication ... ok
+#11 91.28 test impls::signed_execution_payload_envelope::tests::current_authentication_survives_body_pruning_and_is_deleted_with_its_summary ... ok
+#11 91.28 test impls::signed_execution_payload_envelope::tests::distinct_summary_column_retains_exact_registrations_and_legacy_bytes ... ok
+#11 91.28 test invariants::tests::payload_body_summary_consistency_checks_keys_only ... ok
+#11 91.28 test hot_cold_store::tests::pq_genesis_snapshot_matches_ethpandaops ... ok
+#11 91.28 test hdiff::tests::current_state_diffs_preserve_all_native_registries_and_sparse_roots ... ok
+#11 91.28 test light_client_update::tests::native_predecessor_keeps_existing_gloas_storage_tag_and_exact_bytes ... ok
+#11 91.28 test payload_execution_index_tests::actual_summary_index_survives_body_pruning_and_refuses_stale_or_malformed_hints ... ok
+#11 91.28 test payload_execution_index_tests::genesis_anchor_is_explicit_and_a_bid_is_never_a_substitute_for_a_payload ... ok
+#11 91.28 test payload_execution_index_tests::legacy_index_recovery_is_bounded_and_ignores_empty_block_bid_gas ... ok
+#11 91.28 test tests::exists ... ok
+#11 91.28 test tests::memorydb ... ok
+#11 91.28 test tests::payload_envelope_summary_survives_payload_pruning ... ok
+#11 91.31 test hdiff::tests::closest_layer_points_unique ... ok
+#11 91.31 test tests::test_get_col_from_key ... ok
+#11 91.33 test tests::simplediskdb ... ok
+#11 92.39 test iter::test::block_root_iter ... ok
+#11 92.39 test iter::test::state_root_iter ... ok
+#11 92.39 
+#11 92.39 test result: ok. 33 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.12s
+#11 92.39 
+#11 92.70    Compiling fixed_bytes v0.1.0 (/lighthouse/consensus/fixed_bytes)
+#11 92.70    Compiling xmss v0.1.0 (/lighthouse/crypto/xmss)
+#11 92.73    Compiling bls v0.2.0 (/lighthouse/crypto/bls)
+#11 92.75    Compiling merkle_proof v0.2.0 (/lighthouse/consensus/merkle_proof)
+#11 92.78    Compiling eth2_interop_keypairs v0.2.0 (/lighthouse/common/eth2_interop_keypairs)
+#11 92.78    Compiling swap_or_not_shuffle v0.2.0 (/lighthouse/consensus/swap_or_not_shuffle)
+#11 92.81    Compiling kzg v0.1.0 (/lighthouse/crypto/kzg)
+#11 92.83    Compiling pq_prover v0.1.0 (/lighthouse/beacon_node/pq_prover)
+#11 92.88    Compiling types v0.2.1 (/lighthouse/consensus/types)
+#11 92.89    Compiling logging v0.2.0 (/lighthouse/common/logging)
+#11 93.01    Compiling eth2_key_derivation v0.1.0 (/lighthouse/crypto/eth2_key_derivation)
+#11 93.04    Compiling eth2_keystore v0.1.0 (/lighthouse/crypto/eth2_keystore)
+#11 96.43    Compiling state_processing v0.2.0 (/lighthouse/consensus/state_processing)
+#11 96.70    Compiling proto_array v0.2.0 (/lighthouse/consensus/proto_array)
+#11 96.86    Compiling eth2_config v0.2.0 (/lighthouse/common/eth2_config)
+#11 96.90    Compiling eth2_network_config v0.2.0 (/lighthouse/common/eth2_network_config)
+#11 96.90    Compiling fork_choice v0.1.0 (/lighthouse/consensus/fork_choice)
+#11 97.01    Compiling builder_types v0.1.0 (/lighthouse/common/builder_types)
+#11 97.07    Compiling clap_utils v0.1.0 (/lighthouse/common/clap_utils)
+#11 97.10    Compiling eip_3076 v0.1.0 (/lighthouse/common/eip_3076)
+#11 97.12    Compiling directory v0.1.0 (/lighthouse/common/directory)
+#11 97.16    Compiling eth2 v0.1.0 (/lighthouse/common/eth2)
+#11 97.17    Compiling slot_clock v0.2.0 (/lighthouse/common/slot_clock)
+#11 97.22    Compiling store v0.2.0 (/lighthouse/beacon_node/store)
+#11 98.91    Compiling builder_client v0.1.0 (/lighthouse/beacon_node/builder_client)
+#11 99.15    Compiling execution_layer v0.1.0 (/lighthouse/beacon_node/execution_layer)
+#11 99.20    Compiling operation_pool v0.2.0 (/lighthouse/beacon_node/operation_pool)
+#11 99.33    Compiling fast_confirmation v0.1.0 (/lighthouse/consensus/fast_confirmation)
+#11 99.40    Compiling genesis v0.2.0 (/lighthouse/beacon_node/genesis)
+#11 99.48    Compiling slasher v0.1.0 (/lighthouse/slasher)
+#11 99.60    Compiling proof_engine v0.1.0 (/lighthouse/beacon_node/proof_engine)
+#11 100.7    Compiling beacon_chain v0.2.0 (/lighthouse/beacon_node/beacon_chain)
+#11 201.0     Finished `release` profile [optimized] target(s) in 1m 48s
+#11 201.0      Running unittests src/lib.rs (target/release/deps/beacon_chain-4809d6f1827b4990)
+#11 201.0 
+#11 201.0 running 478 tests
+#11 201.0 test attestation_verification::attestation_epoch_boundary_tests::previous_epoch_includes_exact_upper_clock_disparity ... ok
+#11 201.0 test attestation_verification::payload_verdict_tests::present_payload_needs_actual_el_verdict ... ok
+#11 201.0 test beacon_chain::tests::cl_import_failure_keeps_invalid_input_distinct_from_missing_dependency ... ok
+#11 201.0 test beacon_chain::tests::zero_hash_gloas_bid_is_an_empty_parent ... ok
+#11 201.0 test beacon_fork_choice_store::tests::balances_cache_hit_matches_justified_state ... ok
+#11 201.0 test attestation_simulator::async_progress_tests::blocked_simulation_preserves_async_progress_and_bounds_pending_work ... ok
+#11 201.0 test block_production::bid_selection::tests::always_prefer_beats_higher_local ... ok
+#11 201.0 test block_production::bid_selection::tests::below_min_bid_gossip_loses_to_floor_clearing_direct ... ok
+#11 201.0 test block_production::bid_selection::tests::below_min_bid_loses_to_local_regardless_of_value ... ok
+#11 201.0 test block_production::bid_selection::tests::below_min_bid_wins_when_it_is_the_only_option ... ok
+#11 201.0 test block_production::bid_selection::tests::boost_amplifies_external ... ok
+#11 201.0 test block_production::bid_selection::tests::demoted_direct_bid_ranks_like_a_demoted_gossip_bid ... ok
+#11 201.0 test block_production::bid_selection::tests::demoted_external_loses_to_cheaper_local ... ok
+#11 201.0 test block_production::bid_selection::tests::demoted_external_wins_when_local_build_failed ... ok
+#11 201.0 test block_production::bid_selection::tests::demoted_externals_still_rank_by_value_among_themselves ... ok
+#11 201.0 test block_production::bid_selection::tests::direct_bid_counts_execution_payment ... ok
+#11 201.0 test block_production::bid_selection::tests::direct_winner_carries_builder_url ... ok
+#11 201.0 test block_production::bid_selection::tests::el_override_beats_any_external ... ok
+#11 201.0 test block_production::bid_selection::tests::external_only_wins_when_no_local ... ok
+#11 201.0 test block_production::bid_selection::tests::external_wins_when_strictly_higher ... ok
+#11 201.0 test block_production::bid_selection::tests::floor_clearing_bid_beats_below_min_bid ... ok
+#11 201.0 test block_production::bid_selection::tests::huge_payment_sums_exactly_in_wei ... ok
+#11 201.0 test block_production::bid_selection::tests::local_only_wins ... ok
+#11 201.0 test block_production::bid_selection::tests::local_wins_value_tie ... ok
+#11 201.0 test block_production::bid_selection::tests::max_execution_payment_clamps_ranking_but_not_reported_value ... ok
+#11 201.0 test block_production::bid_selection::tests::min_bid_floor_uses_trusted_value ... ok
+#11 201.0 test block_production::bid_selection::tests::nothing_viable_is_none ... ok
+#11 201.0 test block_production::bid_selection::tests::ranks_highest_across_sources ... ok
+#11 201.0 test block_production::bid_selection::tests::two_always_prefer_ranked_by_value ... ok
+#11 201.0 test block_production::bid_selection::tests::zero_value_always_prefer_loses_to_local ... ok
+#11 201.0 test block_production::gloas::tests::cross_pubkey_consolidation_filters_voluntary_exit_for_source_only ... ok
+#11 201.0 test block_production::gloas::tests::empty_parent_requests_preserve_voluntary_exits ... ok
+#11 201.0 test block_production::gloas::tests::full_exit_withdrawal_request_filters_matching_voluntary_exit ... ok
+#11 201.0 test block_production::gloas::tests::partial_withdrawal_request_filters_matching_voluntary_exit ... ok
+#11 201.0 test block_production::gloas::tests::self_consolidation_does_not_filter_voluntary_exit ... ok
+#11 201.1 test beacon_fork_choice_store::tests::signed_reference_committee_membership_survives_cold_restore_and_current_inputs ... ok
+#11 221.3 test block_production::native_builder::tests::native_builder_inputs_actual_parent_authenticated_preferences_and_inactive_role ... FAILED
+#11 229.7 test block_production::native_builder::tests::native_builder_inputs_keep_late_verified_originals_and_unsigned_committee_roots ... FAILED
+#11 229.7 test beacon_block_streamer::tests::check_all_blocks_from_altair_to_fulu ... ok
+#11 229.7 test block_times_cache::test::observed_time_uses_minimum ... ok
+#11 229.7 test block_verification_types::tests::range_sync_block_new_rejects_gloas_block ... ok
+#11 237.2 test builder::test::interop_state ... ok
+#11 237.3 test attestation_verification::pq::native_gossip_tests::native_batch_gossip_proof_and_packing_use_the_sdk022_family ... ok
+#11 237.4 test captured_partial_consumers::captured_gloas_rows_reach_real_state_validation_and_pending_availability ... ok
+#11 237.4 test captured_partial_consumers::independent_delivered_columns_reach_real_kzg_consumer ... ignored, requires retained encrypted Rust/JS peer exchanges
+#11 237.4 test circuit_breaker::tests::ban_lifecycle ... ok
+#11 237.4 test circuit_breaker::tests::ban_same_block_is_idempotent ... ok
+#11 237.4 test circuit_breaker::tests::ban_slots_clamped_to_slots_per_epoch ... ok
+#11 237.4 test circuit_breaker::tests::builder_payment_quorum_matches_spec ... ok
+#11 237.5 test circuit_breaker::tests::consecutive_missed_ignores_empty_slots_entirely ... ok
+#11 237.6 test block_production::native_builder::tests::native_builder_inputs_precompute_before_ptc_and_own_separate_response_capacity ... ok
+#11 237.6 test block_production::native_builder::tests::native_builder_inputs_queue_cancellation_and_stale_clock_release_admission ... ok
+#11 237.6 test circuit_breaker::tests::consecutive_missed_is_zero_when_latest_payload_present ... ok
+#11 237.7 test circuit_breaker::tests::consecutive_missed_skips_empty_slots_and_stops_at_present ... ok
+#11 237.7 test circuit_breaker::tests::evaluate_skips_boundaries ... ok
+#11 237.7 test circuit_breaker::tests::consecutive_missed_stops_at_previous_epoch ... ok
+#11 237.7 test circuit_breaker::tests::evaluate_skips_disabled ... ok
+#11 237.7 test circuit_breaker::tests::is_banned_disabled ... ok
+#11 237.7 test circuit_breaker::tests::consecutive_missed_walks_back_to_genesis ... ok
+#11 237.8 test circuit_breaker::tests::evaluate_skips_for_state_end_to_end ... ok
+#11 237.8 test circuit_breaker::tests::second_offence_adds_entry_without_touching_first ... ok
+#11 237.8 test circuit_breaker::tests::should_ban_truth_table ... ok
+#11 237.8 test circuit_breaker::tests::previous_slot_takes_fork_choice_verdict ... ok
+#11 237.8 test circuit_breaker::tests::is_banned_uses_state_block_roots_for_canonicity ... ok
+#11 237.8 test circuit_breaker::tests::slot_status_classification ... ok
+#11 237.9 test circuit_breaker::tests::slot_status_rejects_pre_gloas_state ... ok
+#11 237.9 test circuit_breaker::tests::uncharged_misses_are_neutral ... ok
+#11 237.9 test circuit_breaker::tests::window_counts_only_missed_payloads_in_last_epoch ... ok
+#11 237.9 test custody_context::tests::attempt_backfill_with_invalid_cgc ... ok
+#11 237.9 test custody_context::tests::backfill_single_cgc_increase_updates_past_epochs ... ok
+#11 237.9 test custody_context::tests::backfill_with_multiple_cgc_increases_prunes_map_correctly ... ok
+#11 237.9 test custody_context::tests::cgc_change_at_genesis_slot_should_be_effective_after_delay ... ok
+#11 237.9 test custody_context::tests::cgc_change_before_genesis_should_be_effective_from_genesis ... ok
+#11 237.9 test custody_context::tests::cgc_change_should_be_effective_to_sampling_after_delay ... ok
+#11 237.9 test custody_context::tests::custody_columns_for_epoch_no_validators_fullnode ... ok
+#11 237.9 test custody_context::tests::custody_columns_for_epoch_no_validators_supernode ... ok
+#11 237.9 test custody_context::tests::custody_columns_for_epoch_specific_epoch_uses_epoch_cgc ... ok
+#11 237.9 test custody_context::tests::custody_columns_for_epoch_with_validators_should_match_cgc ... ok
+#11 237.9 test custody_context::tests::no_validators_fullnode_default ... ok
+#11 237.9 test custody_context::tests::no_validators_semi_supernode_default ... ok
+#11 237.9 test custody_context::tests::no_validators_supernode_default ... ok
+#11 237.9 test custody_context::tests::register_multiple_validators_should_update_cgc ... ok
+#11 237.9 test custody_context::tests::register_single_validator_should_update_cgc ... ok
+#11 237.9 test custody_context::tests::register_validators_should_not_update_cgc_for_supernode ... ok
+#11 237.9 test custody_context::tests::reset_validator_custody_requirements ... ok
+#11 237.9 test custody_context::tests::restore_from_persisted_fullnode_no_validators ... ok
+#11 237.9 test custody_context::tests::restore_fullnode_then_switch_to_supernode_increases_cgc ... ok
+#11 237.9 test custody_context::tests::restore_fullnode_with_validators_then_switch_to_semi_supernode ... ok
+#11 237.9 test custody_context::tests::restore_semi_supernode_then_switch_to_supernode ... ok
+#11 237.9 test custody_context::tests::restore_semi_supernode_with_validators_can_exceed_64 ... ok
+#11 237.9 test custody_context::tests::restore_supernode_then_switch_to_fullnode_uses_persisted ... ok
+#11 237.9 test custody_context::tests::restore_supernode_then_switch_to_semi_supernode_keeps_supernode_cgc ... ok
+#11 237.9 test custody_context::tests::restore_with_cli_flag_increases_cgc_from_nonzero ... ok
+#11 237.9 test custody_context::tests::restore_with_validator_custody_history_across_epochs ... ok
+#11 237.9 test custody_context::tests::validator_dropped_after_no_registrations_within_expiry ... ok
+#11 237.9 test custody_context::tests::validator_dropped_after_no_registrations_within_expiry_should_not_reduce_cgc ... ok
+#11 237.9 test data_availability_checker::overflow_lru_cache::pending_components_tests::block_valid_blobs_invalid_blobs ... ok
+#11 237.9 test data_availability_checker::overflow_lru_cache::pending_components_tests::invalid_blobs_block_valid_blobs ... ok
+#11 237.9 test data_availability_checker::overflow_lru_cache::pending_components_tests::invalid_blobs_valid_blobs_block ... ok
+#11 237.9 test data_availability_checker::overflow_lru_cache::pending_components_tests::should_not_insert_pre_execution_block_if_executed_block_exists ... ok
+#11 237.9 test data_availability_checker::overflow_lru_cache::pending_components_tests::valid_blobs_block_invalid_blobs ... ok
+#11 237.9 test data_availability_checker::overflow_lru_cache::pending_components_tests::valid_blobs_invalid_blobs_block ... ok
+#11 237.9 test data_availability_checker::overflow_lru_cache::pending_components_tests::valid_block_invalid_blobs_valid_blobs ... ok
+#11 237.9 test circuit_breaker::tests::window_saturates_at_genesis ... ok
+#11 237.9 test data_availability_checker::test::should_exclude_gossip_columns_not_required_for_sampling ... ok
+#11 238.0 test circuit_breaker::tests::zero_value_misses_are_not_counted ... ok
+#11 238.0 test data_availability_checker::test::should_exclude_rpc_columns_not_required_for_sampling ... ok
+#11 238.1 test data_availability_checker::test::should_exclude_reconstructed_columns_not_required_for_sampling ... ok
+#11 238.1 test data_column_verification::test::merge_disjoint_partials ... ok
+#11 238.1 test data_column_verification::test::merge_overlapping_partials_prefers_self ... ok
+#11 238.1 test data_column_verification::test::merge_with_empty_other ... ok
+#11 238.1 test data_availability_checker::test::verify_kzg_for_range_sync_blocks_should_not_truncate_data_columns_fulu ... ok
+#11 238.2 test data_column_verification::test::test_load_gloas_payload_bid_disk_fallback ... ok
+#11 238.2 test data_column_verification::test::test_new_for_block_publishing_fulu ... ok
+#11 238.3 test data_column_verification::test::test_partial_message_verification_fulu ... ok
+#11 238.3 test data_column_verification::test::test_partial_message_verification_gloas ... ok
+#11 238.4 test early_attester_cache::tests::committee_lengths_follow_cached_rotation ... ok
+#11 238.4 test early_attester_cache::tests::committee_lengths_follow_static_pq_cap ... ok
+#11 238.4 test execution_payload::cl_readiness_tests::logical_execution_statuses_are_not_collapsed ... ok
+#11 238.4 test execution_proof_verification::observed_execution_proofs::tests::pruning ... ok
+#11 238.4 test execution_proof_verification::observed_execution_proofs::tests::simple_observations ... ok
+#11 238.4 test fetch_blobs::tests::get_blobs_v2::test_fetch_blobs_v2_block_imported_after_el_response ... ok
+#11 238.4 test fetch_blobs::tests::get_blobs_v2::test_fetch_blobs_v2_gloas_success ... ok
+#11 238.4 test fetch_blobs::tests::get_blobs_v2::test_fetch_blobs_v2_no_blobs_in_block ... ok
+#11 238.4 test fetch_blobs::tests::get_blobs_v2::test_fetch_blobs_v2_no_blobs_returned ... ok
+#11 238.4 test fetch_blobs::tests::get_blobs_v2::test_fetch_blobs_v2_no_new_columns_to_import ... ok
+#11 238.4 test fetch_blobs::tests::get_blobs_v2::test_fetch_blobs_v2_partial_blobs_returned ... ok
+#11 238.4 test fetch_blobs::tests::get_blobs_v2::test_fetch_blobs_v2_success ... ok
+#11 238.4 test fetch_blobs::tests::get_blobs_v4::test_fetch_blobs_v4_all_columns_already_observed ... ok
+#11 238.4 test fetch_blobs::tests::get_blobs_v4::test_fetch_blobs_v4_fulu_partial_response_completes_nothing ... ok
+#11 238.4 test fetch_blobs::tests::get_blobs_v4::test_fetch_blobs_v4_fulu_success ... ok
+#11 238.4 test fetch_blobs::tests::get_blobs_v4::test_fetch_blobs_v4_gloas_payload_already_received ... ok
+#11 238.4 test fetch_blobs::tests::get_blobs_v4::test_fetch_blobs_v4_gloas_success ... ok
+#11 238.4 test fetch_blobs::tests::get_blobs_v4::test_fetch_blobs_v4_no_cells_returned ... ok
+#11 238.4 test fetch_blobs::tests::get_blobs_v4::test_fetch_blobs_v4_wrong_response_length ... ok
+#11 238.4 test data_column_verification::test::test_validate_data_column_sidecar_for_gossip_fulu ... ok
+#11 238.5 test builder::test::recent_genesis ... ok
+#11 238.5 test graffiti_calculator::tests::append_policy_preserves_validator_graffiti_without_el_version_support ... ok
+#11 238.5 test graffiti_calculator::tests::check_append_el_version_graffiti_various_length ... ok
+#11 238.5 test graffiti_calculator::tests::check_graffiti_with_el_version_support ... ok
+#11 238.5 test inclusion_list_store::native_complete_storage_tests::native_complete_store_capacity_is_local_atomic_and_released_on_prune ... ok
+#11 238.6 test inclusion_list_store::native_complete_storage_tests::native_complete_store_enforces_proof_byte_capacity_without_consuming_seen_budget ... ok
+#11 238.6 test inclusion_list_store::native_complete_storage_tests::native_complete_store_requires_both_authorities_and_keeps_original_material ... ok
+#11 238.6 test inclusion_list_store::native_complete_storage_tests::native_il_coverage_builder_view_excludes_equivocation_and_refuses_pruned_or_wrong_committee ... ok
+#11 238.6 test inclusion_list_store::native_complete_storage_tests::native_il_coverage_builder_view_is_atomic_unsigned_and_complete ... ok
+#11 238.6 test inclusion_list_store::tests::bits_reflect_submitters_and_inclusivity ... ok
+#11 238.6 test inclusion_list_store::tests::differing_dependent_roots_are_not_equivocation ... ok
+#11 238.6 test inclusion_list_store::tests::differing_list_flags_equivocation ... ok
+#11 238.6 test inclusion_list_store::tests::equivocators_excluded_from_reads ... ok
+#11 238.6 test inclusion_list_store::tests::floor_starts_at_the_first_heze_slot ... ok
+#11 238.6 test inclusion_list_store::tests::get_signed_inclusion_lists_skips_equivocators_and_missing ... ok
+#11 238.6 test inclusion_list_store::tests::native_same_message_different_leaves_use_wire_budget_without_false_equivocation ... ok
+#11 238.6 test inclusion_list_store::tests::new_then_duplicate_is_seen ... ok
+#11 238.6 test inclusion_list_store::tests::old_slot_rejected_after_prune ... ok
+#11 238.6 test inclusion_list_store::tests::prune_drops_old_slots ... ok
+#11 238.6 test inclusion_list_store::tests::retention_window_follows_the_spec_value ... ok
+#11 238.6 test inclusion_list_store::tests::seen_twice_counts_valid_arrivals ... ok
+#11 238.6 test inclusion_list_store::tests::transactions_are_deduplicated_and_timely_filtered ... ok
+#11 238.6 test inclusion_list_store::tests::unscheduled_heze_leaves_the_floor_at_zero ... ok
+#11 245.4 test graffiti_calculator::tests::check_graffiti_without_el_version_support ... ok
+#11 245.4 test graffiti_calculator::tests::check_graffiti_with_validator_specified_value ... ok
+#11 259.5 test inclusion_list_verification::native_package::tests::native_complete_existing_arrival_keeps_extra_retained_slot_without_widening_fresh_rpc ... ok
+#11 259.5 test inclusion_list_verification::native_package::tests::native_complete_gateway_bounds_pending_work_and_cancellation_without_seen_mutation ... ok
+#11 259.5 test inclusion_list_verification::tests::already_seen_twice ... ok
+#11 259.5 test inclusion_list_verification::tests::dependent_root_must_be_the_shuffling_dependent_block ... ok
+#11 259.5 test inclusion_list_verification::tests::empty_transactions ... ok
+#11 259.5 test inclusion_list_verification::tests::future_slot ... ok
+#11 259.5 test inclusion_list_verification::tests::inclusion_list_after_deadline_is_not_timely ... ok
+#11 259.5 test inclusion_list_verification::native_package::tests::native_complete_gateway_real_signature_el_verdict_controls_seen_and_snapshots ... ok
+#11 259.5 test inclusion_list_verification::tests::inclusion_list_in_first_heze_epoch ... ok
+#11 259.5 test inclusion_list_verification::tests::invalid_signature ... ok
+#11 259.5 test inclusion_list_verification::tests::inclusion_list_seen_before_deadline_is_timely ... ok
+#11 259.5 test inclusion_list_verification::tests::invalid_transactions ... ok
+#11 259.5 test inclusion_list_verification::tests::not_in_committee ... ok
+#11 259.5 test inclusion_list_verification::tests::past_slot ... ok
+#11 259.5 test inclusion_list_verification::tests::rejected_inclusion_list_is_not_counted ... ok
+#11 259.5 test inclusion_list_verification::tests::side_chain_inclusion_list_uses_side_chain_committee ... ok
+#11 259.5 test inclusion_list_verification::tests::slot_within_clock_disparity ... ok
+#11 259.5 test inclusion_list_verification::tests::transactions_at_size_limit ... ok
+#11 259.5 test inclusion_list_verification::tests::unknown_dependent_root ... ok
+#11 259.5 test inclusion_list_verification::tests::valid_inclusion_list ... ok
+#11 266.5 test known_invalid_blocks_tests::known_invalid_consensus_root_memory_is_bounded ... ok
+#11 266.8 test inclusion_list_verification::native_package::tests::native_complete_producer_binds_next_slot_execution_head_scope_and_deadline ... ok
+#11 274.5 test known_invalid_blocks_tests::known_invalid_consensus_root_rejects_dependents_without_signature_poisoning ... ok
+#11 274.6 test light_client_server_cache::current_reference_tests::actual_canonical_reorg_clears_other_branch_updates ... ok
+#11 274.6 test light_client_server_cache::current_reference_tests::cached_bootstrap_branch_rejects_a_mismatched_period_committee ... ok
+#11 274.6 test light_client_server_cache::current_reference_tests::canonical_head_change_schedules_a_new_serving_projection ... ok
+#11 274.6 test light_client_server_cache::current_reference_tests::cold_cache_reconciles_noncanonical_durable_records ... ok
+#11 274.7 test light_client_server_cache::current_reference_tests::current_reference_genesis_finality_and_first_qualified_updates ... ok
+#11 274.7 test light_client_server_cache::current_reference_tests::durable_update_schema_handles_a_fork_inside_a_committee_period ... ok
+#11 274.7 test light_client_server_cache::current_reference_tests::failed_reorg_batch_keeps_previous_view_and_retries_atomically ... ok
+#11 274.7 test light_client_server_cache::current_reference_tests::identical_committee_content_is_persisted_for_each_period ... ok
+#11 274.7 test data_availability_checker::overflow_lru_cache::test::overflow_cache_test_insert_components ... ok
+#11 274.7 test light_client_server_cache::current_reference_tests::insufficient_sync_participation_keeps_bootstrap_but_no_updates ... ok
+#11 274.7 test light_client_server_cache::current_reference_tests::legacy_zero_participant_period_update_is_not_served ... ok
+#11 274.7 test migrate::checkpoint_proof_retention::preserves_checkpoint_proofs_for_actual_block_intervals ... ok
+#11 274.7 test naive_aggregation_pool::tests::attestation_key_tree_hash_tests ... ok
+#11 274.7 test naive_aggregation_pool::tests::attestation_tests_base::auto_pruning_item ... ok
+#11 274.7 test inclusion_list_verification::tests::native::native_il_checks_real_sdk_membership_families_equivocation_and_retention ... ok
+#11 274.7 test light_client_server_cache::current_reference_tests::unknown_bootstrap_is_unavailable_but_database_errors_propagate ... ok
+#11 274.7 test naive_aggregation_pool::tests::attestation_tests_base::single_item ... ok
+#11 274.7 test naive_aggregation_pool::tests::attestation_tests_base::multiple_items ... ok
+#11 274.7 test naive_aggregation_pool::tests::attestation_tests_electra::auto_pruning_item ... ok
+#11 274.7 test naive_aggregation_pool::tests::attestation_tests_electra::multiple_items ... ok
+#11 274.7 test naive_aggregation_pool::tests::attestation_tests_electra::single_item ... ok
+#11 274.7 test naive_aggregation_pool::tests::sync_contribution_tests::auto_pruning_item ... ok
+#11 274.7 test naive_aggregation_pool::tests::sync_contribution_tests::max_items ... ok
+#11 274.7 test naive_aggregation_pool::tests::sync_contribution_tests::multiple_items ... ok
+#11 274.7 test naive_aggregation_pool::tests::sync_contribution_tests::single_item ... ok
+#11 274.7 test observed_aggregates::pq_stagger_tests::different_bit_lengths_are_neither_subsets_nor_supersets ... ok
+#11 274.7 test observed_aggregates::pq_stagger_tests::only_one_same_committee_same_data_superset_suppresses_publication ... ok
+#11 274.7 test observed_aggregates::progressive_length_tests::malformed_bit_length_cannot_be_deduplicated_as_a_subset ... ok
+#11 274.7 test observed_aggregates::tests::observed_aggregate_attestations::mulitple_contiguous_slots ... ok
+#11 274.8 test observed_aggregates::tests::observed_aggregate_attestations::mulitple_non_contiguous_slots ... ok
+#11 274.8 test observed_aggregates::tests::observed_aggregate_attestations::single_slot ... ok
+#11 274.8 test observed_aggregates::tests::observed_sync_aggregates::mulitple_contiguous_slots ... ok
+#11 274.8 test observed_aggregates::tests::observed_sync_aggregates::mulitple_non_contiguous_slots ... ok
+#11 274.8 test observed_aggregates::tests::observed_sync_aggregates::single_slot ... ok
+#11 274.8 test observed_attesters::tests::observed_aggregators::mulitple_contiguous_periods ... ok
+#11 274.8 test observed_attesters::tests::observed_aggregators::mulitple_non_contiguous_periods ... ok
+#11 274.8 test observed_attesters::tests::observed_aggregators::single_period ... ok
+#11 274.8 test observed_attesters::tests::observed_attesters::mulitple_contiguous_periods ... ok
+#11 274.8 test observed_attesters::tests::observed_attesters::mulitple_non_contiguous_periods ... ok
+#11 274.8 test observed_attesters::tests::observed_attesters::single_period ... ok
+#11 274.8 test observed_attesters::tests::observed_sync_aggregators::mulitple_contiguous_periods_different_subcommittee ... ok
+#11 274.8 test observed_attesters::tests::observed_sync_aggregators::mulitple_contiguous_periods_same_subcommittee ... ok
+#11 274.8 test observed_attesters::tests::observed_sync_aggregators::mulitple_non_contiguous_periods_different_subcommitte ... ok
+#11 274.8 test observed_attesters::tests::observed_sync_aggregators::mulitple_non_contiguous_periods_same_subcommitte ... ok
+#11 274.8 test observed_attesters::tests::observed_sync_aggregators::single_period ... ok
+#11 274.8 test observed_attesters::tests::observed_sync_aggregators::single_period_multiple_subcommittees ... ok
+#11 274.8 test observed_attesters::tests::observed_sync_contributors::mulitple_contiguous_periods_different_subcommittee ... ok
+#11 274.8 test observed_attesters::tests::observed_sync_contributors::mulitple_contiguous_periods_same_subcommittee ... ok
+#11 274.8 test observed_attesters::tests::observed_sync_contributors::mulitple_non_contiguous_periods_different_subcommitte ... ok
+#11 274.8 test observed_attesters::tests::observed_sync_contributors::mulitple_non_contiguous_periods_same_subcommitte ... ok
+#11 274.8 test observed_attesters::tests::observed_sync_contributors::single_period ... ok
+#11 274.8 test observed_attesters::tests::observed_sync_contributors::single_period_multiple_subcommittees ... ok
+#11 274.8 test observed_attesters::tests::value_storage ... ok
+#11 274.8 test observed_block_producers::tests::pruning ... ok
+#11 274.8 test observed_block_producers::tests::simple_observations ... ok
+#11 274.8 test observed_data_sidecars::tests::known_for_observation_key ... ok
+#11 274.8 test observed_data_sidecars::tests::multiple_indices_same_key ... ok
+#11 274.8 test observed_data_sidecars::tests::pruning ... ok
+#11 274.8 test observed_data_sidecars::tests::simple_observations ... ok
+#11 274.8 test observed_execution_payloads::tests::evicts_oldest_payload_when_full ... ok
+#11 274.8 test observed_execution_payloads::tests::imported_parent_gas_does_not_consume_a_gossip_observation ... ok
+#11 274.8 test observed_execution_payloads::tests::keeps_first_gas_limit_for_execution_block_hash ... ok
+#11 274.8 test naive_aggregation_pool::tests::attestation_tests_electra::max_items ... ok
+#11 274.8 test observed_slashable::tests::pruning ... ok
+#11 274.8 test observed_slashable::tests::simple_observations ... ok
+#11 274.8 test partial_data_column_assembler::tests::do_maintenance_keeps_recent_assemblies ... ok
+#11 274.8 test partial_data_column_assembler::tests::do_maintenance_removes_old_assemblies ... ok
+#11 274.8 test partial_data_column_assembler::tests::get_columns_returns_complete_and_incomplete ... ok
+#11 274.8 test partial_data_column_assembler::tests::init_returns_false_if_already_exists ... ok
+#11 274.8 test partial_data_column_assembler::tests::init_stores_header ... ok
+#11 274.8 test partial_data_column_assembler::tests::mark_as_complete_replaces_incomplete ... ok
+#11 274.8 test partial_data_column_assembler::tests::mark_as_complete_returns_false_if_already_complete ... ok
+#11 274.8 test partial_data_column_assembler::tests::merge_partials_completes_column_progressively ... ok
+#11 274.8 test partial_data_column_assembler::tests::merge_partials_ignores_already_complete_column ... ok
+#11 274.8 test partial_data_column_assembler::tests::merge_partials_returns_updated_partials ... ok
+#11 274.8 test partial_data_column_assembler::tests::merge_partials_tracks_added_cells ... ok
+#11 274.8 test payload_attestation_verification::gossip_verified_payload_attestation::clock_boundary_tests::inclusive_slot_window_milliseconds ... ok
+#11 274.8 test payload_attestation_verification::tests::block_not_at_slot ... ok
+#11 274.8 test payload_attestation_verification::tests::duplicate_after_valid ... ok
+#11 274.8 test payload_attestation_verification::tests::future_slot ... ok
+#11 274.8 test payload_attestation_verification::tests::harness_builds_and_imports_payload_attestation_messages ... ok
+#11 274.8 test payload_attestation_verification::tests::harness_packs_payload_attestation_messages_by_ptc_weight ... ok
+#11 274.8 test payload_attestation_verification::tests::invalid_signature ... ok
+#11 274.8 test payload_attestation_verification::tests::not_in_ptc ... ok
+#11 274.8 test payload_attestation_verification::tests::past_slot ... ok
+#11 274.8 test payload_attestation_verification::tests::ptc_cache_is_primed_at_gloas_fork_boundary ... ok
+#11 274.8 test payload_attestation_verification::tests::side_chain_payload_attestation_uses_side_chain_ptc ... ok
+#11 274.8 test payload_attestation_verification::tests::side_chain_payload_attestations_pack_into_valid_blocks ... ok
+#11 274.8 test payload_attestation_verification::tests::stale_head_empty_slot_payload_attestation_ignored ... ok
+#11 274.8 test payload_attestation_verification::tests::unknown_head_block ... ok
+#11 274.8 test payload_attestation_verification::tests::valid_payload_attestation ... ok
+#11 274.8 test payload_bid_verification::direct_verified_bid::tests::compatible_gas_limit_passes_the_gas_check ... ok
+#11 274.8 test payload_bid_verification::direct_verified_bid::tests::rejects_block_hash_equal_to_parent_block_hash ... ok
+#11 274.8 test payload_bid_verification::direct_verified_bid::tests::rejects_gas_limit_incompatible_with_parent ... ok
+#11 274.8 test payload_bid_verification::direct_verified_bid::tests::rejects_gloas_bid_at_heze_slot ... ok
+#11 274.8 test payload_bid_verification::direct_verified_bid::tests::rejects_gloas_bid_at_pq_slot ... ok
+#11 274.8 test payload_bid_verification::direct_verified_bid::tests::rejects_heze_bid_at_gloas_slot ... ok
+#11 274.8 test payload_bid_verification::direct_verified_bid::tests::rejects_pq_bid_at_gloas_slot ... ok
+#11 274.8 test payload_bid_verification::direct_verified_bid::tests::rejects_wrong_executed_ancestor_hash ... ok
+#11 274.8 test payload_bid_verification::direct_verified_bid::tests::rejects_wrong_parent_root ... ok
+#11 274.8 test payload_bid_verification::direct_verified_bid::tests::rejects_wrong_prev_randao ... ok
+#11 274.8 test payload_bid_verification::direct_verified_bid::tests::rejects_wrong_slot ... ok
+#11 274.8 test payload_bid_verification::gossip_verified_bid::bid_clock_boundary_tests::current_or_next_slot_has_inclusive_disparity_endpoints ... ok
+#11 274.8 test payload_bid_verification::gossip_verified_bid::bid_clock_boundary_tests::native_and_legacy_pq_bid_begin_at_previous_slot_ptc_deadline ... ok
+#11 274.8 test payload_bid_verification::gossip_verified_bid::tests::test_invalid_bid_slot_too_far_ahead ... ok
+#11 274.8 test payload_bid_verification::gossip_verified_bid::tests::test_invalid_bid_slot_too_old ... ok
+#11 274.8 test payload_bid_verification::gossip_verified_bid::tests::test_is_gas_limit_target_compatible_decrease_exceeding_limit ... ok
+#11 274.8 test payload_bid_verification::gossip_verified_bid::tests::test_is_gas_limit_target_compatible_decrease_within_limit ... ok
+#11 274.8 test payload_bid_verification::gossip_verified_bid::tests::test_is_gas_limit_target_compatible_increase_exceeding_limit ... ok
+#11 274.8 test payload_bid_verification::gossip_verified_bid::tests::test_is_gas_limit_target_compatible_increase_exceeding_off_by_one ... ok
+#11 274.8 test payload_bid_verification::gossip_verified_bid::tests::test_is_gas_limit_target_compatible_increase_within_limit ... ok
+#11 274.8 test payload_bid_verification::gossip_verified_bid::tests::test_is_gas_limit_target_compatible_parent_underflows ... ok
+#11 274.8 test payload_bid_verification::gossip_verified_bid::tests::test_is_gas_limit_target_compatible_target_equals_parent ... ok
+#11 274.8 test naive_aggregation_pool::tests::attestation_tests_base::max_items ... ok
+#11 287.5 test observed_execution_payloads::tests::native_imported_parent_is_known_without_forging_seen_or_builder_activation ... FAILED
+#11 293.8 test payload_bid_verification::native_coverage::tests::native_coverage_cold_leases_bound_duplicates_cooldown_cancel_and_pruning ... ok
+#11 293.8 test payload_bid_verification::native_coverage::ingress::tests::native_coverage_gateway_bounds_queue_and_rechecks_clock_after_wait ... ok
+#11 300.2 test payload_bid_verification::native_coverage::tests::native_il_coverage_bid_binding_rechecks_real_signature_balance_and_branch ... ok
+#11 300.2 test payload_bid_verification::native_coverage::tests::native_coverage_selection_rechecks_current_materials_parent_preferences_and_exit ... ok
+#11 300.3 test payload_bid_verification::native_coverage::tests::native_il_coverage_direct_builder_path_uses_real_native_signature ... ok
+#11 300.3 test payload_bid_verification::native_coverage::ingress::tests::native_coverage_gateway_resolves_stored_parent_and_keeps_assertions_separate ... ok
+#11 300.3 test payload_bid_verification::payload_bid_cache::tests::concurrent_admission_respects_budget_and_rejections_do_not_count ... ok
+#11 300.3 test payload_bid_verification::payload_bid_cache::tests::highest_bid_for_parent ... ok
+#11 300.3 test payload_bid_verification::payload_bid_cache::tests::native_coverage_history_preserves_earlier_bids_without_relaxing_highest_gossip ... ok
+#11 300.3 test payload_bid_verification::payload_bid_cache::tests::prune_removes_old_retains_current ... ok
+#11 300.3 test payload_bid_verification::payload_bid_cache::tests::seen_builder_for_parent ... ok
+#11 300.3 test payload_bid_verification::tests::bad_signature ... ok
+#11 300.3 test payload_bid_verification::tests::bid_equal_to_cached_value_rejected ... ok
+#11 300.3 test payload_bid_verification::tests::bid_slot_not_after_parent ... ok
+#11 300.3 test payload_bid_verification::tests::bid_state_conditions_reject_inactive_builder_before_coverage ... ok
+#11 300.3 test payload_bid_verification::tests::bid_state_conditions_reject_uncoverable_bid ... ok
+#11 300.3 test payload_bid_verification::tests::bid_state_conditions_reject_wrong_version_before_coverage ... ok
+#11 300.3 test payload_bid_verification::tests::bid_value_below_cached ... ok
+#11 300.3 test payload_bid_verification::tests::block_hash_equals_parent_block_hash ... ok
+#11 300.3 test payload_bid_verification::tests::builder_cant_cover_bid ... ok
+#11 300.3 test payload_bid_verification::native_coverage::tests::native_il_coverage_real_carried_leaf_roles_scope_and_chain ... ok
+#11 300.3 test payload_bid_verification::tests::duplicate_value_bid_ignored_before_rechecking_parent ... ok
+#11 300.3 test payload_bid_verification::tests::execution_payment_nonzero ... ok
+#11 300.3 test payload_bid_verification::tests::fee_recipient_mismatch ... ok
+#11 300.3 test payload_bid_verification::tests::gas_limit_mismatch ... ok
+#11 300.4 test payload_bid_verification::tests::gloas_bid_gossip_clock_disparity_applies_at_both_slot_edges ... ok
+#11 300.6 test payload_bid_verification::tests::gloas_builder_balance_backed_bid_updates_are_accepted_until_limit ... ok
+#11 305.1 test payload_bid_verification::native_coverage::tests::native_il_coverage_cache_bounds_authentic_claims_without_overwrite_or_replay ... ok
+#11 326.5 test payload_bid_verification::tests::gloas_builder_bid_limit_excludes_pending_and_saturates ... ok
+#11 326.5 test payload_bid_verification::tests::gloas_parent_bid_uses_parent_state_not_head_balance ... ok
+#11 326.5 test payload_bid_verification::tests::inactive_builder ... ok
+#11 326.5 test payload_bid_verification::tests::inconsistent_fork ... ok
+#11 326.5 test payload_bid_verification::tests::inconsistent_fork_at_heze_boundary ... ok
+#11 326.5 test payload_bid_verification::tests::invalid_bid_slot ... ok
+#11 326.5 test payload_bid_verification::tests::invalid_blob_kzg_commitments ... ok
+#11 326.5 test payload_bid_verification::tests::no_proposer_preferences_for_slot ... ok
+#11 326.5 test payload_bid_verification::tests::parent_block_root_not_canonical ... ok
+#11 326.5 test payload_bid_verification::tests::parent_block_root_unknown ... ok
+#11 326.5 test payload_bid_verification::tests::parent_payload_exit_check_needs_parent_envelope ... ok
+#11 326.5 test payload_bid_verification::tests::parent_payload_exit_check_skipped_when_bid_builds_on_empty_parent ... ok
+#11 326.5 test payload_bid_verification::tests::parent_payload_exit_check_uses_summary_after_body_pruning ... ok
+#11 326.5 test payload_bid_verification::tests::parent_payload_exit_from_other_address_does_not_exit_builder ... ok
+#11 326.5 test payload_bid_verification::tests::parent_payload_exits_builder_on_matching_exit_request ... ok
+#11 326.5 test payload_bid_verification::tests::same_builder_new_parent_tuple_not_blocked ... ok
+#11 326.5 test payload_bid_verification::tests::two_builders_coexist_in_cache ... ok
+#11 326.5 test payload_bid_verification::tests::unknown_builder_index ... ok
+#11 326.5 test payload_bid_verification::tests::unknown_parent_execution_payload_is_ignored_before_signature ... ok
+#11 326.5 test payload_bid_verification::tests::valid_bid_after_empty_genesis_uses_parent_payload_gas_limit ... ok
+#11 326.5 test payload_bid_verification::tests::valid_bid_with_parent_in_previous_epoch ... ok
+#11 326.5 test payload_envelope_streamer::tests::eip8483_streamer_rejects_missing_or_inconsistent_native_summary ... ok
+#11 326.6 test payload_envelope_streamer::tests::range_skips_pq_authentication_for_a_canonical_empty_split_block ... ok
+#11 326.6 test payload_envelope_streamer::tests::reconstruct_eip8483_envelope_uses_complete_execution_requests ... ok
+#11 326.6 test payload_envelope_streamer::tests::reconstruct_pq_envelope_with_complete_execution_requests ... ok
+#11 326.6 test payload_bid_verification::tests::heze_gossip_ignores_missing_timely_list_bits_before_caching ... ok
+#11 326.6 test payload_envelope_streamer::tests::stream_batches_pruned_envelope_requests ... ok
+#11 326.6 test payload_envelope_streamer::tests::stream_envelopes_by_range_before_split ... ok
+#11 326.6 test payload_envelope_streamer::tests::stream_envelopes_by_range ... ok
+#11 326.6 test payload_envelope_streamer::tests::stream_envelopes_by_range_mixed ... ok
+#11 326.6 test payload_envelope_streamer::tests::stream_envelopes_by_range_checks_unaligned_split_block ... ok
+#11 326.6 test payload_envelope_streamer::tests::stream_envelopes_by_root ... ok
+#11 326.6 test payload_envelope_streamer::tests::stream_envelopes_by_range_unknown_roots ... ok
+#11 326.6 test payload_envelope_streamer::tests::stream_envelopes_empty_roots ... ok
+#11 326.6 test payload_envelope_streamer::tests::stream_envelopes_error ... ok
+#11 326.6 test payload_envelope_streamer::tests::stream_envelopes_by_root_missing_envelopes ... ok
+#11 326.6 test payload_envelope_streamer::tests::stream_handles_payload_missing_from_execution_layer ... ok
+#11 326.6 test payload_envelope_streamer::tests::stream_envelopes_single_root ... ok
+#11 326.6 test payload_envelope_streamer::tests::stream_reconstructs_pruned_envelopes ... ok
+#11 326.6 test payload_envelope_streamer::tests::stream_rejects_invalid_payload_body_response_length ... ok
+#11 326.6 test payload_envelope_streamer::tests::stream_rejects_payload_body_without_block_access_list ... ok
+#11 326.6 test payload_envelope_streamer::tests::stream_rejects_payload_body_with_wrong_hash ... ok
+#11 326.6 test payload_envelope_verification::gossip_verified_envelope::tests::test_block_hash_mismatch ... ok
+#11 326.6 test payload_envelope_verification::gossip_verified_envelope::tests::test_builder_index_mismatch ... ok
+#11 326.6 test payload_envelope_verification::gossip_verified_envelope::tests::test_execution_requests_over_limit ... ok
+#11 326.6 test payload_envelope_verification::gossip_verified_envelope::tests::test_parent_beacon_block_root_mismatch ... ok
+#11 326.6 test payload_envelope_verification::gossip_verified_envelope::tests::test_payload_withdrawals_over_limit ... ok
+#11 326.6 test payload_envelope_verification::gossip_verified_envelope::tests::test_prior_to_finalization ... ok
+#11 326.6 test payload_envelope_verification::gossip_verified_envelope::tests::test_slot_mismatch ... ok
+#11 326.6 test payload_envelope_verification::gossip_verified_envelope::tests::test_transaction_count_bound ... ok
+#11 326.6 test payload_envelope_verification::gossip_verified_envelope::tests::test_valid_envelope ... ok
+#11 326.6 test payload_envelope_verification::observed_payload_envelopes::tests::marks_envelope_as_seen ... ok
+#11 326.6 test payload_envelope_verification::observed_payload_envelopes::tests::prune_removes_entries_prior_to_finalized_slot ... ok
+#11 326.6 test payload_envelope_verification::payload_hash_tests::accepts_payload_with_correct_block_hash ... ok
+#11 326.6 test payload_envelope_streamer::tests::stream_rejects_payload_body_without_withdrawals ... ok
+#11 326.6 test payload_envelope_verification::payload_hash_tests::rejects_payload_with_tampered_contents ... ok
+#11 326.6 test payload_envelope_verification::payload_hash_tests::verifies_frame_in_heze_historical_envelope_only ... ok
+#11 326.6 test payload_envelope_verification::payload_hash_tests::heze_historical_envelope_binds_frame_blob_commitments_in_order ... ok
+#11 326.6 test pending_payload_cache::data_availability_checker_tests::availability_arrives_columns_first ... ok
+#11 326.6 test pending_payload_cache::data_availability_checker_tests::availability_arrives_envelope_first ... ok
+#11 326.6 test pending_payload_cache::data_availability_checker_tests::cl_native_readiness_resolver_orders_and_cached_replay ... ignored, installs global observer: run this native acceptance test alone with --ignored
+#11 326.6 test pending_payload_cache::data_availability_checker_tests::cached_columns_match_completed_indexes ... ok
+#11 326.6 test pending_payload_cache::data_availability_checker_tests::merge_partial_columns_completes_column_across_arrivals ... ok
+#11 326.6 test pending_payload_cache::data_availability_checker_tests::dedups_repeated_column_inserts ... ok
+#11 326.7 test pending_payload_cache::data_availability_checker_tests::reconstruction_already_complete_is_not_started ... ok
+#11 326.7 test pending_payload_cache::data_availability_checker_tests::partial_columns_then_complete ... ok
+#11 326.8 test kzg_utils::test::test_build_data_columns_sidecars has been running for over 60 seconds
+#11 326.9 test payload_bid_verification::tests::current_bid_parent_reorg_requires_next_slot_and_lateness_or_equivocation ... ok
+#11 326.9 test pending_payload_cache::data_availability_checker_tests::zero_blob_envelope_immediately_available ... ok
+#11 326.9 test pending_payload_envelopes::tests::insert_and_get ... ok
+#11 326.9 test pending_payload_envelopes::tests::prune_old_envelopes ... ok
+#11 326.9 test pending_payload_envelopes::tests::remove ... ok
+#11 326.9 test pending_payload_envelopes::tests::same_slot_different_roots_coexist ... ok
+#11 326.9 test pending_payload_envelopes::tests::take_blobs_returns_none_when_absent ... ok
+#11 326.9 test pending_payload_envelopes::tests::take_blobs_returns_once ... ok
+#11 330.1 test kzg_utils::test::test_build_data_columns_sidecars ... ok
+#11 330.1 test pq::leaf_binding_tests::sdk022_genesis_refuses_reference_proof_encoding ... ok
+#11 330.1 test pq::leaf_binding_tests::unbound_sdk_is_refused_without_explicit_devnet_exception ... ok
+#11 330.1 test pq::measurement::controller::tests::fixed_cadence_alternates_slots_and_rotates_scenarios ... ok
+#11 330.1 test pq::measurement::controller::tests::seeded_choice_balances_each_complete_cycle ... ok
+#11 330.1 test pq::measurement::recorder::tests::closing_export_finalizes_a_readable_chunk ... ok
+#11 330.1 test pq::measurement::recorder::tests::saturated_export_accounts_for_gaps_without_waiting ... ok
+#11 336.5 test pending_payload_cache::data_availability_checker_tests::reconstruction_below_threshold_is_not_started ... ok
+#11 336.5 test pq::prover_scheduler::tests::early_prover_dispatches_proposal_despite_new_aggregates ... ok
+#11 336.5 test pq::prover_scheduler::tests::early_prover_fails_closed_after_ambiguous_transport_error ... ok
+#11 336.5 test pq::prover_scheduler::tests::early_prover_refreshes_duties_and_drops_expired_or_withdrawn_jobs ... ok
+#11 336.6 test pending_payload_cache::data_availability_checker_tests::reconstruction_success_fills_missing_columns ... ok
+#11 336.6 test pq::prover_scheduler::tests::early_prover_schedules_initial_work_and_protects_known_reservations ... ok
+#11 336.6 test pq::prover_scheduler::tests::early_prover_snapshot_is_independent_of_running_improvement ... ok
+#11 336.6 test pq::prover_scheduler::tests::early_prover_uses_single_committee_estimate_and_reconsiders_after_reservation ... ok
+#11 336.6 test pq::prover_scheduler::tests::measurement_respects_reservation_and_snapshot_boundary ... ok
+#11 336.6 test pq::prover_scheduler::tests::staggered_local_positions_have_separate_reservations ... ok
+#11 336.6 test pq::signature_pool::tests::late_and_reassigned_duties_use_only_their_cutoff_inputs ... ok
+#11 342.2 test pq::signature_pool::tests::native_collected_witnesses_use_real_protocol5_and_reject_old_backends ... ok
+#11 342.2 test pq::signature_pool::tests::native_pool_rejects_mixed_witnesses_and_preserves_cutoff_snapshots ... ok
+#11 342.2 test pq::signature_pool::tests::raw_signatures_bound_distinct_data_per_slot ... ok
+#11 342.2 test pq::signature_pool::tests::staggered_cutoffs_keep_late_signatures_for_later_positions ... ok
+#11 342.2 test proposer_preferences_verification::gossip_verified_proposer_preferences::tests::inclusive_millisecond_boundaries ... ok
+#11 342.2 test proposer_preferences_verification::gossip_verified_proposer_preferences::tests::test_invalid_epoch_too_far_ahead ... ok
+#11 342.2 test proposer_preferences_verification::gossip_verified_proposer_preferences::tests::test_invalid_epoch_too_old ... ok
+#11 342.2 test proposer_preferences_verification::gossip_verified_proposer_preferences::tests::test_proposal_slot_already_passed ... ok
+#11 342.2 test proposer_preferences_verification::gossip_verified_proposer_preferences::tests::test_proposal_slot_equal_to_current ... ok
+#11 342.2 test proposer_preferences_verification::proposer_preference_cache::tests::different_dependent_roots_not_deduped ... ok
+#11 342.2 test proposer_preferences_verification::proposer_preference_cache::tests::different_dependent_roots_not_overwritten ... ok
+#11 342.2 test proposer_preferences_verification::proposer_preference_cache::tests::prune_removes_old_retains_current ... ok
+#11 342.2 test proposer_preferences_verification::tests::already_seen_validator ... ok
+#11 342.2 test proposer_preferences_verification::tests::correct_proposer_bad_signature ... ok
+#11 342.2 test proposer_preferences_verification::tests::dependent_root_child_before_boundary ... ok
+#11 342.2 test proposer_preferences_verification::tests::dependent_root_childless_non_head ... ok
+#11 342.2 test proposer_preferences_verification::tests::dependent_root_too_recent ... ok
+#11 342.2 test proposer_preferences_verification::tests::dependent_root_unknown ... ok
+#11 342.2 test proposer_preferences_verification::tests::dependent_root_valid_via_boundary_crossing_child ... ok
+#11 342.2 test proposer_preferences_verification::tests::genesis_dependent_root_valid_for_early_epochs ... ok
+#11 342.2 test proposer_preferences_verification::tests::gloas_proposal_epoch_passes_fork_check ... ok
+#11 342.2 test proposer_preferences_verification::tests::invalid_epoch_too_far_ahead ... ok
+#11 342.2 test proposer_preferences_verification::tests::invalid_epoch_too_old ... ok
+#11 342.2 test proposer_preferences_verification::tests::non_genesis_dependent_root_too_recent_for_early_epochs ... ok
+#11 342.2 test proposer_preferences_verification::tests::pre_gloas_proposal_epoch_ignored ... ok
+#11 342.2 test proposer_preferences_verification::tests::preferences_for_next_epoch_slot ... ok
+#11 342.2 test proposer_preferences_verification::tests::proposal_slot_already_passed ... ok
+#11 342.2 test proposer_preferences_verification::tests::same_validator_different_dependent_root_not_deduplicated ... ok
+#11 342.2 test proposer_preferences_verification::tests::validator_index_out_of_bounds ... ok
+#11 342.2 test proposer_preferences_verification::tests::wrong_proposer_for_slot ... ok
+#11 342.2 test schema_change::eip8483_schema_tests::schema_34_legacy_bls_round_trips_without_rewriting_records ... ok
+#11 342.2 test schema_change::eip8483_schema_tests::schema_34_preserves_existing_bls_and_pq_records_and_rejects_downgrade ... ok
+#11 342.2 test schema_change::eip8483_schema_tests::schema_34_retained_native_history_rejects_before_any_metadata_change ... ok
+#11 342.2 test schema_change::legacy_registry_tests::legacy_registry_schema_round_trip_preserves_full_bls_records ... ok
+#11 342.2 test schema_change::legacy_registry_tests::pq_and_dual_identity_schema_downgrade_rejects_before_any_mutation ... ok
+#11 342.2 test schema_change::legacy_registry_tests::schema_35_legacy_round_trip_and_native_authentication_fence_preserve_every_byte ... ok
+#11 345.2 test pq::measurement::tests::pq_observer_freezes_network_inputs_and_keeps_private_proofs_isolated ... ok
+#11 345.2 test schema_change::migration_schema_v29::tests::gloas_proto_node_downgrade_preserves_snapshot_and_version ... ok
+#11 345.2 test schema_change::migration_schema_v29::tests::pending_or_malformed_snapshot_downgrade_preserves_disk_keys ... ok
+#11 345.2 test shuffling_cache::test::get_shuffling_if_cached_ignores_promises_and_misses ... ok
+#11 345.3 test shuffling_cache::test::should_insert_committee_cache ... ok
+#11 345.3 test shuffling_cache::test::should_prune_committee_cache_with_lowest_epoch ... ok
+#11 345.3 test shuffling_cache::test::should_retain_head_state_shufflings ... ok
+#11 345.3 test shuffling_cache::test::too_many_promises ... ok
+#11 345.3 test shuffling_cache::test::resolved_promise ... ok
+#11 345.3 test shuffling_cache::test::two_promises ... ok
+#11 345.3 test shuffling_cache::test::unresolved_promise ... ok
+#11 345.3 test state_advance_timer::tests::lock ... ok
+#11 345.3 test shuffling_cache::test::try_from_state_skips_at_gloas_boundary ... ok
+#11 355.1 test pq::attestation_preparation::tests::early_prover_prepares_from_current_head_two_slots_ahead ... ok
+#11 367.5 test validator_monitor::tests::registry_indices_across_growth_and_shorter_forks ... ok
+#11 367.5 test validator_pubkey_cache::tests::duplicate_key_does_not_partially_update_cache ... ok
+#11 367.6 test validator_pubkey_cache::tests::initial_and_incremental_persistence ... ok
+#11 367.6 test validator_pubkey_cache::tests::legacy_bls_database_records_preserve_exact_bytes_and_typed_lookup ... ok
+#11 367.6 test validator_pubkey_cache::tests::malformed_legacy_curve_key_is_not_admitted_to_the_cache ... ok
+#11 367.6 test validator_pubkey_cache::tests::registered_key_migration_preserves_bls_alias_across_restart_and_reorg ... ok
+#11 367.8 test pq::prover_scheduler::tests::early_prover_registered_shutdown_depends_on_local_interest ... ok
+#11 371.9 test test_utils::consolidation_fixture_tests::consolidation_fixture_preserves_native_keys_and_applies_in_both_presets ... ok
+#11 372.0 test test_utils::pq::early_prover_tests::early_prover_packs_overlap_and_preserves_authenticated_claims ... ok
+#11 372.0 
+#11 372.0 failures:
+#11 372.0 
+#11 372.0 ---- block_production::native_builder::tests::native_builder_inputs_actual_parent_authenticated_preferences_and_inactive_role stdout ----
+#11 372.0 [2m2026-12-08T16:24:59.144659Z[0m [34mDEBUG[0m [2mstate_processing::upgrade::gloas[0m[2m:[0m Onboarded builders at the gloas fork transition [3mdeposits_processed[0m[2m=[0m0 [3mbuilders_onboarded[0m[2m=[0m0 [3mdeposits_retained[0m[2m=[0m0
+#11 372.0 [2m2026-12-08T16:24:59.152483Z[0m [34mDEBUG[0m [2mtypes::test_utils::generate_deterministic_keypairs[0m[2m:[0m Generating 16 deterministic validator keypairs...
+#11 372.0 [2m2026-12-08T16:25:00.703101Z[0m [32m INFO[0m [2mexecution_layer::test_utils[0m[2m:[0m Mock execution client started [3mlisten_address[0m[2m=[0m"127.0.0.1:38899"
+#11 372.0 [2m2026-12-08T16:25:00.703402Z[0m [34mDEBUG[0m [2mexecution_layer[0m[2m:[0m Loaded execution endpoint [3mendpoint[0m[2m=[0mhttp://127.0.0.1:38899/ [3mjwt_path[0m[2m=[0m"/tmp/.tmpFDSLt2"
+#11 372.0 [2m2026-12-08T16:25:00.729583Z[0m [34mDEBUG[0m [2mstore::hot_cold_store[0m[2m:[0m Cached state [3mstate_root[0m[2m=[0m0xb394826ad21748e9f72459378aad8d68e8988f9a32184e609bed24abe3fa396f [3mstate_slot[0m[2m=[0m0 [3mdeleted_states[0m[2m=[0m[] [3mlocation[0m[2m=[0m"store_hot_state"
+#11 372.0 [2m2026-12-08T16:25:00.729630Z[0m [34mDEBUG[0m [2mstore::hot_cold_store[0m[2m:[0m Storing hot state summary and diffs [3mstate_root[0m[2m=[0m0xb394826ad21748e9f72459378aad8d68e8988f9a32184e609bed24abe3fa396f [3mslot[0m[2m=[0m0 [3mstorage_strategy[0m[2m=[0mSnapshot [3mdiff_base_state[0m[2m=[0msnapshot [3mprevious_state_root[0m[2m=[0m0x0000000000000000000000000000000000000000000000000000000000000000
+#11 372.0 [2m2026-12-08T16:25:01.290619Z[0m [34mDEBUG[0m [2mbeacon_chain::builder[0m[2m:[0m Loaded persisted custody context [3mcustody_context[0m[2m=[0mCustodyContext { validator_custody_count: 0, validator_registrations: RwLock { data: ValidatorRegistrations { validators: {}, epoch_validator_custody_requirements: {} } }, ordered_custody_column_indices: [98, 44, 62, 2, 127, 119, 121, 92, 60, 34, 120, 90, 43, 117, 79, 88, 23, 83, 48, 4, 5, 71, 125, 113, 46, 73, 63, 42, 91, 80, 72, 97, 58, 50, 81, 68, 35, 7, 29, 76, 104, 107, 39, 87, 16, 94, 116, 53, 122, 32, 115, 93, 109, 96, 86, 6, 57, 77, 114, 8, 74, 18, 84, 51, 85, 69, 110, 101, 17, 112, 124, 52, 38, 75, 19, 15, 10, 123, 105, 28, 45, 0, 54, 31, 102, 89, 41, 59, 82, 65, 126, 33, 22, 21, 24, 111, 47, 12, 70, 106, 78, 27, 64, 118, 9, 49, 103, 67, 1, 14, 13, 37, 66, 11, 55, 95, 100, 3, 99, 20, 61, 25, 40, 30, 36, 26, 56, 108], complete_blob_backfill: false }
+#11 372.0 [2m2026-12-08T16:25:01.290623Z[0m [32m INFO[0m [2mbeacon_chain::pq[0m[2m:[0m Initialized independent SDK0.22 PQ prover [3mleanvm_revision[0m[2m=[0m"9d84a9bf3f07f812c6ad7b7126787defa8db61f4" [3mprotocol_version[0m[2m=[0m5 [3mconfigured_threads[0m[2m=[0m2
+#11 372.0 [2m2026-12-08T16:25:01.290628Z[0m [32m INFO[0m [2mbeacon_chain::builder[0m[2m:[0m Beacon chain initialized [3mhead_state[0m[2m=[0m0xb394826ad21748e9f72459378aad8d68e8988f9a32184e609bed24abe3fa396f [3mhead_block[0m[2m=[0m0xd5773f24f957b35a8e715fada7630263ef190980045077b818b61dbefb2e70c5 [3mhead_slot[0m[2m=[0m0
+#11 372.0 [2m2026-12-08T16:25:01.290649Z[0m [34mDEBUG[0m [2mstore::hot_cold_store[0m[2m:[0m Blobs are pruned [3moldest_data_slot[0m[2m=[0m0 [3mdata_availability_boundary[0m[2m=[0m0 [3msplit.slot[0m[2m=[0m0 [3mend_epoch[0m[2m=[0m0 [3mstart_epoch[0m[2m=[0m0
+#11 372.0 [2m2026-12-08T16:25:19.371426Z[0m [34mDEBUG[0m [2mbeacon_chain::beacon_proposer_cache[0m[2m:[0m Priming proposer shuffling cache [3mshuffling_decision_block[0m[2m=[0m0xd5773f24f957b35a8e715fada7630263ef190980045077b818b61dbefb2e70c5 [3mepoch[0m[2m=[0m0
+#11 372.0 [2m2026-12-08T16:25:19.371498Z[0m [34mDEBUG[0m [2mbeacon_chain::shuffling_cache[0m[2m:[0m Committee cache miss [3mshuffling_id[0m[2m=[0mEpoch(0) [3mhead_block_root[0m[2m=[0m"0xd5773f24f957b35a8e715fada7630263ef190980045077b818b61dbefb2e70c5"
+#11 372.0 
+#11 372.0 thread 'block_production::native_builder::tests::native_builder_inputs_actual_parent_authenticated_preferences_and_inactive_role' (10246) panicked at beacon_node/beacon_chain/src/block_production/native_builder/tests.rs:99:5:
+#11 372.0 assertion `left == right` failed
+#11 372.0   left: 60000000
+#11 372.0  right: 30000000
+#11 372.0 note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+#11 372.0 [2m2026-12-08T16:25:19.371790Z[0m [34mDEBUG[0m [2mbeacon_chain::beacon_chain[0m[2m:[0m Persisting custody context to store [3mvalidator_custody_at_head[0m[2m=[0m0 [3mepoch_validator_custody_requirements[0m[2m=[0m[]
+#11 372.0 [2m2026-12-08T16:25:19.371821Z[0m [32m INFO[0m [2mbeacon_chain::beacon_chain[0m[2m:[0m Saved beacon chain to disk
+#11 372.0 
+#11 372.0 ---- block_production::native_builder::tests::native_builder_inputs_keep_late_verified_originals_and_unsigned_committee_roots stdout ----
+#11 372.0 [2m2026-12-08T16:24:59.158823Z[0m [34mDEBUG[0m [2mstate_processing::upgrade::gloas[0m[2m:[0m Onboarded builders at the gloas fork transition [3mdeposits_processed[0m[2m=[0m0 [3mbuilders_onboarded[0m[2m=[0m0 [3mdeposits_retained[0m[2m=[0m0
+#11 372.0 [2m2026-12-08T16:24:59.161582Z[0m [34mDEBUG[0m [2mtypes::test_utils::generate_deterministic_keypairs[0m[2m:[0m Generating 16 deterministic validator keypairs...
+#11 372.0 [2m2026-12-08T16:25:00.703102Z[0m [32m INFO[0m [2mexecution_layer::test_utils[0m[2m:[0m Mock execution client started [3mlisten_address[0m[2m=[0m"127.0.0.1:38961"
+#11 372.0 [2m2026-12-08T16:25:00.703507Z[0m [34mDEBUG[0m [2mexecution_layer[0m[2m:[0m Loaded execution endpoint [3mendpoint[0m[2m=[0mhttp://127.0.0.1:38961/ [3mjwt_path[0m[2m=[0m"/tmp/.tmpAHnezI"
+#11 372.0 [2m2026-12-08T16:25:00.729927Z[0m [34mDEBUG[0m [2mstore::hot_cold_store[0m[2m:[0m Cached state [3mstate_root[0m[2m=[0m0xb394826ad21748e9f72459378aad8d68e8988f9a32184e609bed24abe3fa396f [3mstate_slot[0m[2m=[0m0 [3mdeleted_states[0m[2m=[0m[] [3mlocation[0m[2m=[0m"store_hot_state"
+#11 372.0 [2m2026-12-08T16:25:00.729952Z[0m [34mDEBUG[0m [2mstore::hot_cold_store[0m[2m:[0m Storing hot state summary and diffs [3mstate_root[0m[2m=[0m0xb394826ad21748e9f72459378aad8d68e8988f9a32184e609bed24abe3fa396f [3mslot[0m[2m=[0m0 [3mstorage_strategy[0m[2m=[0mSnapshot [3mdiff_base_state[0m[2m=[0msnapshot [3mprevious_state_root[0m[2m=[0m0x0000000000000000000000000000000000000000000000000000000000000000
+#11 372.0 [2m2026-12-08T16:25:01.287466Z[0m [34mDEBUG[0m [2mbeacon_chain::builder[0m[2m:[0m Loaded persisted custody context [3mcustody_context[0m[2m=[0mCustodyContext { validator_custody_count: 0, validator_registrations: RwLock { data: ValidatorRegistrations { validators: {}, epoch_validator_custody_requirements: {} } }, ordered_custody_column_indices: [98, 44, 62, 2, 127, 119, 121, 92, 60, 34, 120, 90, 43, 117, 79, 88, 23, 83, 48, 4, 5, 71, 125, 113, 46, 73, 63, 42, 91, 80, 72, 97, 58, 50, 81, 68, 35, 7, 29, 76, 104, 107, 39, 87, 16, 94, 116, 53, 122, 32, 115, 93, 109, 96, 86, 6, 57, 77, 114, 8, 74, 18, 84, 51, 85, 69, 110, 101, 17, 112, 124, 52, 38, 75, 19, 15, 10, 123, 105, 28, 45, 0, 54, 31, 102, 89, 41, 59, 82, 65, 126, 33, 22, 21, 24, 111, 47, 12, 70, 106, 78, 27, 64, 118, 9, 49, 103, 67, 1, 14, 13, 37, 66, 11, 55, 95, 100, 3, 99, 20, 61, 25, 40, 30, 36, 26, 56, 108], complete_blob_backfill: false }
+#11 372.0 [2m2026-12-08T16:25:01.287475Z[0m [32m INFO[0m [2mbeacon_chain::pq[0m[2m:[0m Initialized independent SDK0.22 PQ prover [3mleanvm_revision[0m[2m=[0m"9d84a9bf3f07f812c6ad7b7126787defa8db61f4" [3mprotocol_version[0m[2m=[0m5 [3mconfigured_threads[0m[2m=[0m2
+#11 372.0 [2m2026-12-08T16:25:01.287497Z[0m [32m INFO[0m [2mbeacon_chain::builder[0m[2m:[0m Beacon chain initialized [3mhead_state[0m[2m=[0m0xb394826ad21748e9f72459378aad8d68e8988f9a32184e609bed24abe3fa396f [3mhead_block[0m[2m=[0m0xd5773f24f957b35a8e715fada7630263ef190980045077b818b61dbefb2e70c5 [3mhead_slot[0m[2m=[0m0
+#11 372.0 [2m2026-12-08T16:25:01.287558Z[0m [34mDEBUG[0m [2mstore::hot_cold_store[0m[2m:[0m Blobs are pruned [3moldest_data_slot[0m[2m=[0m0 [3mdata_availability_boundary[0m[2m=[0m0 [3msplit.slot[0m[2m=[0m0 [3mend_epoch[0m[2m=[0m0 [3mstart_epoch[0m[2m=[0m0
+#11 372.0 [2m2026-12-08T16:25:19.358885Z[0m [34mDEBUG[0m [2mbeacon_chain::beacon_proposer_cache[0m[2m:[0m Priming proposer shuffling cache [3mshuffling_decision_block[0m[2m=[0m0xd5773f24f957b35a8e715fada7630263ef190980045077b818b61dbefb2e70c5 [3mepoch[0m[2m=[0m0
+#11 372.0 [2m2026-12-08T16:25:19.359090Z[0m [34mDEBUG[0m [2mbeacon_chain::shuffling_cache[0m[2m:[0m Committee cache miss [3mshuffling_id[0m[2m=[0mEpoch(0) [3mhead_block_root[0m[2m=[0m"0xd5773f24f957b35a8e715fada7630263ef190980045077b818b61dbefb2e70c5"
+#11 372.0 [2m2026-12-08T16:25:19.386310Z[0m [34mDEBUG[0m [2mreqwest::connect[0m[2m:[0m starting new connection: http://127.0.0.1:38961/
+#11 372.0 [2m2026-12-08T16:25:19.386315Z[0m [34mDEBUG[0m [2mhyper_util::client::legacy::connect::http[0m[2m:[0m connecting to 127.0.0.1:38961
+#11 372.0 [2m2026-12-08T16:25:19.386368Z[0m [34mDEBUG[0m [2mhyper_util::client::legacy::connect::http[0m[2m:[0m connected to 127.0.0.1:38961
+#11 372.0 [2m2026-12-08T16:25:19.386432Z[0m [34mDEBUG[0m [2mexecution_layer::test_utils::handle_rpc[0m[2m:[0m Mock execution engine [3mmethod[0m[2m=[0m"engine_exchangeCapabilities"
+#11 372.0 [2m2026-12-08T16:25:19.386450Z[0m [34mDEBUG[0m [2mhyper_util::client::legacy::pool[0m[2m:[0m pooling idle connection for ("http", 127.0.0.1:38961)
+#11 372.0 [2m2026-12-08T16:25:19.387283Z[0m [34mDEBUG[0m [2mhyper_util::client::legacy::pool[0m[2m:[0m reuse idle connection for ("http", 127.0.0.1:38961)
+#11 372.0 [2m2026-12-08T16:25:19.387304Z[0m [34mDEBUG[0m [2mhyper_util::client::legacy::pool[0m[2m:[0m pooling idle connection for ("http", 127.0.0.1:38961)
+#11 372.0 
+#11 372.0 thread 'block_production::native_builder::tests::native_builder_inputs_keep_late_verified_originals_and_unsigned_committee_roots' (10247) panicked at beacon_node/beacon_chain/src/block_production/native_builder/tests.rs:289:10:
+#11 372.0 called `Result::unwrap()` on an `Err` value: Unavailable("native builder input work deadline")
+#11 372.0 [2m2026-12-08T16:25:27.807858Z[0m [34mDEBUG[0m [2mbeacon_chain::beacon_chain[0m[2m:[0m Persisting custody context to store [3mvalidator_custody_at_head[0m[2m=[0m0 [3mepoch_validator_custody_requirements[0m[2m=[0m[]
+#11 372.0 [2m2026-12-08T16:25:27.807940Z[0m [32m INFO[0m [2mbeacon_chain::beacon_chain[0m[2m:[0m Saved beacon chain to disk
+#11 372.0 
+#11 372.0 ---- observed_execution_payloads::tests::native_imported_parent_is_known_without_forging_seen_or_builder_activation stdout ----
+#11 372.0 [2m2026-12-08T16:26:12.843775Z[0m [34mDEBUG[0m [2mstate_processing::upgrade::gloas[0m[2m:[0m Onboarded builders at the gloas fork transition [3mdeposits_processed[0m[2m=[0m0 [3mbuilders_onboarded[0m[2m=[0m0 [3mdeposits_retained[0m[2m=[0m0
+#11 372.0 [2m2026-12-08T16:26:12.846466Z[0m [34mDEBUG[0m [2mtypes::test_utils::generate_deterministic_keypairs[0m[2m:[0m Generating 16 deterministic validator keypairs...
+#11 372.0 [2m2026-12-08T16:26:12.849195Z[0m [32m INFO[0m [2mexecution_layer::test_utils[0m[2m:[0m Mock execution client started [3mlisten_address[0m[2m=[0m"127.0.0.1:37711"
+#11 372.0 [2m2026-12-08T16:26:12.849458Z[0m [34mDEBUG[0m [2mexecution_layer[0m[2m:[0m Loaded execution endpoint [3mendpoint[0m[2m=[0mhttp://127.0.0.1:37711/ [3mjwt_path[0m[2m=[0m"/tmp/.tmp7BAH1N"
+#11 372.0 [2m2026-12-08T16:26:12.852841Z[0m [34mDEBUG[0m [2mstore::hot_cold_store[0m[2m:[0m Cached state [3mstate_root[0m[2m=[0m0x08d57a1422fb899686f66ed0ffe0174b200eff439e4e3f71568cffc0270a184a [3mstate_slot[0m[2m=[0m0 [3mdeleted_states[0m[2m=[0m[] [3mlocation[0m[2m=[0m"store_hot_state"
+#11 372.0 [2m2026-12-08T16:26:12.852912Z[0m [34mDEBUG[0m [2mstore::hot_cold_store[0m[2m:[0m Storing hot state summary and diffs [3mstate_root[0m[2m=[0m0x08d57a1422fb899686f66ed0ffe0174b200eff439e4e3f71568cffc0270a184a [3mslot[0m[2m=[0m0 [3mstorage_strategy[0m[2m=[0mSnapshot [3mdiff_base_state[0m[2m=[0msnapshot [3mprevious_state_root[0m[2m=[0m0x0000000000000000000000000000000000000000000000000000000000000000
+#11 372.0 [2m2026-12-08T16:26:12.853115Z[0m [34mDEBUG[0m [2mbeacon_chain::builder[0m[2m:[0m Loaded persisted custody context [3mcustody_context[0m[2m=[0mCustodyContext { validator_custody_count: 0, validator_registrations: RwLock { data: ValidatorRegistrations { validators: {}, epoch_validator_custody_requirements: {} } }, ordered_custody_column_indices: [98, 44, 62, 2, 127, 119, 121, 92, 60, 34, 120, 90, 43, 117, 79, 88, 23, 83, 48, 4, 5, 71, 125, 113, 46, 73, 63, 42, 91, 80, 72, 97, 58, 50, 81, 68, 35, 7, 29, 76, 104, 107, 39, 87, 16, 94, 116, 53, 122, 32, 115, 93, 109, 96, 86, 6, 57, 77, 114, 8, 74, 18, 84, 51, 85, 69, 110, 101, 17, 112, 124, 52, 38, 75, 19, 15, 10, 123, 105, 28, 45, 0, 54, 31, 102, 89, 41, 59, 82, 65, 126, 33, 22, 21, 24, 111, 47, 12, 70, 106, 78, 27, 64, 118, 9, 49, 103, 67, 1, 14, 13, 37, 66, 11, 55, 95, 100, 3, 99, 20, 61, 25, 40, 30, 36, 26, 56, 108], complete_blob_backfill: false }
+#11 372.0 [2m2026-12-08T16:26:12.853126Z[0m [32m INFO[0m [2mbeacon_chain::pq[0m[2m:[0m Initialized independent SDK0.22 PQ prover [3mleanvm_revision[0m[2m=[0m"9d84a9bf3f07f812c6ad7b7126787defa8db61f4" [3mprotocol_version[0m[2m=[0m5 [3mconfigured_threads[0m[2m=[0m2
+#11 372.0 [2m2026-12-08T16:26:12.853139Z[0m [32m INFO[0m [2mbeacon_chain::builder[0m[2m:[0m Beacon chain initialized [3mhead_state[0m[2m=[0m0x08d57a1422fb899686f66ed0ffe0174b200eff439e4e3f71568cffc0270a184a [3mhead_block[0m[2m=[0m0xc9f888c56bd3aaeb6af895d989363791638c1fdb62151356438b5d5d7eee711f [3mhead_slot[0m[2m=[0m0
+#11 372.0 [2m2026-12-08T16:26:12.853173Z[0m [34mDEBUG[0m [2mstore::hot_cold_store[0m[2m:[0m Blobs are pruned [3moldest_data_slot[0m[2m=[0m0 [3mdata_availability_boundary[0m[2m=[0m0 [3msplit.slot[0m[2m=[0m0 [3mend_epoch[0m[2m=[0m0 [3mstart_epoch[0m[2m=[0m0
+#11 372.0 [2m2026-12-08T16:26:25.560151Z[0m [34mDEBUG[0m [2mbeacon_chain::beacon_proposer_cache[0m[2m:[0m Priming proposer shuffling cache [3mshuffling_decision_block[0m[2m=[0m0xc9f888c56bd3aaeb6af895d989363791638c1fdb62151356438b5d5d7eee711f [3mepoch[0m[2m=[0m0
+#11 372.0 [2m2026-12-08T16:26:25.560220Z[0m [34mDEBUG[0m [2mbeacon_chain::payload_bid_verification::gossip_verified_bid[0m[2m:[0m Rejected gossip payload bid [3merror[0m[2m=[0m"ParentExecutionPayloadUnknown { parent_block_hash: 0xc78009fdf07fc56a11f122370658a353aaa542ed63e44c4bc15ff4cd105ab33c }" [3mslot[0m[2m=[0m1 [3mparent_block_hash[0m[2m=[0m0xc780…b33c [3mparent_block_root[0m[2m=[0m0xc9f888c56bd3aaeb6af895d989363791638c1fdb62151356438b5d5d7eee711f
+#11 372.0 [2m2026-12-08T16:26:25.560227Z[0m [34mDEBUG[0m [2mbeacon_chain::payload_bid_verification::gossip_verified_bid[0m[2m:[0m Rejected gossip payload bid [3merror[0m[2m=[0m"InvalidGasLimit" [3mslot[0m[2m=[0m1 [3mparent_block_hash[0m[2m=[0m0xc780…b33c [3mparent_block_root[0m[2m=[0m0xc9f888c56bd3aaeb6af895d989363791638c1fdb62151356438b5d5d7eee711f
+#11 372.0 
+#11 372.0 thread 'observed_execution_payloads::tests::native_imported_parent_is_known_without_forging_seen_or_builder_activation' (10759) panicked at beacon_node/beacon_chain/src/observed_execution_payloads.rs:282:9:
+#11 372.0 assertion failed: matches!(verify(bid.clone()),
+#11 372.0     Err(PayloadBidError::InvalidBuilder { builder_index: 0 }))
+#11 372.0 [2m2026-12-08T16:26:25.560519Z[0m [34mDEBUG[0m [2mbeacon_chain::beacon_chain[0m[2m:[0m Persisting custody context to store [3mvalidator_custody_at_head[0m[2m=[0m0 [3mepoch_validator_custody_requirements[0m[2m=[0m[]
+#11 372.0 [2m2026-12-08T16:26:25.560552Z[0m [32m INFO[0m [2mbeacon_chain::beacon_chain[0m[2m:[0m Saved beacon chain to disk
+#11 372.0 
+#11 372.0 
+#11 372.0 failures:
+#11 372.0     block_production::native_builder::tests::native_builder_inputs_actual_parent_authenticated_preferences_and_inactive_role
+#11 372.0     block_production::native_builder::tests::native_builder_inputs_keep_late_verified_originals_and_unsigned_committee_roots
+#11 372.0     observed_execution_payloads::tests::native_imported_parent_is_known_without_forging_seen_or_builder_activation
+#11 372.0 
+#11 372.0 test result: FAILED. 473 passed; 3 failed; 2 ignored; 0 measured; 0 filtered out; finished in 170.98s
+#11 372.0 
+#11 372.0 error: test failed, to rerun pass `-p beacon_chain --lib`
+#11 ERROR: process "/bin/sh -c test -n \"$SOURCE_EPOCH\" && find . -path ./refs -prune -o -path ./target -prune -o -path ./.git -prune -o -type f \\( -name '*.rs' -o -name Cargo.toml -o -name Cargo.lock \\) -exec touch {} + && cargo check --locked --release --tests -p lighthouse -p lcli -p beacon_chain -p store -p eth2 --features portable,spec-minimal --message-format=short && cargo test --locked --release -p store --lib --features types/portable,spec-minimal --message-format=short && FORK_NAME=heze cargo test --locked --release -p beacon_chain --lib --features portable,spec-minimal --message-format=short && cargo test --locked --release -p eth2 --lib --features types/portable,spec-minimal --message-format=short" did not complete successfully: exit code: 101
+------
+ > [stage-0 5/5] RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,id=lighthouse-target-cgu1,target=/lighthouse/target,sharing=locked test -n "parent-gas-fourth-20261209-a" && find . -path ./refs -prune -o -path ./target -prune -o -path ./.git -prune -o -type f \( -name '*.rs' -o -name Cargo.toml -o -name Cargo.lock \) -exec touch {} + && cargo check --locked --release --tests -p lighthouse -p lcli -p beacon_chain -p store -p eth2 --features portable,spec-minimal --message-format=short && cargo test --locked --release -p store --lib --features types/portable,spec-minimal --message-format=short && FORK_NAME=heze cargo test --locked --release -p beacon_chain --lib --features portable,spec-minimal --message-format=short && cargo test --locked --release -p eth2 --lib --features types/portable,spec-minimal --message-format=short:
+372.0 
+372.0 
+372.0 failures:
+372.0     block_production::native_builder::tests::native_builder_inputs_actual_parent_authenticated_preferences_and_inactive_role
+372.0     block_production::native_builder::tests::native_builder_inputs_keep_late_verified_originals_and_unsigned_committee_roots
+372.0     observed_execution_payloads::tests::native_imported_parent_is_known_without_forging_seen_or_builder_activation
+372.0 
+372.0 test result: FAILED. 473 passed; 3 failed; 2 ignored; 0 measured; 0 filtered out; finished in 170.98s
+372.0 
+372.0 error: test failed, to rerun pass `-p beacon_chain --lib`
+------
+CL.native-parent-gas.Dockerfile:7
+--------------------
+   5 |     RUN printf '%s\n' '8cb70bcf655c28623447cf56f8f1017f0bdbed6f39fce7392148091989bb1dc4  beacon_node/beacon_chain/src/block_production/native_builder.rs' 'a7f1733f417d180104f483a7b3b37779f9b398bf8b07aa416756fe4b7f2e9910  beacon_node/beacon_chain/src/block_production/native_builder/tests.rs' 'd62723b12f21065b58a9a8af083a09adec99ad380df2be118aaf4b4347c52fdd  beacon_node/beacon_chain/src/observed_execution_payloads.rs' 'd1cd281408a455763352b3963dd1bde1144c8d6ed2524b9e21ea4ad8482933e6  beacon_node/beacon_chain/src/payload_bid_verification/gossip_verified_bid.rs' 'd43b1700375c17234f173ebb37ba6d1d3cc6172c44fa680638173c71732ba050  beacon_node/beacon_chain/src/payload_bid_verification/native_coverage/selection.rs' 'c63171cd8cf5da40e30cc447527ddc75794c0badea2fbf12bf0f34b152aeaa23  beacon_node/store/src/hot_cold_store.rs' 'd53891265d6a2fa035cdaf0f3f02a60d1ca938eeec2822e6e5220a7d52da6bc2  beacon_node/store/src/lib.rs' 'a310c8ad57e4ed9b284830525f1d0be23e6e417e9ba835052e75df9a7d76d867  common/eth2/src/native_builder.rs' '08fdafdd4bb80138d7c10dd48be4123d8a61b28b015898b2e8b23dae6f840cc5  common/eth2/src/native_builder/tests.rs' '6b0caee02cd61cb50b58403f212c0c789a52d8630fda2be9a677710d6bee37a1  beacon_node/store/src/payload_execution_index_tests.rs' | sha256sum --check
+   6 |     ARG SOURCE_EPOCH
+   7 | >>> RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,id=lighthouse-target-cgu1,target=/lighthouse/target,sharing=locked test -n "$SOURCE_EPOCH" && find . -path ./refs -prune -o -path ./target -prune -o -path ./.git -prune -o -type f \( -name '*.rs' -o -name Cargo.toml -o -name Cargo.lock \) -exec touch {} + && cargo check --locked --release --tests -p lighthouse -p lcli -p beacon_chain -p store -p eth2 --features portable,spec-minimal --message-format=short && cargo test --locked --release -p store --lib --features types/portable,spec-minimal --message-format=short && FORK_NAME=heze cargo test --locked --release -p beacon_chain --lib --features portable,spec-minimal --message-format=short && cargo test --locked --release -p eth2 --lib --features types/portable,spec-minimal --message-format=short
+   8 |     
+--------------------
+ERROR: failed to build: failed to solve: process "/bin/sh -c test -n \"$SOURCE_EPOCH\" && find . -path ./refs -prune -o -path ./target -prune -o -path ./.git -prune -o -type f \\( -name '*.rs' -o -name Cargo.toml -o -name Cargo.lock \\) -exec touch {} + && cargo check --locked --release --tests -p lighthouse -p lcli -p beacon_chain -p store -p eth2 --features portable,spec-minimal --message-format=short && cargo test --locked --release -p store --lib --features types/portable,spec-minimal --message-format=short && FORK_NAME=heze cargo test --locked --release -p beacon_chain --lib --features portable,spec-minimal --message-format=short && cargo test --locked --release -p eth2 --lib --features types/portable,spec-minimal --message-format=short" did not complete successfully: exit code: 101

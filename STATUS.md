@@ -1828,3 +1828,26 @@ No expected roots or old fixtures changed. See NATIVE-BUILDER-JOURNAL-STORE-2026
 Parent execution gas recovery, builder activation/lifecycle, exact deployment
 artifacts, remaining EL/Dora work and whole own-network/hosted CI gates remain.
 No fresh devnet or review-ready PR is claimed.
+
+
+## 2026-12-09: Known execution-parent gas and bounded retained recovery
+
+Native builder inputs/selection now recover actual execution-parent gas from an
+optional atomic summary index, including EMPTY branches. Every point hint is
+checked against its retained summary; stale or malformed hints, zero hashes and
+unexecuted bid gas cannot grant authority. Legacy recovery walks at most64 branch
+headers. Native RPC-imported parents can validate bids without consuming a gossip
+observation or bypassing builder activity, signature or gas-target checks. Builder
+inputs also expose the registered builder coinbase separately from proposer fees.
+
+Shipping/test-target checks and543 distinct executed cases pass, including both
+original isolated cases, all four selected native HTTP gateways, and both old
+SDK019 activation/restart cases. The existing production8-second deadlines and
+all old assertions/root fixtures remain intact. All52 frozen vectors under both
+independent oracles remain unchanged. See NATIVE-PARENT-EXECUTION-GAS-20261209.json.
+
+The actual standalone builder process is still under qualification. Real native
+registered/finalized activation, selected envelopes, retained EMPTY-head network
+restart/performance, exact linked deployment artifacts, remaining EL/Dora work
+and full independent-network/hosted-CI acceptance remain open. No persistent fresh
+devnet or review-ready PR has started.

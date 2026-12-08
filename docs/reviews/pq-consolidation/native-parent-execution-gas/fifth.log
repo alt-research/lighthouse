@@ -1,0 +1,71 @@
+#0 building with "default" instance using docker driver
+
+#1 [internal] load build definition from CL.native-parent-gas.Dockerfile
+#1 transferring dockerfile: 2.38kB done
+#1 DONE 0.0s
+
+#2 resolve image config for docker-image://docker.io/docker/dockerfile:1@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183
+#2 DONE 2.3s
+
+#3 docker-image://docker.io/docker/dockerfile:1@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183
+#3 resolve docker.io/docker/dockerfile:1@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183 0.0s done
+#3 CACHED
+
+#4 [internal] load metadata for docker.io/library/lighthouse:pq022-native-builder-journal-store-integration
+#4 DONE 3.1s
+
+#5 [internal] load .dockerignore
+#5 transferring context: 2B done
+#5 DONE 0.0s
+
+#6 [internal] load build context
+#6 transferring context: 2B done
+#6 DONE 0.0s
+
+#7 [stage-0 1/5] FROM docker.io/library/lighthouse:pq022-native-builder-journal-store-integration@sha256:7e9ec057629b1e807794864371203ece44171b01933023ebcff1607476d5e427
+#7 resolve docker.io/library/lighthouse:pq022-native-builder-journal-store-integration@sha256:7e9ec057629b1e807794864371203ece44171b01933023ebcff1607476d5e427 0.0s done
+#7 DONE 6.3s
+
+#8 [stage-0 2/5] WORKDIR /lighthouse
+#8 DONE 0.0s
+
+#9 [stage-0 3/5] COPY --exclude=.git . .
+#9 DONE 0.0s
+
+#10 [stage-0 4/5] RUN printf '%s\n' '8cb70bcf655c28623447cf56f8f1017f0bdbed6f39fce7392148091989bb1dc4  beacon_node/beacon_chain/src/block_production/native_builder.rs' 'a7f1733f417d180104f483a7b3b37779f9b398bf8b07aa416756fe4b7f2e9910  beacon_node/beacon_chain/src/block_production/native_builder/tests.rs' 'd62723b12f21065b58a9a8af083a09adec99ad380df2be118aaf4b4347c52fdd  beacon_node/beacon_chain/src/observed_execution_payloads.rs' 'd1cd281408a455763352b3963dd1bde1144c8d6ed2524b9e21ea4ad8482933e6  beacon_node/beacon_chain/src/payload_bid_verification/gossip_verified_bid.rs' 'd43b1700375c17234f173ebb37ba6d1d3cc6172c44fa680638173c71732ba050  beacon_node/beacon_chain/src/payload_bid_verification/native_coverage/selection.rs' 'c63171cd8cf5da40e30cc447527ddc75794c0badea2fbf12bf0f34b152aeaa23  beacon_node/store/src/hot_cold_store.rs' 'd53891265d6a2fa035cdaf0f3f02a60d1ca938eeec2822e6e5220a7d52da6bc2  beacon_node/store/src/lib.rs' 'a310c8ad57e4ed9b284830525f1d0be23e6e417e9ba835052e75df9a7d76d867  common/eth2/src/native_builder.rs' '08fdafdd4bb80138d7c10dd48be4123d8a61b28b015898b2e8b23dae6f840cc5  common/eth2/src/native_builder/tests.rs' '6b0caee02cd61cb50b58403f212c0c789a52d8630fda2be9a677710d6bee37a1  beacon_node/store/src/payload_execution_index_tests.rs' | sha256sum --check
+#10 0.086 beacon_node/beacon_chain/src/block_production/native_builder.rs: FAILED
+#10 0.087 beacon_node/beacon_chain/src/block_production/native_builder/tests.rs: FAILED
+#10 0.087 beacon_node/beacon_chain/src/observed_execution_payloads.rs: FAILED
+#10 0.088 beacon_node/beacon_chain/src/payload_bid_verification/gossip_verified_bid.rs: FAILED
+#10 0.089 beacon_node/beacon_chain/src/payload_bid_verification/native_coverage/selection.rs: FAILED
+#10 0.092 beacon_node/store/src/hot_cold_store.rs: FAILED
+#10 0.093 beacon_node/store/src/lib.rs: FAILED
+#10 0.096 common/eth2/src/native_builder.rs: FAILED
+#10 0.096 common/eth2/src/native_builder/tests.rs: FAILED
+#10 0.097 beacon_node/store/src/payload_execution_index_tests.rs: FAILED open or read
+#10 0.097 sha256sum: beacon_node/store/src/payload_execution_index_tests.rs: No such file or directory
+#10 0.097 sha256sum: WARNING: 1 listed file could not be read
+#10 0.097 sha256sum: WARNING: 9 computed checksums did NOT match
+#10 ERROR: process "/bin/sh -c printf '%s\\n' '8cb70bcf655c28623447cf56f8f1017f0bdbed6f39fce7392148091989bb1dc4  beacon_node/beacon_chain/src/block_production/native_builder.rs' 'a7f1733f417d180104f483a7b3b37779f9b398bf8b07aa416756fe4b7f2e9910  beacon_node/beacon_chain/src/block_production/native_builder/tests.rs' 'd62723b12f21065b58a9a8af083a09adec99ad380df2be118aaf4b4347c52fdd  beacon_node/beacon_chain/src/observed_execution_payloads.rs' 'd1cd281408a455763352b3963dd1bde1144c8d6ed2524b9e21ea4ad8482933e6  beacon_node/beacon_chain/src/payload_bid_verification/gossip_verified_bid.rs' 'd43b1700375c17234f173ebb37ba6d1d3cc6172c44fa680638173c71732ba050  beacon_node/beacon_chain/src/payload_bid_verification/native_coverage/selection.rs' 'c63171cd8cf5da40e30cc447527ddc75794c0badea2fbf12bf0f34b152aeaa23  beacon_node/store/src/hot_cold_store.rs' 'd53891265d6a2fa035cdaf0f3f02a60d1ca938eeec2822e6e5220a7d52da6bc2  beacon_node/store/src/lib.rs' 'a310c8ad57e4ed9b284830525f1d0be23e6e417e9ba835052e75df9a7d76d867  common/eth2/src/native_builder.rs' '08fdafdd4bb80138d7c10dd48be4123d8a61b28b015898b2e8b23dae6f840cc5  common/eth2/src/native_builder/tests.rs' '6b0caee02cd61cb50b58403f212c0c789a52d8630fda2be9a677710d6bee37a1  beacon_node/store/src/payload_execution_index_tests.rs' | sha256sum --check" did not complete successfully: exit code: 1
+------
+ > [stage-0 4/5] RUN printf '%s\n' '8cb70bcf655c28623447cf56f8f1017f0bdbed6f39fce7392148091989bb1dc4  beacon_node/beacon_chain/src/block_production/native_builder.rs' 'a7f1733f417d180104f483a7b3b37779f9b398bf8b07aa416756fe4b7f2e9910  beacon_node/beacon_chain/src/block_production/native_builder/tests.rs' 'd62723b12f21065b58a9a8af083a09adec99ad380df2be118aaf4b4347c52fdd  beacon_node/beacon_chain/src/observed_execution_payloads.rs' 'd1cd281408a455763352b3963dd1bde1144c8d6ed2524b9e21ea4ad8482933e6  beacon_node/beacon_chain/src/payload_bid_verification/gossip_verified_bid.rs' 'd43b1700375c17234f173ebb37ba6d1d3cc6172c44fa680638173c71732ba050  beacon_node/beacon_chain/src/payload_bid_verification/native_coverage/selection.rs' 'c63171cd8cf5da40e30cc447527ddc75794c0badea2fbf12bf0f34b152aeaa23  beacon_node/store/src/hot_cold_store.rs' 'd53891265d6a2fa035cdaf0f3f02a60d1ca938eeec2822e6e5220a7d52da6bc2  beacon_node/store/src/lib.rs' 'a310c8ad57e4ed9b284830525f1d0be23e6e417e9ba835052e75df9a7d76d867  common/eth2/src/native_builder.rs' '08fdafdd4bb80138d7c10dd48be4123d8a61b28b015898b2e8b23dae6f840cc5  common/eth2/src/native_builder/tests.rs' '6b0caee02cd61cb50b58403f212c0c789a52d8630fda2be9a677710d6bee37a1  beacon_node/store/src/payload_execution_index_tests.rs' | sha256sum --check:
+0.088 beacon_node/beacon_chain/src/payload_bid_verification/gossip_verified_bid.rs: FAILED
+0.089 beacon_node/beacon_chain/src/payload_bid_verification/native_coverage/selection.rs: FAILED
+0.092 beacon_node/store/src/hot_cold_store.rs: FAILED
+0.093 beacon_node/store/src/lib.rs: FAILED
+0.096 common/eth2/src/native_builder.rs: FAILED
+0.096 common/eth2/src/native_builder/tests.rs: FAILED
+0.097 beacon_node/store/src/payload_execution_index_tests.rs: FAILED open or read
+0.097 sha256sum: beacon_node/store/src/payload_execution_index_tests.rs: No such file or directory
+0.097 sha256sum: WARNING: 1 listed file could not be read
+0.097 sha256sum: WARNING: 9 computed checksums did NOT match
+------
+CL.native-parent-gas.Dockerfile:5
+--------------------
+   3 |     WORKDIR /lighthouse
+   4 |     COPY --exclude=.git . .
+   5 | >>> RUN printf '%s\n' '8cb70bcf655c28623447cf56f8f1017f0bdbed6f39fce7392148091989bb1dc4  beacon_node/beacon_chain/src/block_production/native_builder.rs' 'a7f1733f417d180104f483a7b3b37779f9b398bf8b07aa416756fe4b7f2e9910  beacon_node/beacon_chain/src/block_production/native_builder/tests.rs' 'd62723b12f21065b58a9a8af083a09adec99ad380df2be118aaf4b4347c52fdd  beacon_node/beacon_chain/src/observed_execution_payloads.rs' 'd1cd281408a455763352b3963dd1bde1144c8d6ed2524b9e21ea4ad8482933e6  beacon_node/beacon_chain/src/payload_bid_verification/gossip_verified_bid.rs' 'd43b1700375c17234f173ebb37ba6d1d3cc6172c44fa680638173c71732ba050  beacon_node/beacon_chain/src/payload_bid_verification/native_coverage/selection.rs' 'c63171cd8cf5da40e30cc447527ddc75794c0badea2fbf12bf0f34b152aeaa23  beacon_node/store/src/hot_cold_store.rs' 'd53891265d6a2fa035cdaf0f3f02a60d1ca938eeec2822e6e5220a7d52da6bc2  beacon_node/store/src/lib.rs' 'a310c8ad57e4ed9b284830525f1d0be23e6e417e9ba835052e75df9a7d76d867  common/eth2/src/native_builder.rs' '08fdafdd4bb80138d7c10dd48be4123d8a61b28b015898b2e8b23dae6f840cc5  common/eth2/src/native_builder/tests.rs' '6b0caee02cd61cb50b58403f212c0c789a52d8630fda2be9a677710d6bee37a1  beacon_node/store/src/payload_execution_index_tests.rs' | sha256sum --check
+   6 |     ARG SOURCE_EPOCH
+   7 |     RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,id=lighthouse-target-cgu1,target=/lighthouse/target,sharing=locked test -n "$SOURCE_EPOCH" && find . -path ./refs -prune -o -path ./target -prune -o -path ./.git -prune -o -type f \( -name '*.rs' -o -name Cargo.toml -o -name Cargo.lock \) -exec touch {} + && cargo check --locked --release --tests -p lighthouse -p lcli -p beacon_chain -p store -p eth2 --features portable,spec-minimal --message-format=short && cargo test --locked --release -p store --lib --features types/portable,spec-minimal --message-format=short && FORK_NAME=heze cargo test --locked --release -p beacon_chain --lib --features portable,spec-minimal --message-format=short && cargo test --locked --release -p eth2 --lib --features types/portable,spec-minimal --message-format=short
+--------------------
+ERROR: failed to build: failed to solve: process "/bin/sh -c printf '%s\\n' '8cb70bcf655c28623447cf56f8f1017f0bdbed6f39fce7392148091989bb1dc4  beacon_node/beacon_chain/src/block_production/native_builder.rs' 'a7f1733f417d180104f483a7b3b37779f9b398bf8b07aa416756fe4b7f2e9910  beacon_node/beacon_chain/src/block_production/native_builder/tests.rs' 'd62723b12f21065b58a9a8af083a09adec99ad380df2be118aaf4b4347c52fdd  beacon_node/beacon_chain/src/observed_execution_payloads.rs' 'd1cd281408a455763352b3963dd1bde1144c8d6ed2524b9e21ea4ad8482933e6  beacon_node/beacon_chain/src/payload_bid_verification/gossip_verified_bid.rs' 'd43b1700375c17234f173ebb37ba6d1d3cc6172c44fa680638173c71732ba050  beacon_node/beacon_chain/src/payload_bid_verification/native_coverage/selection.rs' 'c63171cd8cf5da40e30cc447527ddc75794c0badea2fbf12bf0f34b152aeaa23  beacon_node/store/src/hot_cold_store.rs' 'd53891265d6a2fa035cdaf0f3f02a60d1ca938eeec2822e6e5220a7d52da6bc2  beacon_node/store/src/lib.rs' 'a310c8ad57e4ed9b284830525f1d0be23e6e417e9ba835052e75df9a7d76d867  common/eth2/src/native_builder.rs' '08fdafdd4bb80138d7c10dd48be4123d8a61b28b015898b2e8b23dae6f840cc5  common/eth2/src/native_builder/tests.rs' '6b0caee02cd61cb50b58403f212c0c789a52d8630fda2be9a677710d6bee37a1  beacon_node/store/src/payload_execution_index_tests.rs' | sha256sum --check" did not complete successfully: exit code: 1

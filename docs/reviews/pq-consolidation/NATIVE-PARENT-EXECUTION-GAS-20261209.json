@@ -1,0 +1,111 @@
+{
+  "scope": "Persistent validated parent-execution gas lookup, bounded legacy/EMPTY-branch recovery, native locally imported parent admission, and complete builder gas/coinbase inputs. Store-level EMPTY recovery and real native bid/preference gateways are qualified; actual full native builder activation and retained network restart remain later gates.",
+  "base_cl_commit": "20d01fafe60d75f5d8d6f554923701e32b403fcf",
+  "consensus_source": "780d3d1f6f2d70e54adf277ae124a53b95011bc2",
+  "rules": [
+    "PQ p2p bid rules require a known actual execution parent and gas limit compatible with proposer preferences. A bid gas field alone is not evidence of an executed payload.",
+    "Gloas builder requirements bind payload parent/slot/randao/withdrawals/gas and distinguish the builder coinbase from proposer payment preferences.",
+    "The optional additive DB index is a hint. Its retained summary must match both the execution hash and beacon root; zero hashes, malformed and stale hints grant no authority."
+  ],
+  "source_sha256": {
+    "beacon_node/beacon_chain/src/block_production/native_builder.rs": "8cb70bcf655c28623447cf56f8f1017f0bdbed6f39fce7392148091989bb1dc4",
+    "beacon_node/beacon_chain/src/block_production/native_builder/tests.rs": "ad79ddfabbef2028ac7b2f448a9f8e393afc8efeda1bbe56a40d3781e845b4dc",
+    "beacon_node/beacon_chain/src/observed_execution_payloads.rs": "b8dca7e66165c1351050f717b6a19b60a9447ef3617b203e0871d93859702eae",
+    "beacon_node/beacon_chain/src/payload_bid_verification/gossip_verified_bid.rs": "d1cd281408a455763352b3963dd1bde1144c8d6ed2524b9e21ea4ad8482933e6",
+    "beacon_node/beacon_chain/src/payload_bid_verification/native_coverage/selection.rs": "d43b1700375c17234f173ebb37ba6d1d3cc6172c44fa680638173c71732ba050",
+    "beacon_node/store/src/hot_cold_store.rs": "c63171cd8cf5da40e30cc447527ddc75794c0badea2fbf12bf0f34b152aeaa23",
+    "beacon_node/store/src/lib.rs": "d53891265d6a2fa035cdaf0f3f02a60d1ca938eeec2822e6e5220a7d52da6bc2",
+    "common/eth2/src/native_builder.rs": "a310c8ad57e4ed9b284830525f1d0be23e6e417e9ba835052e75df9a7d76d867",
+    "common/eth2/src/native_builder/tests.rs": "08fdafdd4bb80138d7c10dd48be4123d8a61b28b015898b2e8b23dae6f840cc5",
+    "beacon_node/store/src/payload_execution_index_tests.rs": "6b0caee02cd61cb50b58403f212c0c789a52d8630fda2be9a677710d6bee37a1"
+  },
+  "results": {
+    "shipping_lighthouse_lcli_and_selected_test_targets_check": "passed",
+    "store_library_cases": 33,
+    "beacon_chain_ordinary_cases": 476,
+    "original_beacon_chain_isolated_cases_explicitly_executed": 2,
+    "eth2_library_cases": 26,
+    "actual_native_http_gateway_cases": 4,
+    "original_sdk019_activation_restart_cases": 2,
+    "unique_top_level_cases_executed": 543,
+    "failures_in_final_qualification": 0,
+    "cases_left_unexecuted_among_543": 0,
+    "frozen_native_vectors_unchanged": 52,
+    "presets_in_pinned_oracle": 2
+  },
+  "controls": [
+    "Atomic envelope-summary/index persistence; body pruning preserves usable gas and summary pruning cannot leave a usable stale hint",
+    "Malformed, wrong-root, wrong-execution-hash and synthetic zero-hash hints cannot supply a gas limit",
+    "Old store recovery stops at64 branch headers; a repaired point index resolves a65-header EMPTY run without trusting EMPTY bid gas",
+    "An explicit genesis anchor supplies only its configured matching execution parent gas; ordinary bids do not",
+    "Native imported parent is usable without creating Seen, bypassing inactive-builder refusal, or accepting incompatible bid gas",
+    "Actual native input reports original registered builder address separately from proposer preferences and uses real genesis gas",
+    "Complete existing HTTP native input, real signature IL/coverage and original SDK019 activation/restart fixtures retain all assertions"
+  ],
+  "attempt_notes": {
+    "first": "Compilation exposed that ExecutionBlockHash uses its inner Hash256 byte accessor.",
+    "second": "New native test required borrowing the Fork context.",
+    "third": "New standalone store tests required the existing BLS Signature import.",
+    "fourth": "Store cases all passed. A new assertion incorrectly assumed the fixture genesis gas was30m instead of reading its actual60m; a new bid test likewise needed the actual gas bound. The existing late-original input case hit its unchanged8-second work deadline under parallel crypto-heavy tests.",
+    "fifth": "Local archive preparation used an unsupported Python tarfile keyword; the empty source context was rejected by source checks, without test qualification.",
+    "sixth": "Isolated gas-only source snapshot; full beacon-chain library ran serially to avoid competing test harness crypto pools. All original production deadlines and root expectations remain unchanged.",
+    "regressions-first": "Both original isolated cases explicitly ran; all four selected real HTTP gateways and both original SDK019 activation/restart cases passed."
+  },
+  "qualification_image": "lighthouse:pq022-native-parent-gas-regressions",
+  "manifest_list_sha256": "99bdfc6bf2bd76561d0956a6ade2085f40408453f38ad6073f3ad7e9cde373f7",
+  "remaining": "Native external builder process/real finalized activation and selected-envelope lifecycle, actual EMPTY-head retained network restart/performance, shipping Docker freshness/new release artifacts, remaining EL/Dora work, full own devnet and exact-head hosted CI. These component tags inherit older executables and must not be deployed.",
+  "artifacts": {
+    "first.Dockerfile": {
+      "sha256": "35b3471d18afe90c39ec8476de6bd802e195047a43b419720908bd67ce2d2875",
+      "bytes": 2324
+    },
+    "second.Dockerfile": {
+      "sha256": "21d1e4592bb600a743b0bc79ed184e28fd94ef730c49d49b4fb14b95e6f77949",
+      "bytes": 2324
+    },
+    "third.Dockerfile": {
+      "sha256": "0959f563a3a22f756a9cd592ea7664e80ad34fb2b60a8c7177a046d3aaa09a59",
+      "bytes": 2324
+    },
+    "fourth.Dockerfile": {
+      "sha256": "fad97489ff737ec71768b5a7bfb7ec2d355abbca25a61f3e656d8f64e4ad76d9",
+      "bytes": 2324
+    },
+    "first.log": {
+      "sha256": "a03e62d0d6cd1d25d831af66580379d0e6274d86193d8b49ab38ad61376db496",
+      "bytes": 13687
+    },
+    "second.log": {
+      "sha256": "84194b896aaa33721cb5b95f9ce69125fbb873bee7d33a331c992ef3b58be185",
+      "bytes": 16577
+    },
+    "third.log": {
+      "sha256": "10fa74011635c3302c930b0af4eca466d16cad53ff5d7ee486e80d79e80a96e5",
+      "bytes": 17411
+    },
+    "fourth.log": {
+      "sha256": "d75ae46ebd160cce383408c2934d7c32b742541fe96bb4e1875aa8824afaaf6c",
+      "bytes": 95144
+    },
+    "fifth.log": {
+      "sha256": "9e97de260a18ecc08b7561eecfce9a8bec2d33a0727ecd24f9cd5d8803952721",
+      "bytes": 10597
+    },
+    "sixth.log": {
+      "sha256": "80ed32e063287037b86352c301fbdef19e5559f1bfb15141a28111a510accc1a",
+      "bytes": 74995
+    },
+    "regressions-first.log": {
+      "sha256": "1119ee6ba4802a16a3054318053448573e50988915d00076c2f7f4c9b9eefef2",
+      "bytes": 58099
+    },
+    "Qualification.Dockerfile": {
+      "sha256": "88c76e456536d37f362c6552258c4dcedaa2dc342a39bd493a7fc8492413ce52",
+      "bytes": 2344
+    },
+    "Regressions.Dockerfile": {
+      "sha256": "66c2e40868e771baaf7cbd733d46a0c7779474fde75334666ac3d746c7c262c2",
+      "bytes": 2572
+    }
+  }
+}

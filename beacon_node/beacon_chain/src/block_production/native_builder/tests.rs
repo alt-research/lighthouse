@@ -95,6 +95,18 @@ async fn native_builder_inputs_actual_parent_authenticated_preferences_and_inact
     assert!(!inputs.builder_active);
     assert!(!inputs.builder_eligible());
     assert_eq!(inputs.builder_balance_gwei, 32_000_000_000);
+    assert_eq!(inputs.builder_execution_address, Address::repeat_byte(0x42));
+    assert_eq!(
+        inputs.parent_gas_limit,
+        chain
+            .canonical_head
+            .cached_head()
+            .snapshot
+            .beacon_state
+            .latest_execution_payload_bid()
+            .unwrap()
+            .gas_limit()
+    );
     assert_eq!(inputs.fee_recipient, Address::repeat_byte(0x51));
     assert_eq!(inputs.target_gas_limit, 30_000_000);
     assert_eq!(

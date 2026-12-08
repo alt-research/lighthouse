@@ -131,8 +131,10 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
             return Ok(None);
         };
         let Some(parent_gas_limit) = self
-            .observed_execution_payloads
-            .get_parent_gas_limit(execution_parent)
+            .known_parent_execution_gas_limit(execution_parent, parent_root)
+            .map_err(|error| {
+                NativeCoverageError::State(format!("parent execution gas: {error:?}"))
+            })?
         else {
             return Ok(None);
         };

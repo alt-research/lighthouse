@@ -67,6 +67,10 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
         } else {
             parent_bid.parent_block_hash()
         };
+        let parent_gas_limit = self
+            .known_parent_execution_gas_limit(parent_block_hash, parent)
+            .map_err(|error| local("parent execution gas", error))?
+            .ok_or_else(|| unavailable("native builder parent execution gas unavailable"))?;
         let parent_envelope = if parent_is_full {
             self.store
                 .get_payload_envelope_summary(&parent)
@@ -164,6 +168,7 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
             proposer_index,
             builder_index,
             builder_pubkey: builder.pubkey,
+            builder_execution_address: builder.execution_address,
             builder_active: state
                 .is_active_builder(builder_index, &self.spec)
                 .map_err(|error| local("builder activity", error))?,
@@ -180,6 +185,7 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
             parent_block_root: parent,
             parent_block_hash,
             parent_is_full,
+            parent_gas_limit,
             safe_block_hash: parameters.justified_hash.unwrap_or_default(),
             finalized_block_hash: parameters.finalized_hash.unwrap_or_default(),
             timestamp,

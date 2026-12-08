@@ -533,12 +533,29 @@ impl<E: EthSpec> GossipVerifiedPayloadBid<E> {
             return Err(PayloadBidError::InvalidFeeRecipient);
         }
 
-        let parent_gas_limit = ctx
-            .observed_execution_payloads
-            .get_gas_limit(signed_bid.message().parent_block_hash())
-            .ok_or(PayloadBidError::ParentExecutionPayloadUnknown {
-                parent_block_hash: signed_bid.message().parent_block_hash(),
-            })?;
+        let parent_hash = signed_bid.message().parent_block_hash();
+        // Locally imported native payloads are known execution parents even
+        // when pubsub does not loop our own RPC publication back to this node.
+        // Do not change Seen/deduplication, trust bid gas, or walk history here.
+        let known_gas = if ctx.spec.consensus_profile.requires_native_il_materials() {
+            match ctx
+                .observed_execution_payloads
+                .get_parent_gas_limit(parent_hash)
+            {
+                Some(gas) => Some(gas),
+                None => ctx
+                    .store
+                    .get_execution_payload_gas_limit(parent_hash)
+                    .map_err(|error| {
+                        PayloadBidError::InternalError(format!("parent payload index: {error:?}"))
+                    })?,
+            }
+        } else {
+            ctx.observed_execution_payloads.get_gas_limit(parent_hash)
+        };
+        let parent_gas_limit = known_gas.ok_or(PayloadBidError::ParentExecutionPayloadUnknown {
+            parent_block_hash: signed_bid.message().parent_block_hash(),
+        })?;
         if !is_gas_limit_target_compatible(
             parent_gas_limit,
             signed_bid.message().gas_limit(),

@@ -3,9 +3,9 @@
 ### Durable builder candidate and selected-envelope recovery
 
 - [x] Add a key/genesis-scoped SQL CAS checkpoint for immutable journal manifests without consuming leaves or initializing/resetting used history; actual filesystem/signing-plan consumer remains below.
-- [ ] Fsync each unsigned candidate/selected-envelope plan and immutable manifest before committing its SQL checkpoint and before signing; recover the exact same duty/root after interruption.
-- [ ] Refuse missing/corrupt/mismatched manifests or plan bodies after restore; never start an empty journal over previously used builder bid/envelope/coverage history.
-- [ ] Bound live plans and payload bytes, retain candidates until real finalization, and prune only this process's own finalized cache records while retaining all signing history/fences.
+- [x] Fsync each unsigned candidate/selected-envelope plan and immutable manifest before committing its SQL checkpoint and before signing; recover the exact same duty/root after interruption.
+- [x] Refuse missing/corrupt/mismatched manifests or plan bodies after restore; never start an empty journal over previously used builder bid/envelope/coverage history.
+- [x] Bound live plans and payload bytes, retain candidates until real finalization, and prune only this process's own finalized cache records while retaining all signing history/fences.
 - [ ] Reuse the existing exclusive ERC8517 builder-role session and independent fence for every bid, private coverage claim and selected envelope; keep duty IDs independent of signing roots.
 - [ ] On first startup bind a new journal only after actual finalized builder activation and index/pubkey resolution; unfinalized registration may reorg/reindex. On restart restore an existing valid journal before waiting for new proposer preferences so retained selected payloads remain publishable.
 - [ ] Run the standalone process on its dedicated main task with native Engine capabilities, actual parent/preference/IL refresh and unchanged previous-slot PTC publication gates.
@@ -732,6 +732,15 @@ starts at PQ genesis and uses a distinct private PQ fork version 0x82880001.
 
 - [x] Bind a bounded fsynced public plan journal to the complete key-global signing DB; test genuine SDK bid/coverage/envelope restart, corruption, cache limits and finalization without deleting history.
 - [x] Run all76 slashing library cases and original BLS migration/interchange integrations without skips or fixture changes.
-- [ ] Recover actual parent execution gas across EMPTY heads and retained startup; preserve gossip observation semantics.
+- [x] Recover actual parent execution gas across EMPTY heads and retained startup; preserve gossip observation semantics.
 - [ ] Connect the real external builder process after stable finalized registration, including selected-block observation and builder-owned native envelope publication.
 - [ ] Qualify exact deployment builds, remaining EL/Dora and lifecycle work before the full independent devnet and final hosted CI/PR gates.
+
+
+### Native builder completion and maximum-bound acceptance
+
+- [x] Qualify543 parent-gas/store/native gateway/legacy activation cases and all52 frozen native oracle vectors; no new skips or expected-root edits.
+- [ ] Qualify the new standalone producer, exact real SDK bid/coverage/envelope recovery, actual Engine retry/IL verdicts and KZG bundle checking.
+- [ ] Verify cancellation/reorg task identity and CPU/memory bounds, plus publication freshness across fsync/sign/network delays.
+- [ ] Audit native envelope ancestor-gas lookup after long EMPTY runs and the maximum combined payload/material/IL/BAL/request transport bounds.
+- [ ] Finish every implementation gate before the complete fresh own-network, retained-startup/Dora audit and exact-head CI/PR gates.

@@ -748,6 +748,84 @@ impl<E: EthSpec, Hot: ItemStore, Cold: ItemStore> HotColdDB<E, Hot, Cold> {
         self.hot_db.get(block_root)
     }
 
+    /// Constant-time hint lookup, validated against the retained summary. A
+    /// stale/malformed hint (including after summary pruning) grants no gas
+    /// limit. The synthetic zero execution hash is never an index key.
+    pub fn get_execution_payload_gas_limit(
+        &self,
+        execution_hash: ExecutionBlockHash,
+    ) -> Result<Option<u64>, Error> {
+        if execution_hash == ExecutionBlockHash::zero() {
+            return Ok(None);
+        }
+        let Some(bytes) = self
+            .hot_db
+            .get_bytes(DBColumn::PayloadExecutionIndex, execution_hash.0.as_slice())?
+        else {
+            return Ok(None);
+        };
+        let Ok(root) = Hash256::from_ssz_bytes(&bytes) else {
+            return Ok(None);
+        };
+        Ok(self
+            .get_payload_envelope_summary(&root)?
+            .filter(|summary| {
+                summary.beacon_block_root == root && summary.block_hash() == execution_hash
+            })
+            .map(|summary| summary.payload_header.gas_limit))
+    }
+
+    /// Recover a missing optional index from at most64 retained branch headers.
+    /// Used on startup/input preparation, never an unbounded history scan or a
+    /// scan driven by untrusted gossip. Bid gas limits are not payload evidence;
+    /// only the explicit genesis anchor may supply its configured gas limit.
+    pub fn recover_execution_payload_gas_limit(
+        &self,
+        execution_hash: ExecutionBlockHash,
+        mut ancestor_root: Hash256,
+        genesis_root: Hash256,
+    ) -> Result<Option<u64>, Error> {
+        if execution_hash == ExecutionBlockHash::zero() {
+            return Ok(None);
+        }
+        if let Some(gas) = self.get_execution_payload_gas_limit(execution_hash)? {
+            return Ok(Some(gas));
+        }
+        for _ in 0..64 {
+            if let Some(summary) = self.get_payload_envelope_summary(&ancestor_root)?
+                && summary.beacon_block_root == ancestor_root
+                && summary.block_hash() == execution_hash
+            {
+                self.hot_db.put_bytes(
+                    DBColumn::PayloadExecutionIndex,
+                    execution_hash.0.as_slice(),
+                    ancestor_root.as_slice(),
+                )?;
+                return Ok(Some(summary.payload_header.gas_limit));
+            }
+            let Some(block) = self.get_blinded_block(&ancestor_root)? else {
+                return Ok(None);
+            };
+            if !block.fork_name_unchecked().gloas_enabled() {
+                if let Ok(payload) = block.message().body().execution_payload()
+                    && payload.block_hash() == execution_hash
+                {
+                    return Ok(Some(payload.gas_limit()));
+                }
+            } else if ancestor_root == genesis_root {
+                let bid = block.message().body().signed_execution_payload_bid()?;
+                return Ok((bid.message().parent_block_hash() == execution_hash)
+                    .then(|| bid.message().gas_limit()));
+            }
+            let parent = block.parent_root();
+            if parent == ancestor_root || ancestor_root == genesis_root {
+                break;
+            }
+            ancestor_root = parent;
+        }
+        Ok(None)
+    }
+
     /// Load the prunable body of a Gloas execution payload.
     pub fn get_payload_body(
         &self,
@@ -1114,6 +1192,13 @@ impl<E: EthSpec, Hot: ItemStore, Cold: ItemStore> HotColdDB<E, Hot, Cold> {
         ops: &mut Vec<KeyValueStoreOp>,
     ) {
         let summary = SignedExecutionPayloadEnvelopeSummary::from(envelope);
+        if summary.block_hash() != ExecutionBlockHash::zero() && summary.beacon_block_root == *key {
+            ops.push(KeyValueStoreOp::PutKeyValue(
+                DBColumn::PayloadExecutionIndex,
+                summary.block_hash().0.as_slice().to_vec(),
+                key.as_slice().to_vec(),
+            ));
+        }
         ops.push(KeyValueStoreOp::PutKeyValue(
             SignedExecutionPayloadEnvelopeSummary::<E>::db_column(),
             key.as_slice().into(),

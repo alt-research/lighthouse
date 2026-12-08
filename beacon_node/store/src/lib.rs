@@ -20,6 +20,8 @@ mod light_client_update;
 mod memory_store;
 pub mod metadata;
 pub mod metrics;
+#[cfg(test)]
+mod payload_execution_index_tests;
 pub mod reconstruct;
 pub mod state_cache;
 
@@ -316,6 +318,10 @@ pub enum DBColumn {
     /// `SignedExecutionPayloadEnvelopeGloas`.
     #[strum(serialize = "pys")]
     PayloadSummary,
+    /// Optional execution-hash -> retained envelope-summary root lookup. An
+    /// index hit is only a hint: callers must check the actual stored summary.
+    #[strum(serialize = "pxi")]
+    PayloadExecutionIndex,
     /// PQ envelope authentication and exact committed requests.
     #[strum(serialize = "pqa")]
     PqPayloadAuth,
@@ -439,6 +445,7 @@ impl DBColumn {
             | Self::OptimisticTransitionBlock
             | Self::PayloadBody
             | Self::PayloadSummary
+            | Self::PayloadExecutionIndex
             | Self::PqPayloadAuth
             | Self::Eip8483PayloadSummary
             | Self::CurrentPayloadAuth => 32,

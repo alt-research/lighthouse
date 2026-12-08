@@ -29,6 +29,7 @@ pub struct NativeBuilderInputs8288 {
     #[serde(with = "serde_utils::quoted_u64")]
     pub builder_index: u64,
     pub builder_pubkey: XmssPublicKey,
+    pub builder_execution_address: Address,
     pub builder_active: bool,
     #[serde(with = "serde_utils::quoted_u64")]
     pub builder_balance_gwei: u64,
@@ -41,6 +42,8 @@ pub struct NativeBuilderInputs8288 {
     pub parent_block_root: Hash256,
     pub parent_block_hash: ExecutionBlockHash,
     pub parent_is_full: bool,
+    #[serde(with = "serde_utils::quoted_u64")]
+    pub parent_gas_limit: u64,
     pub safe_block_hash: ExecutionBlockHash,
     pub finalized_block_hash: ExecutionBlockHash,
     #[serde(with = "serde_utils::quoted_u64")]

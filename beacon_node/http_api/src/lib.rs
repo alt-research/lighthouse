@@ -400,7 +400,11 @@ pub async fn serve<T: BeaconChainTypes>(
 
     let eth_v1 = single_version(any_version.clone(), V1);
     let eth_v2 = single_version(any_version.clone(), V2);
-    let eth_v4 = single_version(any_version.clone(), V4);
+    // The v4 production route is tried first. Other versions must simply miss
+    // this prefix, or its rejection would mask errors from legacy POST routes.
+    let eth_v4 = warp::path(API_PREFIX)
+        .and(warp::path(V4.to_string()))
+        .boxed();
 
     // Create a `warp` filter that provides access to the network globals.
     let inner_network_globals = ctx.network_globals.clone();

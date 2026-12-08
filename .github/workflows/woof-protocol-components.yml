@@ -161,6 +161,13 @@ jobs:
           cargo test --locked --release -p http_api --features spec-minimal --test bn_http_api_spec_minimal_tests native_il_http_json_ssz_events_and_gossip_keep_real_authentication 2>&1 | tee woof-test-results/native-il-http.log
           rg -Fxq 'test native_il_tests::native_il_http_json_ssz_events_and_gossip_keep_real_authentication ... ok' woof-test-results/native-il-http.log
           rg -Fq 'test result: ok. 1 passed; 0 failed; 0 ignored;' woof-test-results/native-il-http.log
+      - name: Check immutable-root VRF production windows
+        run: |
+          cargo test --locked --release -p genesis --lib 2>&1 | tee woof-test-results/native-vrf-windows.log
+          rg -Fq 'full_vrf_windows_bind_absolute_slots_and_both_upper_branch_orientations ... ok' woof-test-results/native-vrf-windows.log
+          rg -q 'test result: ok. [1-9][0-9]* passed; 0 failed; 0 ignored;' woof-test-results/native-vrf-windows.log
+          rg -Fq 'native_window_records_bind_root_and_absolute_aligned_slot ... ok' woof-test-results/native-il-signer.log
+          rg -Fq 'native_window_file_recovery_refuses_missing_and_oversized_records ... ok' woof-test-results/native-il-signer.log
       - name: Check pre-genesis payload scheduler does not spin
         run: |
           cargo test --locked --release -p validator_services pregenesis_payload_wait_yields_until_genesis 2>&1 | tee woof-test-results/pregenesis.log

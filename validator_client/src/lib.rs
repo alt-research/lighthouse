@@ -467,6 +467,20 @@ impl<E: EthSpec> ProductionValidatorClient<E> {
                     "PQ780d3d1f signs the full AggregateAndProof and requires gossipsub".into(),
                 );
             }
+            if let Some(directory) = &config.validator_store.pq022_vrf_window_dir {
+                if config.validator_store.pq022_private_vrf_prefix
+                    || config.validator_store.vrf_state_url.is_some()
+                {
+                    return Err("Full-tree VRF windows cannot mix with a finite private prefix or a slot-zero source".into());
+                }
+                if !directory
+                    .canonicalize()
+                    .map_err(|e| format!("native VRF window directory: {e}"))?
+                    .is_dir()
+                {
+                    return Err("Native VRF window directory must already exist".into());
+                }
+            }
             let material = config
                 .validator_store
                 .pq022_material_dir
@@ -492,7 +506,8 @@ impl<E: EthSpec> ProductionValidatorClient<E> {
             {
                 return Err("Native material/fence directories must exist; the independent fence must be outside validator/material snapshot directories".into());
             }
-        } else if config.validator_store.pq022_private_vrf_prefix
+        } else if config.validator_store.pq022_vrf_window_dir.is_some()
+            || config.validator_store.pq022_private_vrf_prefix
             || config.validator_store.pq022_material_dir.is_some()
             || config.validator_store.pq022_fence_dir.is_some()
         {

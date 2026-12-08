@@ -515,6 +515,14 @@ pub struct ValidatorClient {
 
     #[clap(
         long,
+        value_name = "DIRECTORY",
+        conflicts_with_all = ["pq022_private_vrf_prefix", "vrf_state_url"],
+        help = "Public full-tree SDK0.22 VRF window anchors. Opens absolute slots under the same immutable registered root; never a private-prefix fallback."
+    )]
+    pub pq022_vrf_window_dir: Option<PathBuf>,
+
+    #[clap(
+        long,
         value_name = "UINT64",
         help = "Defines the boost factor, \
                 a percentage multiplier to apply to the builder's payload value \

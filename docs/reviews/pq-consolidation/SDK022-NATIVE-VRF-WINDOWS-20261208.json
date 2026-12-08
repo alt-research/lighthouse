@@ -1,0 +1,69 @@
+{
+  "date": "2026-12-08",
+  "base_commit": "f6ffc559224f85feb9b6e7b41b374387cc541b2e",
+  "profile": "eip8288-7188434f-pq780d3d1f-v1",
+  "pq_spec": "780d3d1f6f2d70e54adf277ae124a53b95011bc2",
+  "component_source_sha256": {
+    "beacon_node/genesis/src/pq.rs": "bbd49968d284e96e64e2048a500e2ac5dbfe6de5bfe993642ba0bd076bcbdb37",
+    "validator_client/lighthouse_validator_store/src/lib.rs": "bd84e237bdbc229bcdf8d5ec6b8b0383602dc67f3f21c629f4c2c2aaf0399f5e",
+    "validator_client/lighthouse_validator_store/src/pq.rs": "61ce422b2929c965047a34ea0aa016cd2b6aa485f8c6dada008f760ca4df4a55",
+    "validator_client/lighthouse_validator_store/src/pq022_tests.rs": "df9930e0d3672d839fa616770b13a517b871aa5ac62775a2325420cf21865c19",
+    "validator_client/lighthouse_validator_store/src/vrf_windows.rs": "4adbe8a4e73e4efbed48409541745733e892dde3729eb9bf4919e4e9f59fb36f",
+    "validator_client/src/cli.rs": "02f5c30a9cd1b32c99eef6df603ecbb9b44c4224b29414217a1295b94d26c1f3",
+    "validator_client/src/config.rs": "69dc3519cfbfd162fd235af9904c5a8bd523cdc48edb64ad54c1c6f6f8d7219b",
+    "validator_client/src/lib.rs": "f27ad6cc03fd2917ea271339a0b346cb3501e9af0b81fa021e6d759e3da959a6"
+  },
+  "checks": {
+    "container_source_hash_guard": true,
+    "locked_shipping_cargo_check": true,
+    "genesis_library": 8,
+    "validator_store_library": 25,
+    "ignored_tests": 0,
+    "both_independent_schema_oracles_unchanged": true,
+    "native_oracle_vectors": 52,
+    "native_oracle_presets": 2
+  },
+  "implemented": [
+    "fixed-root full-tree VRF absolute-slot windows with oriented31-level branch verification",
+    "strict historical slot-zero and explicit finite private-prefix behavior retained",
+    "explicit native public-window directory with exact root/slot/record bounds, regular files and bounded reads",
+    "current/next bounded preparation on existing CPU/maintenance/proposer-deadline coordinators",
+    "actual VC RANDAO producer crosses2^20 under one registered root without changing XMSS next-leaf520",
+    "final31-bit slot, wrong seed/root/window/path, loader reopening and missing/oversized/directory controls"
+  ],
+  "fixture_scope": "New window tests use deliberately public seeds and explicitly synthetic upper anchors; they do not claim generation or KAT qualification of the full2^31-leaf tree. All pre-existing expected roots and fixtures remain unchanged.",
+  "image": {
+    "name": "lighthouse:pq022-native-vrf-windows",
+    "manifest": "sha256:c215a7a6e2e3b6c4ba56b26f659e08873d143692dcdb5ee0856f10bf6bcbcfa4",
+    "deployment_qualified": false,
+    "new_shipping_binary_linked": false
+  },
+  "remaining": [
+    "native proof-aware Engine IL verdict and external builder/coverage",
+    "native EL1556 request admission/verification and full lifecycle",
+    "Dora, exact shipping binaries and original full regressions",
+    "full own devnet with standalone8288 aggregation service and exact-head hosted CI before PR"
+  ],
+  "persistent_devnet_started": false,
+  "final_acceptance": false,
+  "logs": [
+    {
+      "path": "docs/reviews/pq-consolidation/sdk022-native-vrf-20261208/eth2030-cl-pq022-native-vrf-windows-first.log.gz",
+      "sha256": "fb3297c9b6dce9e80e6f541e160b14b3da12bab4133f18f5db98fffa4936dbf6",
+      "gzip_sha256": "617e1fe7746d8bf1cdc2c6835d43448b960670f401424a21bfb02abef9b393ea",
+      "is_final_qualification": false
+    },
+    {
+      "path": "docs/reviews/pq-consolidation/sdk022-native-vrf-20261208/eth2030-cl-pq022-native-vrf-windows-second.log.gz",
+      "sha256": "070d0f8bb2fc2c2c4def7f5a2ea58b7fc9b14215c64627715fabc0de6449d162",
+      "gzip_sha256": "0b11b6b33eca144edf3a2cc8fdead6096ad57993ea0d6b959a24402fdb4424b9",
+      "is_final_qualification": false
+    },
+    {
+      "path": "docs/reviews/pq-consolidation/sdk022-native-vrf-20261208/eth2030-cl-pq022-native-vrf-windows-third.log.gz",
+      "sha256": "197415e70aa32ffc7f6f469fb157c3179df53bc6d5a7c86ef52199c3b3b36a4c",
+      "gzip_sha256": "6a31ba5fdaf7af4eb53a61475ec5f568b513685b03e486fdf8184d85e5fbf6f0",
+      "is_final_qualification": true
+    }
+  ]
+}

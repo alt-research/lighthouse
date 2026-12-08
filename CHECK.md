@@ -592,8 +592,8 @@ starts at PQ genesis and uses a distinct private PQ fork version 0x82880001.
 
 ### Fixed-root native VRF production windows
 
-- [ ] Retain strict historical slot-zero/full-tree and explicit finite private-prefix loaders.
-- [ ] Derive bounded windows at absolute slot indices and orient all31 branch levels correctly.
-- [ ] Bind native public window records to the registered immutable root, requested aligned window and seed before readiness.
-- [ ] Connect bounded current/next window preparation to the existing shared CPU/deadline scheduler; refuse expired/missing/invalid material.
-- [ ] Test transition at2^20, final31-bit slot, wrong root/seed/window/path, recovery and finite-prefix exhaustion; preserve frozen roots.
+- [x] Retain strict historical slot-zero/full-tree and explicit finite private-prefix loaders.
+- [x] Derive bounded windows at absolute slot indices and orient all31 branch levels correctly.
+- [x] Bind native public window records to the registered immutable root, requested aligned window and seed before readiness.
+- [x] Connect bounded current/next window preparation to the existing shared CPU/deadline scheduler; refuse expired/missing/invalid material.
+- [x] Test transition at2^20, final31-bit slot, wrong root/seed/window/path, recovery and finite-prefix exhaustion; preserve frozen roots.

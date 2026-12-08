@@ -153,6 +153,7 @@ pub(super) struct Key {
     xmss_ready: AtomicBool,
     prepared_window: Mutex<Option<PreparationWindow>>,
     vrf: OnceCell<VrfTree>,
+    vrf_windows: Mutex<super::vrf_windows::PreparedWindows>,
     vrf_running: AtomicBool,
     vrf_changed: Notify,
     vrf_error: Mutex<Option<String>>,
@@ -196,6 +197,7 @@ pub(super) struct Keys {
     xmss_cache_dir: Option<PathBuf>,
     xmss_cache_source: Option<xmss_cache_source::Source>,
     pub(super) native_private_vrf_prefix: bool,
+    native_vrf_window_dir: Option<PathBuf>,
     pub(super) native_material_dir: Option<PathBuf>,
     pub(super) native_fence_dir: Option<PathBuf>,
     pub(super) xmss_keys_changed: Arc<Notify>,
@@ -226,6 +228,7 @@ impl Keys {
             xmss_cache_dir: config.xmss_cache_dir.clone(),
             xmss_cache_source,
             native_private_vrf_prefix: config.pq022_private_vrf_prefix,
+            native_vrf_window_dir: config.pq022_vrf_window_dir.clone(),
             native_material_dir: config.pq022_material_dir.clone(),
             native_fence_dir: config.pq022_fence_dir.clone(),
             xmss_keys_changed: Arc::default(),
@@ -693,7 +696,7 @@ impl<T: SlotClock + 'static, E: EthSpec> LighthouseValidatorStore<T, E> {
             }
             return false;
         }
-        matches!(self.pq_keys.source, Ok(Some(_)))
+        matches!(self.pq_keys.source, Ok(Some(_))) || self.pq_keys.native_vrf_window_dir.is_some()
     }
 
     pub(super) fn update_pq_proposer_hints(
@@ -707,6 +710,16 @@ impl<T: SlotClock + 'static, E: EthSpec> LighthouseValidatorStore<T, E> {
             .unwrap_or_default()
             .epoch(E::slots_per_epoch());
         self.pq_keys.work.hints(epoch, duties, current);
+        if self.pq_keys.native_vrf_window_dir.is_some() {
+            // Epoch refresh revisits current/next window readiness, even for a key
+            // whose first window completed long before the transition.
+            let now = self.slot_clock.now_or_genesis().unwrap_or_default();
+            for (pubkey, key) in self.pq_keys.entries.lock().iter() {
+                if key.registered_vrf_root.get().is_some() {
+                    self.pq_keys.work.enqueue(*pubkey, None, now);
+                }
+            }
+        }
     }
 
     pub(super) fn pq_proposer_hint(&self, pubkey: &PublicKeyBytes, slot: Slot) -> Option<bool> {
@@ -739,6 +752,34 @@ impl<T: SlotClock + 'static, E: EthSpec> LighthouseValidatorStore<T, E> {
         }
     }
 
+    fn vrf_ready_at(&self, key: &Key, slot: Slot) -> bool {
+        if self.pq_keys.native_vrf_window_dir.is_some() {
+            key.vrf_windows.lock().get(slot).is_some()
+        } else {
+            key.vrf.get().is_some_and(|tree| tree.covers(slot))
+        }
+    }
+
+    fn vrf_preparation_target(&self, key: &Key, slot: Slot) -> Option<Slot> {
+        if !self.vrf_ready_at(key, slot) {
+            return Some(slot);
+        }
+        if self.pq_keys.native_vrf_window_dir.is_some() {
+            // The same lookahead window as proposer duties, bounded to one next
+            //2^20-slot window and admitted by the existing maintenance gate.
+            let lookahead = E::slots_per_epoch()
+                .saturating_mul(self.spec.min_seed_lookahead.as_u64().saturating_add(1));
+            let next_slot = Slot::new(slot.as_u64().saturating_add(lookahead));
+            if let Ok(first) = super::vrf_windows::first_slot(next_slot)
+                && first != super::vrf_windows::first_slot(slot).ok()?
+                && !self.vrf_ready_at(key, next_slot)
+            {
+                return Some(Slot::new(first));
+            }
+        }
+        None
+    }
+
     async fn pq_vrf_worker(self: Arc<Self>, urgent: bool) {
         loop {
             let maintenance = if urgent {
@@ -762,7 +803,13 @@ impl<T: SlotClock + 'static, E: EthSpec> LighthouseValidatorStore<T, E> {
             let Some(key) = key else {
                 continue;
             };
-            if key.vrf.get().is_some() || key.vrf_running.swap(true, Ordering::AcqRel) {
+            let target = if let Some(slot) = urgent_slot {
+                (!self.vrf_ready_at(&key, slot)).then_some(slot)
+            } else {
+                self.vrf_preparation_target(&key, slot)
+            };
+            let Some(target) = target else { continue };
+            if key.vrf_running.swap(true, Ordering::AcqRel) {
                 continue;
             }
             let result = match self.doppelganger_bypassed_signing_method(pubkey) {
@@ -772,6 +819,7 @@ impl<T: SlotClock + 'static, E: EthSpec> LighthouseValidatorStore<T, E> {
                         method,
                         maintenance.clone(),
                         urgent_slot.map(DutyValidity::CurrentSlot),
+                        target,
                     )
                     .await
                     .map(|_| ()),
@@ -801,6 +849,12 @@ impl<T: SlotClock + 'static, E: EthSpec> LighthouseValidatorStore<T, E> {
                 }
             } else {
                 *key.vrf_error.lock() = None;
+                let now = self.slot_clock.now_or_genesis().unwrap_or(slot);
+                if self.pq_keys.native_vrf_window_dir.is_some()
+                    && self.vrf_preparation_target(&key, now).is_some()
+                {
+                    retry_at = Some(now);
+                }
             }
             key.vrf_running.store(false, Ordering::Release);
             // Clear ownership before making retries visible to the other coordinator.
@@ -833,7 +887,7 @@ impl<T: SlotClock + 'static, E: EthSpec> LighthouseValidatorStore<T, E> {
             let changed = key.vrf_changed.notified();
             tokio::pin!(changed);
             changed.as_mut().enable();
-            if key.vrf.get().is_some() {
+            if self.vrf_ready_at(&key, slot) {
                 validity.check(&self.slot_clock)?;
                 return Ok(Arc::clone(&key));
             }
@@ -856,9 +910,21 @@ impl<T: SlotClock + 'static, E: EthSpec> LighthouseValidatorStore<T, E> {
         signing_method: Arc<SigningMethod>,
         maintenance: Option<Arc<OwnedSemaphorePermit>>,
         validity: Option<DutyValidity>,
+        target_slot: Slot,
     ) -> Result<Arc<Key>, Error> {
         if let Some(validity) = validity {
             validity.check(&self.slot_clock)?;
+        }
+        if self.pq_keys.native_vrf_window_dir.is_some() {
+            return self
+                .initialize_native_vrf_window(
+                    pubkey,
+                    signing_method,
+                    maintenance,
+                    validity,
+                    target_slot,
+                )
+                .await;
         }
         let source = self
             .pq_keys
@@ -944,6 +1010,73 @@ impl<T: SlotClock + 'static, E: EthSpec> LighthouseValidatorStore<T, E> {
         Ok(key)
     }
 
+    async fn initialize_native_vrf_window(
+        &self,
+        pubkey: PublicKeyBytes,
+        signing_method: Arc<SigningMethod>,
+        maintenance: Option<Arc<OwnedSemaphorePermit>>,
+        validity: Option<DutyValidity>,
+        target_slot: Slot,
+    ) -> Result<Arc<Key>, Error> {
+        if !self.spec.consensus_profile.is_pq022() || self.pq_keys.native_private_vrf_prefix {
+            return Err(Error::Middleware(
+                "full-tree VRF window loading requires the native profile without a private prefix"
+                    .into(),
+            ));
+        }
+        let directory =
+            self.pq_keys.native_vrf_window_dir.as_ref().ok_or_else(|| {
+                Error::Middleware("native VRF window directory is missing".into())
+            })?;
+        let key = self
+            .pq_keys
+            .entries
+            .lock()
+            .get(&pubkey)
+            .cloned()
+            .ok_or(Error::UnknownPubkey(pubkey))?;
+        let root = *key.registered_vrf_root.get().ok_or_else(|| {
+            Error::Middleware("registered native VRF identity is unavailable".into())
+        })?;
+        if key.vrf_windows.lock().get(target_slot).is_some() {
+            return Ok(key);
+        }
+        let load = super::vrf_windows::Record::load(directory, root, target_slot);
+        let record = if let Some(validity) = validity {
+            tokio::time::timeout(validity.remaining(&self.slot_clock)?, load)
+                .await
+                .map_err(|_| self.expired_pq_duty(validity))?
+        } else {
+            tokio::time::timeout(Duration::from_secs(30), load)
+                .await
+                .map_err(|_| Error::Middleware("native VRF window read deadline elapsed".into()))?
+        }
+        .map_err(Error::Middleware)?;
+        let tree = self
+            .with_local_pq_key_at(pubkey, signing_method, validity, move |_, local| {
+                let _maintenance = maintenance;
+                let seed = local
+                    .seeds
+                    .vrf_seed()
+                    .ok_or_else(|| Error::Middleware("native validator has no VRF seed".into()))?;
+                VrfTree::from_window_state(seed, record.root, record.first_slot, &record.branch)
+                    .map_err(|e| Error::Middleware(e.into()))
+            })
+            .await?;
+        if let Some(validity) = validity {
+            validity.check(&self.slot_clock)?;
+        }
+        let current = self
+            .slot_clock
+            .now_or_genesis()
+            .ok_or_else(|| Error::Middleware("VRF clock unavailable".into()))?;
+        key.vrf_windows
+            .lock()
+            .insert(tree, current)
+            .map_err(Error::Middleware)?;
+        Ok(key)
+    }
+
     async fn validate_vrf_record(
         &self,
         pubkey: PublicKeyBytes,
@@ -986,20 +1119,29 @@ impl<T: SlotClock + 'static, E: EthSpec> LighthouseValidatorStore<T, E> {
         pubkey: PublicKeyBytes,
         slot: Slot,
     ) -> Result<VrfProof, Error> {
-        if slot.as_u64() >= POPULATED_LEAVES {
+        if self.pq_keys.native_vrf_window_dir.is_some() {
+            super::vrf_windows::first_slot(slot).map_err(Error::Middleware)?;
+        } else if slot.as_u64() >= POPULATED_LEAVES {
             return Err(Error::Middleware(
-                "slot is outside the first 2^20 leaves covered by PQ VRF state".into(),
+                "slot is outside the first2^20 leaves covered by the loaded VRF prefix; a fixed-root full-tree window source is required".into(),
             ));
         }
         let signing_method = self.doppelganger_checked_signing_method(pubkey)?;
         let key = self.pq_vrf_key(pubkey, slot).await?;
+        let window = self
+            .pq_keys
+            .native_vrf_window_dir
+            .is_some()
+            .then(|| key.vrf_windows.lock().get(slot))
+            .flatten();
         self.with_local_pq_key_at(
             pubkey,
             signing_method,
             Some(DutyValidity::CurrentSlot(slot)),
             move |_, _| {
-                key.vrf
-                    .get()
+                window
+                    .as_deref()
+                    .or_else(|| key.vrf.get())
                     .ok_or_else(|| Error::Middleware("PQ VRF state is unavailable".into()))?
                     .proof(slot)
                     .map_err(|error| Error::Middleware(format!("PQ RANDAO proof: {error:?}")))

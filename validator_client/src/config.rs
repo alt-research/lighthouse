@@ -410,6 +410,8 @@ impl Config {
         config.validator_store.pq022_fence_dir = validator_client_config.pq022_fence_dir.clone();
         config.validator_store.pq022_private_vrf_prefix =
             validator_client_config.pq022_private_vrf_prefix;
+        config.validator_store.pq022_vrf_window_dir =
+            validator_client_config.pq022_vrf_window_dir.clone();
         config.validator_store.vrf_state_url = validator_client_config.vrf_state_url.clone();
         if config.validator_store.vrf_state_url.is_some() {
             config.validator_store.vrf_state_cache_dir =

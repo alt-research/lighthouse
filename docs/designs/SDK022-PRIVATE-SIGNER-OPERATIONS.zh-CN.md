@@ -86,7 +86,7 @@ sqlite3 /srv/pq2030/history/slashing_protection.sqlite \
 每个 VC 的 material 目录应包含它管理的所有 key 的 `<public_key>.sdk022`。
 多个 validator 的 VRF 公开记录需要按 ERC-8517 account 顺序组合或经已验证的 artifact 查询提供。
 使用正常的完整树材料时不传 `--pq022-private-vrf-prefix`，原有 full-tree 校验保持严格。
-私有前缀只能覆盖 `[0, 2²⁰)` slot；到期必须停止这个有限前缀网络。最新 PQ 激活后不会处理旧 PQ registration 来轮换 VRF 身份，不能用重复登记延长它。完整树应通过同一个已登记 root 下的有效后续窗口继续出块；后续窗口加载仍是待完成项。不能把零填充分支标为完整树。
+私有前缀只能覆盖 `[0, 2²⁰)` slot；到期必须停止这个有限前缀网络。最新 PQ 激活后不会处理旧 PQ registration 来轮换 VRF 身份，不能用重复登记延长它。完整树通过同一个已登记 root 下的有效后续窗口继续出块，使用下述显式目录选项。不能把零填充分支标为完整树。
 
 启动时会先为每个配置的原生 key 解密并验证缓存身份、完整计数历史和独立 fence，任意一项失败就拒绝启动。
 不能再传旧 `--initialize-unused-pq-keys`、旧 XMSS cache URL 或历史 aggregate 传输模式。
@@ -109,3 +109,41 @@ find /srv/pq2030-fence -name counter.json -exec cat {} \;
 独立 fence 要保留比数据库快照更新或相同的高水位。恢复时使用原 keystore、对应认证缓存、完整历史和原独立 fence。
 VC 的恢复路径只会打开已有状态，不会创建或修复缺失的 fence；过旧数据库遇到较高 fence 会拒签。
 禁止用 `--confirm-unused` 恢复已用 key，禁止降低 `counter.json`，禁止仅导入 BLS interchange 后启动原生签名。
+
+## 完整树的后续 VRF 窗口
+
+已有真实完整树 root 的 validator 可改用以下来源；不与 slot-zero URL 或私有前缀选项混用：
+
+```text
+--pq022-vrf-window-dir /srv/pq2030/vrf-windows
+```
+
+目录必须存在，文件必须为普通文件。每个窗口覆盖2²⁰个 slot，起点 `first` 必须整除2²⁰，且小于2³¹。
+文件名为 `<registered_root_without_0x_lowercase>-<first>.vrf`，内容为 root32、first 的4字节 little endian、31个32字节 bottom-up 兄弟节点，共1028字节。
+公共分支必须从该 validator 原本的真实完整 VRF 树导出，不能使用测试中的合成 upper anchor。
+下面只检查公共记录布局；VC 还会用加密 keystore 派生的 VRF seed 核对整个下层窗口、完整分支和登记 root。
+
+```bash
+python3 - /srv/pq2030/vrf-windows "$REGISTERED_VRF_ROOT" "$FIRST_SLOT" <<'PY'
+from pathlib import Path
+import sys
+root = bytes.fromhex(sys.argv[2].removeprefix("0x"))
+first = int(sys.argv[3])
+assert len(root) == 32 and 0 <= first < 2**31 and first % 2**20 == 0
+path = Path(sys.argv[1]) / f"{root.hex()}-{first}.vrf"
+assert path.is_file() and not path.is_symlink()
+record = path.read_bytes()
+assert len(record) == 1028 and record[:32] == root
+assert int.from_bytes(record[32:36], "little") == first
+print({"file": str(path), "first": first, "limit_exclusive": first + 2**20, "bytes": len(record)})
+PY
+```
+
+运行时只保留当前及下一个窗口，沿用既有 CPU admission、维护任务和 proposer deadline。
+每次 proposer-duty 刷新会重新检查窗口准备状态，接近边界时预热下个窗口。当前窗口缺失或验证失败会拒绝出块；后台读取也有30秒上限。
+迁移/恢复时保留原始加密 keystore、VRF seed、同一登记 root 的公共窗口记录，以及原 XMSS 完整历史与独立 fence。
+重开窗口不会申请、回收或重置 XMSS 叶，也不会改写登记 root。
+
+组件测试已覆盖2²⁰边界的真实 VC producer、31-bit最后slot、分支方向、错误seed/root/window/branch、缺失/超大/非普通文件和旧 slot-zero 解码拒绝。
+测试采用公开固定种子和明确的合成上层 anchor，只证明窗口打开/恢复路径，不声称完成生成整个2³¹叶树的官方 KAT。
+完整自有 devnet 和最新提交的全部 CI 仍须在剩余 builder/EL 缺口完成后执行。

@@ -28,18 +28,24 @@ pub fn legacy_vrf_seed_from_bls(key: &SecretKey) -> Zeroizing<[u8; 32]> {
     Zeroizing::new(hash32_concat(b"vrf-seed", key.serialize().as_bytes()))
 }
 
-/// Stores the derived first 2^20 leaves as subtree roots and optionally anchors them in the full tree.
+/// Stores one bounded2^20-leaf window, anchored to the immutable full-tree root.
+/// The historical private prefix remains window zero with explicit zero padding.
 pub struct VrfTree {
     seed: Zeroizing<[u8; 32]>,
     subtree_roots: Vec<Hash256>,
+    first_slot: u64,
     upper_branch: Option<[Hash256; VRF_TREE_DEPTH - POPULATED_DEPTH]>,
 }
 
 impl VrfTree {
     /// Build the populated part of the tree from a VRF seed.
     pub fn from_seed(seed: &[u8; 32]) -> Self {
+        Self::from_seed_window(seed, 0)
+    }
+
+    fn from_seed_window(seed: &[u8; 32], first_slot: u64) -> Self {
         let seed = Zeroizing::new(*seed);
-        let subtree_roots = (0..POPULATED_LEAVES)
+        let subtree_roots = (first_slot..first_slot + POPULATED_LEAVES)
             .step_by(SUBTREE_LEAVES as usize)
             .map(|start| {
                 let mut nodes = populated_subtree(&seed, start);
@@ -50,6 +56,7 @@ impl VrfTree {
         Self {
             seed,
             subtree_roots,
+            first_slot,
             upper_branch: None,
         }
     }
@@ -60,6 +67,22 @@ impl VrfTree {
         root: Hash256,
         branch: &[Hash256; VRF_TREE_DEPTH],
     ) -> Result<Self, &'static str> {
+        Self::from_window_state(seed, root, Slot::new(0), branch)
+    }
+
+    /// Load one full-tree window from its public first-slot branch. All seed-derived
+    /// lower siblings and the immutable registered root are authenticated before use.
+    /// A nonzero window is never inferred from a historical slot-zero artifact.
+    pub fn from_window_state(
+        seed: &[u8; 32],
+        root: Hash256,
+        first_slot: Slot,
+        branch: &[Hash256; VRF_TREE_DEPTH],
+    ) -> Result<Self, &'static str> {
+        let first_slot = first_slot.as_u64();
+        if !first_slot.is_multiple_of(POPULATED_LEAVES) || first_slot >= 1u64 << VRF_TREE_DEPTH {
+            return Err("VRF window must be aligned and inside the31-bit tree");
+        }
         let upper_branch: [Hash256; VRF_TREE_DEPTH - POPULATED_DEPTH] = *branch
             .last_chunk()
             .ok_or("invalid upper VRF branch length")?;
@@ -70,15 +93,23 @@ impl VrfTree {
         {
             return Err("full PQ VRF state cannot use zero-padded upper siblings");
         }
-        let mut tree = Self::from_seed(seed);
+        let mut tree = Self::from_seed_window(seed, first_slot);
         tree.upper_branch = Some(upper_branch);
         let proof = tree
-            .proof(Slot::new(0))
+            .proof(Slot::new(first_slot))
             .map_err(|_| "invalid VRF branch length")?;
         if !proof.iter().skip(1).eq(branch.iter()) || tree.root() != root {
-            return Err("VRF state does not match the derived key and root");
+            return Err("VRF state does not match the derived key, window and root");
         }
         Ok(tree)
+    }
+
+    pub fn first_slot(&self) -> Slot {
+        Slot::new(self.first_slot)
+    }
+
+    pub fn covers(&self, slot: Slot) -> bool {
+        slot.as_u64() >= self.first_slot && slot.as_u64() < self.first_slot + POPULATED_LEAVES
     }
 
     /// Explicit private-genesis prefix. Preserve the strict full-tree importer:
@@ -102,7 +133,16 @@ impl VrfTree {
         let mut branch = Vec::new();
         let populated = self.populated_root(0, &mut branch).unwrap_or_default();
         if let Some(upper_branch) = self.upper_branch {
-            return upper_branch.into_iter().fold(populated, hash_vrf_node);
+            let mut index = self.first_slot >> POPULATED_DEPTH;
+            return upper_branch.into_iter().fold(populated, |node, sibling| {
+                let root = if index & 1 == 0 {
+                    hash_vrf_node(node, sibling)
+                } else {
+                    hash_vrf_node(sibling, node)
+                };
+                index >>= 1;
+                root
+            });
         }
         Some(populated)
             .into_iter()
@@ -118,15 +158,16 @@ impl VrfTree {
 
     /// A proof opens the absolute slot, with the sibling of each node ordered bottom-up.
     pub fn proof(&self, slot: Slot) -> Result<VrfProof, types::BeaconStateError> {
-        if slot.as_u64() >= POPULATED_LEAVES {
+        if !self.covers(slot) {
             return Err(types::BeaconStateError::SlotOutOfBounds);
         }
-        let index = slot.as_u64();
+        let absolute_index = slot.as_u64();
+        let index = absolute_index - self.first_slot;
         let mut proof = Vec::with_capacity(VRF_TREE_DEPTH + 1);
         let zeros = zero_hashes();
-        let start = index & !(SUBTREE_LEAVES - 1);
+        let start = absolute_index & !(SUBTREE_LEAVES - 1);
         let mut nodes = populated_subtree(&self.seed, start);
-        proof.push(compute_vrf_secret(&self.seed, index));
+        proof.push(compute_vrf_secret(&self.seed, absolute_index));
         reduce_merkle_nodes(&mut nodes, (index % SUBTREE_LEAVES) as usize, &mut proof);
         self.populated_root((index / SUBTREE_LEAVES) as usize, &mut proof);
         if let Some(upper_branch) = &self.upper_branch {
@@ -347,5 +388,68 @@ mod tests {
             VrfTree::from_slot_zero_state(&legacy_vrf_seed_from_bls(&key), Hash256::ZERO, &branch)
                 .is_err()
         );
+    }
+}
+
+#[cfg(all(test, not(debug_assertions)))]
+mod window_tests {
+    use super::*;
+    use state_processing::pq::is_valid_vrf_proof;
+
+    #[test]
+    fn full_vrf_windows_bind_absolute_slots_and_both_upper_branch_orientations() {
+        let seed = [0x8b; 32];
+        for start in [
+            POPULATED_LEAVES,
+            (1u64 << VRF_TREE_DEPTH) - POPULATED_LEAVES,
+        ] {
+            // These synthetic upper anchors exercise opening/loader semantics;
+            // they are not claimed as a full2^31-tree generation/KAT.
+            let mut source = VrfTree::from_seed_window(&seed, start);
+            source.upper_branch = Some(std::array::from_fn(|i| {
+                Hash256::repeat_byte(0x80 + i as u8)
+            }));
+            let root = source.root();
+            let proof = source.proof(Slot::new(start)).unwrap();
+            let branch: [Hash256; VRF_TREE_DEPTH] = proof
+                .iter()
+                .skip(1)
+                .copied()
+                .collect::<Vec<_>>()
+                .try_into()
+                .unwrap();
+            let restored =
+                VrfTree::from_window_state(&seed, root, Slot::new(start), &branch).unwrap();
+            assert_eq!(restored.first_slot(), Slot::new(start));
+            for slot in [start, start + 1, start + POPULATED_LEAVES - 1] {
+                let proof = restored.proof(Slot::new(slot)).unwrap();
+                assert_eq!(proof[0], compute_vrf_secret(&seed, slot));
+                assert!(is_valid_vrf_proof(&proof, Slot::new(slot), root));
+                assert!(!is_valid_vrf_proof(&proof, Slot::new(slot ^ 1), root));
+            }
+            assert!(restored.proof(Slot::new(start - 1)).is_err());
+            assert!(restored.proof(Slot::new(start + POPULATED_LEAVES)).is_err());
+            assert!(
+                VrfTree::from_window_state(&seed, root, Slot::new(start + 1), &branch).is_err()
+            );
+            assert!(
+                VrfTree::from_window_state(&seed, root, Slot::new(1u64 << VRF_TREE_DEPTH), &branch)
+                    .is_err()
+            );
+            let mut wrong_branch = branch;
+            wrong_branch[POPULATED_DEPTH] = Hash256::repeat_byte(0x77);
+            assert!(
+                VrfTree::from_window_state(&seed, root, Slot::new(start), &wrong_branch).is_err()
+            );
+            assert!(
+                VrfTree::from_window_state(&[0x8c; 32], root, Slot::new(start), &branch).is_err()
+            );
+            assert!(
+                VrfTree::from_window_state(&seed, Hash256::ZERO, Slot::new(start), &branch)
+                    .is_err()
+            );
+            assert!(VrfTree::from_slot_zero_state(&seed, root, &branch).is_err());
+            assert!(VrfTree::from_private_slot_zero_state(&seed, root, &branch).is_err());
+        }
     }
 }

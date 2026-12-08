@@ -79,7 +79,10 @@ async fn native_public_duties_share_global_counter_and_refuse_conflicting_retrie
     let mut spec = ForkName::Pq022.make_genesis_spec(MainnetEthSpec::default_spec());
     spec.deposit_chain_id = 1337;
     let spec = Arc::new(spec);
+    let windows = dir.path().join("vrf-windows");
+    std::fs::create_dir(&windows).unwrap();
     let config = Config {
+        pq022_vrf_window_dir: Some(windows.clone()),
         pq022_material_dir: Some(material.clone()),
         pq022_fence_dir: Some(fences.clone()),
         ..Config::default()
@@ -87,7 +90,7 @@ async fn native_public_duties_share_global_counter_and_refuse_conflicting_retrie
     let runtime = TestRuntime::default();
     let clock = TestingSlotClock::new(Slot::new(0), Duration::ZERO, Duration::from_secs(12));
     clock.set_slot(3);
-    let store = LighthouseValidatorStore::<_, MainnetEthSpec>::new(
+    let store = Arc::new(LighthouseValidatorStore::<_, MainnetEthSpec>::new(
         validators,
         db.clone(),
         root,
@@ -96,7 +99,7 @@ async fn native_public_duties_share_global_counter_and_refuse_conflicting_retrie
         clock.clone(),
         &config,
         runtime.task_executor.clone(),
-    );
+    ));
     store.set_validator_index(&identity, 0);
     let data = PayloadAttestationData {
         beacon_block_root: Hash256::with_last_byte(3),
@@ -325,4 +328,103 @@ async fn native_public_duties_share_global_counter_and_refuse_conflicting_retrie
             .unwrap(),
         520
     );
+    // Open both sides of the2^20 boundary under one immutable root using the
+    // actual preparation coordinators and the public RANDAO producer. Other
+    // upper subtrees here are synthetic public test anchors, not a full-tree KAT.
+    let vrf_seed = account.vrf_seed().unwrap();
+    let width = genesis::pq::POPULATED_LEAVES;
+    let (vrf_root, records) = two_window_public_records(&vrf_seed);
+    for (first, record) in records {
+        std::fs::write(windows.join(format!("{vrf_root:x}-{first}.vrf")), record).unwrap();
+    }
+    assert!(store.set_pq_vrf_root(identity, vrf_root));
+    assert!(!store.set_pq_vrf_root(identity, Hash256::repeat_byte(0xff)));
+    clock.set_slot(width - 1);
+    store.update_pq_proposer_hints(
+        Slot::new(width - 1).epoch(MainnetEthSpec::slots_per_epoch()),
+        vec![(Slot::new(width - 1), identity)],
+    );
+    store.start_pq_vrf_preparation();
+    store.warm_pq_vrf(identity).await;
+    for slot in [width - 1, width, width + 1] {
+        clock.set_slot(slot);
+        let proof = tokio::time::timeout(
+            Duration::from_secs(20),
+            store.randao_vrf_proof(identity, Slot::new(slot)),
+        )
+        .await
+        .unwrap()
+        .unwrap();
+        assert_eq!(
+            proof[0],
+            state_processing::pq::compute_vrf_secret(&vrf_seed, slot)
+        );
+        assert!(state_processing::pq::is_valid_vrf_proof(
+            &proof,
+            Slot::new(slot),
+            vrf_root
+        ));
+    }
+    assert!(
+        store
+            .randao_vrf_proof(
+                identity,
+                Slot::new(1 << state_processing::pq::VRF_TREE_DEPTH)
+            )
+            .await
+            .is_err()
+    );
+    // VRF windows never allocate, reset or otherwise change XMSS history.
+    assert_eq!(
+        db.check_xmss_counter_history_v022(&identity, root, 513, 560, 520)
+            .unwrap(),
+        520
+    );
+}
+
+/// Independently assemble the complete two lower windows and a common test-only
+/// upper anchor. This does not call VrfTree's window builder or loader.
+fn two_window_public_records(seed: &[u8; 32]) -> (Hash256, Vec<(u64, Vec<u8>)>) {
+    use genesis::pq::POPULATED_LEAVES;
+    use state_processing::pq::{compute_vrf_leaf, compute_vrf_secret, hash_vrf_node};
+    fn lower(seed: &[u8; 32], first: u64) -> (Hash256, Vec<Hash256>) {
+        let mut nodes: Vec<_> = (first..first + POPULATED_LEAVES)
+            .map(|slot| compute_vrf_leaf(&compute_vrf_secret(seed, slot).0, slot))
+            .collect();
+        let mut branch = Vec::new();
+        while nodes.len() > 1 {
+            branch.push(nodes[1]);
+            nodes = nodes
+                .chunks_exact(2)
+                .map(|pair| hash_vrf_node(pair[0], pair[1]))
+                .collect();
+        }
+        (nodes[0], branch)
+    }
+    let (left, mut left_branch) = lower(seed, 0);
+    let (right, mut right_branch) = lower(seed, POPULATED_LEAVES);
+    left_branch.push(right);
+    right_branch.push(left);
+    let upper: Vec<_> = (0..10).map(|i| Hash256::repeat_byte(0xa0 + i)).collect();
+    let root = upper
+        .iter()
+        .fold(hash_vrf_node(left, right), |node, sibling| {
+            hash_vrf_node(node, *sibling)
+        });
+    let records = [(0, left_branch), (POPULATED_LEAVES, right_branch)]
+        .into_iter()
+        .map(|(first, mut branch)| {
+            branch.extend_from_slice(&upper);
+            assert_eq!(branch.len(), state_processing::pq::VRF_TREE_DEPTH);
+            let mut bytes = Vec::with_capacity(1028);
+            bytes.extend_from_slice(root.as_slice());
+            bytes.extend_from_slice(&(first as u32).to_le_bytes());
+            for sibling in branch {
+                bytes.extend_from_slice(sibling.as_slice());
+            }
+            assert_eq!(bytes.len(), 1028);
+            (first, bytes)
+        })
+        .collect();
+    (root, records)
 }

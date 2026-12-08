@@ -1,3 +1,27 @@
+## 2026-12-08: Fixed-root native VRF production windows
+
+The native producer can now load later2^20-slot windows under the same registered
+31-depth VRF root. Absolute-slot secrets, lower siblings and upper-branch bit
+orientation are checked before readiness. The old strict slot-zero loader and
+explicit finite private prefix remain intact. No post-PQ identity rotation or
+signing-counter reset is introduced.
+
+An explicit public-window directory feeds the existing bounded CPU/maintenance
+scheduler. It retains current/next windows, revisits readiness on proposer-duty
+refresh and rejects missing, malformed, oversized or non-regular records. Live
+preparation obeys the proposer deadline and background reads are bounded.
+The real VC RANDAO producer crosses the2^20 boundary under one immutable root;
+its XMSS next leaf remains520. Last31-bit-slot and seed/root/window/path controls
+also pass. Synthetic test upper anchors are explicitly not full-tree KATs.
+
+Source-hash-qualified locked shipping cargo check, all8 genesis and25 signer
+library tests pass with no ignores. Both independent schema oracles remain
+unchanged at52 vectors. SDK022-NATIVE-VRF-WINDOWS-20261208.json retains the initial
+Epoch/u64 compile error and both subsequent passes. The component test image is
+not a deployment-qualified release binary. External builders, native Engine
+IL satisfaction, native EL request/PoP, final full regressions/Dora/own devnet
+and exact-head CI remain open before review-ready PRs.
+
 ## 2026-12-08: Authenticated SDK0.22 native inclusion lists
 
 Native IL signatures now survive real VC signing, bounded gossip/ReqResp,

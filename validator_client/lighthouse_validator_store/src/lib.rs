@@ -45,6 +45,7 @@ mod pq_work;
 #[cfg(test)]
 mod registration_tests;
 mod vrf_state;
+mod vrf_windows;
 mod xmss_cache;
 mod xmss_cache_source;
 
@@ -84,6 +85,9 @@ pub struct Config {
     /// Explicit bounded private-genesis VRF prefix, never a full-tree import fallback.
     #[serde(default)]
     pub pq022_private_vrf_prefix: bool,
+    /// Directory of authenticated full-tree first-slot anchors, keyed by root/window.
+    #[serde(default)]
+    pub pq022_vrf_window_dir: Option<std::path::PathBuf>,
 }
 
 /// Number of epochs of slashing protection history to keep.

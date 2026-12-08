@@ -1609,7 +1609,12 @@ pub fn post_validator_aggregate_and_proofs<T: BeaconChainTypes>(
                     }
                 })
             },
-        ).boxed()
+        )
+        .or_else(|rejection: Rejection| async move {
+            debug!(?rejection, "Aggregate API filter rejected request");
+            Err(rejection)
+        })
+        .boxed()
 }
 
 // GET validator/duties/proposer/{epoch}

@@ -25,11 +25,13 @@ pub fn post<T: BeaconChainTypes>(
     chain: ChainFilter<T>,
     network: NetworkTxFilter<T>,
 ) -> ResponseFilter {
-    eth_v1
+    // Resolve errors locally only after the complete route has matched.
+    // Prefix/version rejections must remain available to sibling endpoints.
+    let matched = eth_v1
         .and(warp::path("validator"))
         .and(warp::path("inclusion_list_coverage"))
-        .and(warp::path::end())
-        .and(not_syncing)
+        .and(warp::path::end());
+    let handler = not_syncing
         .and(chain)
         .and_then(
             |not_synced: Result<(), Rejection>, chain: Arc<BeaconChain<T>>| async move {
@@ -137,6 +139,6 @@ pub fn post<T: BeaconChainTypes>(
             } else {
                 Err(error)
             }
-        })
-        .boxed()
+        });
+    matched.and(handler).boxed()
 }

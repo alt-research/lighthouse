@@ -1959,3 +1959,13 @@ attestation proofs and carried counter leaves, and imports fully signed EMPTY
 execution-branch blocks. All expensive fixture work runs on blocking workers.
 No checkpoint injection, reference native proof, test ignore or root rewrite is
 introduced; this fixture is under compilation/qualification.
+
+The full45-case run accepts43 cases, including genuine native64-block/eight-epoch
+finality and all original finalized-state root queries; the explicit legacy PQ
+control also passes. Both remaining failures share the actual routing cause:
+private native IL/coverage `.or_else` handlers converted version-prefix rejection
+into a response before their path matched, intercepting v2 aggregate and v4 block
+requests. Scope local error conversion strictly inside the fully matched private
+route. Preserve native body/capacity/deadline/authentication behavior and all roots.
+Remove temporary aggregate diagnostics; full regression/lint/shipping and the
+owned network resume still require validation.

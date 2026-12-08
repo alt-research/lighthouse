@@ -1,3 +1,14 @@
+## 2026-12-08: Complete native IL material transport foundation
+
+- [x] Add bounded canonical self-contained RLP material types with independent EL vectors; do not change native bid/block consensus schemas.
+- [x] Negotiate material-aware Engine V2 separately, preserve V1/old profiles and carry immutable original packages without legacy fallback.
+- [x] Add native producer/verifier Engine clients with strict DATA/count/budget and crypto-only verdicts.
+- [x] Carry private FCU material attributes without changing old serialization or roots.
+- [x] Run locked shipping checks, actual transport/codec/library regressions and frozen oracles, retain evidence and commit.
+- [ ] Complete signed IL package intake, bounded pending/cold retrieval/store/production and external builder integration before whole-devnet acceptance.
+- [ ] Configure/test bounded native Engine request capacity (64 MiB including hex); the old default5 MiB cannot hold the complete maximum view.
+
+
 ## 2026-12-08: Native production request signing
 
 - [x] Add a real offline CLI for validator/builder preregistration and validator exits using the private EL SDK022 request domain and complete record.

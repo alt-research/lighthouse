@@ -3751,6 +3751,7 @@ where
             .collect();
 
         let request = NewPayloadRequest::Gloas(NewPayloadRequestGloas {
+            native_inclusion_list_materials: None,
             native_inclusion_list_transactions: None,
             execution_payload: &signed_envelope.message.payload,
             versioned_hashes,

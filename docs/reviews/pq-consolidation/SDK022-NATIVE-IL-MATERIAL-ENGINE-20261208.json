@@ -1,0 +1,86 @@
+{
+  "date": "2026-12-08",
+  "parent": "1bbe618cca9d2f3bccb5f57cd782dd2f08a1c5af",
+  "scope": "Complete original native IL structural codec and Engine/client/attribute transport foundation, not signed-package production/intake/cold retrieval/builder or whole own-devnet acceptance.",
+  "source_sha256": {
+    "beacon_node/beacon_chain/src/payload_envelope_verification/current.rs": "799cddcc3c381d43dfc91a1e40c3bc637d89c6e3adbd63c67c9d22a15467eeed",
+    "beacon_node/beacon_chain/src/payload_envelope_verification/eip8483.rs": "3ce6ec82f358a2bb703269420c4b4519002338fb7aa51bb99ce8b5ac8e15980d",
+    "beacon_node/beacon_chain/src/payload_envelope_verification/mod.rs": "ed600897b5a21c04f4df60236f8b28c93722fc6ba4077385ee80c3508f71b5b4",
+    "beacon_node/beacon_chain/src/payload_envelope_verification/payload_notifier.rs": "d3030fd540132db2bc36d22a936cc053c591508303878bbfae78fd32a767c9d2",
+    "beacon_node/beacon_chain/src/payload_envelope_verification/pq.rs": "889375b6312e90413140dba9a18b0254b1be59325d983e34967b5fe01f288770",
+    "beacon_node/beacon_chain/src/test_utils.rs": "558242b27edaca8d7f4d6d62becdf8685c84a38adebed28f03fccc7306f1b0e4",
+    "beacon_node/beacon_chain/tests/pq.rs": "dfe1cc46a1732b619258cc895f10c916f12f2ed443c4552055483955ce4882a9",
+    "beacon_node/execution_layer/src/engine_api.rs": "ecbb7c15537862bcb8f9e4f434aed8019dcde61bb71c940efca63cd0f544b85d",
+    "beacon_node/execution_layer/src/engine_api/http.rs": "230fa97f46547378544f970c83a332fe5361d5d3fbddda77a1990e24c5a11444",
+    "beacon_node/execution_layer/src/engine_api/json_structures.rs": "ba850278ac6cf59d0143bac85887ee0795392cb195c1cbb0b20f264c51aebca4",
+    "beacon_node/execution_layer/src/engine_api/new_payload_request.rs": "68c038172ee5626d1381a765d11c7d334686c26e4ac09fa2c0bd6a1078cbd07e",
+    "beacon_node/execution_layer/src/lib.rs": "b847b86d489221dbdca234723d7c6caac1922ac2cbac5f72c772e8337b00209e",
+    "beacon_node/execution_layer/src/test_utils/mod.rs": "2f760a5f12383fa526750e197a882dbd19fc395047c65533bd0ad8308a5b6098",
+    "consensus/types/src/execution/mod.rs": "c670f4094d7e409831cdea9b952d6b351230606275dda3bb368d784176550bbb",
+    "consensus/types/src/execution/native_inclusion_material.rs": "ef7eb3561a1c6092b4dfa295f4ce637e22732a040fc78c9a00c5cb4db1d36bd3",
+    "consensus/types/tests/fixtures/native-il-material/codec.json": "89db3fb213ddc142b804f3d4068d0c1268c27042d03edce129a504c6271ee742",
+    "consensus/types/tests/fixtures/native-il-material/generate.go": "b0ef4c93e69feda381d8f1020b6c908ee0b313fc220e5b08ac1288b6c7ac7f1b"
+  },
+  "checks": {
+    "shipping_locked_check": true,
+    "all_types_library": 447,
+    "all_execution_layer_library": 71,
+    "all_beacon_chain_library": 453,
+    "existing_isolated_cases_explicitly_executed": 2,
+    "unique_executed_tests": 973,
+    "failed": 0,
+    "new_skips": 0,
+    "unexecuted_existing_ignored_cases": 0,
+    "fixed_schema": "unchanged",
+    "independent_native_vectors": 52,
+    "presets": 2
+  },
+  "image": {
+    "tag": "lighthouse:pq022-native-il-material-engine",
+    "component_manifest": "sha256:47924257cde6b4cef1d4795378d672ab6f73f59c39f6384fd7190bb65c86fe32",
+    "deployment_qualified": false,
+    "new_release_executable_relinked": false
+  },
+  "logs": {
+    "docs/reviews/pq-consolidation/sdk022-native-il-material-engine-20261208/first.log.gz": {
+      "sha256": "df22ab2246f4f3d29b0df67e40c7d5c3f6e461f248025c6e34df37093d8dd483",
+      "uncompressed_sha256": "91761ec7cb6a0a59273b0b0883a80f74282b35ea6cd3852bc655f1bf34f50dec"
+    },
+    "docs/reviews/pq-consolidation/sdk022-native-il-material-engine-20261208/second.log.gz": {
+      "sha256": "fb97f3947fc250504bdd9b149a8fddc38685943a033d08d4311a98e3d3ff124d",
+      "uncompressed_sha256": "430bbf9a5a551aa376cab8e90ca20422d77df95c1d8dfd264e19baf7a76bb820"
+    },
+    "docs/reviews/pq-consolidation/sdk022-native-il-material-engine-20261208/third.log.gz": {
+      "sha256": "58008409bd195b19d569c9577512f250cff315f786121ca0bff3306e1bf742dc",
+      "uncompressed_sha256": "408e22564d9ee3303578cbe4de7f15870b00310f3714aefe0c58d75b1230be79"
+    },
+    "docs/reviews/pq-consolidation/sdk022-native-il-material-engine-20261208/fourth.log.gz": {
+      "sha256": "0db4291e9e92ab33f10eda2e6f7e0fe323184fbe3675d1b6d54788d3a6ba8d80",
+      "uncompressed_sha256": "eb5151a564a1a68c50ce9759d8d716a9b6a2fdfee015bb2ccdb4a0805edd0c50"
+    },
+    "docs/reviews/pq-consolidation/sdk022-native-il-material-engine-20261208/fifth.log.gz": {
+      "sha256": "80bb34e932a197beee1880f2623c100192545b4f0063b5ed0fb02f60634fe2bb",
+      "uncompressed_sha256": "1b1e13ee9d74f3eb118eba3fb84681fc2a5226cfa2cfbc735aca6fa100fbd111"
+    },
+    "docs/reviews/pq-consolidation/sdk022-native-il-material-engine-20261208/fixed-oracle.log.gz": {
+      "sha256": "5b8252d788e1938035546cffc0d0bb6fbe4c652422a644626e8c89a38f887b2f",
+      "uncompressed_sha256": "50a28523f826b5fb7379939c520242c239e1e62c763f4a44f059159bfd3ffc86"
+    },
+    "docs/reviews/pq-consolidation/sdk022-native-il-material-engine-20261208/native-oracle.log.gz": {
+      "sha256": "4dd60abe408133dc7516782676e7966f2a393de59da2fcdac2fcd6c943730cbe",
+      "uncompressed_sha256": "ef545980c7b5ce9f65348cdad60e3abcb0c3a502e895dc70ce62cb0fff22a386"
+    }
+  },
+  "initial_failures_retained": [
+    "New bounded proof ByteList used an unsupported as_slice method; the borrow uses the existing slice interface.",
+    "A missing superstruct Gloas-only annotation initially exposed the new sidecar to historical constructors. Its fork scope was corrected, preserving old callers.",
+    "Manual handshake review found the static advertised method list missing the new methods even though parsing existed. The list and actual HTTP advertisement regression now cover all three."
+  ],
+  "upstream_recheck": "docs/reviews/pq-consolidation/UPSTREAM-HEADS-NATIVE-IL-20261208.json",
+  "remaining": [
+    "Distinct persisted private full-material genesis activation, signed package intake and cold peer retrieval.",
+    "Actual authenticated store snapshots, material-aware FCU/producer and external builder coverage/process.",
+    "Remaining Frame shapes, multi-wrapper pool scheduling, native startup/cache and one-second aggregation performance.",
+    "Native64-MiB Engine maximum request qualification, paired request lifecycle, Dora, final shipping releases and full own-network/exact-head hosted CI."
+  ]
+}

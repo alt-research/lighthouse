@@ -1,3 +1,33 @@
+## 2026-12-08: Complete native IL material transport foundation
+
+The CL can now encode/decode complete original IL statements with borrowed RLP
+preflight, canonical wire checks and explicit transaction/proof/count budgets.
+Independent Go vectors agree, including original duplicate/order preservation.
+The type grants structural authority only. Native consensus bid/block/PTC SSZ
+schemas and all52 independent frozen vectors remain unchanged.
+
+Material-aware Engine V2 is separately advertised, parsed and selected without
+falling back to V1. Immutable package sidecars and optional private FCU attributes
+preserve all previous no-material constructors/wire. Native producer/verifier
+clients use strict DATA and crypto-only Boolean responses. This is transport
+foundation; actual signed package intake/cold retrieval/store snapshots and
+producer/builder wiring still need implementation and qualification.
+
+Locked shipping cargo check passes. All447 types,71 execution-layer and453
+beacon-chain library tests pass; the two existing isolated ignored cases are
+also explicitly executed and pass. These973 unique tests have no failures or
+unexecuted existing ignored cases. The two independent schema oracles still
+match52 native vectors across both presets. Source-bound logs, initial errors,
+upstream head rechecks and component image identity are retained in
+SDK022-NATIVE-IL-MATERIAL-ENGINE-20261208.json. This check/test image has not
+relinked the new release executable and is not a deployment-qualified image.
+
+Final full-material activation must be distinct from existing bare-native IL
+network configuration. Signed bundle/cold retrieval, actual snapshots, external
+builder coverage/process, remaining Frame prefix shapes, multi-wrapper pool
+scheduling, one-second aggregation performance, native64-MiB Engine capacity,
+paired request lifecycle, Dora, full own devnet and exact-head CI remain open.
+
 ## 2026-12-08: Offline native request production
 
 The actual CLI now signs validator/builder preregistration and validator exits

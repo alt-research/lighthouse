@@ -62,6 +62,8 @@ pub struct NewPayloadRequest<'block, E: EthSpec> {
     /// Private native Engine sidecar; it is not part of consensus SSZ.
     #[superstruct(only(Gloas))]
     pub native_inclusion_list_transactions: Option<ProgressiveTransactions>,
+    #[superstruct(only(Gloas))]
+    pub native_inclusion_list_materials: Option<Vec<types::NativeInclusionMaterial8288>>,
     #[superstruct(only(Heze))]
     pub inclusion_list_transactions: ProgressiveTransactions,
 }

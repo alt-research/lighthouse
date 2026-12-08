@@ -1150,6 +1150,9 @@ pub struct JsonPayloadAttributes {
     #[superstruct(only(V5))]
     #[serde(with = "ssz_types::serde_utils::prog_list_of_hex_prog_var_list")]
     pub inclusion_list_transactions: ProgressiveTransactions,
+    #[superstruct(only(V5))]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub dependency_inclusion_materials: Option<Vec<types::NativeInclusionMaterial8288>>,
 }
 
 impl From<PayloadAttributes> for JsonPayloadAttributes {
@@ -1191,6 +1194,7 @@ impl From<PayloadAttributes> for JsonPayloadAttributes {
                 slot_number: pa.slot_number,
                 target_gas_limit: pa.target_gas_limit,
                 inclusion_list_transactions: pa.inclusion_list_transactions,
+                dependency_inclusion_materials: pa.dependency_inclusion_materials,
             }),
         }
     }
@@ -1235,6 +1239,7 @@ impl From<JsonPayloadAttributes> for PayloadAttributes {
                 slot_number: jpa.slot_number,
                 target_gas_limit: jpa.target_gas_limit,
                 inclusion_list_transactions: jpa.inclusion_list_transactions,
+                dependency_inclusion_materials: jpa.dependency_inclusion_materials,
             }),
         }
     }

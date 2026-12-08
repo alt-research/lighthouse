@@ -756,6 +756,7 @@ async fn assert_mock_engine_pq_requests(
     );
     let result = layer
         .notify_new_payload(NewPayloadRequest::Gloas(NewPayloadRequestGloas {
+            native_inclusion_list_materials: None,
             native_inclusion_list_transactions: None,
             execution_payload: &proposal.payload,
             versioned_hashes: Vec::new(),

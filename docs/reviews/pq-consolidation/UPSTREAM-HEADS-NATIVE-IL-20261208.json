@@ -1,0 +1,27 @@
+{
+  "checked_on": "2026-12-08",
+  "result": "Maintained EL/CL heads and latest EIP8288/PQ refs still match the preserved source pins.",
+  "checks": [
+    {
+      "branch": "master",
+      "sha": "1bb1315c36c4275282e65b741f07792846476065",
+      "url": "https://github.com/alt-research/eth2030/tree/master"
+    },
+    {
+      "branch": "eth2030",
+      "sha": "8b0baeb2973b24eed11e7ee5fcbe2a6ee19d302b",
+      "url": "https://github.com/jiayaoqijia/lighthouse/tree/eth2030"
+    },
+    {
+      "repository": "ethereum/EIPs",
+      "path": "EIPS/eip-8288.md",
+      "sha": "7188434ff8a816c192663fb8b150ae344ad52fa3",
+      "url": "https://github.com/ethereum/EIPs/commit/7188434ff8a816c192663fb8b150ae344ad52fa3"
+    },
+    {
+      "branch": "pq",
+      "sha": "780d3d1f6f2d70e54adf277ae124a53b95011bc2",
+      "url": "https://github.com/ethereum/consensus-specs/tree/pq"
+    }
+  ]
+}

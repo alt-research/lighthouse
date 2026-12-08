@@ -81,3 +81,9 @@ pub use signed_execution_payload_envelope::{
     SignedExecutionPayloadEnvelopeSummaryHezeCurrent,
 };
 pub use signed_inclusion_list::{SignedInclusionList, SignedInclusionListPq022};
+
+mod native_inclusion_material;
+pub use native_inclusion_material::{
+    DecodedNativeInclusionMaterial8288, MAX_NATIVE_IL_MATERIAL_BYTES, MAX_NATIVE_IL_MATERIALS,
+    MAX_NATIVE_IL_TRANSACTION_BYTES, NativeInclusionMaterial8288,
+};

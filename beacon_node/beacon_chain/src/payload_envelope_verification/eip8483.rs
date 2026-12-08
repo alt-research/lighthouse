@@ -220,6 +220,7 @@ fn payload_request<'a, E: EthSpec>(
     bid: &'a SignedExecutionPayloadBid<E>,
 ) -> NewPayloadRequest<'a, E> {
     NewPayloadRequest::Gloas(NewPayloadRequestGloas {
+        native_inclusion_list_materials: None,
         native_inclusion_list_transactions: None,
         execution_payload: &envelope.message.payload,
         versioned_hashes: bid

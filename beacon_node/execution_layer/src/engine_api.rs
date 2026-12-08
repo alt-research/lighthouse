@@ -4,12 +4,13 @@ use crate::http::{
     ENGINE_FORKCHOICE_UPDATED_V1, ENGINE_FORKCHOICE_UPDATED_V2, ENGINE_FORKCHOICE_UPDATED_V3,
     ENGINE_FORKCHOICE_UPDATED_V4, ENGINE_FORKCHOICE_UPDATED_V5, ENGINE_GET_BLOBS_V2,
     ENGINE_GET_BLOBS_V3, ENGINE_GET_BLOBS_V4, ENGINE_GET_CLIENT_VERSION_V1,
-    ENGINE_GET_INCLUSION_LIST_V1, ENGINE_GET_PAYLOAD_BODIES_BY_HASH_V1,
-    ENGINE_GET_PAYLOAD_BODIES_BY_HASH_V2, ENGINE_GET_PAYLOAD_V1, ENGINE_GET_PAYLOAD_V2,
-    ENGINE_GET_PAYLOAD_V3, ENGINE_GET_PAYLOAD_V4, ENGINE_GET_PAYLOAD_V5, ENGINE_GET_PAYLOAD_V6,
-    ENGINE_GET_PAYLOAD_V8, ENGINE_NEW_PAYLOAD_PQ_IL_V1, ENGINE_NEW_PAYLOAD_V1,
+    ENGINE_GET_INCLUSION_LIST_PQ_V1, ENGINE_GET_INCLUSION_LIST_V1,
+    ENGINE_GET_PAYLOAD_BODIES_BY_HASH_V1, ENGINE_GET_PAYLOAD_BODIES_BY_HASH_V2,
+    ENGINE_GET_PAYLOAD_V1, ENGINE_GET_PAYLOAD_V2, ENGINE_GET_PAYLOAD_V3, ENGINE_GET_PAYLOAD_V4,
+    ENGINE_GET_PAYLOAD_V5, ENGINE_GET_PAYLOAD_V6, ENGINE_GET_PAYLOAD_V8,
+    ENGINE_NEW_PAYLOAD_PQ_IL_V1, ENGINE_NEW_PAYLOAD_PQ_IL_V2, ENGINE_NEW_PAYLOAD_V1,
     ENGINE_NEW_PAYLOAD_V2, ENGINE_NEW_PAYLOAD_V3, ENGINE_NEW_PAYLOAD_V4, ENGINE_NEW_PAYLOAD_V5,
-    ENGINE_NEW_PAYLOAD_V6, ENGINE_NEW_PAYLOAD_V7_PQ8288,
+    ENGINE_NEW_PAYLOAD_V6, ENGINE_NEW_PAYLOAD_V7_PQ8288, ENGINE_VERIFY_INCLUSION_LIST_PQ_V1,
 };
 use eth2::types::{
     BlobsBundle, SsePayloadAttributes, SsePayloadAttributesV1, SsePayloadAttributesV2,
@@ -184,6 +185,8 @@ pub struct PayloadAttributes {
     pub target_gas_limit: u64,
     #[superstruct(only(V5))]
     pub inclusion_list_transactions: ProgressiveTransactions,
+    #[superstruct(only(V5))]
+    pub dependency_inclusion_materials: Option<Vec<types::NativeInclusionMaterial8288>>,
 }
 
 impl PayloadAttributes {
@@ -220,6 +223,7 @@ impl PayloadAttributes {
                 slot_number,
                 target_gas_limit,
                 inclusion_list_transactions,
+                dependency_inclusion_materials: None,
             }),
             (
                 Some(withdrawals),
@@ -321,6 +325,7 @@ impl From<PayloadAttributes> for SsePayloadAttributes {
                 slot_number: _,
                 target_gas_limit: _,
                 inclusion_list_transactions: _,
+                dependency_inclusion_materials: _,
             }) => Self::V3(SsePayloadAttributesV3 {
                 timestamp,
                 prev_randao,
@@ -769,6 +774,9 @@ pub struct EngineCapabilities {
     pub new_payload_v6: bool,
     pub new_payload_v7_pq8288: bool,
     pub new_payload_pq_il_v1: bool,
+    pub new_payload_pq_il_v2: bool,
+    pub get_inclusion_list_pq_v1: bool,
+    pub verify_inclusion_list_pq_v1: bool,
     pub forkchoice_updated_v1: bool,
     pub forkchoice_updated_v2: bool,
     pub forkchoice_updated_v3: bool,
@@ -805,6 +813,15 @@ impl EngineCapabilities {
         }
         if self.new_payload_v4 {
             response.push(ENGINE_NEW_PAYLOAD_V4);
+        }
+        if self.new_payload_pq_il_v2 {
+            response.push(ENGINE_NEW_PAYLOAD_PQ_IL_V2);
+        }
+        if self.get_inclusion_list_pq_v1 {
+            response.push(ENGINE_GET_INCLUSION_LIST_PQ_V1);
+        }
+        if self.verify_inclusion_list_pq_v1 {
+            response.push(ENGINE_VERIFY_INCLUSION_LIST_PQ_V1);
         }
         if self.new_payload_pq_il_v1 {
             response.push(ENGINE_NEW_PAYLOAD_PQ_IL_V1);

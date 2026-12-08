@@ -1940,6 +1940,47 @@ impl<E: EthSpec> ExecutionLayer<E> {
         }
     }
 
+    pub async fn get_inclusion_list_pq_v1(
+        &self,
+        parent: ExecutionBlockHash,
+        timestamp: u64,
+    ) -> Result<types::NativeInclusionMaterial8288, Error> {
+        let capabilities = self.get_engine_capabilities(None).await?;
+        if !capabilities.get_inclusion_list_pq_v1 || !capabilities.verify_inclusion_list_pq_v1 {
+            return Err(Error::GetInclusionListNotSupported);
+        }
+        self.engine()
+            .request(|engine| async move {
+                engine.api.get_inclusion_list_pq_v1(parent, timestamp).await
+            })
+            .await
+            .map_err(Box::new)
+            .map_err(Error::EngineError)
+    }
+    pub async fn verify_inclusion_list_pq_v1(
+        &self,
+        material: types::NativeInclusionMaterial8288,
+        timestamp: u64,
+    ) -> Result<bool, Error> {
+        let capabilities = self.get_engine_capabilities(None).await?;
+        if !capabilities.verify_inclusion_list_pq_v1 {
+            return Err(Error::GetInclusionListNotSupported);
+        }
+        self.engine()
+            .request(|engine| {
+                let material = material.clone();
+                async move {
+                    engine
+                        .api
+                        .verify_inclusion_list_pq_v1(&material, timestamp)
+                        .await
+                }
+            })
+            .await
+            .map_err(Box::new)
+            .map_err(Error::EngineError)
+    }
+
     pub async fn get_inclusion_list_v1(&self) -> Result<ProgressiveTransactions, Error> {
         let capabilities = self.get_engine_capabilities(None).await?;
 

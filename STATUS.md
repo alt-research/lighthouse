@@ -1,3 +1,21 @@
+## 2026-12-08: Native CL latest EIP-8141 PROOF flags
+
+Native material profile4 dependency/header parsing now composes the latest
+EIP-8141 d44d2fd4 zero-PROOF-flags rule. Earlier dependency profiles retain their
+COMMIT behavior. Header hashing selects the actual persisted profile; opaque
+proof bytes still grant no cryptographic or transaction-admission authority.
+The5 original upstream hash vectors are copied byte for byte and pass under
+all3 dependency profiles. Flags0/8/16/255 controls cover the native header path
+and historical COMMIT acceptance. Old8 keyed vectors and their hashes remain.
+
+All74 execution-layer library cases pass without skips, together with a full
+relevant shipping/integration-target cargo check. Source freshness now occurs
+inside the same locked Cargo-cache RUN as the checks/tests. Exact hashes/logs
+are in NATIVE-LATEST8141-PROOF-FLAGS-20261208.json. The production Docker cache
+still needs the same hardening and a newly linked release; this component image
+inherits an ancestor executable. Builder process/lifecycle, remaining EL work,
+Dora, own whole devnet and hosted CI remain open.
+
 ## 2026-12-08: Bounded native builder input service and full-target compatibility
 
 A private profile4 builder input service now resolves the actual imported parent,

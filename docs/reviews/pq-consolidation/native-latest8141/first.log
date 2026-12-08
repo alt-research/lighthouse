@@ -1,0 +1,349 @@
+#0 building with "default" instance using docker driver
+
+#1 [internal] load build definition from CL.native-latest8141.Dockerfile
+#1 transferring dockerfile: 3.39kB done
+#1 DONE 0.0s
+
+#2 resolve image config for docker-image://docker.io/docker/dockerfile:1@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183
+#2 DONE 5.4s
+
+#3 docker-image://docker.io/docker/dockerfile:1@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183
+#3 resolve docker.io/docker/dockerfile:1@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183 done
+#3 CACHED
+
+#4 [internal] load metadata for docker.io/library/lighthouse:pq022-native-builder-inputs-tests
+#4 DONE 5.6s
+
+#5 [internal] load .dockerignore
+#5 transferring context: 157B done
+#5 DONE 0.0s
+
+#6 [stage-0 1/5] FROM docker.io/library/lighthouse:pq022-native-builder-inputs-tests@sha256:aa751d6d9caa0931cbe99c943b5653227f901c07d6213699e8551168cbdc7384
+#6 resolve docker.io/library/lighthouse:pq022-native-builder-inputs-tests@sha256:aa751d6d9caa0931cbe99c943b5653227f901c07d6213699e8551168cbdc7384 0.0s done
+#6 DONE 0.0s
+
+#7 [internal] load build context
+#7 transferring context: 267.85kB 0.1s done
+#7 DONE 0.1s
+
+#8 [stage-0 2/5] WORKDIR /lighthouse
+#8 CACHED
+
+#9 [stage-0 3/5] COPY --exclude=.git . .
+#9 DONE 0.7s
+
+#10 [stage-0 4/5] RUN printf '%s\n' '09a3a365232baf95b610950fad94da971896f0ab7355d49f43184ec55bdebb0b  beacon_node/beacon_chain/src/block_production/gloas.rs' '66571d974a06245724a8ac745585f825063ead066fdbeeb2607555783561b90d  beacon_node/beacon_chain/src/block_production/mod.rs' '73b2f51ec126825da2715a184c48eccc55f8019550e8e2fa5cfab75376f1777e  beacon_node/beacon_chain/src/payload_bid_verification/native_coverage.rs' 'c5f5978e1a19dd7d4fc69b5133ed97d3e1c1bee0a17795f476f2709b56da1188  beacon_node/beacon_chain/src/payload_bid_verification/native_coverage/ingress.rs' 'afef4a4d683ab87781729823cd95a447c30b3102b51cd2bba1d27fc2717fd01f  beacon_node/http_api/src/lib.rs' 'd6346b79cd348129fca8579aadf9536b22b52edff41711db63a3fdd81ad9fcb5  beacon_node/http_api/src/validator/mod.rs' 'a6013e5e4594df336fbf6d6bb29f36440dc5d7cab6872cb7e05806d524a39798  common/eth2/src/lib.rs' 'f0fa7095e2ef4b7d2f912a7998c60021c72d47803458bedcd04e6e89da812127  common/eth2/src/native_builder.rs' 'c24dbd88d4a1272d18af34c6a9c50391a9ab26c851f01570f01863c87f6a4e4c  beacon_node/beacon_chain/src/block_production/native_builder.rs' '3a92747cf2bcd8a817edb29e7ebdb253c6151bebc9a9c028a390c13432872135  beacon_node/http_api/src/validator/native_builder.rs' '1540f69ec285c20045425d2715027c14e3ba06fc73475b115d7dd54e86ad8e8a  beacon_node/beacon_chain/src/block_production/native_builder/tests.rs' 'bb82552d8d3c9130125ab9ad2e51b99007d21b5182dbf600f2b16597400f3a0c  beacon_node/beacon_chain/src/inclusion_list_verification/native_package_tests.rs' '9b5d36592b006705f7b7bbf6384cf509b71468ee0085760bed8f5c66c016985b  beacon_node/http_api/tests/native_il_tests.rs' '904b64574b1ae6c8fd748989109866851ee22988f7a10bf6c1e664dc3f205a72  beacon_node/beacon_chain/tests/current_activation.rs' 'ccbe770bb14aea171715d4cc7a232b35946923d83363a7f49b73cc4fe0fceb97  beacon_node/beacon_chain/tests/inclusion_list_store.rs' '52ee5b8e3043236c3452a601cf014235aaff91fa7a6714e9f5ab80244c359268  common/eth2/src/native_builder/tests.rs' '74a5093cab1ae8722e97565ebe02c47769e2a32759c4d68b26510528a96456dc  beacon_node/execution_layer/src/block_hash.rs' '9beedc654a535a36d65218134e5e494fa4221ba9bdfa6af3eee74301c2ee0a32  beacon_node/execution_layer/src/dependency8288.rs' '3a5360d7a05b1139e922e84ea5a9d1f4efe0c6f032a3a99df54b395c5316200d  beacon_node/execution_layer/tests/testdata/latest8141/transaction-hash-vectors.json' '03609b60af4645e03a60056e53b11256d1f494f36daeda13080f984955930a64  beacon_node/execution_layer/tests/testdata/latest8141/SOURCE.md' | sha256sum --check
+#10 0.131 beacon_node/beacon_chain/src/block_production/gloas.rs: OK
+#10 0.131 beacon_node/beacon_chain/src/block_production/mod.rs: OK
+#10 0.131 beacon_node/beacon_chain/src/payload_bid_verification/native_coverage.rs: OK
+#10 0.131 beacon_node/beacon_chain/src/payload_bid_verification/native_coverage/ingress.rs: OK
+#10 0.131 beacon_node/http_api/src/lib.rs: OK
+#10 0.131 beacon_node/http_api/src/validator/mod.rs: OK
+#10 0.132 common/eth2/src/lib.rs: OK
+#10 0.132 common/eth2/src/native_builder.rs: OK
+#10 0.132 beacon_node/beacon_chain/src/block_production/native_builder.rs: OK
+#10 0.132 beacon_node/http_api/src/validator/native_builder.rs: OK
+#10 0.132 beacon_node/beacon_chain/src/block_production/native_builder/tests.rs: OK
+#10 0.132 beacon_node/beacon_chain/src/inclusion_list_verification/native_package_tests.rs: OK
+#10 0.132 beacon_node/http_api/tests/native_il_tests.rs: OK
+#10 0.132 beacon_node/beacon_chain/tests/current_activation.rs: OK
+#10 0.132 beacon_node/beacon_chain/tests/inclusion_list_store.rs: OK
+#10 0.132 common/eth2/src/native_builder/tests.rs: OK
+#10 0.133 beacon_node/execution_layer/src/block_hash.rs: OK
+#10 0.133 beacon_node/execution_layer/src/dependency8288.rs: OK
+#10 0.133 beacon_node/execution_layer/tests/testdata/latest8141/transaction-hash-vectors.json: OK
+#10 0.133 beacon_node/execution_layer/tests/testdata/latest8141/SOURCE.md: OK
+#10 DONE 0.1s
+
+#11 [stage-0 5/5] RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,id=lighthouse-target-cgu1,target=/lighthouse/target,sharing=locked test -n "native-latest8141-first" && find . -path ./refs -prune -o -path ./target -prune -o -path ./.git -prune -o -type f \( -name '*.rs' -o -name Cargo.toml -o -name Cargo.lock \) -exec touch {} + && cargo check --locked --release --tests -p lighthouse -p beacon_chain -p http_api -p eth2 -p execution_layer --features portable,spec-minimal --message-format=short && cargo test --locked --release -p execution_layer --lib --features types/portable,types/spec-minimal --message-format=short
+#11 1.830     Checking fixed_bytes v0.1.0 (/lighthouse/consensus/fixed_bytes)
+#11 1.831     Checking xmss v0.1.0 (/lighthouse/crypto/xmss)
+#11 1.890     Checking bls v0.2.0 (/lighthouse/crypto/bls)
+#11 1.907     Checking merkle_proof v0.2.0 (/lighthouse/consensus/merkle_proof)
+#11 1.934     Checking eth2_interop_keypairs v0.2.0 (/lighthouse/common/eth2_interop_keypairs)
+#11 1.937     Checking swap_or_not_shuffle v0.2.0 (/lighthouse/consensus/swap_or_not_shuffle)
+#11 1.961     Checking kzg v0.1.0 (/lighthouse/crypto/kzg)
+#11 1.966     Checking int_to_bytes v0.2.0 (/lighthouse/consensus/int_to_bytes)
+#11 1.982     Checking metrics v0.2.0 (/lighthouse/common/metrics)
+#11 2.010     Checking eth2_key_derivation v0.1.0 (/lighthouse/crypto/eth2_key_derivation)
+#11 2.032     Checking types v0.2.1 (/lighthouse/consensus/types)
+#11 2.041     Checking eth2_keystore v0.1.0 (/lighthouse/crypto/eth2_keystore)
+#11 2.126    Compiling pq_prover v0.1.0 (/lighthouse/beacon_node/pq_prover)
+#11 2.255     Checking pq_measurement v0.1.0 (/lighthouse/common/pq_measurement)
+#11 2.482     Checking pretty_reqwest_error v0.1.0 (/lighthouse/common/pretty_reqwest_error)
+#11 2.571    Compiling workspace_members v0.1.0 (/lighthouse/common/workspace_members)
+#11 2.754     Checking logging v0.2.0 (/lighthouse/common/logging)
+#11 2.834    Compiling lighthouse_version v8.4.0-rc.0 (/lighthouse/common/lighthouse_version)
+#11 6.478     Checking state_processing v0.2.0 (/lighthouse/consensus/state_processing)
+#11 6.694     Checking builder_types v0.1.0 (/lighthouse/common/builder_types)
+#11 6.758     Checking proto_array v0.2.0 (/lighthouse/consensus/proto_array)
+#11 6.897     Checking eip_3076 v0.1.0 (/lighthouse/common/eip_3076)
+#11 6.936     Checking fork_choice v0.1.0 (/lighthouse/consensus/fork_choice)
+#11 7.012     Checking eth2 v0.1.0 (/lighthouse/common/eth2)
+#11 7.732    Compiling eth2_config v0.2.0 (/lighthouse/common/eth2_config)
+#11 7.757     Checking task_executor v0.1.0 (/lighthouse/common/task_executor)
+#11 7.766    Compiling eth2_network_config v0.2.0 (/lighthouse/common/eth2_network_config)
+#11 7.822     Checking filesystem v0.1.0 (/lighthouse/common/filesystem)
+#11 7.835     Checking slot_clock v0.2.0 (/lighthouse/common/slot_clock)
+#11 7.869     Checking genesis v0.2.0 (/lighthouse/beacon_node/genesis)
+#11 7.924     Checking builder_client v0.1.0 (/lighthouse/beacon_node/builder_client)
+#11 8.075     Checking slasher v0.1.0 (/lighthouse/slasher)
+#11 8.165     Checking execution_layer v0.1.0 (/lighthouse/beacon_node/execution_layer)
+#11 8.328     Checking clap_utils v0.1.0 (/lighthouse/common/clap_utils)
+#11 8.364     Checking directory v0.1.0 (/lighthouse/common/directory)
+#11 8.390     Checking store v0.2.0 (/lighthouse/beacon_node/store)
+#11 8.612     Checking operation_pool v0.2.0 (/lighthouse/beacon_node/operation_pool)
+#11 8.703     Checking fast_confirmation v0.1.0 (/lighthouse/consensus/fast_confirmation)
+#11 8.754     Checking proof_engine v0.1.0 (/lighthouse/beacon_node/proof_engine)
+#11 8.789     Checking oneshot_broadcast v0.1.0 (/lighthouse/common/oneshot_broadcast)
+#11 8.803     Checking lru_cache v0.1.0 (/lighthouse/common/lru_cache)
+#11 8.817     Checking network_utils v0.1.0 (/lighthouse/common/network_utils)
+#11 8.854    Compiling deposit_contract v0.2.0 (/lighthouse/common/deposit_contract)
+#11 9.366     Checking lockfile v0.1.0 (/lighthouse/common/lockfile)
+#11 9.380     Checking lighthouse_network v0.2.0 (/lighthouse/beacon_node/lighthouse_network)
+#11 9.967     Checking eth2_wallet v0.1.0 (/lighthouse/crypto/eth2_wallet)
+#11 9.992     Checking validator_dir v0.1.0 (/lighthouse/common/validator_dir)
+#11 10.04     Checking health_metrics v0.1.0 (/lighthouse/common/health_metrics)
+#11 10.09     Checking account_utils v0.1.0 (/lighthouse/common/account_utils)
+#11 10.15     Checking axum_utils v0.1.0 (/lighthouse/common/axum_utils)
+#11 10.18     Checking environment v0.1.2 (/lighthouse/lighthouse/environment)
+#11 10.24     Checking system_health v0.1.0 (/lighthouse/common/system_health)
+#11 10.31     Checking warp_utils v0.1.0 (/lighthouse/common/warp_utils)
+#11 10.36     Checking beacon_processor v0.1.0 (/lighthouse/beacon_node/beacon_processor)
+#11 10.38     Checking beacon_chain v0.2.0 (/lighthouse/beacon_node/beacon_chain)
+#11 10.52     Checking validator_metrics v0.1.0 (/lighthouse/validator_client/validator_metrics)
+#11 10.54     Checking slashing_protection v0.1.0 (/lighthouse/validator_client/slashing_protection)
+#11 10.62     Checking malloc_utils v0.1.0 (/lighthouse/common/malloc_utils)
+#11 10.66     Checking validator_store v0.1.0 (/lighthouse/validator_client/validator_store)
+#11 10.87     Checking beacon_node_fallback v0.1.0 (/lighthouse/validator_client/beacon_node_fallback)
+#11 12.00     Checking signing_method v0.1.0 (/lighthouse/validator_client/signing_method)
+#11 12.12     Checking monitoring_api v0.1.0 (/lighthouse/common/monitoring_api)
+#11 12.30     Checking initialized_validators v0.1.0 (/lighthouse/validator_client/initialized_validators)
+#11 12.47     Checking doppelganger_service v0.1.0 (/lighthouse/validator_client/doppelganger_service)
+#11 12.56     Checking builder_store v0.1.0 (/lighthouse/validator_client/builder_store)
+#11 12.63     Checking graffiti_file v0.1.0 (/lighthouse/validator_client/graffiti_file)
+#11 12.66     Checking validator_services v0.1.0 (/lighthouse/validator_client/validator_services)
+#11 13.38     Checking lighthouse_validator_store v0.1.0 (/lighthouse/validator_client/lighthouse_validator_store)
+#11 13.70     Checking validator_http_api v0.1.0 (/lighthouse/validator_client/http_api)
+#11 16.29     Checking validator_http_metrics v0.1.0 (/lighthouse/validator_client/http_metrics)
+#11 16.40     Checking eth2_wallet_manager v0.1.0 (/lighthouse/common/eth2_wallet_manager)
+#11 16.42    Compiling lighthouse v8.4.0-rc.0 (/lighthouse/lighthouse)
+#11 16.47     Checking validator_client v8.4.0-rc.0 (/lighthouse/validator_client)
+#11 16.69     Checking account_manager v8.4.0-rc.0 (/lighthouse/account_manager)
+#11 16.79     Checking validator_manager v0.1.0 (/lighthouse/validator_manager)
+#11 16.93     Checking tracing_samplers v0.1.0 (/lighthouse/common/tracing_samplers)
+#11 20.04     Checking network v0.2.0 (/lighthouse/beacon_node/network)
+#11 20.64     Checking timer v0.2.0 (/lighthouse/beacon_node/timer)
+#11 20.73     Checking http_metrics v0.1.0 (/lighthouse/beacon_node/http_metrics)
+#11 24.59     Checking http_api v0.1.0 (/lighthouse/beacon_node/http_api)
+#11 30.91     Checking slasher_service v0.1.0 (/lighthouse/slasher/service)
+#11 36.60     Checking client v0.2.0 (/lighthouse/beacon_node/client)
+#11 37.14     Checking beacon_node v8.4.0-rc.0 (/lighthouse/beacon_node)
+#11 37.37     Checking boot_node v8.4.0-rc.0 (/lighthouse/boot_node)
+#11 37.53     Checking database_manager v0.1.0 (/lighthouse/database_manager)
+#11 42.96     Finished `release` profile [optimized] target(s) in 41.71s
+#11 43.74    Compiling ruint v1.20.1
+#11 43.74    Compiling rustc_version v0.4.1
+#11 43.85    Compiling curve25519-dalek v5.1.0
+#11 43.93    Compiling darling_core v0.23.0
+#11 43.97    Compiling alloy-primitives v1.7.3
+#11 44.57    Compiling darling_macro v0.23.0
+#11 44.76    Compiling ff v0.13.1
+#11 44.80    Compiling group v0.13.0
+#11 44.86    Compiling darling v0.23.0
+#11 44.88    Compiling ethereum_serde_utils v0.8.1
+#11 44.97    Compiling ed25519-dalek v3.0.0
+#11 45.06    Compiling ethereum_ssz v0.10.4 (https://github.com/sigp/ethereum_ssz?rev=974f78f421fbf70cba4e8f84e0fa28c23ad54f34#974f78f4)
+#11 45.29    Compiling pairing v0.23.0
+#11 45.31    Compiling blstrs v0.7.1
+#11 45.60    Compiling tree_hash v0.12.1 (https://github.com/sigp/tree_hash?rev=e5ea1875edddf12438506c3751cbb313f9c52d08#e5ea1875)
+#11 45.74    Compiling libp2p-identity v0.3.1
+#11 45.74    Compiling ekzg-bls12-381 v0.9.1
+#11 45.97    Compiling multiaddr v0.19.1
+#11 46.41    Compiling libp2p-core v0.44.0 (https://github.com/fyInALT/rust-libp2p?rev=3bf763f9978627d96ef45f9902cd1fcaec103879#3bf763f9)
+#11 46.62    Compiling fixed_bytes v0.1.0 (/lighthouse/consensus/fixed_bytes)
+#11 46.66    Compiling ekzg-polynomial v0.9.1
+#11 46.85    Compiling ekzg-serialization v0.9.1
+#11 46.95    Compiling ekzg-trusted-setup v0.9.1
+#11 47.00    Compiling async-compression v0.4.50
+#11 47.13    Compiling ekzg-single-open v0.9.1
+#11 47.17    Compiling bls v0.2.0 (/lighthouse/crypto/bls)
+#11 47.21    Compiling eip4844 v0.9.1
+#11 47.39    Compiling tower-http v0.6.11
+#11 47.48    Compiling ekzg-erasure-codes v0.9.1
+#11 47.56    Compiling ekzg-multi-open v0.9.1
+#11 47.62    Compiling ethereum_ssz_derive v0.10.4 (https://github.com/sigp/ethereum_ssz?rev=974f78f421fbf70cba4e8f84e0fa28c23ad54f34#974f78f4)
+#11 47.90    Compiling rust_eth_kzg v0.9.1
+#11 47.96    Compiling reqwest v0.12.28
+#11 48.10    Compiling metastruct_macro v0.1.4
+#11 48.37    Compiling xmss v0.1.0 (/lighthouse/crypto/xmss)
+#11 48.67    Compiling milhouse v0.9.0 (https://github.com/sigp/milhouse?rev=d67aabd2a7c405b3c16f4aaff159b137dc5b5e38#d67aabd2)
+#11 48.88    Compiling tempfile v3.27.0
+#11 49.14    Compiling libp2p-swarm v0.49.0 (https://github.com/fyInALT/rust-libp2p?rev=3bf763f9978627d96ef45f9902cd1fcaec103879#3bf763f9)
+#11 50.23    Compiling metastruct v0.1.4
+#11 50.25    Compiling metrics v0.2.0 (/lighthouse/common/metrics)
+#11 50.29    Compiling kzg v0.1.0 (/lighthouse/crypto/kzg)
+#11 50.98    Compiling eth2_interop_keypairs v0.2.0 (/lighthouse/common/eth2_interop_keypairs)
+#11 51.28    Compiling opentelemetry_sdk v0.30.0
+#11 54.42    Compiling superstruct v0.10.1
+#11 54.79    Compiling ssz_types v0.14.1 (https://github.com/sigp/ssz_types?rev=8955d22edc7633f26fe3b5ac933facb5121d717a#8955d22e)
+#11 54.93    Compiling merkle_proof v0.2.0 (/lighthouse/consensus/merkle_proof)
+#11 55.14    Compiling swap_or_not_shuffle v0.2.0 (/lighthouse/consensus/swap_or_not_shuffle)
+#11 55.19    Compiling tree_hash_derive v0.12.1 (https://github.com/sigp/tree_hash?rev=e5ea1875edddf12438506c3751cbb313f9c52d08#e5ea1875)
+#11 55.42    Compiling int_to_bytes v0.2.0 (/lighthouse/consensus/int_to_bytes)
+#11 55.43    Compiling types v0.2.1 (/lighthouse/consensus/types)
+#11 56.11    Compiling tonic v0.13.1
+#11 60.76    Compiling opentelemetry-proto v0.30.0
+#11 62.12    Compiling opentelemetry-http v0.30.0
+#11 62.64    Compiling opentelemetry-otlp v0.30.0
+#11 63.98    Compiling snow v0.10.2
+#11 64.04    Compiling pq_measurement v0.1.0 (/lighthouse/common/pq_measurement)
+#11 71.02    Compiling alloy-eip2124 v0.2.0
+#11 71.19    Compiling const-hex v1.19.3
+#11 71.25    Compiling alloy-eip2930 v0.2.4
+#11 71.35    Compiling alloy-eip7928 v0.3.7
+#11 71.68    Compiling alloy-eip7702 v0.6.3
+#11 71.80    Compiling alloy-serde v1.8.3
+#11 71.89    Compiling nybbles v0.4.8
+#11 71.97    Compiling hashbrown v0.17.1
+#11 72.02    Compiling libp2p-gossipsub v0.51.0 (https://github.com/fyInALT/rust-libp2p?rev=3bf763f9978627d96ef45f9902cd1fcaec103879#3bf763f9)
+#11 72.11    Compiling indexmap v2.14.2
+#11 72.27    Compiling libp2p-tls v0.7.0 (https://github.com/fyInALT/rust-libp2p?rev=3bf763f9978627d96ef45f9902cd1fcaec103879#3bf763f9)
+#11 72.72    Compiling alloy-sol-macro-input v1.7.3
+#11 72.81    Compiling alloy-eips v1.8.3
+#11 73.47    Compiling alloy-trie v0.9.8
+#11 74.45    Compiling libp2p-identify v0.49.0 (https://github.com/fyInALT/rust-libp2p?rev=3bf763f9978627d96ef45f9902cd1fcaec103879#3bf763f9)
+#11 75.69    Compiling pq_prover v0.1.0 (/lighthouse/beacon_node/pq_prover)
+#11 76.42    Compiling workspace_members v0.1.0 (/lighthouse/common/workspace_members)
+#11 76.54    Compiling logroller v0.1.12
+#11 76.95    Compiling x25519-dalek v3.0.0
+#11 76.98    Compiling alloy-tx-macros v1.8.3
+#11 77.34    Compiling state_processing v0.2.0 (/lighthouse/consensus/state_processing)
+#11 77.49    Compiling alloy-consensus v1.8.3
+#11 78.85    Compiling libp2p-noise v0.47.0 (https://github.com/fyInALT/rust-libp2p?rev=3bf763f9978627d96ef45f9902cd1fcaec103879#3bf763f9)
+#11 79.28    Compiling logging v0.2.0 (/lighthouse/common/logging)
+#11 79.33    Compiling libp2p-upnp v0.8.0 (https://github.com/fyInALT/rust-libp2p?rev=3bf763f9978627d96ef45f9902cd1fcaec103879#3bf763f9)
+#11 81.16    Compiling alloy-sol-macro-expander v1.7.3
+#11 81.79    Compiling libp2p-quic v0.14.0 (https://github.com/fyInALT/rust-libp2p?rev=3bf763f9978627d96ef45f9902cd1fcaec103879#3bf763f9)
+#11 83.27    Compiling libp2p-metrics v0.19.0 (https://github.com/fyInALT/rust-libp2p?rev=3bf763f9978627d96ef45f9902cd1fcaec103879#3bf763f9)
+#11 83.97    Compiling eth2_key_derivation v0.1.0 (/lighthouse/crypto/eth2_key_derivation)
+#11 84.18    Compiling libp2p-dns v0.45.1 (https://github.com/fyInALT/rust-libp2p?rev=3bf763f9978627d96ef45f9902cd1fcaec103879#3bf763f9)
+#11 84.29    Compiling libp2p-yamux v0.48.0 (https://github.com/fyInALT/rust-libp2p?rev=3bf763f9978627d96ef45f9902cd1fcaec103879#3bf763f9)
+#11 84.36    Compiling proto_array v0.2.0 (/lighthouse/consensus/proto_array)
+#11 84.97    Compiling libp2p-tcp v0.45.0 (https://github.com/fyInALT/rust-libp2p?rev=3bf763f9978627d96ef45f9902cd1fcaec103879#3bf763f9)
+#11 85.94    Compiling libp2p-allow-block-list v0.8.0 (https://github.com/fyInALT/rust-libp2p?rev=3bf763f9978627d96ef45f9902cd1fcaec103879#3bf763f9)
+#11 86.03    Compiling libp2p-connection-limits v0.8.0 (https://github.com/fyInALT/rust-libp2p?rev=3bf763f9978627d96ef45f9902cd1fcaec103879#3bf763f9)
+#11 86.28    Compiling eth2_keystore v0.1.0 (/lighthouse/crypto/eth2_keystore)
+#11 87.09    Compiling reqwest-eventsource v0.6.0
+#11 87.36    Compiling libp2p v0.58.0 (https://github.com/fyInALT/rust-libp2p?rev=3bf763f9978627d96ef45f9902cd1fcaec103879#3bf763f9)
+#11 87.71    Compiling fork_choice v0.1.0 (/lighthouse/consensus/fork_choice)
+#11 88.13    Compiling alloy-sol-macro v1.7.3
+#11 88.14    Compiling lighthouse_version v8.4.0-rc.0 (/lighthouse/common/lighthouse_version)
+#11 88.16    Compiling enr v0.14.0
+#11 88.41    Compiling pretty_reqwest_error v0.1.0 (/lighthouse/common/pretty_reqwest_error)
+#11 88.46    Compiling builder_types v0.1.0 (/lighthouse/common/builder_types)
+#11 88.86    Compiling eip_3076 v0.1.0 (/lighthouse/common/eip_3076)
+#11 89.01    Compiling eth2 v0.1.0 (/lighthouse/common/eth2)
+#11 89.14    Compiling alloy-sol-types v1.7.3
+#11 89.94    Compiling alloy-consensus-any v1.8.3
+#11 90.06    Compiling alloy-network-primitives v1.8.3
+#11 90.12    Compiling slot_clock v0.2.0 (/lighthouse/common/slot_clock)
+#11 90.21    Compiling task_executor v0.1.0 (/lighthouse/common/task_executor)
+#11 90.26    Compiling alloy-rpc-types-eth v1.8.3
+#11 91.85    Compiling builder_client v0.1.0 (/lighthouse/beacon_node/builder_client)
+#11 92.27    Compiling tracing-opentelemetry v0.31.0
+#11 92.80    Compiling execution_layer v0.1.0 (/lighthouse/beacon_node/execution_layer)
+#11 110.3     Finished `release` profile [optimized] target(s) in 1m 07s
+#11 110.3      Running unittests src/lib.rs (target/release/deps/execution_layer-e3ca2c9cc84ca190)
+#11 110.3 
+#11 110.3 running 74 tests
+#11 110.3 test block_hash::test::test_rlp_encode_block_16182891 ... ok
+#11 110.3 test block_hash::test::test_rlp_encode_block_deneb ... ok
+#11 110.3 test block_hash::test::test_rlp_encode_bellatrix_block ... ok
+#11 110.3 test block_hash::test::test_rlp_encode_block_electra ... ok
+#11 110.3 test block_hash::test::test_rlp_encode_eip1559_block ... ok
+#11 110.3 test dependency8288::tests::latest8141_original_hash_vectors_survive_native_composition ... ok
+#11 110.3 test dependency8288::tests::independent_keyed_hash_and_dependency_vectors ... ok
+#11 110.3 test dependency8288::tests::malformed_mode5_and_mixed_private_profiles_are_rejected ... ok
+#11 110.3 test dependency8288::tests::profile_selected_empty_proof_and_hashing ... ok
+#11 110.3 test dependency8288::tests::native_header_rejects_reserved_proof_flags_without_breaking_old_commit ... ok
+#11 110.3 test engine_api::auth::tests::test_roundtrip ... ok
+#11 110.3 test engine_api::eip8483_getpayload_tests::typed_response_keeps_registration_records_through_payload_normalization ... ok
+#11 110.3 test engine_api::eip8483_getpayload_tests::current_typed_responses_keep_legacy_registration_lists_above_the_historical_cap ... ok
+#11 110.3 test engine_api::http::deposit_log::tests::can_parse_example_log ... ok
+#11 110.3 test engine_api::http::native_pq_il_engine_tests::native_il_engine_never_falls_back_to_legacy_payload_or_forkchoice ... ok
+#11 110.3 test engine_api::http::native_pq_il_engine_tests::native_il_material_capabilities_are_advertised_and_parsed_over_actual_http ... ok
+#11 110.3 test engine_api::http::native_pq_il_engine_tests::native_complete_profile_requires_explicit_material_snapshot_and_service_capabilities ... ok
+#11 110.3 test engine_api::http::native_pq_il_engine_tests::native_il_engine_preserves_proof_requests_and_exact_valid_only_verdict ... ok
+#11 110.3 test engine_api::http::native_pq_il_engine_tests::native_il_material_service_uses_strict_data_and_crypto_only_boolean ... ok
+#11 110.3 test engine_api::http::native_pq_il_engine_tests::native_il_material_fcu_attributes_require_capability_and_preserve_old_wire ... ok
+#11 110.3 test engine_api::http::native_pq_il_engine_tests::native_il_material_engine_v2_binds_complete_scope_and_refuses_legacy_fallback ... ok
+#11 110.3 test engine_api::http::private_pq8288_tests::private_8288_engine_uses_four_parameter_v7_and_v8_and_v4_forkchoice ... ok
+#11 110.3 test engine_api::http::private_pq8288_tests::private_8288_engine_requires_explicit_profile_and_both_method_capabilities ... ok
+#11 110.3 test engine_api::http::test::forkchoice_updated_v1_request ... ok
+#11 110.3 test engine_api::http::private_pq8288_tests::private_8288_body_v3_distinguishes_empty_and_unavailable_proof ... ok
+#11 110.3 test engine_api::http::test::forkchoice_updated_v5_with_payload_attributes_request ... ok
+#11 110.4 test engine_api::http::test::forkchoice_updated_v1_with_payload_attributes_request ... ok
+#11 110.4 test engine_api::http::test::get_block_by_number_request ... ok
+#11 110.4 test engine_api::http::test::inclusion_list_serde ... ok
+#11 110.4 test engine_api::http::test::get_payload_v1_request ... ok
+#11 110.4 test engine_api::http::test::str_payload_id ... ok
+#11 110.4 test engine_api::http::test::get_inclusion_list_v1_request ... ok
+#11 110.4 test engine_api::json_structures::payload_status_tests::v1_response_carries_no_inclusion_list_information ... ok
+#11 110.4 test engine_api::json_structures::payload_status_tests::v1_response_does_not_serialize_inclusion_list_satisfied ... ok
+#11 110.4 test engine_api::json_structures::payload_status_tests::v2_response_round_trips_inclusion_list_satisfied ... ok
+#11 110.4 test engine_api::json_structures::payload_status_tests::v2_response_serializes_inclusion_list_satisfied ... ok
+#11 110.4 test engine_api::json_structures::tests::custody_columns_bitarray_from_indices_round_trip ... ok
+#11 110.4 test engine_api::json_structures::tests::custody_columns_bitarray_hex_serde ... ok
+#11 110.4 test engine_api::http::test::geth_test_vectors ... ok
+#11 110.4 test engine_api::json_structures::tests::eip8483_registration_engine_records_are_exact_and_fork_gated ... ok
+#11 110.4 test engine_api::json_structures::tests::payload_body_block_access_list_round_trip ... ok
+#11 110.4 test engine_api::json_structures::tests::selected_eip8483_engine_registration_caps_are_enforced ... ok
+#11 110.4 test engine_api::json_structures::tests::test_gloas_execution_requests ... ok
+#11 110.4 test engine_api::json_structures::tests::test_invalid_execution_requests ... ok
+#11 110.4 test engine_api::new_payload_request::test::test_optimistic_sync_verifications_bad_block_hash ... ok
+#11 110.4 test engine_api::new_payload_request::test::test_optimistic_sync_verifications_bad_versioned_hashes ... ok
+#11 110.4 test engine_api::new_payload_request::test::test_optimistic_sync_verifications_valid_block ... ok
+#11 110.4 test engines::tests::test_state_notifier ... ok
+#11 110.4 test pq8288::tests::private_8288_appended_header_matches_independent_python_rlp_hash ... ok
+#11 110.4 test pq8288::tests::private_8288_dependency_derivation_matches_independent_python_rlp_keccak ... ok
+#11 110.4 test pq8288::tests::private_8288_rejects_ineligible_strips_before_header_hash_derivation ... ok
+#11 110.4 test engine_api::http::test::new_payload_v1_request ... ok
+#11 110.4 test test::get_gloas_payload_bodies_v2 ... ok
+#11 110.4 test test::produce_three_valid_pos_execution_blocks ... ok
+#11 110.4 test test::test_expected_gas_limit ... ok
+#11 110.4 test test_utils::execution_block_generator::test::payload_lifecycle_keeps_unknown_and_invalid_rejection ... ok
+#11 110.4 test test_utils::execution_block_generator::test::valid_parent_supports_child_before_canonical_forkchoice ... ok
+#11 110.4 test engine_api::json_structures::tests::deposit_request_limits_by_fork ... ok
+#11 110.4 test telemetry_timeout_tests::native_rpc_timeout_is_preserved_through_engine_error ... ok
+#11 110.7 test engine_api::http::test::transaction_serde ... ok
+#11 110.7 test test_utils::handle_rpc::test::failed_mock_recovery_does_not_clear_the_outage ... ok
+#11 110.7 test test_utils::handle_rpc::test::non_valid_forkchoice_neither_builds_nor_changes_head ... ok
+#11 110.7 test test_utils::handle_rpc::test::reconnect_obtains_missing_peer_data_before_returning_valid_builds ... ok
+#11 110.7 test versioned_hashes::test::current_profiles_accept_the_actual_finalized_stripped_payload ... ok
+#11 110.7 test versioned_hashes::test::frame_hash_extraction_rejects_malformed_wire_bytes ... ok
+#11 110.7 test versioned_hashes::test::keyed_nonce_commitments_match_all_unchanged_upstream_vectors ... ok
+#11 110.7 test versioned_hashes::test::keyed_nonce_commitments_reject_malformed_wire_without_relaxing_fork_gates ... ok
+#11 110.7 test versioned_hashes::test::latest_proof_blob_hashes_and_raw_trie_roots_match_el ... ok
+#11 110.7 test versioned_hashes::test::mode3_proof_blob_hashes_and_raw_trie_roots_match_el ... ok
+#11 110.7 test versioned_hashes::test::test_decode_static_transaction ... ok
+#11 110.7 test versioned_hashes::test::test_extract_versioned_hashes ... ok
+#11 113.7 test test_utils::execution_block_generator::test::valid_test_blob_cells ... ok
+#11 113.7 test test_utils::execution_block_generator::test::valid_test_blobs_bundle_v1 ... ok
+#11 113.9 test test_utils::execution_block_generator::test::valid_test_blobs_bundle_v2 ... ok
+#11 113.9 
+#11 113.9 test result: ok. 74 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.58s
+#11 113.9 
+#11 DONE 114.0s
+
+#12 exporting to image
+#12 exporting layers
+#12 exporting layers 0.7s done
+#12 exporting manifest sha256:3af2fe0d9764996cac0f09e5ece739247901adb11cd66f4bced6a81ca396f4dc done
+#12 exporting config sha256:e4e05551537b39f580d15401fae22a7fd75c3b097ca4061dddacb6ead193a19b done
+#12 exporting attestation manifest sha256:bdd1866fbe4ba31a8a130917514ac64c5006a06eb2ddd4984dccc59ce6b717b8 done
+#12 exporting manifest list sha256:bd171803cde60b749a1ac81eaec360e6316f18f8d885a0a1ca690ef84767267f done
+#12 naming to docker.io/library/lighthouse:pq022-native-latest8141 done
+#12 unpacking to docker.io/library/lighthouse:pq022-native-latest8141
+#12 unpacking to docker.io/library/lighthouse:pq022-native-latest8141 0.2s done
+#12 DONE 1.0s

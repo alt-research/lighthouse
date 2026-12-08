@@ -1,0 +1,58 @@
+{
+  "scope": "Native profile4 latest EIP8141 zero PROOF flags in CL dependency/header parsing. Earlier private dependency profiles retain COMMIT behavior. Parsing never grants proof or admission authority.",
+  "base_cl_commit": "abc8014e61515283fec9f99f57f5b92824922ddc",
+  "eip8141_source": "d44d2fd4d748a6b5620529e377349d865e9fc7f0",
+  "original_vector_git_blob": "ff77b0d09dab425c061c23b1e57181522bbde235",
+  "original_vectors": 5,
+  "source_sha256": {
+    "beacon_node/beacon_chain/src/block_production/gloas.rs": "09a3a365232baf95b610950fad94da971896f0ab7355d49f43184ec55bdebb0b",
+    "beacon_node/beacon_chain/src/block_production/mod.rs": "66571d974a06245724a8ac745585f825063ead066fdbeeb2607555783561b90d",
+    "beacon_node/beacon_chain/src/payload_bid_verification/native_coverage.rs": "73b2f51ec126825da2715a184c48eccc55f8019550e8e2fa5cfab75376f1777e",
+    "beacon_node/beacon_chain/src/payload_bid_verification/native_coverage/ingress.rs": "c5f5978e1a19dd7d4fc69b5133ed97d3e1c1bee0a17795f476f2709b56da1188",
+    "beacon_node/http_api/src/lib.rs": "afef4a4d683ab87781729823cd95a447c30b3102b51cd2bba1d27fc2717fd01f",
+    "beacon_node/http_api/src/validator/mod.rs": "d6346b79cd348129fca8579aadf9536b22b52edff41711db63a3fdd81ad9fcb5",
+    "common/eth2/src/lib.rs": "a6013e5e4594df336fbf6d6bb29f36440dc5d7cab6872cb7e05806d524a39798",
+    "common/eth2/src/native_builder.rs": "f0fa7095e2ef4b7d2f912a7998c60021c72d47803458bedcd04e6e89da812127",
+    "beacon_node/beacon_chain/src/block_production/native_builder.rs": "c24dbd88d4a1272d18af34c6a9c50391a9ab26c851f01570f01863c87f6a4e4c",
+    "beacon_node/http_api/src/validator/native_builder.rs": "3a92747cf2bcd8a817edb29e7ebdb253c6151bebc9a9c028a390c13432872135",
+    "beacon_node/beacon_chain/src/block_production/native_builder/tests.rs": "1540f69ec285c20045425d2715027c14e3ba06fc73475b115d7dd54e86ad8e8a",
+    "beacon_node/beacon_chain/src/inclusion_list_verification/native_package_tests.rs": "bb82552d8d3c9130125ab9ad2e51b99007d21b5182dbf600f2b16597400f3a0c",
+    "beacon_node/http_api/tests/native_il_tests.rs": "9b5d36592b006705f7b7bbf6384cf509b71468ee0085760bed8f5c66c016985b",
+    "beacon_node/beacon_chain/tests/current_activation.rs": "904b64574b1ae6c8fd748989109866851ee22988f7a10bf6c1e664dc3f205a72",
+    "beacon_node/beacon_chain/tests/inclusion_list_store.rs": "ccbe770bb14aea171715d4cc7a232b35946923d83363a7f49b73cc4fe0fceb97",
+    "common/eth2/src/native_builder/tests.rs": "52ee5b8e3043236c3452a601cf014235aaff91fa7a6714e9f5ab80244c359268",
+    "beacon_node/execution_layer/src/block_hash.rs": "74a5093cab1ae8722e97565ebe02c47769e2a32759c4d68b26510528a96456dc",
+    "beacon_node/execution_layer/src/dependency8288.rs": "9beedc654a535a36d65218134e5e494fa4221ba9bdfa6af3eee74301c2ee0a32",
+    "beacon_node/execution_layer/tests/testdata/latest8141/transaction-hash-vectors.json": "3a5360d7a05b1139e922e84ea5a9d1f4efe0c6f032a3a99df54b395c5316200d",
+    "beacon_node/execution_layer/tests/testdata/latest8141/SOURCE.md": "03609b60af4645e03a60056e53b11256d1f494f36daeda13080f984955930a64"
+  },
+  "validation": {
+    "full_relevant_shipping_and_integration_test_target_check": "passed",
+    "execution_layer_all_lib_cases_passed": 74,
+    "failures": 0,
+    "skips": 0,
+    "official_five_hash_vectors": "passed unmodified under all three dependency profiles",
+    "flags_controls": [
+      0,
+      8,
+      16,
+      255
+    ],
+    "old_commit_profile": "retained and tested",
+    "old_eight_keyed_dependency_vectors": "unchanged and passing"
+  },
+  "qualification_image": "lighthouse:pq022-native-latest8141",
+  "image_manifest_list_sha256": "bd171803cde60b749a1ac81eaec360e6316f18f8d885a0a1ca690ef84767267f",
+  "cache_policy": "Source mtimes refreshed inside the same locked cache-mounted RUN as all Cargo commands; no interleaving target writer can outrun the refresh.",
+  "shipping_binary_and_full_devnet": "Inherited executable only; no new release, full devnet or hosted CI claimed.",
+  "artifacts": {
+    "Qualification.Dockerfile": {
+      "sha256": "e74126242f57e832e3f4d0a3105964d540cf591e4c1fa4d7430b75c1b8109cac",
+      "bytes": 3333
+    },
+    "first.log": {
+      "sha256": "7bac9b69931f17e326c03e79e6c43e731343ae70fed502c922459ad47fe03bdf",
+      "bytes": 29117
+    }
+  }
+}

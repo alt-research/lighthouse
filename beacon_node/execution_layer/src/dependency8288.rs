@@ -3,12 +3,13 @@
 use crate::keccak::keccak256;
 use crate::pq8288::{bytes, children, integer, list, number, take, uint};
 use std::collections::BTreeSet;
-use types::{EthSpec, ExecutionPayloadRef, Hash256};
+use types::{ConsensusProfile, EthSpec, ExecutionPayloadRef, Hash256};
 
 /// Return canonical EIP-order (message,key) records and the signing hash. The
 /// header uses the pinned guest's key/message order, not this transaction order.
 fn transaction_dependencies(
     raw: &[u8],
+    profile: ConsensusProfile,
 ) -> Result<(Vec<(Hash256, Hash256)>, Option<Hash256>), String> {
     if raw.first() != Some(&6) {
         return Ok((Vec::new(), None));
@@ -87,7 +88,15 @@ fn transaction_dependencies(
         }
         assertion_seen |= mode == 4;
         if mode == 3 {
-            if proofs_finished || flags & !8 != 0 || state != 0 {
+            // Latest EIP-8141 d44d2fd4 reserves all PROOF flags. Our explicit
+            // native material genesis composes that revision; earlier private
+            // dependency profiles retain their authenticated COMMIT behavior.
+            let allowed_flags = if profile.requires_native_il_materials() {
+                0
+            } else {
+                8
+            };
+            if proofs_finished || flags & !allowed_flags != 0 || state != 0 {
                 return Err("PROOF order/flags/state".into());
             }
             let claim = data.payload.get(..64).ok_or("short PROOF claim")?;
@@ -180,7 +189,11 @@ fn transaction_dependencies(
 
 pub(crate) fn dependency_commitments<E: EthSpec>(
     payload: ExecutionPayloadRef<'_, E>,
+    profile: ConsensusProfile,
 ) -> Result<Option<(Hash256, Hash256)>, String> {
+    if !profile.is_dependency8288() {
+        return Err("mode5 dependency profile required".into());
+    }
     let proof = payload
         .dependency_proof()
         .ok()
@@ -191,7 +204,7 @@ pub(crate) fn dependency_commitments<E: EthSpec>(
     }
     let mut native_order = BTreeSet::new();
     for tx in payload.transactions().iter() {
-        for (message, key) in transaction_dependencies(tx)?.0 {
+        for (message, key) in transaction_dependencies(tx, profile)?.0 {
             native_order.insert((key, message));
             if native_order.len() > 87381 {
                 return Err("dependency bound".into());
@@ -229,7 +242,8 @@ mod tests {
         for vector in vectors {
             let raw = decode(&vector["raw"]);
             let original = raw.clone();
-            let (deps, hash) = transaction_dependencies(&raw).unwrap();
+            let (deps, hash) =
+                transaction_dependencies(&raw, ConsensusProfile::Dependency8288Genesis).unwrap();
             assert_eq!(hash.unwrap().as_slice(), decode(&vector["signature_hash"]));
             let expected = vector["dependencies"].as_array().unwrap();
             assert_eq!(deps.len(), expected.len());
@@ -259,10 +273,11 @@ mod tests {
     #[test]
     fn profile_selected_empty_proof_and_hashing() {
         let mut payload = ExecutionPayloadGloas::<MainnetEthSpec>::default();
-        assert!(dependency_commitments(ExecutionPayloadRef::Gloas(&payload)).is_err());
+        let profile = ConsensusProfile::Dependency8288Genesis;
+        assert!(dependency_commitments(ExecutionPayloadRef::Gloas(&payload), profile).is_err());
         payload.dependency_proof = Some(Default::default());
         assert_eq!(
-            dependency_commitments(ExecutionPayloadRef::Gloas(&payload)).unwrap(),
+            dependency_commitments(ExecutionPayloadRef::Gloas(&payload), profile).unwrap(),
             Some((keccak256(&[]), keccak256(&[])))
         );
         let profile = ConsensusProfile::Dependency8288Genesis;
@@ -334,11 +349,103 @@ mod tests {
             envelope[4] = list(frames);
             let mut wire = vec![6];
             wire.extend(list(envelope));
-            assert!(transaction_dependencies(&wire).is_err(), "{name}");
+            assert!(
+                transaction_dependencies(&wire, ConsensusProfile::Dependency8288Genesis).is_err(),
+                "{name}"
+            );
         }
         let private:serde_json::Value=serde_json::from_str(include_str!("../../../consensus/state_processing/tests/fixtures/pq8288-genesis-private/codec-vectors.json")).unwrap();
         for case in private["cases"].as_object().unwrap().values() {
-            assert!(transaction_dependencies(&decode(&case["stripped"])).is_err());
+            assert!(
+                transaction_dependencies(
+                    &decode(&case["stripped"]),
+                    ConsensusProfile::Dependency8288Genesis
+                )
+                .is_err()
+            );
+        }
+    }
+
+    #[test]
+    fn latest8141_original_hash_vectors_survive_native_composition() {
+        let vectors: serde_json::Value = serde_json::from_str(include_str!(
+            "../tests/testdata/latest8141/transaction-hash-vectors.json"
+        ))
+        .unwrap();
+        assert_eq!(vectors.as_array().unwrap().len(), 5);
+        for vector in vectors.as_array().unwrap() {
+            let raw = decode(&vector["rawTransaction"]);
+            let original = raw.clone();
+            for profile in [
+                ConsensusProfile::Dependency8288Genesis,
+                ConsensusProfile::Dependency8288Pq022,
+                ConsensusProfile::Dependency8288Pq022Material,
+            ] {
+                let (dependencies, signature_hash) =
+                    transaction_dependencies(&raw, profile).unwrap();
+                assert!(dependencies.is_empty());
+                assert_eq!(
+                    signature_hash.unwrap().as_slice(),
+                    decode(&vector["sigHash"])
+                );
+            }
+            assert_eq!(raw, original);
+        }
+    }
+
+    #[test]
+    fn native_header_rejects_reserved_proof_flags_without_breaking_old_commit() {
+        let input: serde_json::Value = serde_json::from_str(include_str!(
+            "../tests/testdata/dependency8288/vectors.json"
+        ))
+        .unwrap();
+        let raw = decode(&input["vectors"][5]["raw"]);
+        let mut rest = raw.get(1..).unwrap();
+        let fields = children(take(&mut rest).unwrap(), 7).unwrap();
+        let mut envelope = fields
+            .iter()
+            .map(|field| field.raw.to_vec())
+            .collect::<Vec<_>>();
+        let mut remaining = fields[4].payload;
+        let proof = children(take(&mut remaining).unwrap(), 6).unwrap();
+        let mut frame = proof
+            .iter()
+            .map(|field| field.raw.to_vec())
+            .collect::<Vec<_>>();
+        let mut claim = proof[5].payload.to_vec();
+        claim[32] = 1; // Historical COMMIT requires an explicit nonzero message.
+        frame[5] = bytes(&claim);
+        for flags in [0, 8, 16, 255] {
+            frame[1] = uint(flags);
+            envelope[4] = list([list(frame.clone()), remaining.to_vec()]);
+            let mut wire = vec![6];
+            wire.extend(list(envelope.clone()));
+            let native = ConsensusProfile::Dependency8288Pq022Material;
+            let old = ConsensusProfile::Dependency8288Genesis;
+            assert_eq!(transaction_dependencies(&wire, native).is_ok(), flags == 0);
+            assert_eq!(
+                transaction_dependencies(&wire, old).is_ok(),
+                flags == 0 || flags == 8
+            );
+            // Opaque proof bytes exercise header parsing only. They never
+            // establish an EL/SDK verification or transaction-admission verdict.
+            let mut payload = ExecutionPayloadGloas::<MainnetEthSpec>::default();
+            payload.transactions = vec![wire.try_into().unwrap()].try_into().unwrap();
+            payload.dependency_proof = Some(vec![1].try_into().unwrap());
+            assert_eq!(
+                crate::calculate_execution_block_hash_with_profile(
+                    ExecutionPayloadRef::Gloas(&payload),
+                    None,
+                    None,
+                    native
+                )
+                .is_ok(),
+                flags == 0
+            );
+            assert_eq!(
+                dependency_commitments(ExecutionPayloadRef::Gloas(&payload), old).is_ok(),
+                flags == 0 || flags == 8
+            );
         }
     }
 }

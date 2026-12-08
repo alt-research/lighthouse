@@ -14,7 +14,7 @@
 
 - [x] Execute both historical SDK019 activation/restart targets after adapting optional self-build envelopes; unexpected SDK022 fails rather than using an SDK019 or slot-derived signature.
 - [x] Execute both complete IL store integration targets with explicit chain-spec parent choice and assert that legacy views have no native material transport.
-- [ ] Align native profile4 dependency/header parsing with the latest EIP-8141 zero PROOF flags while preserving historical COMMIT-profile parsing and every frozen root/vector.
+- [x] Align native profile4 dependency/header parsing with latest EIP-8141 zero PROOF flags; all74 Engine library cases, original5 latest hashes and old8 keyed vectors pass, with historical COMMIT behavior retained.
 - [x] Requalify native builder inputs with actual parent state, real SDK preferences, late full originals, HTTP transport, unknown-length response bounds and cancellation/response-memory ownership.
 
 ## 2026-12-08: Coverage cold consumer and actual candidate selection

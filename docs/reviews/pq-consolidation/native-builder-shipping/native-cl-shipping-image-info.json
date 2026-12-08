@@ -1,0 +1,9 @@
+{
+  "id": "sha256:c759fb77fb5d0e47e04ec5490d535f67c299c5ad25fb531568d062a2dc7ac0cf",
+  "architecture": "arm64",
+  "os": "linux",
+  "labels": {
+    "org.opencontainers.image.revision": "03c95916ab45184c3669e07ba7fa0ed08841fe09",
+    "org.opencontainers.image.version": "24.04"
+  }
+}

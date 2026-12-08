@@ -1,0 +1,118 @@
+{
+  "scope": "Actual clean committed-source release link and runtime command/loader verification for both lighthouse and lcli; not network genesis/activation/finality acceptance.",
+  "source_commit": "03c95916ab45184c3669e07ba7fa0ed08841fe09",
+  "source_archive_sha256": "58ae282b38695100dbf0358f2de27a229fdf7812dec09dc10b1f4031cf6a1371",
+  "image": "eth2030cl:pq022-native-builder-03c95916ab45",
+  "manifest_list_sha256": "c759fb77fb5d0e47e04ec5490d535f67c299c5ad25fb531568d062a2dc7ac0cf",
+  "image_info": {
+    "id": "sha256:c759fb77fb5d0e47e04ec5490d535f67c299c5ad25fb531568d062a2dc7ac0cf",
+    "architecture": "arm64",
+    "os": "linux",
+    "labels": {
+      "org.opencontainers.image.revision": "03c95916ab45184c3669e07ba7fa0ed08841fe09",
+      "org.opencontainers.image.version": "24.04"
+    }
+  },
+  "build_features": {
+    "lighthouse": "portable,spec-minimal",
+    "lcli": "portable",
+    "cargo_jobs": 2
+  },
+  "checks": {
+    "lighthouse-version": {
+      "exit_code": 0,
+      "sha256": "93ce2c90eb5c62240d303e5e1dd564ea40fa0e7567f2b89ee7b8922aaaa2afc2"
+    },
+    "lcli-version": {
+      "exit_code": 0,
+      "sha256": "9b0b9611a5534950e42418846eed7823d2a7e5554f7df94399c180027ddf093d"
+    },
+    "native-builder-help": {
+      "exit_code": 0,
+      "sha256": "727c9ca6651476650dfae2d2fe1cbf0645445a38c02cda5b01ad78070cff4808"
+    },
+    "native-keygen-help": {
+      "exit_code": 0,
+      "sha256": "336b8834a66b0bc47b07508134a5d4c079d0414b2cc4d3c46fae88b55a058d77"
+    },
+    "native-init-help": {
+      "exit_code": 0,
+      "sha256": "8689558ee5cc90efa9c880271e82b42cb55b330b22b2753f2f369f27e8927ba1"
+    },
+    "validator-client-help": {
+      "exit_code": 0,
+      "sha256": "1128b3bcc0f968fce78fe8c2c006af030d61cb9cfbc7266a380fe04d2c50f069"
+    },
+    "runtime-identity-and-linker": {
+      "exit_code": 0,
+      "sha256": "61c843a2958a2da445d5340690015fbe2d16dca3b6a2f3c08333ebb13f3f773c"
+    }
+  },
+  "controls": [
+    "git archive of the clean exact source commit, no inherited Git checkout or installed executable.",
+    "Actual shipping Dockerfile builds/installs both executables under the same locked freshened target mount; external Git and registry caches retain dependencies only.",
+    "Both version commands report the actual03c9591 source; image label and source-revision artifact match the full40-character commit.",
+    "SDK019 and SDK022 revision artifacts both retained; native0.22 pin9d84a9bf verified.",
+    "Network-disabled actual process entry/start, native builder/keygen/init help and VC native flag presence; dynamic loader finds every library.",
+    "No persistent devnet or signing material initialized by smoke checks."
+  ],
+  "remaining": "Full latest-profile native registration/finalized builder/envelope lifecycle, complete combined request sizing, paired EL/prover interoperability, scheduler/performance, Dora/new launch path, full own-network and exact final-head hosted CI. Final release rebuild remains necessary if production source changes.",
+  "artifacts": {
+    "CL.native-git-cache-seed.Dockerfile": {
+      "sha256": "9f9b8be77f14e7bf130dc9fec633dfacbe2d279bec2da33fa8707f9487d44d1f",
+      "bytes": 254
+    },
+    "eth2030-cl-native-git-cache-seed.log.gz": {
+      "sha256": "8d096e77be703c4f820467e692e3d9d63e961539cac9576b5c7c2297030d35b1",
+      "bytes": 782
+    },
+    "eth2030-cl-native-shipping-first.log.gz": {
+      "sha256": "4612237fe7dfad0ac3ff9e0409b1baa6a376008bf64dc49f5462b7d6ee63548f",
+      "bytes": 12425
+    },
+    "native-cl-shipping-build.json": {
+      "sha256": "9dfcfb0f6f59c70a9844fe33f0720fcb012b66ca718dde6bee3d53ed9c391400",
+      "bytes": 395
+    },
+    "native-cl-shipping-image-info.json": {
+      "sha256": "bf6f12913042770d8cd4b7990b90402ac4fd1ce4e8389105c6f705dac22df8da",
+      "bytes": 282
+    },
+    "native-cl-shipping-lcli-version.txt": {
+      "sha256": "9b0b9611a5534950e42418846eed7823d2a7e5554f7df94399c180027ddf093d",
+      "bytes": 51
+    },
+    "native-cl-shipping-lighthouse-version.txt": {
+      "sha256": "93ce2c90eb5c62240d303e5e1dd564ea40fa0e7567f2b89ee7b8922aaaa2afc2",
+      "bytes": 222
+    },
+    "native-cl-shipping-native-builder-help.txt": {
+      "sha256": "727c9ca6651476650dfae2d2fe1cbf0645445a38c02cda5b01ad78070cff4808",
+      "bytes": 1315
+    },
+    "native-cl-shipping-native-init-help.txt": {
+      "sha256": "8689558ee5cc90efa9c880271e82b42cb55b330b22b2753f2f369f27e8927ba1",
+      "bytes": 984
+    },
+    "native-cl-shipping-native-keygen-help.txt": {
+      "sha256": "336b8834a66b0bc47b07508134a5d4c079d0414b2cc4d3c46fae88b55a058d77",
+      "bytes": 1274
+    },
+    "native-cl-shipping-runtime.txt": {
+      "sha256": "61c843a2958a2da445d5340690015fbe2d16dca3b6a2f3c08333ebb13f3f773c",
+      "bytes": 1045
+    },
+    "native-cl-shipping-smoke.json": {
+      "sha256": "d8653ce0fd1072e48a05f35f0bffc68cebd1cfb034c3e12f958cbda2c967a683",
+      "bytes": 932
+    },
+    "native-cl-shipping-validator-client-help.txt": {
+      "sha256": "1128b3bcc0f968fce78fe8c2c006af030d61cb9cfbc7266a380fe04d2c50f069",
+      "bytes": 20219
+    },
+    "shipping.Dockerfile": {
+      "sha256": "e96e55b0470706dade1b967009fc9dab58a374dda11afe20b0c11e0fb7d17380",
+      "bytes": 2114
+    }
+  }
+}

@@ -752,7 +752,7 @@ starts at PQ genesis and uses a distinct private PQ fork version 0x82880001.
 - [x] Ship both lighthouse and lcli in the Docker recipe, retaining both SDK revision artifacts; runtime qualification remains below.
 - [x] Serialize shared target-cache access and refresh local Cargo inputs inside the locked build step.
 - [x] Support validated explicit source revision for archived/worktree builds; never inherit unrelated Git metadata.
-- [ ] Test invalid revision controls, link and start exact committed-source binaries before deployment.
+- [x] Test invalid revision controls, actually link both executables from clean03c95916 source and start their version/help entrypoints; actual genesis service acceptance remains open.
 
 - [ ] Qualify actual native preregistration/deposit/finalized activation, selected-block/envelope and exit/expiry lifecycle with the paired EL.
 
@@ -760,4 +760,4 @@ starts at PQ genesis and uses a distinct private PQ fork version 0x82880001.
 
 - [x] Bound latest material-profile build/IL responses while streaming, including unknown/chunked lengths; over-budget transport remains unavailable, never an INVALID execution verdict.
 - [x] Preserve legacy and historical bulk-body transports, and test exact limits, limit+1, declared oversize, truncation and timeout over actual TCP.
-- [ ] Run affected Engine/builder/client regressions and unchanged lint rules, then qualify exact linked shipping artifacts.
+- [x] Run affected Engine/builder/client regressions and unchanged lint rules; qualify exact03c95916 shipping link, source/SDK identities and dynamic loader.

@@ -1,0 +1,7 @@
+{
+  "revision": "03c95916ab45184c3669e07ba7fa0ed08841fe09",
+  "context": "/Users/fy/Projects/.eth2030-mode5-sdk-build/native-cl-shipping-03c95916ab45",
+  "archive": "/Users/fy/Projects/.eth2030-mode5-sdk-build/native-cl-shipping-03c95916ab45.tar",
+  "archive_sha256": "58ae282b38695100dbf0358f2de27a229fdf7812dec09dc10b1f4031cf6a1371",
+  "image": "eth2030cl:pq022-native-builder-03c95916ab45"
+}

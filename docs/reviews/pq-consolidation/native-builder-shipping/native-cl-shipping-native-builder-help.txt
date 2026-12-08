@@ -1,0 +1,36 @@
+Run our independent native SDK022 builder with existing complete history, fence and durable
+public-plan journal
+
+Usage: lcli pq022-builder [OPTIONS] --beacon-node <beacon-node> --execution-endpoint <execution-endpoint> --execution-jwt <execution-jwt> --builder-index <builder-index> --bid-value-gwei <bid-value-gwei> --keystore <keystore> --password-file <password-file> --material-dir <material-dir> --slashing-protection-db <slashing-protection-db> --fence-root <fence-root> --journal-dir <journal-dir>
+
+Options:
+      --beacon-node <beacon-node>
+          
+  -d, --testnet-dir <PATH>
+          The testnet dir.
+      --network <NAME>
+          The network to use. Defaults to mainnet.
+  -s, --spec <STRING>
+          [default: mainnet] [possible values: minimal, mainnet, gnosis]
+      --execution-endpoint <execution-endpoint>
+          
+      --execution-jwt <execution-jwt>
+          
+      --builder-index <builder-index>
+          
+      --bid-value-gwei <bid-value-gwei>
+          
+      --keystore <keystore>
+          
+      --password-file <password-file>
+          
+      --material-dir <material-dir>
+          
+      --slashing-protection-db <slashing-protection-db>
+          
+      --fence-root <fence-root>
+          
+      --journal-dir <journal-dir>
+          
+  -h, --help
+          Print help

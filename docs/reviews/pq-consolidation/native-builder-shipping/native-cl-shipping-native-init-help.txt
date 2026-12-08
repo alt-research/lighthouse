@@ -1,0 +1,27 @@
+Initialize a never-used native signer DB and independent fence; cannot recover or reset a used key
+
+Usage: lcli pq022-init-signer [OPTIONS] --keystore <keystore> --password-file <password-file> --material-dir <material-dir> --slashing-protection-db <slashing-protection-db> --fence-root <fence-root> --genesis-validators-root <genesis-validators-root> --confirm-unused
+
+Options:
+  -d, --testnet-dir <PATH>
+          The testnet dir.
+      --keystore <keystore>
+          
+      --network <NAME>
+          The network to use. Defaults to mainnet.
+  -s, --spec <STRING>
+          [default: mainnet] [possible values: minimal, mainnet, gnosis]
+      --password-file <password-file>
+          
+      --material-dir <material-dir>
+          
+      --slashing-protection-db <slashing-protection-db>
+          
+      --fence-root <fence-root>
+          
+      --genesis-validators-root <genesis-validators-root>
+          
+      --confirm-unused
+          
+  -h, --help
+          Print help

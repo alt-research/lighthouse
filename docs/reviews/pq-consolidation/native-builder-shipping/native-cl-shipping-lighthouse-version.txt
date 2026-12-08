@@ -1,0 +1,7 @@
+Lighthouse v8.4.0-rc.0-03c9591
+BLS library: blst-portable
+BLS hardware acceleration: true
+SHA256 hardware acceleration: false
+Allocator: jemalloc (4K)
+Profile: release
+Specs: mainnet (true), minimal (true), gnosis (false)

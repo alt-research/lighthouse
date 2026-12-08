@@ -1,0 +1,35 @@
+Create a new ERC-8519 key and authenticated SDK0.22 public cache for a private pruned-key genesis;
+does not initialize signing history
+
+Usage: lcli pq022-keygen [OPTIONS] --master-seed-file <master-seed-file> --chain-id <chain-id> --role <role> --account <account> --password-file <password-file> --output-dir <output-dir> --first-leaf <first-leaf> --last-leaf <last-leaf> --private-pruned-keys
+
+Options:
+  -d, --testnet-dir <PATH>
+          The testnet dir.
+      --master-seed-file <master-seed-file>
+          
+      --network <NAME>
+          The network to use. Defaults to mainnet.
+  -s, --spec <STRING>
+          [default: mainnet] [possible values: minimal, mainnet, gnosis]
+      --chain-id <chain-id>
+          
+      --role <role>
+          
+      --account <account>
+          
+      --password-file <password-file>
+          
+      --output-dir <output-dir>
+          
+      --first-leaf <first-leaf>
+          
+      --last-leaf <last-leaf>
+          
+      --private-vrf-prefix
+          Create the explicit bounded private validator VRF prefix and public slot-zero branch;
+          builders cannot use this
+      --private-pruned-keys
+          Explicit private genesis key parameters; not a canonical full-tree public key
+  -h, --help
+          Print help

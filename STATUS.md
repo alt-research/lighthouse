@@ -1901,3 +1901,15 @@ rules and workspace format pass. The original worktree version probe now copies
 its real helper module, preserving every Git-cache assertion; a new archive case
 checks explicit metadata/cache invalidation. See NATIVE-BUILDER-RESPONSE-BOUNDS-20261209.json.
 Exact release linking/startup and complete combined-request dimensions remain open.
+
+## Exact-source native builder release artifact
+
+Built the actual shipping Dockerfile from clean git archive03c95916ab45184c3669e07ba7fa0ed08841fe09.
+Image eth2030cl:pq022-native-builder-03c95916ab45 contains newly linked lighthouse
+and lcli, both SDK pins and the exact source-revision artifact. Both version
+commands and the OCI label match that source; dynamic loading and all native
+builder/keygen/init/VC help checks pass with networking disabled. Target-cache
+freshness/locking and archived source identity are exercised by the real build.
+See NATIVE-BUILDER-SHIPPING-20261209.json. This is an actual executable artifact,
+not an inherited component binary. It still does not qualify real genesis/node
+activation, selected native envelopes or the complete private network/hosted CI.

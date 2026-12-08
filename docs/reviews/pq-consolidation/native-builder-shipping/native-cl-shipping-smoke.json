@@ -1,0 +1,30 @@
+{
+  "lighthouse-version": {
+    "exit_code": 0,
+    "sha256": "93ce2c90eb5c62240d303e5e1dd564ea40fa0e7567f2b89ee7b8922aaaa2afc2"
+  },
+  "lcli-version": {
+    "exit_code": 0,
+    "sha256": "9b0b9611a5534950e42418846eed7823d2a7e5554f7df94399c180027ddf093d"
+  },
+  "native-builder-help": {
+    "exit_code": 0,
+    "sha256": "727c9ca6651476650dfae2d2fe1cbf0645445a38c02cda5b01ad78070cff4808"
+  },
+  "native-keygen-help": {
+    "exit_code": 0,
+    "sha256": "336b8834a66b0bc47b07508134a5d4c079d0414b2cc4d3c46fae88b55a058d77"
+  },
+  "native-init-help": {
+    "exit_code": 0,
+    "sha256": "8689558ee5cc90efa9c880271e82b42cb55b330b22b2753f2f369f27e8927ba1"
+  },
+  "validator-client-help": {
+    "exit_code": 0,
+    "sha256": "1128b3bcc0f968fce78fe8c2c006af030d61cb9cfbc7266a380fe04d2c50f069"
+  },
+  "runtime-identity-and-linker": {
+    "exit_code": 0,
+    "sha256": "61c843a2958a2da445d5340690015fbe2d16dca3b6a2f3c08333ebb13f3f773c"
+  }
+}

@@ -1,3 +1,10 @@
+## Actual native block gossip publication
+
+- [x] Reproduce the live block publication failure after successful SDK022 production/signing; preserve all used histories and stop the owned network cleanly.
+- [ ] Dispatch native gossip proposer authentication through the SDK022 verifier, retaining both legacy XMSS/BLS branches and peer-invalid attribution.
+- [ ] Extend real native HTTP production through signed block publication with bad-signature and unknown-proposer negatives; preserve roots and all original checks.
+- [ ] Check/lint/test and rebuild exact shipping binaries, then resume the same genesis and accept the full independent network.
+
 ## Actual native genesis IL-duties, PTC and block-production endpoints
 
 - [x] Reproduce the native BLS-registry lookup failure without synthetic BLS keys.

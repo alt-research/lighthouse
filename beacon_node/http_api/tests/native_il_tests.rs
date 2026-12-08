@@ -335,6 +335,77 @@ async fn native_builder_inputs_http_uses_real_preferences_and_reports_inactive_r
             .await
             .is_err()
     );
+    // Complete the actual VC path: SDK022 signing -> v2 HTTP gossip validation
+    // -> node import. Range-sync-only tests do not exercise this gate.
+    let slot = Slot::new(5);
+    let proposal = tester
+        .client
+        .post_validator_blocks_pq022_proposal::<E>(slot, &vrf.proof(slot).unwrap(), None)
+        .await
+        .unwrap();
+    let eth2::types::Pq022BlockProposal::WithEnvelope(contents) = proposal else {
+        panic!("local native envelope required")
+    };
+    let proposer = contents.block.proposer_index as usize;
+    let domain = spec.get_domain(
+        slot.epoch(E::slots_per_epoch()),
+        Domain::BeaconProposer,
+        &spec.fork_at_epoch(slot.epoch(E::slots_per_epoch())),
+        chain.genesis_validators_root,
+    );
+    let signature = keys[proposer]
+        .sign(&contents.block.signing_root(domain).0, 322)
+        .unwrap();
+    let signed =
+        types::SignedBeaconBlock::from_block(types::BeaconBlock::Pq022(contents.block), signature)
+            .unwrap();
+    let root = signed.canonical_root();
+    for unknown_index in [false, true] {
+        let mut bad = signed.clone();
+        let types::SignedBeaconBlock::Pq022(message) = &mut bad else {
+            unreachable!()
+        };
+        if unknown_index {
+            message.message.proposer_index = u64::MAX;
+        } else {
+            message.signature = types::XmssSignatureV022::empty();
+        }
+        let request = eth2::types::PublishBlockRequest::try_from(Arc::new(bad)).unwrap();
+        let error = tester
+            .client
+            .post_beacon_blocks_v2_ssz(
+                &request,
+                Some(eth2::types::BroadcastValidation::Gossip),
+                None,
+            )
+            .await
+            .unwrap_err();
+        assert_eq!(error.status(), Some(StatusCode::BAD_REQUEST));
+        let text = format!("{error:?}");
+        assert!(!text.contains("BlsRegistryKeysUnavailable"), "{text}");
+        assert!(
+            text.contains(if unknown_index {
+                "UnknownValidator"
+            } else {
+                "InvalidSignature"
+            }),
+            "{text}"
+        );
+    }
+    // Explicit controlled EL acceptance isolates consensus publication. This
+    // transport fixture does not manufacture a dependency proof for any tx.
+    tester.harness.mock_execution_layer.as_ref().unwrap().server.push_method_response("engine_newPayloadPqIlV2", serde_json::json!({"jsonrpc":"2.0","id":1,"result":{"status":"VALID","latestValidHash":contents.execution_payload_envelope.payload.block_hash,"validationError":null,"inclusionListSatisfied":true}}));
+    let request = eth2::types::PublishBlockRequest::try_from(Arc::new(signed)).unwrap();
+    tester
+        .client
+        .post_beacon_blocks_v2_ssz(
+            &request,
+            Some(eth2::types::BroadcastValidation::Gossip),
+            None,
+        )
+        .await
+        .unwrap();
+    assert_eq!(chain.head_beacon_block_root(), root);
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

@@ -1092,7 +1092,34 @@ impl<T: BeaconChainTypes> GossipVerifiedBlock<T> {
         let expected_proposer = proposer.index;
         let fork = proposer.fork;
 
-        let signature_is_valid = if let SignedBeaconBlock::PqCurrent(pq_block) = block.as_ref() {
+        let signature_is_valid = if let SignedBeaconBlock::Pq022(pq_block) = block.as_ref() {
+            if opt_parent.is_none() {
+                opt_parent = Some(load_parent(block.clone(), chain)?.0);
+            }
+            let parent = opt_parent
+                .as_mut()
+                .ok_or(BeaconStateError::IncorrectStateVariant)?;
+            let state = cheap_state_advance_to_obtain_committees::<_, BlockError>(
+                &mut parent.pre_state,
+                parent.beacon_state_root,
+                block.slot(),
+                chain.builder_onboarding_cache.as_deref(),
+                &chain.spec,
+            )?;
+            // A native registry intentionally has no BLS entries. Authenticate
+            // its real SDK022 key and carried signature leaf, using this parent.
+            if pq_block.message.proposer_index >= state.validators().len() as u64 {
+                return Err(BlockError::UnknownValidator(
+                    pq_block.message.proposer_index,
+                ));
+            }
+            state_processing::pq::verify_proposer_signature_v022(
+                &state,
+                pq_block,
+                block_root,
+                &chain.spec,
+            )?
+        } else if let SignedBeaconBlock::PqCurrent(pq_block) = block.as_ref() {
             if opt_parent.is_none() {
                 opt_parent = Some(load_parent(block.clone(), chain)?.0);
             }

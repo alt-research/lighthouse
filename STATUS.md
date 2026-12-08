@@ -1988,3 +1988,15 @@ to03c95916, and no expected root was edited. Evidence is in
 `docs/reviews/native-http-20261209/component.json`. This is component qualification;
 the actual source-bound shipping image, retained network resume and full native
 EL/CL/builder/mandatory aggregator/Dora acceptance remain open.
+
+## 2026-12-09: Real native gossip publication exposes another BLS lookup
+
+The verified shipping34afe6020 image resumed the retained genesis. Both real ELs
+advertise V8 and the complete private native IL methods; IL duties now work and
+VCs genuinely produce/sign native blocks. Gossip publication still falls through
+to the BLS registry because its dispatcher omitted Pq022, although range-sync
+verification already supports it. The live network remains at genesis, not accepted.
+Stop cleanly and preserve all newly consumed leaves/histories/fences. Add explicit
+SDK022 gossip verification and extend the actual native HTTP producer test through
+signed v2 publication, including corrupt-signature and unknown-proposer rejection.
+Build/lint/tests, replacement shipping image and same-genesis resume are pending.

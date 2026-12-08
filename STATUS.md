@@ -1942,3 +1942,12 @@ private native IL method. Keep that failure as an explicit negative check, then
 advertise actual mock capabilities before the positive production path. Do not
 weaken the production capability gate. The live network still requires a rebuilt
 CL and runtime acceptance.
+
+Full minimal HTTP regression runs42/44 successfully, including all four native
+SDK cases. Remaining failures expose v2 aggregate publication and a generic
+latest-fork state-query fixture still configured for the legacy reference prover.
+Replace the temporary v4 route-order workaround with a distinct low-priority
+unsupported-version rejection: actual endpoint body/query/header/production errors
+must win independent of route order. Restore the original route order and keep
+the original unsupported-only400 behavior. Add rejection priority regressions;
+full validation and the native finalized-state fixture are still in progress.

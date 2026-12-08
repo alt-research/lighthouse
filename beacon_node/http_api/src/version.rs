@@ -143,5 +143,5 @@ pub fn inconsistent_fork_rejection(error: InconsistentFork) -> warp::reject::Rej
 }
 
 pub fn unsupported_version_rejection(version: EndpointVersion) -> warp::reject::Rejection {
-    warp_utils::reject::custom_bad_request(format!("Unsupported endpoint version: {}", version))
+    warp_utils::reject::unsupported_endpoint_version(version.to_string())
 }

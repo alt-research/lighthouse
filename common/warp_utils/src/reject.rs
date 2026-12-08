@@ -65,6 +65,17 @@ pub fn custom_bad_request(msg: String) -> warp::reject::Rejection {
     warp::reject::custom(CustomBadRequest(msg))
 }
 
+/// A route-prefix mismatch has lower priority than errors from a matched
+/// endpoint. Keeping it distinct prevents unrelated v1 routes hiding v2/v4
+/// query, header, body or production failures during Warp backtracking.
+#[derive(Debug)]
+pub struct UnsupportedEndpointVersion(pub String);
+impl Reject for UnsupportedEndpointVersion {}
+
+pub fn unsupported_endpoint_version(version: String) -> warp::reject::Rejection {
+    warp::reject::custom(UnsupportedEndpointVersion(version))
+}
+
 #[derive(Debug)]
 pub struct CustomForbidden(pub String);
 
@@ -225,6 +236,9 @@ pub async fn handle_rejection(err: warp::Rejection) -> Result<impl warp::Reply, 
     } else if let Some(e) = err.find::<warp::reject::InvalidHeader>() {
         code = StatusCode::BAD_REQUEST;
         message = format!("BAD_REQUEST: invalid {} header", e.name());
+    } else if let Some(e) = err.find::<UnsupportedEndpointVersion>() {
+        code = StatusCode::BAD_REQUEST;
+        message = format!("BAD_REQUEST: Unsupported endpoint version: {}", e.0);
     } else if err.find::<warp::reject::MethodNotAllowed>().is_some() {
         code = StatusCode::METHOD_NOT_ALLOWED;
         message = "METHOD_NOT_ALLOWED".to_string();
@@ -253,5 +267,56 @@ pub async fn convert_rejection<T: Reply>(res: Result<T, warp::Rejection>) -> Res
             let Ok(reply) = handle_rejection(e).await;
             reply.into_response()
         }
+    }
+}
+
+#[cfg(test)]
+mod version_rejection_tests {
+    use super::*;
+    use warp::Filter;
+
+    #[tokio::test]
+    async fn unmatched_versions_do_not_hide_matched_endpoint_errors() {
+        for matched_first in [false, true] {
+            let version = warp::any().and_then(|| async {
+                Err::<Response, _>(unsupported_endpoint_version("v4".into()))
+            });
+            let actual = warp::any().and_then(|| async {
+                Err::<Response, _>(custom_bad_request("invalid PQ RANDAO proof".into()))
+            });
+            let routes = if matched_first {
+                actual.or(version).unify().boxed()
+            } else {
+                version.or(actual).unify().boxed()
+            };
+            let reply = warp::test::request()
+                .reply(&routes.recover(handle_rejection))
+                .await;
+            assert_eq!(reply.status(), StatusCode::BAD_REQUEST);
+            let json: serde_json::Value = serde_json::from_slice(reply.body()).unwrap();
+            assert_eq!(json["message"], "BAD_REQUEST: invalid PQ RANDAO proof");
+        }
+    }
+
+    #[tokio::test]
+    async fn missing_header_has_priority_over_unmatched_version() {
+        let version = warp::any()
+            .and_then(|| async { Err::<Response, _>(unsupported_endpoint_version("v2".into())) });
+        let actual =
+            warp::header::<String>("eth-consensus-version").map(|_| warp::reply().into_response());
+        let routes = version.or(actual).unify().recover(handle_rejection);
+        let reply = warp::test::request().reply(&routes).await;
+        let json: serde_json::Value = serde_json::from_slice(reply.body()).unwrap();
+        assert_eq!(
+            json["message"],
+            "BAD_REQUEST: missing eth-consensus-version header"
+        );
+    }
+
+    #[tokio::test]
+    async fn unsupported_version_retains_its_original_status_and_message() {
+        let Ok(reply) = handle_rejection(unsupported_endpoint_version("v4".into())).await;
+        let response = reply.into_response();
+        assert_eq!(response.status(), StatusCode::BAD_REQUEST);
     }
 }

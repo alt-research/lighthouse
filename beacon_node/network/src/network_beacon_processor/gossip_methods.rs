@@ -17,7 +17,8 @@ use beacon_chain::kzg_utils::min_columns_for_reconstruction;
 use beacon_chain::partial_data_column_assembler::UpdatedPartials;
 use beacon_chain::payload_bid_verification::PayloadBidError;
 use beacon_chain::payload_envelope_verification::{
-    EnvelopeError, EnvelopeSource, gossip_verified_envelope::GossipVerifiedEnvelope,
+    EnvelopeError, EnvelopeSource, VerifiedCurrentEnvelope,
+    gossip_verified_envelope::GossipVerifiedEnvelope,
 };
 use beacon_chain::proposer_preferences_verification::ProposerPreferencesError;
 use beacon_chain::store::Error;
@@ -4394,9 +4395,8 @@ impl<T: BeaconChainTypes> NetworkBeaconProcessor<T> {
         match verification_result {
             Ok(verified) => {
                 self.propagate_validation_result(message_id, peer_id, MessageAcceptance::Accept);
-                if let Err(error) = self.chain.process_verified_current_envelope(verified).await {
-                    debug!(?error, "Unable to import current-profile execution payload");
-                }
+                self.process_gossip_verified_current_execution_payload_envelope(verified)
+                    .await;
             }
             Err(EnvelopeError::BlockRootUnknown { block_root }) => {
                 self.send_validation_result(message_id.clone(), peer_id, MessageAcceptance::Ignore);
@@ -4414,16 +4414,9 @@ impl<T: BeaconChainTypes> NetworkBeaconProcessor<T> {
                     cl_envelope_result(cl_id.as_deref(), result.as_ref().map(|_| ()), false);
                     if let Ok(verified) = result {
                         processor.propagate_envelope_if_timely(slot, message_id, peer_id);
-                        if let Err(error) = processor
-                            .chain
-                            .process_verified_current_envelope(verified)
-                            .await
-                        {
-                            debug!(
-                                ?error,
-                                "Unable to import deferred current-profile execution payload"
-                            );
-                        }
+                        processor
+                            .process_gossip_verified_current_execution_payload_envelope(verified)
+                            .await;
                     }
                 });
                 if !self.submit_reprocess(ReprocessQueueMessage::UnknownBlockForEnvelope(
@@ -4452,6 +4445,24 @@ impl<T: BeaconChainTypes> NetworkBeaconProcessor<T> {
                     ?error,
                     "current-profile execution payload failed gossip validation"
                 );
+            }
+        }
+    }
+
+    // Keep the immediate and unknown-block retry paths on the same completion
+    // lifecycle as historical gossip and current-profile RPC/HTTP imports.
+    async fn process_gossip_verified_current_execution_payload_envelope(
+        self: &Arc<Self>,
+        verified: VerifiedCurrentEnvelope<T>,
+    ) {
+        match self.chain.process_verified_current_envelope(verified).await {
+            Ok(AvailabilityProcessingStatus::Imported(_, block_root)) => {
+                self.chain.recompute_head_at_current_slot().await;
+                self.notify_payload_envelope_imported(block_root, EnvelopeSource::Gossip);
+            }
+            Ok(_) => {}
+            Err(error) => {
+                debug!(?error, "Unable to import current-profile execution payload");
             }
         }
     }

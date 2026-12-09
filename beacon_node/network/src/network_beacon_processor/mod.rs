@@ -53,6 +53,8 @@ pub(crate) use gossip_methods::{AggregateHeaderVerdict, WaggleAggregateOutcome};
 
 pub type Error<T> = Box<TrySendError<BeaconWorkEvent<T>>>;
 
+#[cfg(test)]
+mod current_envelope_tests;
 mod gossip_methods;
 mod native_coverage_cold;
 mod rpc_methods;

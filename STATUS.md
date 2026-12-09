@@ -2165,3 +2165,13 @@ omit recompute_head_at_current_slot and notify_payload_envelope_imported, unlike
 existing historical gossip/RPC/current HTTP completion. Repair after the live
 transaction workload finishes; clean stop and a fresh complete private backup
 are required before another heavy Rust qualification. Prover settings unchanged.
+
+The11-case actual native transaction workload completes successfully, including
+all11 paired negative controls, genuine recursive union/pruning and each
+canonical body's SDK/header/MPT/XMSS audit. Network is cleanly stopped. The fresh
+complete private backup SHA256 is
+87c79552381991ab64f3eb0b58150c08615718ed4de6b01bb4f850e6d42ac5c9
+(used histories/fences are newer than all previous backups). Immediate/deferred
+current gossip imports now share imported-only head/waiter completion; three
+new real native authentication regressions are awaiting compilation and tests.
+No prover settings, SDK pins or expected roots are changed.

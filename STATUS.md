@@ -2057,3 +2057,13 @@ Both executables report076805e, the source file matches its full commit, SDK pin
 full build log and first actual block/envelope observations are retained under
 `docs/reviews/native-gossip-20261209/`. The later envelope repair is a separate
 code change; the first shipping receipt does not qualify it.
+
+The expanded envelope test reaches the correct native decoder, then exposes
+an obsolete transport-presence guard: `is_private_pq8288` names only the first
+private profile and rejects all configured dependency/mode5 profiles. Use the
+existing `has_dependency_proof_transport` predicate in both signed-current and
+shared envelope field checks. Add all seven profiles with both presence states;
+ordinary profiles still reject added transport, private profiles still require
+it, and presence never grants payload authority. Retain the original presence
+negatives and every expected root. Full native signed publication remains the
+positive gate, without changing the explicit controlled EL boundary.

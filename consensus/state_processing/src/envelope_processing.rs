@@ -208,7 +208,7 @@ pub fn verify_current_execution_payload_envelope<E: EthSpec>(
     spec: &ChainSpec,
 ) -> Result<(), EnvelopeProcessingError> {
     if signed_envelope.payload().dependency_proof.is_some()
-        != spec.consensus_profile.is_private_pq8288()
+        != spec.consensus_profile.has_dependency_proof_transport()
     {
         return Err(EnvelopeProcessingError::PrivateProofProfileMismatch);
     }
@@ -320,7 +320,8 @@ fn verify_execution_payload_envelope_fields<E: EthSpec>(
     block_state_root: Hash256,
     spec: &ChainSpec,
 ) -> Result<(), EnvelopeProcessingError> {
-    if payload.dependency_proof.is_some() != spec.consensus_profile.is_private_pq8288() {
+    if payload.dependency_proof.is_some() != spec.consensus_profile.has_dependency_proof_transport()
+    {
         return Err(EnvelopeProcessingError::PrivateProofProfileMismatch);
     }
     if let Some(index) = payload
@@ -546,6 +547,59 @@ mod tests {
 mod private_8288_profile_tests {
     use super::*;
     use types::{ConsensusProfile, Eth1Data, ForkName, MinimalEthSpec};
+
+    #[test]
+    fn dependency_transport_presence_is_strict_for_every_profile() {
+        type E = MinimalEthSpec;
+        let mut spec = ForkName::Gloas.make_genesis_spec(E::default_spec());
+        let state = BeaconState::<E>::new(0, Eth1Data::default(), &spec);
+        for (profile, requires_proof) in [
+            (ConsensusProfile::Historical, false),
+            (ConsensusProfile::Heze2f2bf712, false),
+            (ConsensusProfile::HezeFe2a31bd, false),
+            (ConsensusProfile::Pq8288Genesis, true),
+            (ConsensusProfile::Dependency8288Genesis, true),
+            (ConsensusProfile::Dependency8288Pq022, true),
+            (ConsensusProfile::Dependency8288Pq022Material, true),
+        ] {
+            spec.consensus_profile = profile;
+            for present in [false, true] {
+                let payload = ExecutionPayloadGloas::<E> {
+                    dependency_proof: present.then(types::DependencyProof8288::empty),
+                    ..Default::default()
+                };
+                let result = verify_execution_payload_envelope_fields(
+                    &state,
+                    &payload,
+                    0,
+                    Hash256::default(),
+                    Hash256::default(),
+                    Hash256::default(),
+                    Hash256::default(),
+                    &spec,
+                );
+                if present != requires_proof {
+                    assert!(
+                        matches!(
+                            result,
+                            Err(EnvelopeProcessingError::PrivateProofProfileMismatch)
+                        ),
+                        "{profile:?}, {present}: {result:?}"
+                    );
+                } else {
+                    // Transport presence grants no payload authority: even the
+                    // empty statement must continue to full envelope checks.
+                    assert!(
+                        matches!(
+                            result,
+                            Err(EnvelopeProcessingError::LatestBlockHeaderMismatch { .. })
+                        ),
+                        "{profile:?}, {present}: {result:?}"
+                    );
+                }
+            }
+        }
+    }
 
     #[test]
     fn private_8288_proof_presence_is_checked_before_any_envelope_state_fields() {

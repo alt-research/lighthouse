@@ -2076,3 +2076,19 @@ explicit branches without changing historical codecs. Extend both presets'
 existing independent frozen native envelope vectors with generic-codec byte/root
 assertions, and preserve the existing pruned-auth private transport cases. No
 frozen bytes, expected roots or original assertions are modified.
+
+The final envelope code47deb13bf0c8 passes shipping/test target cargo check and
+strict API plus state-processing Clippy. All208 complete tests pass with zero
+ignored:21 type/native-oracle cases,102 state-processing library cases,29 client
+cases,45 full minimal HTTP cases,9 historical PQ/BLS/backfill cases and both
+real SDK019 activation/restart cases.13 targeted rechecks are not counted twice.
+The original52 frozen native fixtures/expected roots remain unchanged; the new
+context-codec assertions check the same bytes/roots on both presets. Real SDK022
+block/envelope publication, all four bad-signature transports and JSON/SSZ GET
+now pass over an explicitly controlled empty EL transport. Actual dependency
+crypto/paired EL execution still require the live independent network. Exact
+logs, attempts, source/archive/code hashes and commands are retained in
+`docs/reviews/native-envelope-20261209/component.json`. Production build retry
+is in progress after a transient local proxy failure during apt downloads.
+The used network is stopped with latest complete history/fence backup; no whole
+network or hosted CI acceptance is claimed.

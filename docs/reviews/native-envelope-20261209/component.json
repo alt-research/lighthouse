@@ -1,0 +1,110 @@
+{
+  "source": {
+    "revision": "47deb13bf0c8dd4f436331477917dbb0b0a77af1",
+    "context": "/Users/fy/Projects/.eth2030-mode5-sdk-build/native-envelope-47deb13bf0c8",
+    "dockerfile": "/Users/fy/Projects/.eth2030-mode5-sdk-build/CL.native-envelope-full-qualification.Dockerfile",
+    "archive_sha256": "f030e2a8f63f5123ce9ffb3d7ccdb88b940ce6fc9d84f1ed3aa9b2aa2855dedf",
+    "dockerfile_sha256": "12d968837c1ab61c8be2eafcca7004f47e4908551e6f33e6e58009bd52b57821"
+  },
+  "spec_commit": "780d3d1f6f2d70e54adf277ae124a53b95011bc2",
+  "sdk_revision": "9d84a9bf3f07f812c6ad7b7126787defa8db61f4",
+  "eip8288_commit": "7188434ff8a816c192663fb8b150ae344ad52fa3",
+  "counts": {
+    "types": 21,
+    "state": 102,
+    "client": 29,
+    "http": 45,
+    "legacy-pq": 9,
+    "legacy-current": 2
+  },
+  "unique_complete_tests": 208,
+  "targeted_rechecks_not_double_counted": 13,
+  "check": "shipping/test targets passed",
+  "clippy": "strict API and state-processing test targets passed",
+  "native_frozen_fixtures": 52,
+  "expected_roots_changed": false,
+  "frozen_source_oracles_changed": [],
+  "code_sha256": {
+    "beacon_node/http_api/src/beacon/execution_payload_envelopes.rs": "252fda4da41471251412fb733048c00c7276e342109ad413817bb2e4af980355",
+    "beacon_node/http_api/tests/native_il_tests.rs": "1146c23d7cb93f08db309ab718ab2a232fb8a7daab94f269e5d0a9d30180823b",
+    "consensus/state_processing/src/envelope_processing.rs": "58a002cf6e544c3ffb9725c427fe57c662e82109c986d435b4cc57a83e14ed98",
+    "consensus/types/src/execution/execution_payload_envelope.rs": "fb48e14a6af42b0e3301ba26f813b27196b957a00dd234a72ccd99e31b831862",
+    "consensus/types/src/execution/signed_execution_payload_envelope.rs": "001547520c3c34f382fb2fe26db2a7528c822ffc810adbbe2fd3a80a1081dc97",
+    "consensus/types/tests/pq022_schema.rs": "4dfdec003d9bd2c3a7a87ca92625cc6dba0c49cf1971573c88c167ec2ffe2ee2"
+  },
+  "logs": {
+    "check.log": {
+      "sha256": "21396e8e59af8bfb3a4128955b7ef9af9a2ffc51eb94e8deb7671208fb5e9011",
+      "bytes": 11171
+    },
+    "client.log": {
+      "sha256": "fa95a9b2449f938f4cd30bd734f7d177463c457d6343c46c4bb142ff3410d087",
+      "bytes": 12110
+    },
+    "clippy.log": {
+      "sha256": "833bb117ae796b7d8b96e5c7d3a62c640562090052d1e92aa67cde07bfd2b556",
+      "bytes": 3535
+    },
+    "http.log": {
+      "sha256": "bc1b15e01a929fb66b178ed6f8b02960d5e8fbe22ccdc7a9b816fc2b58664daa",
+      "bytes": 5042816
+    },
+    "legacy-current.log": {
+      "sha256": "8d4675970338137d5e91c013cb93e8e97484521d4c0018e7911aa5d29bc2e0b2",
+      "bytes": 503
+    },
+    "legacy-pq.log": {
+      "sha256": "1b318b9b5b9cf0227e6a966d57b53c47d469d486ba7da28458e39c5ebbd55dc8",
+      "bytes": 6687
+    },
+    "publication.log": {
+      "sha256": "2ec3a00443141d572a607030713bb82699662cb8ec52172005eb452b480416df",
+      "bytes": 74450
+    },
+    "schema.log": {
+      "sha256": "30f4d7e9bf8c9f0f9437b4ab9a3fea6cf13640f25a5c413fe174c8807df973c3",
+      "bytes": 12659
+    },
+    "state.log": {
+      "sha256": "7591833a280954b662a0a9b6f3608e5d5a17bd5923f4d4aaddb46e4aea9cd91e",
+      "bytes": 11988
+    },
+    "transport.log": {
+      "sha256": "32ea3ffe939b9df571c1b86aae6b25e6d83c4442a923cb135a18b275f83cdd81",
+      "bytes": 3012
+    },
+    "types.log": {
+      "sha256": "381dc124229b5571bdffdd72868ea8abe1a39317935f63df0505887cfcb887d5",
+      "bytes": 4657
+    },
+    "build-first.log": {
+      "sha256": "428e9cc8ae82f57dae86c7c5a58bf1ef6bfc9bd92f54aa7ccf8afbfd7a3d0e41",
+      "bytes": 145226
+    },
+    "build-second.log": {
+      "sha256": "ca3223c1e7ea6cc273d31e452527786ae724624eb3aad60a07751d93b386f516",
+      "bytes": 7633
+    },
+    "build-third.log": {
+      "sha256": "85eb78e4e653388aa44db543083670bc8ec0e71bf44112cb07bd401efe3e345d",
+      "bytes": 31173
+    },
+    "build-fourth.log": {
+      "sha256": "f294937c2af30da12b9db4e9e9b1e950aafb923194620ad884d2e8057a2d7c41",
+      "bytes": 12302
+    },
+    "build-fifth.log": {
+      "sha256": "228a1b8424786681c42fe24463b08cad4d70e752be9e3afa14352d5b4bfda137",
+      "bytes": 3147
+    },
+    "build-full-qualification.log": {
+      "sha256": "d28e47812fd7e2c10b377366dad6037357690d370020b8e7c65b7a8acc0119ec",
+      "bytes": 3734
+    }
+  },
+  "controlled_el_boundary": "The HTTP publication test authenticates genuine SDK022 block/envelope signatures and full CL import/retrieval over an explicitly accepted empty mock EL payload. It does not qualify dependency proofs or actual paired EL execution.",
+  "prover_optimization_deferred": true,
+  "shipping": "pending; first apt download failed at local proxy, exact-source retry in progress",
+  "whole_devnet_accepted": false,
+  "live_retained_state": "Stopped cleanly after real native slot148 reached both CLs while the original missing envelope decoder kept EL heads0; no key/genesis/history/fence reset."
+}

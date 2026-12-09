@@ -1,8 +1,8 @@
 ## Actual native execution envelope publication
 
 - [x] Observe both real CLs import native slot148; diagnose actual VC full-contents SSZ rejection while EL heads remain0, then stop cleanly with all new histories retained.
-- [ ] Dispatch both JSON/SSZ, envelope-only/full-contents requests to SDK022 decoding and the existing authenticated native import path; retain every old format.
-- [ ] Extend actual signed block HTTP production through genuine SDK022 envelope publication/retrieval with invalid-signature controls for all four request forms.
+- [x] Dispatch both JSON/SSZ, envelope-only/full-contents requests to SDK022 decoding and the existing authenticated native import path; retain every old format.
+- [x] Extend actual signed block HTTP production through genuine SDK022 envelope publication/retrieval with invalid-signature controls for all four request forms.
 - [ ] Check/lint/test, link and verify shipping binaries; resume the same genesis and qualify actual execution, builder, IL, proofs and Dora.
 
 ## Actual native block gossip publication

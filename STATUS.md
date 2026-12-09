@@ -2048,3 +2048,12 @@ Add explicit native SSZ/JSON decoders and extend the unchanged signed-block test
 through real SDK022 envelope publication, all four invalid-signature transport
 controls and JSON/SSZ retrieval. Existing native cryptographic/import/Engine checks
 remain mandatory. No whole-network success is claimed.
+
+The exact gossip-fix shipping image is
+`eth2030cl:native-gossip-076805e437a7`,
+sha256:327de46722451b6f825fc22586e3b55e85f205efd731246e962feb960dd74395.
+Both executables report076805e, the source file matches its full commit, SDK pin
+9d84a9bf matches, and dynamic libraries resolve. Source-bound shipping receipt,
+full build log and first actual block/envelope observations are retained under
+`docs/reviews/native-gossip-20261209/`. The later envelope repair is a separate
+code change; the first shipping receipt does not qualify it.

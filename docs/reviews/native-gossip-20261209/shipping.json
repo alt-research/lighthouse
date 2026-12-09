@@ -1,0 +1,16 @@
+{
+  "image": "eth2030cl:native-gossip-076805e437a7",
+  "id": "sha256:327de46722451b6f825fc22586e3b55e85f205efd731246e962feb960dd74395",
+  "source": "076805e437a728b9c2fb2f238b879c9e6b8a1bdb",
+  "sdk": "9d84a9bf3f07f812c6ad7b7126787defa8db61f4",
+  "smoke": {
+    "lighthouse-version": "Lighthouse v8.4.0-rc.0-076805e\nBLS library: blst-portable\nBLS hardware acceleration: true\nSHA256 hardware acceleration: false\nAllocator: jemalloc (4K)\nProfile: release\nSpecs: mainnet (true), minimal (true), gnosis (false)",
+    "lcli-version": "Lighthouse CLI Tool Lighthouse/v8.4.0-rc.0-076805e",
+    "source": "076805e437a728b9c2fb2f238b879c9e6b8a1bdb",
+    "sdk": "9d84a9bf3f07f812c6ad7b7126787defa8db61f4",
+    "libraries": "/usr/local/bin/lighthouse:\n\tlinux-vdso.so.1 (0x0000fe470b0dc000)\n\tlibstdc++.so.6 => /lib/aarch64-linux-gnu/libstdc++.so.6 (0x0000fe47031f0000)\n\tlibz.so.1 => /lib/aarch64-linux-gnu/libz.so.1 (0x0000fe47031b0000)\n\tlibgcc_s.so.1 => /lib/aarch64-linux-gnu/libgcc_s.so.1 (0x0000fe4703170000)\n\tlibm.so.6 => /lib/aarch64-linux-gnu/libm.so.6 (0x0000fe47030c0000)\n\tlibc.so.6 => /lib/aarch64-linux-gnu/libc.so.6 (0x0000fe4702f00000)\n\t/lib/ld-linux-aarch64.so.1 (0x0000fe470b090000)\n/usr/local/bin/lcli:\n\tlinux-vdso.so.1 (0x0000e5259990c000)\n\tlibgcc_s.so.1 => /lib/aarch64-linux-gnu/libgcc_s.so.1 (0x0000e52596670000)\n\tlibm.so.6 => /lib/aarch64-linux-gnu/libm.so.6 (0x0000e525965c0000)\n\tlibc.so.6 => /lib/aarch64-linux-gnu/libc.so.6 (0x0000e52596400000)\n\t/lib/ld-linux-aarch64.so.1 (0x0000e525998c0000)",
+    "binaries": "b9faf31a9bbc475e7b794847730eadc88c8add38be9608f0c4e49ed4ff8561ab  /usr/local/bin/lighthouse\n7a633f4afefc508e3a522e4a9ed401af6cca571cc16436cb6883e6aa41ad4c0c  /usr/local/bin/lcli"
+  },
+  "build_log_sha256": "14e451fa2d701234e30d472ea26455e317348514f0dc085eb2b01feee3368f06",
+  "live_result": "Both real CLs imported the same native slot148 block after the stopped-only upgrade. Full VC envelope publication then failed in an omitted SDK022 POST decoder; both EL heads stayed0. Stopped cleanly with all used signing history/fences retained. This is not whole-devnet acceptance."
+}

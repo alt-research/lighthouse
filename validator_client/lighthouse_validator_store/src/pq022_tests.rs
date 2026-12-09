@@ -11,6 +11,7 @@ use slashing_protection::{xmss_fence_v022::Binding, xmss_material_v022, xmss_pro
 use slot_clock::TestingSlotClock;
 use std::time::Duration;
 use task_executor::test_utils::TestRuntime;
+use tree_hash::TreeHash;
 use types::{ExecutionPayloadGloas, ForkName, MainnetEthSpec};
 use zeroize::Zeroizing;
 

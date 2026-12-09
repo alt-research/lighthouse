@@ -36,11 +36,12 @@ use lighthouse_network::{
         DataColumnsByRangeRequester,
     },
 };
+use ssz_types::typenum::Unsigned;
 use std::collections::{HashMap, HashSet};
 use types::{DataColumnSubnetId, Epoch, EthSpec, ForkName, Hash256, Slot, Spec as E};
 
-/// The minimal preset has 8 slots per epoch
-const SLOTS_PER_EPOCH: usize = 8;
+/// Keep epoch-based scenarios meaningful with either selected preset.
+const SLOTS_PER_EPOCH: usize = <E as EthSpec>::SlotsPerEpoch::USIZE;
 
 impl TestRig {
     fn add_head_peer(&mut self) -> PeerId {

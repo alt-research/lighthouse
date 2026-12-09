@@ -320,7 +320,7 @@ mod tests {
         let spec = Arc::new(ForkName::Gloas.make_genesis_spec(E::default_spec()));
         let harness = BeaconChainHarness::<EphemeralHarnessType<E>>::builder(E::default())
             .spec(spec)
-            .deterministic_keypairs(8)
+            .deterministic_keypairs(E::slots_per_epoch() as usize)
             .fresh_ephemeral_store()
             .mock_execution_layer()
             .node_custody_type(NodeCustodyType::Supernode)

@@ -2204,3 +2204,13 @@ Run the complete legacy network matrix in its documented backend configuration,
 and keep separate real-BLS/genuine-SDK native tests plus real HTTP/oracle/
 historical regressions. Shipping remains real blst/XMSS with no fake backend.
 All failed attempts are retained; no failure is relabeled as a passed test.
+
+The documented fake-BLS complete minimal network library now passes all248
+cases, including the original unchanged7348573d root. An additional full-mainnet
+run executes244 cases and exposes eight sync fixture failures; the standard
+Makefile runs these sync cases only with minimal. Rather than omitting them
+from this broader check, make their setup preset-aware: epoch ranges and the
+number of validators populating each slot's committee use the selected epoch
+length, preserving every assertion and all minimal values (8). Complete both
+libraries and real native/HTTP/oracle/historical qualification again before
+shipping. This changes test setup only, with no production/prover/root change.

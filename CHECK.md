@@ -818,3 +818,8 @@ correctness, with no prover implementation or tuning changes.
 - [ ] Preserve the original Base arbitrary root and generic preset; run its documented fake-BLS network matrix plus separate real-BLS/genuine-SDK native controls.
 - [ ] Keep the sync-subscription discovery/subscribe/unsubscribe assertions and make its lifetime relative to the actual shared clock, not already-expired absolute epoch1.
 - [ ] Run complete mainnet and explicitly enabled network spec-minimal suites, including minimal-only retained restart cases; keep native oracle/HTTP/historical gates.
+
+### Full mainnet sync fixture portability
+
+- [ ] Preserve every sync/finality/column assertion; replace minimal-only eight-slot/eight-validator setup constants with the selected preset's epoch length.
+- [ ] Re-run the entire minimal and mainnet network libraries without omitting any sync tests; retain the failed unsupported-preset attempt separately.

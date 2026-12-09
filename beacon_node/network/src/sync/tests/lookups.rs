@@ -32,13 +32,14 @@ use lighthouse_network::{
     types::SyncState,
 };
 use slot_clock::{SlotClock, TestingSlotClock};
+use ssz_types::typenum::Unsigned;
 use std::collections::HashSet;
 use std::sync::Arc;
 use std::time::Duration;
 use tokio::sync::mpsc;
 use tracing::info;
 use types::{
-    BlobSidecar, BlockImportSource, ColumnIndex, DataColumnSidecar, DataColumnSubnetId,
+    BlobSidecar, BlockImportSource, ColumnIndex, DataColumnSidecar, DataColumnSubnetId, EthSpec,
     ForkContext, ForkName, Hash256, SignedBeaconBlock, SignedExecutionPayloadEnvelopeGloas, Slot,
     Spec as E,
 };
@@ -54,8 +55,8 @@ fn envelope_of(block: &RangeSyncBlock<E>) -> Option<Arc<SignedExecutionPayloadEn
     }
 }
 
-/// Gloas genesis needs enough validators to populate `proposer_lookahead`.
-const TEST_RIG_VALIDATOR_COUNT: usize = 8;
+/// Populate every slot's committee, including when the mainnet preset is selected.
+const TEST_RIG_VALIDATOR_COUNT: usize = <E as EthSpec>::SlotsPerEpoch::USIZE;
 
 /// Configuration for how the test rig should respond to sync requests.
 ///

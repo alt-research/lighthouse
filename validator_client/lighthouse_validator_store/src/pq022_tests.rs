@@ -15,6 +15,187 @@ use types::{ExecutionPayloadGloas, ForkName, MainnetEthSpec};
 use zeroize::Zeroizing;
 
 #[tokio::test]
+async fn native_aggregate_api_input_uses_fenced_signing_stream_and_rejects_old_family() {
+    let dir = tempfile::tempdir().unwrap();
+    let material = dir.path().join("material");
+    std::fs::create_dir(&material).unwrap();
+    let fences = dir.path().join("independent");
+    std::fs::create_dir(&fences).unwrap();
+    let account = PqAccountSeed::from_bytes([0xe8; 32]);
+    let seed = account.xmss_seed().unwrap();
+    let key = xmss::v022::XmssSecretKey::from_pruned_seed(&seed, 701..=720).unwrap();
+    let public = key.public_key();
+    xmss_material_v022::write_new(&material, &seed, &key).unwrap();
+    let uuid = *PqKeystore::from_json_str(include_str!(
+        "../../initialized_validators/src/pq_fixtures/erc8519-pbkdf2.json"
+    ))
+    .unwrap()
+    .uuid();
+    let keystore = PqKeystore::encrypt(
+        &account,
+        b"public-native-test-password",
+        *public.as_bytes(),
+        Some(PqAccountPath::new(1337, PqRole::Validator, 0).unwrap()),
+        PqKdf::Pbkdf2,
+        [0xe2; 32],
+        [0xe3; 16],
+        uuid,
+    )
+    .unwrap();
+    let path = dir.path().join("keystore.json");
+    std::fs::write(&path, keystore.to_json_string().unwrap()).unwrap();
+    let definitions: PqValidatorDefinitions = vec![PqValidatorDefinition {
+        enabled: true,
+        xmss_public_key: public,
+        description: String::new(),
+        graffiti: None,
+        suggested_fee_recipient: None,
+        gas_limit: None,
+        builder_proposals: None,
+        builder_boost_factor: None,
+        prefer_builder_proposals: None,
+        voting_keystore_path: path,
+        voting_keystore_password_path: None,
+        voting_keystore_password: Some(Zeroizing::new("public-native-test-password".into())),
+    }]
+    .into();
+    let mut validators = InitializedValidators::from_definitions(
+        ValidatorDefinitions::open_or_create(dir.path()).unwrap(),
+        dir.path().to_path_buf(),
+        Default::default(),
+    )
+    .await
+    .unwrap();
+    validators.add_pq_validators(&definitions).await.unwrap();
+    let db = SlashingDatabase::open_or_create(&dir.path().join("history.sqlite")).unwrap();
+    let root = Hash256::with_last_byte(0xe9);
+    let binding = Binding {
+        genesis_validators_root: root,
+        public_key: public,
+        first_leaf: 701,
+        last_leaf: 720,
+    };
+    let identity = PqValidatorIdentity::store_key_of(public);
+    let mut spec = ForkName::Pq022.make_genesis_spec(MainnetEthSpec::default_spec());
+    spec.deposit_chain_id = 1337;
+    let spec = Arc::new(spec);
+    let windows = dir.path().join("vrf-windows");
+    std::fs::create_dir(&windows).unwrap();
+    let config = Config {
+        pq022_vrf_window_dir: Some(windows.clone()),
+        pq022_material_dir: Some(material.clone()),
+        pq022_fence_dir: Some(fences.clone()),
+        ..Config::default()
+    };
+    let runtime = TestRuntime::default();
+    let clock = TestingSlotClock::new(Slot::new(0), Duration::ZERO, Duration::from_secs(12));
+    clock.set_slot(3);
+    let store = Arc::new(LighthouseValidatorStore::<_, MainnetEthSpec>::new(
+        validators,
+        db.clone(),
+        root,
+        spec.clone(),
+        None,
+        clock.clone(),
+        &config,
+        runtime.task_executor.clone(),
+    ));
+    store.set_validator_index(&identity, 0);
+    xmss_provision_v022::initialize_unused(&db, binding, &fences).unwrap();
+    store.prepare_native_startup(vec![identity]).await.unwrap();
+    let mut committee_bits = types::CommitteeBitsPq::<MainnetEthSpec>::default();
+    committee_bits.set(0, true).unwrap();
+    let types::Attestation::Pq022(empty) = types::Attestation::<MainnetEthSpec>::empty_for_signing(
+        0,
+        1,
+        Slot::new(3),
+        Hash256::ZERO,
+        Default::default(),
+        types::Checkpoint {
+            epoch: Epoch::new(0),
+            root,
+        },
+        false,
+        &spec,
+    )
+    .unwrap() else {
+        panic!("native attestation required")
+    };
+    let mut aggregation_bits = empty.aggregation_bits;
+    aggregation_bits.set(0, true).unwrap();
+    let response = eth2::types::PqAggregate::<MainnetEthSpec> {
+        aggregate: types::AttestationPq {
+            aggregation_bits,
+            committee_bits,
+            data: types::AttestationData {
+                slot: Slot::new(3),
+                target: types::Checkpoint {
+                    epoch: Epoch::new(0),
+                    root,
+                },
+                ..Default::default()
+            },
+        },
+        // This test verifies the real outer signature and history, not inner proof validity.
+        proof: vec![0x12, 0x34].try_into().unwrap(),
+    };
+    let sign_batch = |fork| {
+        let (aggregate, proof) = response.clone().into_parts(fork).unwrap();
+        vec![AggregateToSign {
+            pubkey: identity,
+            aggregator_index: 0,
+            aggregate,
+            authorization: AggregateAuthorization::Pq(proof),
+        }]
+    };
+    use futures::StreamExt;
+    let batches = store.sign_aggregate_and_proofs(sign_batch(ForkName::Pq022));
+    futures::pin_mut!(batches);
+    let batch = batches.next().await.unwrap().unwrap();
+    assert_eq!(batch.len(), 1);
+    let types::SignedAggregateAndProof::Pq022(signed) = &batch[0] else {
+        panic!("native API input must select the native aggregate signer")
+    };
+    assert_eq!(signed.signature.leaf_index(), 701);
+    let domain = store
+        .signing_context(Domain::AggregateAndProof, Epoch::new(0))
+        .domain_hash(&spec);
+    assert!(xmss::v022::verify(
+        &public,
+        &signed.message.tree_hash_root().signing_root(domain).0,
+        &signed.signature
+    ));
+    let retry = store.sign_aggregate_and_proofs(sign_batch(ForkName::Pq022));
+    futures::pin_mut!(retry);
+    assert_eq!(retry.next().await.unwrap().unwrap(), batch);
+    assert_eq!(
+        db.check_xmss_counter_history_v022(&identity, root, 701, 720, 702)
+            .unwrap(),
+        702
+    );
+
+    let old = store.sign_aggregate_and_proofs(sign_batch(ForkName::Pq));
+    futures::pin_mut!(old);
+    assert!(old.next().await.unwrap().unwrap().is_empty());
+    let mut conflict = sign_batch(ForkName::Pq022);
+    if let types::Attestation::Pq022(aggregate) = &mut conflict[0].aggregate {
+        aggregate.data.beacon_block_root = Hash256::with_last_byte(0x99);
+    }
+    let conflict = store.sign_aggregate_and_proofs(conflict);
+    futures::pin_mut!(conflict);
+    assert!(conflict.next().await.unwrap().unwrap().is_empty());
+    clock.set_slot(4);
+    let expired = store.sign_aggregate_and_proofs(sign_batch(ForkName::Pq022));
+    futures::pin_mut!(expired);
+    assert!(expired.next().await.unwrap().unwrap().is_empty());
+    assert_eq!(
+        db.check_xmss_counter_history_v022(&identity, root, 701, 720, 702)
+            .unwrap(),
+        702
+    );
+}
+
+#[tokio::test]
 async fn native_public_duties_share_global_counter_and_refuse_conflicting_retries() {
     let dir = tempfile::tempdir().unwrap();
     let material = dir.path().join("material");

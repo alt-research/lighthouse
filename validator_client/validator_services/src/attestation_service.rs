@@ -832,7 +832,10 @@ impl<S: ValidatorStore + 'static, T: SlotClock + 'static> AttestationService<S, 
                     {
                         return Err("Beacon node returned mismatched PQ aggregate".into());
                     }
-                    Ok((types::Attestation::Pq(entry.aggregate), Some(entry.proof)))
+                    let (aggregate, proof) = entry
+                        .into_parts(fork_name)
+                        .map_err(|error| format!("Invalid PQ aggregate fork: {error:?}"))?;
+                    Ok((aggregate, Some(proof)))
                 } else if fork_name.electra_enabled() {
                     beacon_node
                         .get_validator_aggregate_attestation_v2(

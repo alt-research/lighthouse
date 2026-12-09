@@ -1068,6 +1068,31 @@ pub struct PqAggregate<E: EthSpec> {
     pub proof: AttestationProof<E>,
 }
 
+impl<E: EthSpec> PqAggregate<E> {
+    /// The unsigned metadata has the same wire layout in both SDK families. Preserve the
+    /// explicitly checked response fork when handing it to a signer: `Pq` selects the
+    /// historical signer, while `Pq022` selects the fenced native signer.
+    pub fn into_parts(
+        self,
+        fork: ForkName,
+    ) -> Result<(Attestation<E>, AttestationProof<E>), AttestationError> {
+        let aggregate = if fork == ForkName::Pq022 {
+            Attestation::Pq022(AttestationPq022 {
+                aggregation_bits: self.aggregate.aggregation_bits,
+                data: self.aggregate.data,
+                committee_bits: self.aggregate.committee_bits,
+            })
+        } else if fork.pq_enabled() {
+            Attestation::Pq(self.aggregate)
+        } else {
+            return Err(AttestationError::PqUnsupported(
+                "PQ aggregate response requires an explicit PQ fork",
+            ));
+        };
+        Ok((aggregate, self.proof))
+    }
+}
+
 impl<'de, E: EthSpec> ContextDeserialize<'de, ForkName> for PqAggregate<E> {
     fn context_deserialize<D: serde::Deserializer<'de>>(
         deserializer: D,
@@ -3626,6 +3651,50 @@ mod test {
             PqAggregate::from_ssz_bytes(&aggregate.as_ssz_bytes()).unwrap(),
             aggregate
         );
+    }
+
+    #[test]
+    fn pq_aggregate_response_preserves_explicit_native_and_historical_signer_families() {
+        type E = types::MinimalEthSpec;
+        let mut committee_bits = types::CommitteeBitsPq::<E>::default();
+        committee_bits.set(0, true).unwrap();
+        let mut aggregation_bits = ssz::ProgressiveBitList::with_capacity(2);
+        aggregation_bits.set(1, true).unwrap();
+        let response = PqAggregate::<E> {
+            aggregate: AttestationPq {
+                data: types::AttestationData::default(),
+                aggregation_bits,
+                committee_bits,
+            },
+            // Opaque transport bytes, not a claim of proof validity.
+            proof: vec![0x12, 0x34].try_into().unwrap(),
+        };
+        for fork in [ForkName::Pq, ForkName::PqCurrent, ForkName::Pq022] {
+            let wire = serde_json::json!({"version": fork.to_string(), "data": response});
+            let decoded: ForkVersionedResponse<PqAggregate<E>> =
+                serde_json::from_value(wire).unwrap();
+            assert_eq!(decoded.version, fork);
+            let (aggregate, proof) = decoded.data.into_parts(decoded.version).unwrap();
+            assert_eq!(proof, response.proof);
+            assert_eq!(aggregate.as_ssz_bytes(), response.aggregate.as_ssz_bytes());
+            assert_eq!(
+                aggregate.tree_hash_root(),
+                response.aggregate.tree_hash_root()
+            );
+            assert_eq!(
+                matches!(aggregate, Attestation::Pq022(_)),
+                fork == ForkName::Pq022
+            );
+            assert_eq!(
+                matches!(aggregate, Attestation::Pq(_)),
+                fork != ForkName::Pq022
+            );
+        }
+        for fork in [ForkName::Base, ForkName::Gloas, ForkName::Heze] {
+            assert!(response.clone().into_parts(fork).is_err());
+            let wire = serde_json::json!({"version": fork.to_string(), "data": response});
+            assert!(serde_json::from_value::<ForkVersionedResponse<PqAggregate<E>>>(wire).is_err());
+        }
     }
 
     #[test]

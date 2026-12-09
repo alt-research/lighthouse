@@ -386,8 +386,10 @@ async fn native_public_duties_share_global_counter_and_refuse_conflicting_retrie
             .await
             .is_err()
     );
-    let mut payload = ExecutionPayloadGloas::default();
-    payload.slot_number = Slot::new(3);
+    let payload = ExecutionPayloadGloas {
+        slot_number: Slot::new(3),
+        ..Default::default()
+    };
     let envelope = types::ExecutionPayloadEnvelopePq022 {
         payload,
         execution_requests: Default::default(),
@@ -577,7 +579,9 @@ fn two_window_public_records(seed: &[u8; 32]) -> (Hash256, Vec<(u64, Vec<u8>)>) 
         while nodes.len() > 1 {
             branch.push(nodes[1]);
             nodes = nodes
-                .chunks_exact(2)
+                .as_chunks::<2>()
+                .0
+                .iter()
                 .map(|pair| hash_vrf_node(pair[0], pair[1]))
                 .collect();
         }

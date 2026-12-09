@@ -237,8 +237,14 @@ mod pq022_cheap_checks {
                 // Latest PQ moves this rejection into the type boundary. Keep
                 // this original case and its no-proof-call assertion.
                 assert!(
-                    ssz_types::ProgressiveVariableList::<u64,E::MaxValidatorsPerSlotPq>::new(a).is_err()
-                    || ssz_types::ProgressiveVariableList::<u64,E::MaxValidatorsPerSlotPq>::new(b).is_err()
+                    ssz_types::ProgressiveVariableList::<
+                        u64,
+                        <E as EthSpec>::MaxValidatorsPerSlotPq,
+                    >::new(a).is_err()
+                    || ssz_types::ProgressiveVariableList::<
+                        u64,
+                        <E as EthSpec>::MaxValidatorsPerSlotPq,
+                    >::new(b).is_err()
                 );
             } else {
                 let slashing = slashing(a, b);

@@ -2249,3 +2249,10 @@ bounded-bit compilation finds six legacy in-memory pool/subset projections;
 convert their already bounded fields explicitly while retaining the original
 packing/cache representation and equal-length suppression guard. Full matrices
 continue on the corrected source; no test is ignored and no oracle is replaced.
+The corrected d898d8bc1 source passes shipping/test cargo check, strict network
+Clippy and all23 type integration tests, including the unchanged frozen native
+vectors. The newly included full state-processing library exposes two ambiguous
+associated-type spellings in its added oversized-slashing construction control;
+qualify the test's preset type explicitly and continue the complete matrix. This
+does not change any rejection assertion, proof-call expectation or production
+behavior. Failed qualification evidence is retained.

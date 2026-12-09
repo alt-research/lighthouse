@@ -2096,8 +2096,14 @@ impl TestRig {
 #[test]
 fn stable_arbitrary() {
     let mut u = types::test_utils::test_unstructured();
-    let (block, _) =
-        generate_rand_block_and_blobs::<E>(ForkName::Base, NumBlobs::None, &mut u).unwrap();
+    // This frozen oracle was generated with the mainnet Base SSZ limits.
+    // Keep that original preset explicit even when testing native minimal nodes.
+    let (block, _) = generate_rand_block_and_blobs::<types::MainnetEthSpec>(
+        ForkName::Base,
+        NumBlobs::None,
+        &mut u,
+    )
+    .unwrap();
     assert_eq!(
         block.canonical_root(),
         Hash256::from_slice(

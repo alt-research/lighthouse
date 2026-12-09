@@ -2182,3 +2182,13 @@ deferred and rejected messages). Strict full-network test lint finds two
 pre-existing collapsible ifs in native IL cold tests; collapse only the receive
 condition, retaining every original assertion, timeout and root. Full library/
 HTTP/oracle/historical regressions continue before new production shipping.
+
+Full minimal-typed network library executes244 cases:242 pass and2 fixture
+assumptions fail. stable_arbitrary's unchanged7348573d root is a mainnet Base
+SSZ oracle but its generic E follows the selected minimal preset. Pin its
+original MainnetEthSpec, preserving the exact expected root. Sync subscription
+uses absolute epoch1 against a shared real clock already advanced by previous
+tests; retain all5 expected events and derive a genuinely future two-epoch
+window. No production rules or assertions are relaxed. Next qualification uses
+complete mainnet and explicit network/spec-minimal feature suites, including
+minimal-only restart controls rather than enabling only the dependency feature.

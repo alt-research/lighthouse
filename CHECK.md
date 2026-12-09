@@ -812,3 +812,9 @@ CL2 rejects FULL-parent bids while CL1 accepts them. Current gossip import lacks
 the head recomputation and payload-waiter notification already present in the
 historical gossip, RPC and current HTTP paths. This is import lifecycle
 correctness, with no prover implementation or tuning changes.
+
+### Full-network preset and shared-clock regression qualification
+
+- [ ] Preserve the original mainnet Base arbitrary root by explicitly pinning its original SSZ preset; never edit the expected root.
+- [ ] Keep the sync-subscription discovery/subscribe/unsubscribe assertions and make its lifetime relative to the actual shared clock, not already-expired absolute epoch1.
+- [ ] Run complete mainnet and explicitly enabled network spec-minimal suites, including minimal-only retained restart cases; keep native oracle/HTTP/historical gates.

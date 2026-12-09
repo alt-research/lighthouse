@@ -655,11 +655,19 @@ mod test {
     async fn subscribe_and_unsubscribe_sync_committee() {
         // subscription config
         let validator_index = 1;
-        let until_epoch = Epoch::new(1);
         let sync_committee_indices = vec![1];
 
         // create the attestation service and subscriptions
         let mut subnet_service = get_subnet_service();
+        // CHAIN's shared wall clock can have advanced while preceding tests ran.
+        // Reserve a future window with enough discovery lookahead in either preset.
+        let until_epoch = subnet_service
+            .beacon_chain
+            .slot_clock
+            .now()
+            .unwrap()
+            .epoch(Spec::slots_per_epoch())
+            .saturating_add(2_u64);
         let _events = get_events_until_num_slots(&mut subnet_service, None, 0).await;
 
         let subscriptions =
@@ -679,7 +687,7 @@ mod test {
                 .unwrap();
         let subnet_id = subnet_ids.iter().next().unwrap();
 
-        // Note: the unsubscription event takes 2 epochs (8 * 2 * 0.4 secs = 3.2 secs)
+        // The future unsubscription is at most two epochs away (6.4s for minimal).
         let events = get_events_until_num_slots(
             &mut subnet_service,
             Some(5),

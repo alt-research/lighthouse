@@ -2117,3 +2117,17 @@ independent committee-duty API is required. All nine services are stopped cleanl
 and a complete private backup retains the latest histories and independent fences
 (SHA256 eff14333987de0255c4c8aa8304c1bf9349d47e27dcf8912cd81faac5f4ddb98).
 No used genesis, key, history, expected root, prover or SDK setting is reset.
+
+The native signing-input repair preserves the explicitly checked response fork;
+old SDK families keep their original signing path. New regressions cover unchanged
+shared unsigned SSZ/root identity and a real fenced native signing batch, durable
+leaf701, idempotent retry, old-family/conflict/expired rejection without further
+allocation. Cargo check and strict Clippy pass on code41158aa11, with all30 client
+and120 validator-services tests passing; complete signer/HTTP/oracle/historical
+regressions are still running. Strict lint also required two behavior-preserving
+updates in the existing native signer test (struct initialization and fixed-size
+chunk iteration); its original assertions and root values are unchanged.
+
+The source47 production receipt/full build attempts and real pre-repair canonical
+mode5 SDK audit are retained under native-envelope/native-aggregate-20261209.
+No private key, used material, signer DB or fence backup is published in evidence.

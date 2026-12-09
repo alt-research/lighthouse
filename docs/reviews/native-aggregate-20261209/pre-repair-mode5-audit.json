@@ -1,0 +1,29 @@
+{
+  "profile": "eip8288-7188434f-pq780d3d1f-il-v1",
+  "sdk": "9d84a9bf3f07f812c6ad7b7126787defa8db61f4",
+  "execution_block": "0xa3e410a5a67eab9ba73944542cce6cb64cb2f163a12038f320f696f4f88a19d1",
+  "number": 1,
+  "transactions": [
+    "0x082fb021f87cdc3ddc5dc3f77241a6fb437ab4b0d5ae16837d2b022ed151f1bf"
+  ],
+  "claim_count": 1,
+  "proof_bytes": 164416,
+  "proof_hash": "0xa7887554018bb6f46d6df7d7ba25c3ade5d008311fdd0d75bb8daf3d10f91bf3",
+  "dependencies_hash": "0x5921a00543198e775a8864df6b904e99b754ce163a737fbc0af061b8ae27efb9",
+  "both_execution_clients_canonical": true,
+  "independent_header_and_mpt": true,
+  "real_sdk_proof_verified": true,
+  "corrupt_proof_rejected": true,
+  "changed_statement_rejected": true,
+  "prover_performance_target": "deferred by user",
+  "consensus": {
+    "beacon_root": "0x5533a5676fb34696909251a723ad9f363fa9c10376bce0f7a96f62333e6961dc",
+    "slot": 212,
+    "proposer": 10,
+    "signature_bytes": 1556,
+    "carried_leaf": 3,
+    "real_sdk_xmss_verified": true,
+    "changed_signed_message_rejected": true,
+    "both_cl_clients_retain_same_block": true
+  }
+}

@@ -241,6 +241,38 @@ fn check_native_preset<E: EthSpec>(preset: &str) {
     check_native::<SignedExecutionPayloadBidPq022<E>>(cases, "SignedExecutionPayloadBid");
     check_native::<ExecutionPayloadEnvelopePq022<E>>(cases, "ExecutionPayloadEnvelope");
     check_native::<SignedExecutionPayloadEnvelopePq022<E>>(cases, "SignedExecutionPayloadEnvelope");
+    // The public fork-context codecs must preserve the same independent bytes
+    // and roots as the concrete types, on both presets and both frozen patterns.
+    for label in ["zero", "pattern"] {
+        let fixture = &cases[&format!("ExecutionPayloadEnvelope.{label}")];
+        let raw = native_bytes(fixture);
+        let decoded =
+            ExecutionPayloadEnvelope::<E>::from_ssz_bytes_by_fork(&raw, ForkName::Pq022).unwrap();
+        assert_eq!(decoded.as_ssz_bytes(), raw);
+        assert_eq!(decoded.tree_hash_root(), fixture.root);
+        let json = serde_json::to_value(&decoded).unwrap();
+        let decoded =
+            ExecutionPayloadEnvelope::<E>::context_deserialize(json, ForkName::Pq022).unwrap();
+        assert_eq!(decoded.as_ssz_bytes(), raw);
+        assert_eq!(decoded.tree_hash_root(), fixture.root);
+        let fixture = &cases[&format!("SignedExecutionPayloadEnvelope.{label}")];
+        let raw = native_bytes(fixture);
+        let decoded =
+            SignedExecutionPayloadEnvelope::<E>::from_ssz_bytes_by_fork(&raw, ForkName::Pq022)
+                .unwrap();
+        assert_eq!(decoded.as_ssz_bytes(), raw);
+        assert_eq!(decoded.tree_hash_root(), fixture.root);
+        let json = serde_json::to_value(&decoded).unwrap();
+        let decoded =
+            SignedExecutionPayloadEnvelope::<E>::context_deserialize(json, ForkName::Pq022)
+                .unwrap();
+        assert_eq!(decoded.as_ssz_bytes(), raw);
+        assert_eq!(decoded.tree_hash_root(), fixture.root);
+        assert!(
+            SignedExecutionPayloadEnvelope::<E>::from_ssz_bytes_by_fork(&raw, ForkName::PqCurrent)
+                .is_err()
+        );
+    }
     check_native::<BeaconBlockBodyPq022<E>>(cases, "BeaconBlockBody");
     check_native::<BeaconBlockPq022<E>>(cases, "BeaconBlock");
     check_native::<SignedBeaconBlockPq022<E>>(cases, "SignedBeaconBlock");
@@ -325,6 +357,17 @@ fn pq022_auth_sidecar_keeps_native_signature_and_dependency_proof_after_body_pru
         });
         let bytes = original.as_ssz_bytes();
         let root = original.tree_hash_root();
+        let decoded =
+            SignedExecutionPayloadEnvelope::<E>::from_ssz_bytes_by_fork(&bytes, ForkName::Pq022)
+                .unwrap();
+        assert_eq!(decoded.as_ssz_bytes(), bytes);
+        assert_eq!(decoded.tree_hash_root(), root);
+        let json = serde_json::to_value(&original).unwrap();
+        let decoded =
+            SignedExecutionPayloadEnvelope::<E>::context_deserialize(json, ForkName::Pq022)
+                .unwrap();
+        assert_eq!(decoded.as_ssz_bytes(), bytes);
+        assert_eq!(decoded.tree_hash_root(), root);
         let (projection, auth) = original.into_current_projection().unwrap();
         let stored = auth.as_ssz_bytes();
         assert_eq!(stored[0], selector);

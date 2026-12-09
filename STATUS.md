@@ -2067,3 +2067,12 @@ ordinary profiles still reject added transport, private profiles still require
 it, and presence never grants payload authority. Retain the original presence
 negatives and every expected root. Full native signed publication remains the
 positive gate, without changing the explicit controlled EL boundary.
+
+After the transport guard repair, all four invalid SDK022 envelope request forms
+reach BadSignature, and the actual VC SSZ method successfully publishes/imports
+the real SDK-signed envelope. The subsequent GET exposes omitted Pq022 branches
+in the generic signed/unsigned fork-context JSON and SSZ decoders. Add these
+explicit branches without changing historical codecs. Extend both presets'
+existing independent frozen native envelope vectors with generic-codec byte/root
+assertions, and preserve the existing pruned-auth private transport cases. No
+frozen bytes, expected roots or original assertions are modified.

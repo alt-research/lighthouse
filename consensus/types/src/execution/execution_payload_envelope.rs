@@ -276,6 +276,9 @@ impl<E: EthSpec> ForkVersionDecode for ExecutionPayloadEnvelope<E> {
     fn from_ssz_bytes_by_fork(bytes: &[u8], fork: ForkName) -> Result<Self, ssz::DecodeError> {
         match fork {
             ForkName::Pq => ExecutionPayloadEnvelopePq::from_ssz_bytes(bytes).map(Self::Pq),
+            ForkName::Pq022 => {
+                ExecutionPayloadEnvelopePq022::from_ssz_bytes(bytes).map(Self::Pq022)
+            }
             ForkName::PqCurrent => {
                 ExecutionPayloadEnvelopePqCurrent::from_ssz_bytes(bytes).map(Self::PqCurrent)
             }
@@ -306,6 +309,9 @@ impl<'de, E: EthSpec> ContextDeserialize<'de, ForkName> for ExecutionPayloadEnve
     ) -> Result<Self, D::Error> {
         match fork {
             ForkName::Pq => ExecutionPayloadEnvelopePq::deserialize(deserializer).map(Self::Pq),
+            ForkName::Pq022 => {
+                ExecutionPayloadEnvelopePq022::deserialize(deserializer).map(Self::Pq022)
+            }
             ForkName::PqCurrent => {
                 ExecutionPayloadEnvelopePqCurrent::deserialize(deserializer).map(Self::PqCurrent)
             }

@@ -1111,6 +1111,9 @@ impl<E: EthSpec> ForkVersionDecode for SignedExecutionPayloadEnvelope<E> {
                 SignedExecutionPayloadEnvelopeHezeCurrent::from_ssz_bytes(bytes)
                     .map(Self::HezeCurrent)
             }
+            ForkName::Pq022 => {
+                SignedExecutionPayloadEnvelopePq022::from_ssz_bytes(bytes).map(Self::Pq022)
+            }
             ForkName::PqCurrent => {
                 SignedExecutionPayloadEnvelopePqCurrent::from_ssz_bytes(bytes).map(Self::PqCurrent)
             }
@@ -1143,6 +1146,9 @@ impl<'de, E: EthSpec> ContextDeserialize<'de, ForkName> for SignedExecutionPaylo
             ForkName::HezeCurrent => {
                 SignedExecutionPayloadEnvelopeHezeCurrent::deserialize(deserializer)
                     .map(Self::HezeCurrent)
+            }
+            ForkName::Pq022 => {
+                SignedExecutionPayloadEnvelopePq022::deserialize(deserializer).map(Self::Pq022)
             }
             ForkName::PqCurrent => {
                 SignedExecutionPayloadEnvelopePqCurrent::deserialize(deserializer)

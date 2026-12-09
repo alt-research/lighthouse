@@ -5,6 +5,7 @@ use super::*;
 use beacon_chain::{ChainConfig, chain_config::PqProverConfig, test_utils::HARNESS_GENESIS_TIME};
 use enr::CombinedKey;
 use execution_layer::test_utils::DEFAULT_ENGINE_CAPABILITIES;
+use fork_choice::PayloadStatus;
 use lighthouse_network::rpc::methods::{MetaData, MetaDataV4};
 use lighthouse_network::types::EnrAttestationBitfield;
 
@@ -24,7 +25,7 @@ async fn native_gossip_completion(deferred: bool, corrupt: bool) {
             xmss::v022::XmssSecretKey::from_pruned_seed(&[index + 0xb0; 32], 501..=510).unwrap()
         })
         .collect();
-    let vrf = state_processing::pq::VrfTree::from_seed(&[0xb1; 32]);
+    let vrf = genesis::pq::VrfTree::from_seed(&[0xb1; 32]);
     let header = execution_layer::test_utils::generate_genesis_header::<E>(&spec).unwrap();
     let validators = keys
         .iter()
@@ -100,6 +101,7 @@ async fn native_gossip_completion(deferred: bool, corrupt: bool) {
     let Some(ExecutionPayloadEnvelope::Pq022(envelope)) = produced.envelope else {
         panic!("native envelope required")
     };
+    let payload_hash = envelope.payload.block_hash;
     let envelope_domain = spec.get_domain(
         Epoch::new(0),
         Domain::BeaconBuilder,
@@ -120,7 +122,7 @@ async fn native_gossip_completion(deferred: bool, corrupt: bool) {
         },
     ));
     server.push_method_response("engine_newPayloadPqIlV2", serde_json::json!({"jsonrpc":"2.0","id":1,
-        "result":{"status":"VALID","latestValidHash":envelope.block_hash(),"validationError":null,"inclusionListSatisfied":true}}));
+        "result":{"status":"VALID","latestValidHash":payload_hash,"validationError":null,"inclusionListSatisfied":true}}));
     let (network_tx, _network_rx) = mpsc::unbounded_channel();
     let (sync_tx, _sync_rx) = mpsc::unbounded_channel();
     let (work_tx, mut work_rx) = mpsc::channel(16);

@@ -7648,6 +7648,7 @@ dependencies = [
  "ethereum_ssz",
  "execution_layer",
  "fixed_bytes",
+ "fork_choice",
  "fnv",
  "futures",
  "genesis",

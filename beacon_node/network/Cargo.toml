@@ -68,6 +68,7 @@ bls = { workspace = true }
 eth2 = { workspace = true }
 eth2_network_config = { workspace = true }
 ethereum_hashing = { workspace = true }
+fork_choice = { workspace = true }
 genesis = { workspace = true }
 hex = { workspace = true }
 kzg = { workspace = true }

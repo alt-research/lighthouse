@@ -279,7 +279,8 @@ async fn native_gossip_completion(deferred: bool, corrupt: bool) {
         let eth2::types::EventKind::PayloadAttestationMessagePq022(event) = event else {
             panic!("original native PTC event required")
         };
-        assert_eq!(event.version, ForkName::Pq);
+        assert_eq!(event.version, ForkName::Pq022);
+        assert_eq!(serde_json::to_value(&event).unwrap()["version"], "pq");
         assert_eq!(event.data, message);
         assert_eq!(event.data.signature.as_bytes().len(), 1556);
         processor.process_gossip_payload_attestation_pq022(

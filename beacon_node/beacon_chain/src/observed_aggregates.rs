@@ -158,7 +158,7 @@ impl<E: EthSpec> SubsetItem for AttestationRef<'_, E> {
             }
             Self::Pq022(att) => {
                 if let Ok(aggregation_bits) =
-                    progressive_bits_to_bitlist::<E>(&att.aggregation_bits)
+                    att.aggregation_bits.resize::<E::MaxValidatorsPerSlot>()
                 {
                     return aggregation_bits.len() == other.len()
                         && aggregation_bits.is_subset(other);
@@ -200,7 +200,7 @@ impl<E: EthSpec> SubsetItem for AttestationRef<'_, E> {
             }
             Self::Pq022(att) => {
                 if let Ok(aggregation_bits) =
-                    progressive_bits_to_bitlist::<E>(&att.aggregation_bits)
+                    att.aggregation_bits.resize::<E::MaxValidatorsPerSlot>()
                 {
                     return aggregation_bits.len() == other.len()
                         && other.is_subset(&aggregation_bits);
@@ -221,7 +221,9 @@ impl<E: EthSpec> SubsetItem for AttestationRef<'_, E> {
                 .map_err(|_| Error::GetItemError),
             Self::Pq(att) => progressive_bits_to_bitlist::<E>(&att.aggregation_bits)
                 .map_err(|_| Error::GetItemError),
-            Self::Pq022(att) => progressive_bits_to_bitlist::<E>(&att.aggregation_bits)
+            Self::Pq022(att) => att
+                .aggregation_bits
+                .resize::<E::MaxValidatorsPerSlot>()
                 .map_err(|_| Error::GetItemError),
         }
     }

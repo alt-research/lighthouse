@@ -2948,7 +2948,7 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
         let unsigned = match verified_attestation.attestation() {
             AttestationRef::Pq(attestation) => Some(attestation.clone()),
             AttestationRef::Pq022(attestation) => Some(types::AttestationPq {
-                aggregation_bits: attestation.aggregation_bits.clone(),
+                aggregation_bits: attestation.aggregation_bits.clone().into_progressive(),
                 data: attestation.data.clone(),
                 committee_bits: attestation.committee_bits.clone(),
             }),

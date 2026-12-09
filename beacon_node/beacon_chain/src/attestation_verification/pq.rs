@@ -422,7 +422,10 @@ impl<'a, T: BeaconChainTypes> VerifiedUnaggregatedAttestation<'a, T> {
         let (aggregate, subnet_id) =
             Self::verify_late_checks(single_attestation, index, subnet_id, chain)?;
         if let AttestationRef::Pq022(aggregate) = aggregate.to_ref() {
-            chain.insert_pq022_signature(attestation, &aggregate.aggregation_bits);
+            chain.insert_pq022_signature(
+                attestation,
+                &aggregate.aggregation_bits.clone().into_progressive(),
+            );
         }
         Ok(Self {
             attestation: aggregate,
@@ -457,7 +460,7 @@ impl<'a, T: BeaconChainTypes> VerifiedAggregatedAttestation<'a, T> {
         // PQ780d3d1f signs the full AggregateAndProof. The historical chunk-header
         // transport has a different signing statement and is not valid for this fork.
         let unsigned = types::AttestationPq {
-            aggregation_bits: attestation.aggregation_bits.clone(),
+            aggregation_bits: attestation.aggregation_bits.clone().into_progressive(),
             data: attestation.data.clone(),
             committee_bits: attestation.committee_bits.clone(),
         };

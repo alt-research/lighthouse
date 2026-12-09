@@ -2241,3 +2241,11 @@ successful and failed logs/recipe/source/image are retained under
 docs/reviews/native-gossip-completion-20261209. This component image contains
 inherited executables and is never deployed. New PTC SSE and latest SSZ-boundary
 source qualification remain pending before real production shipping/resume.
+New-source qualification keeps its failures explicit: native PTC codec31 passes,
+and real verification emits the expected message, but two added test assertions
+mistook the internal Pq022 enum for its canonical JSON name pq. Assert both
+identities explicitly without changing message/root expectations. The initial
+bounded-bit compilation finds six legacy in-memory pool/subset projections;
+convert their already bounded fields explicitly while retaining the original
+packing/cache representation and equal-length suppression guard. Full matrices
+continue on the corrected source; no test is ignored and no oracle is replaced.

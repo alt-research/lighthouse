@@ -2142,3 +2142,13 @@ failures, recipes, source/archive and code hashes are retained in
 `docs/reviews/native-aggregate-20261209/component.json`. The actual production
 build is linking both executables from this source before the same-genesis
 runtime aggregation/finality gate. No prover or SDK settings are changed.
+
+The real root-Dockerfile production build of lighthouse and lcli from41158aa11232
+passes both executable/version/source/SDK/ldd/hash smoke checks. The source-bound
+image fba230900950 is deployed on the retained genesis with existing keys, DBs
+and independent fences. Both nodes import real blocks/envelopes. Native signed
+aggregates publish successfully at slots307 and308 (two authenticated attesters;
+HTTP aggregate_and_proofs200). Startup slots303..306 also retain honest no-
+aggregate failures; finality and whole-network acceptance remain open. Shipping
+receipt, full build/smoke logs and VC observation are retained in the same review
+directory. No prover settings or expected roots changed.

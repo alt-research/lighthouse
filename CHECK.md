@@ -793,3 +793,9 @@ starts at PQ genesis and uses a distinct private PQ fork version 0x82880001.
 - [x] Exercise checked native/historical response conversion and the real fenced native aggregate signing stream; retain existing fork/data/committee rejection guards, all old tests and expected roots.
 - [ ] Run cargo check, relevant full suites and strict Clippy, link source-bound production binaries, then resume the same used network and verify actual aggregation/finality.
 - [ ] Finish paired builder/IL/8288 scenarios and Dora, then whole-network/hosted-CI/PR acceptance. Prover performance remains deferred.
+
+## 2026-12-09: Native aggregate shipping and runtime follow-up
+
+- [x] Build and smoke both real shipping executables from qualified41158aa11232.
+- [x] Resume the retained genesis and observe real native signed aggregate publication at307/308; retain startup failures.
+- [ ] Require actual sustained finality, finalized registered builder activation and complete independent8288 workload acceptance.

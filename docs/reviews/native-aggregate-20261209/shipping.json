@@ -1,0 +1,16 @@
+{
+  "image": "eth2030cl:native-aggregate-41158aa11232",
+  "id": "sha256:fba230900950f8e317a0bce7ee0a69da14fed087b2659741a98e351e4cdb95d3",
+  "source": "41158aa11232dcea7c8b65613c7f6775eeed558d",
+  "sdk": "9d84a9bf3f07f812c6ad7b7126787defa8db61f4",
+  "smoke": {
+    "lighthouse-version": "Lighthouse v8.4.0-rc.0-41158aa\nBLS library: blst-portable\nBLS hardware acceleration: true\nSHA256 hardware acceleration: false\nAllocator: jemalloc (4K)\nProfile: release\nSpecs: mainnet (true), minimal (true), gnosis (false)",
+    "lcli-version": "Lighthouse CLI Tool Lighthouse/v8.4.0-rc.0-41158aa",
+    "source": "41158aa11232dcea7c8b65613c7f6775eeed558d",
+    "sdk": "9d84a9bf3f07f812c6ad7b7126787defa8db61f4",
+    "historical-sdk": "17cb5cc6bb9af2321cfff3a50ccbeaf612e0113b",
+    "libraries": "/usr/local/bin/lighthouse:\n\tlinux-vdso.so.1 (0x0000eb6a17947000)\n\tlibstdc++.so.6 => /lib/aarch64-linux-gnu/libstdc++.so.6 (0x0000eb6a0fa40000)\n\tlibz.so.1 => /lib/aarch64-linux-gnu/libz.so.1 (0x0000eb6a0fa00000)\n\tlibgcc_s.so.1 => /lib/aarch64-linux-gnu/libgcc_s.so.1 (0x0000eb6a0f9c0000)\n\tlibm.so.6 => /lib/aarch64-linux-gnu/libm.so.6 (0x0000eb6a0f910000)\n\tlibc.so.6 => /lib/aarch64-linux-gnu/libc.so.6 (0x0000eb6a0f750000)\n\t/lib/ld-linux-aarch64.so.1 (0x0000eb6a17900000)\n/usr/local/bin/lcli:\n\tlinux-vdso.so.1 (0x0000eaa35cc7c000)\n\tlibgcc_s.so.1 => /lib/aarch64-linux-gnu/libgcc_s.so.1 (0x0000eaa3599e0000)\n\tlibm.so.6 => /lib/aarch64-linux-gnu/libm.so.6 (0x0000eaa359930000)\n\tlibc.so.6 => /lib/aarch64-linux-gnu/libc.so.6 (0x0000eaa359770000)\n\t/lib/ld-linux-aarch64.so.1 (0x0000eaa35cc30000)",
+    "binaries": "2551e5c9544734ae7ac4ec901f771384dc1ecce41a3b489bcf0309e4946ec343  /usr/local/bin/lighthouse\nebfa267ed17805988d001659c9c03e865b4429ba20386722aa1e5b3a96bfa123  /usr/local/bin/lcli"
+  },
+  "build_log_sha256": "6056c5171f12da4c290d5fa6dd1172efbc6c8aa60e8f6be5435ae6770861f5e5"
+}

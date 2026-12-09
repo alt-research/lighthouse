@@ -799,3 +799,16 @@ starts at PQ genesis and uses a distinct private PQ fork version 0x82880001.
 - [x] Build and smoke both real shipping executables from qualified41158aa11232.
 - [x] Resume the retained genesis and observe real native signed aggregate publication at307/308; retain startup failures.
 - [ ] Require actual sustained finality, finalized registered builder activation and complete independent8288 workload acceptance.
+
+## 2026-12-09: Current-profile gossip envelope completion parity
+
+- [ ] Match existing historical gossip/RPC/HTTP completion: after an imported current-profile envelope, recompute head and release payload-waiting attestations.
+- [ ] Cover both immediate and unknown-block deferred imports with real native envelope verification; no completion for unavailable/pending/rejected imports.
+- [ ] Qualify cargo check, affected network tests and preserved native/historical regressions, then ship/resume unchanged used genesis/history/fences.
+- [ ] Recheck both peers' FULL parent bid eligibility and genuine native builder/coverage observations after the repair.
+
+Observed on the real retained network: both peers execute native envelopes but
+CL2 rejects FULL-parent bids while CL1 accepts them. Current gossip import lacks
+the head recomputation and payload-waiter notification already present in the
+historical gossip, RPC and current HTTP paths. This is import lifecycle
+correctness, with no prover implementation or tuning changes.

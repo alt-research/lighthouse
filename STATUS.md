@@ -2152,3 +2152,16 @@ HTTP aggregate_and_proofs200). Startup slots303..306 also retain honest no-
 aggregate failures; finality and whole-network acceptance remain open. Shipping
 receipt, full build/smoke logs and VC observation are retained in the same review
 directory. No prover settings or expected roots changed.
+
+Both real CLs finalize epoch39 and justify40. Native registered builder0 is
+selected at slot328 and publishes its own1556-byte signed envelope. Dora retains
+the full bid SSE/signature (leaf1), selected bid facts and envelope signature
+(leaf3), with dual-EL canonical PROOF/keyed/recent-root/ASSERT execution.
+
+Runtime reveals a peer lifecycle gap: CL2 imports envelopes but rejects the
+next FULL-parent bid; CL1's HTTP import accepts it. Current-profile gossip's
+immediate and deferred branches call process_verified_current_envelope but
+omit recompute_head_at_current_slot and notify_payload_envelope_imported, unlike
+existing historical gossip/RPC/current HTTP completion. Repair after the live
+transaction workload finishes; clean stop and a fresh complete private backup
+are required before another heavy Rust qualification. Prover settings unchanged.

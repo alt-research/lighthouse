@@ -2034,3 +2034,17 @@ exact source archive/hash and commands are retained in
 oracles, prover/SDK settings or old profiles changed. Actual newly linked shipping
 image and same-genesis whole-network acceptance remain pending; an inherited
 component-image executable is not deployed.
+
+## 2026-12-09: Real native block148 exposes missing envelope decoders
+
+The source-bound076805e437a7 production Lighthouse and lcli are built, smoke-checked
+and deployed through stopped-only upgrade. Both real CLs import the same SDK022
+block148, root de7b07c87b41e895fc7e70fd4cbfa5ff0bd6908730121d243b9a8aa2bc1aedfe.
+The actual VC's following1556-byte full-contents envelope is rejected by a missing
+Pq022 POST branch (`OffsetSkipsVariableBytes(1560)`), leaving EL heads0 and the
+CL block EMPTY. The network is stopped cleanly again; all consumed leaves, complete
+histories, independent fences and existing signed builder inputs are retained.
+Add explicit native SSZ/JSON decoders and extend the unchanged signed-block test
+through real SDK022 envelope publication, all four invalid-signature transport
+controls and JSON/SSZ retrieval. Existing native cryptographic/import/Engine checks
+remain mandatory. No whole-network success is claimed.

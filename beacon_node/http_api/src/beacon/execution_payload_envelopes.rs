@@ -198,6 +198,37 @@ pub(crate) fn post_beacon_execution_payload_envelopes_ssz<T: BeaconChainTypes>(
                         )
                         .await;
                     }
+                    if fork_name == ForkName::Pq022 {
+                        let submission = if blob_data_included {
+                            api_types::Pq022SignedEnvelopeContents::from_ssz_bytes(&body_bytes)
+                        } else {
+                            types::SignedExecutionPayloadEnvelopePq022::from_ssz_bytes(&body_bytes)
+                                .map(|envelope| api_types::Pq022SignedEnvelopeContents {
+                                    signed_execution_payload_envelope: envelope,
+                                    blobs: Default::default(),
+                                    kzg_proofs: Default::default(),
+                                })
+                        }
+                        .map_err(|error| {
+                            warp_utils::reject::custom_bad_request(format!(
+                                "invalid SDK022 envelope SSZ: {error:?}"
+                            ))
+                        })?;
+                        return publish_current_envelope(
+                            (
+                                types::SignedExecutionPayloadEnvelope::Pq022(
+                                    submission.signed_execution_payload_envelope,
+                                ),
+                                submission.kzg_proofs,
+                                submission.blobs,
+                            ),
+                            blob_data_included,
+                            validation_level.broadcast_validation,
+                            chain,
+                            &network_tx,
+                        )
+                        .await;
+                    }
                     if fork_name == ForkName::PqCurrent {
                         let submission = if blob_data_included {
                             api_types::PqCurrentSignedEnvelopeContents::from_ssz_bytes(&body_bytes)
@@ -392,6 +423,41 @@ pub(crate) fn post_beacon_execution_payload_envelopes<T: BeaconChainTypes>(
                         return publish_current_envelope(
                             (
                                 types::SignedExecutionPayloadEnvelope::Eip8483Current(
+                                    submission.signed_execution_payload_envelope,
+                                ),
+                                submission.kzg_proofs,
+                                submission.blobs,
+                            ),
+                            blob_data_included,
+                            validation_level.broadcast_validation,
+                            chain,
+                            &network_tx,
+                        )
+                        .await;
+                    }
+                    if fork_name == ForkName::Pq022 {
+                        let submission = if blob_data_included {
+                            serde_json::from_slice::<
+                                api_types::Pq022SignedEnvelopeContents<T::EthSpec>,
+                            >(&body_bytes)
+                        } else {
+                            serde_json::from_slice::<
+                                types::SignedExecutionPayloadEnvelopePq022<T::EthSpec>,
+                            >(&body_bytes)
+                            .map(|envelope| api_types::Pq022SignedEnvelopeContents {
+                                signed_execution_payload_envelope: envelope,
+                                blobs: Default::default(),
+                                kzg_proofs: Default::default(),
+                            })
+                        }
+                        .map_err(|error| {
+                            warp_utils::reject::custom_bad_request(format!(
+                                "invalid SDK022 envelope JSON: {error:?}"
+                            ))
+                        })?;
+                        return publish_current_envelope(
+                            (
+                                types::SignedExecutionPayloadEnvelope::Pq022(
                                     submission.signed_execution_payload_envelope,
                                 ),
                                 submission.kzg_proofs,

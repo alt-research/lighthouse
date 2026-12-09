@@ -405,6 +405,96 @@ async fn native_builder_inputs_http_uses_real_preferences_and_reports_inactive_r
         .await
         .unwrap();
     assert_eq!(chain.head_beacon_block_root(), root);
+    // Complete the following VC step too: native block import alone leaves its
+    // execution payload EMPTY until the authenticated envelope reaches the EL.
+    use ssz::Encode;
+    let envelope = contents.execution_payload_envelope;
+    assert_eq!(envelope.beacon_block_root, root);
+    let domain = spec.get_domain(
+        slot.epoch(E::slots_per_epoch()),
+        Domain::BeaconBuilder,
+        &spec.fork_at_epoch(slot.epoch(E::slots_per_epoch())),
+        chain.genesis_validators_root,
+    );
+    let signature = keys[proposer]
+        .sign(&envelope.signing_root(domain).0, 323)
+        .unwrap();
+    let signed_envelope = types::SignedExecutionPayloadEnvelopePq022 {
+        message: envelope,
+        signature,
+    };
+    let submission = eth2::types::Pq022SignedEnvelopeContents {
+        signed_execution_payload_envelope: signed_envelope.clone(),
+        kzg_proofs: contents.kzg_proofs,
+        blobs: contents.blobs,
+    };
+    let endpoint = tester
+        .client
+        .post_beacon_execution_payload_envelopes_path(Some(
+            eth2::types::BroadcastValidation::Consensus,
+        ))
+        .unwrap();
+    for json in [false, true] {
+        for includes_blobs in [false, true] {
+            let mut bad = submission.clone();
+            bad.signed_execution_payload_envelope.signature = types::XmssSignatureV022::empty();
+            let body = match (json, includes_blobs) {
+                (true, true) => serde_json::to_vec(&bad).unwrap(),
+                (true, false) => {
+                    serde_json::to_vec(&bad.signed_execution_payload_envelope).unwrap()
+                }
+                (false, true) => bad.as_ssz_bytes(),
+                (false, false) => bad.signed_execution_payload_envelope.as_ssz_bytes(),
+            };
+            let response = reqwest::Client::new()
+                .post(endpoint.clone())
+                .header(eth2::CONSENSUS_VERSION_HEADER, "pq")
+                .header(eth2::BLOB_DATA_INCLUDED_HEADER, includes_blobs.to_string())
+                .header(
+                    "Content-Type",
+                    if json {
+                        "application/json"
+                    } else {
+                        "application/octet-stream"
+                    },
+                )
+                .body(body)
+                .send()
+                .await
+                .unwrap();
+            assert_eq!(response.status(), StatusCode::BAD_REQUEST);
+            let error = response.text().await.unwrap();
+            assert!(error.contains("BadSignature"), "{error}");
+        }
+    }
+    // This is precisely the real VC's full-contents SSZ submission method.
+    tester
+        .client
+        .post_beacon_execution_payload_envelope_pq022(&submission)
+        .await
+        .unwrap();
+    let expected = types::SignedExecutionPayloadEnvelope::Pq022(signed_envelope);
+    assert_eq!(
+        tester
+            .client
+            .get_beacon_execution_payload_envelopes_current::<E>(eth2::types::BlockId::Root(root))
+            .await
+            .unwrap()
+            .unwrap()
+            .into_data(),
+        expected
+    );
+    assert_eq!(
+        tester
+            .client
+            .get_beacon_execution_payload_envelopes_current_ssz::<E>(eth2::types::BlockId::Root(
+                root
+            ))
+            .await
+            .unwrap()
+            .unwrap(),
+        expected
+    );
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

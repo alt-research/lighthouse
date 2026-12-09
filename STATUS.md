@@ -2256,3 +2256,15 @@ associated-type spellings in its added oversized-slashing construction control;
 qualify the test's preset type explicitly and continue the complete matrix. This
 does not change any rejection assertion, proof-call expectation or production
 behavior. Failed qualification evidence is retained.
+Final functional sourcea959681bc passes shipping/test cargo check, strict network
+Clippy, types23, state-processing102, eth2 codec31, native-real3, crypto-on3,
+complete network minimal248/mainnet244, HTTP45, historicalPQ9 and SDK019 current
+activation2. All complete named suites have zero ignored/filtered tests; the two
+targeted real-crypto invocations explicitly report245 filtered cases each and
+are backed by the complete matrices. These are710 test executions, not710
+distinct tests. All52 frozen native vectors and the original7348573d arbitrary
+root are unchanged. Exact logs, failures, source and backend scope are retained
+underdocs/reviews/native-final-qualification-20261209. Real root-Dockerfile
+production shipping and the retained own-network/Dora/recovery/CI gates continue;
+the qualification image's inherited executables are never deployed. Prover
+optimization and SDK/proving configuration changes remain deferred.

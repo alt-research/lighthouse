@@ -1,0 +1,144 @@
+{
+  "source": "a959681bc999fb2223941ff5678266d1ddd868e1",
+  "git_archive_sha256": "427646ca741b122586d273b2fdcaafb61979b9fad4f30988ca32caf7057c7421",
+  "component_image": "sha256:4a2f3c223d983e5b39e11428ca0baca3c8655996d7d605452457967102a7a606",
+  "component_executables_inherited_and_never_deployed": true,
+  "shipping_build_required": true,
+  "logs": {
+    "check.log": {
+      "sha256": "e0b014b9660f2c200bb419c58a7565ef53a26bad42321205870a60b262a916cb",
+      "test_summaries": []
+    },
+    "clippy.log": {
+      "sha256": "898cfb8bf5fa1fbd33b348f92f8b89fb73d0659f02cea1c32eb417c0a57d23e3",
+      "test_summaries": []
+    },
+    "crypto-on.log": {
+      "sha256": "8db51363e6d2d6d9a31777a0211922ccaea41f50be75ec7c012140a774ac785a",
+      "test_summaries": [
+        {
+          "passed": 3,
+          "failed": 0,
+          "ignored": 0,
+          "filtered": 245
+        }
+      ]
+    },
+    "eth2.log": {
+      "sha256": "c4b65f792805c8613f6250a1872d6b6ec943abcbdefd6e9dcdd214f023b5acd6",
+      "test_summaries": [
+        {
+          "passed": 31,
+          "failed": 0,
+          "ignored": 0,
+          "filtered": 0
+        }
+      ]
+    },
+    "http.log": {
+      "sha256": "ed3b8b325d42e29a2ec195c33589ac0fe051f86c64bb2f19ecc3824f5c213f0b",
+      "test_summaries": [
+        {
+          "passed": 45,
+          "failed": 0,
+          "ignored": 0,
+          "filtered": 0
+        }
+      ]
+    },
+    "legacy-current.log": {
+      "sha256": "dbc5fc1fd295c0c6d1675f3e4f871fa24a4f7238e75e632d8771479880c5c6f9",
+      "test_summaries": [
+        {
+          "passed": 2,
+          "failed": 0,
+          "ignored": 0,
+          "filtered": 0
+        }
+      ]
+    },
+    "legacy-pq.log": {
+      "sha256": "06808b84b057aca5c532b62e0d41bd9904821a30938ec17bd139a80c6bfaee75",
+      "test_summaries": [
+        {
+          "passed": 9,
+          "failed": 0,
+          "ignored": 0,
+          "filtered": 0
+        }
+      ]
+    },
+    "native-real.log": {
+      "sha256": "adb1adef0ddd428ac9603f1b5742f3dead0059f1d9341edea9cb2efb0990aa55",
+      "test_summaries": [
+        {
+          "passed": 3,
+          "failed": 0,
+          "ignored": 0,
+          "filtered": 245
+        }
+      ]
+    },
+    "network-mainnet.log": {
+      "sha256": "7cd3cdc661d96833a344276650d9a0fc4e0639264d4cd87942da1b7ddb1ee67f",
+      "test_summaries": [
+        {
+          "passed": 244,
+          "failed": 0,
+          "ignored": 0,
+          "filtered": 0
+        }
+      ]
+    },
+    "network.log": {
+      "sha256": "1e2915e2861c1e3ea6b6abd85f39ff2f4ebbaa5f5c1927d85cf25c9139cd893b",
+      "test_summaries": [
+        {
+          "passed": 248,
+          "failed": 0,
+          "ignored": 0,
+          "filtered": 0
+        }
+      ]
+    },
+    "state-processing.log": {
+      "sha256": "ced9cba00ca53d0b26df99f25a0cc61cb03fc524608a6422caf0862720c77e66",
+      "test_summaries": [
+        {
+          "passed": 102,
+          "failed": 0,
+          "ignored": 0,
+          "filtered": 0
+        }
+      ]
+    },
+    "types.log": {
+      "sha256": "637b19e7ee300843a3677cf70ee41b3015ca3c485c7752081b9f8363656510b4",
+      "test_summaries": [
+        {
+          "passed": 23,
+          "failed": 0,
+          "ignored": 0,
+          "filtered": 0
+        }
+      ]
+    }
+  },
+  "test_execution_count": 710,
+  "unique_test_count_claimed": false,
+  "backend_scope": {
+    "network.log": "Complete minimal library using the repository documented fake-BLS configuration; native SDK cryptography remains genuine.",
+    "network-mainnet.log": "Complete mainnet library using documented fake-BLS; original7348573d arbitrary root retained.",
+    "native-real.log": "Three targeted real-BLS/genuine-SDK controls for immediate/deferred envelope completion, authenticated native PTC observations and invalid/duplicate rejection.245 other tests are filtered only for this targeted invocation and run separately in full matrices.",
+    "crypto-on.log": "Three targeted real-crypto bad-signature/KZG controls; full matrices are recorded separately.",
+    "other_suites": "Real crypto. Complete named suites; zero ignored or filtered cases."
+  },
+  "frozen_native_vectors_unchanged": 52,
+  "prover_optimization_or_sdk_configuration_change": false,
+  "whole_network_and_ci_accepted": false,
+  "retained_failed_attempts": {
+    "seventh": "Two new test assertions confused internalPq022 with canonical JSONpq; original events were emitted.",
+    "eighth": "Six native bounded-bit to legacy in-memory cache/pool projections needed explicit conversion.",
+    "ninth": "Two new test associated-type spellings needed explicit EthSpec qualification."
+  }
+}

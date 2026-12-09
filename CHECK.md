@@ -815,9 +815,9 @@ correctness, with no prover implementation or tuning changes.
 
 ### Full-network preset and shared-clock regression qualification
 
-- [ ] Preserve the original Base arbitrary root and generic preset; run its documented fake-BLS network matrix plus separate real-BLS/genuine-SDK native controls.
-- [ ] Keep the sync-subscription discovery/subscribe/unsubscribe assertions and make its lifetime relative to the actual shared clock, not already-expired absolute epoch1.
-- [ ] Run complete mainnet and explicitly enabled network spec-minimal suites, including minimal-only retained restart cases; keep native oracle/HTTP/historical gates.
+- [x] Preserve the original Base arbitrary root and generic preset; run its documented fake-BLS network matrix plus separate real-BLS/genuine-SDK native controls.
+- [x] Keep the sync-subscription discovery/subscribe/unsubscribe assertions and make its lifetime relative to the actual shared clock, not already-expired absolute epoch1.
+- [x] Run complete mainnet and explicitly enabled network spec-minimal suites, including minimal-only retained restart cases; keep native oracle/HTTP/historical gates.
 
 ### Full mainnet sync fixture portability
 
@@ -826,12 +826,12 @@ correctness, with no prover implementation or tuning changes.
 
 ### Native PTC observation parity
 
-- [ ] Publish the original1556-byte native PTC message on the existing SSE topic after actual native authentication; reject invalid/duplicate messages before observation.
-- [ ] Preserve legacy event decoding and add explicit native codec controls plus real authenticated publication tests.
+- [x] Publish the original1556-byte native PTC message on the existing SSE topic after actual native authentication; reject invalid/duplicate messages before observation.
+- [x] Preserve legacy event decoding and add explicit native codec controls plus real authenticated publication tests.
 - [ ] Qualify the final shipping source and retain actual native PTC observations for Dora; do not infer zero votes from removed block-body aggregates.
 
 ### Latest PQ901d0903 SSZ boundary parity
 
-- [ ] Enforce the native aggregation-bit and indexed-attester maximum at construction/JSON/SSZ boundaries, using the selected preset's committee product.
-- [ ] Preserve progressive tree hashing and all52 original valid fixtures, historical types, request/operation limits and runtime guards.
+- [x] Enforce the native aggregation-bit and indexed-attester maximum at construction/JSON/SSZ boundaries, using the selected preset's committee product.
+- [x] Preserve progressive tree hashing and all52 original valid fixtures, historical types, request/operation limits and runtime guards.
 - [ ] Add exact/max+1 tests inside enclosing native containers for mainnet/minimal; qualify all affected builds, native/legacy/regression matrices and final source-bound shipping.

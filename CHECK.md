@@ -823,3 +823,9 @@ correctness, with no prover implementation or tuning changes.
 
 - [ ] Preserve every sync/finality/column assertion; replace minimal-only eight-slot/eight-validator setup constants with the selected preset's epoch length.
 - [ ] Re-run the entire minimal and mainnet network libraries without omitting any sync tests; retain the failed unsupported-preset attempt separately.
+
+### Native PTC observation parity
+
+- [ ] Publish the original1556-byte native PTC message on the existing SSE topic after actual native authentication; reject invalid/duplicate messages before observation.
+- [ ] Preserve legacy event decoding and add explicit native codec controls plus real authenticated publication tests.
+- [ ] Qualify the final shipping source and retain actual native PTC observations for Dora; do not infer zero votes from removed block-body aggregates.

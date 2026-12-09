@@ -224,6 +224,70 @@ async fn native_gossip_completion(deferred: bool, corrupt: bool) {
                 )
                 .unwrap()
         );
+        // Native PTC votes are no longer embedded in blocks. Retain the actual
+        // authenticated message on SSE, including its carried leaf, and never
+        // turn an invalid or duplicate message into an observation.
+        let head = harness.chain.head_snapshot();
+        let ptc = head
+            .beacon_state
+            .get_ptc(slot, &harness.chain.spec)
+            .unwrap();
+        let validator = ptc.0[0];
+        let data = PayloadAttestationData {
+            beacon_block_root: root,
+            slot,
+            payload_present: true,
+            blob_data_available: true,
+        };
+        let domain = harness.chain.spec.get_domain(
+            Epoch::new(0),
+            Domain::PTCAttester,
+            &head.beacon_state.fork(),
+            harness.chain.genesis_validators_root,
+        );
+        let message = PayloadAttestationMessagePq022 {
+            validator_index: validator as u64,
+            signature: keys[validator]
+                .sign(&data.signing_root(domain).0, 503)
+                .unwrap(),
+            data,
+        };
+        let mut events = harness
+            .chain
+            .event_handler
+            .as_ref()
+            .unwrap()
+            .subscribe_payload_attestation_message();
+        let mut invalid = message.clone();
+        invalid.signature = XmssSignatureV022::empty();
+        assert!(
+            harness
+                .chain
+                .verify_pq022_payload_attestation(&invalid)
+                .is_err()
+        );
+        assert!(events.try_recv().is_err());
+        processor.process_gossip_payload_attestation_pq022(
+            MessageId::from(vec![0xb2]),
+            PeerId::random(),
+            &message,
+        );
+        let event = events
+            .try_recv()
+            .expect("authenticated native PTC event required");
+        assert_eq!(event.topic_name(), "payload_attestation_message");
+        let eth2::types::EventKind::PayloadAttestationMessagePq022(event) = event else {
+            panic!("original native PTC event required")
+        };
+        assert_eq!(event.version, ForkName::Pq);
+        assert_eq!(event.data, message);
+        assert_eq!(event.data.signature.as_bytes().len(), 1556);
+        processor.process_gossip_payload_attestation_pq022(
+            MessageId::from(vec![0xb3]),
+            PeerId::random(),
+            &message,
+        );
+        assert!(events.try_recv().is_err());
     }
 }
 

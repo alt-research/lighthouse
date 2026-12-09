@@ -200,7 +200,8 @@ impl<E: EthSpec> ServerSentEventHandler<E> {
                 .proposer_preferences_tx
                 .send(kind)
                 .map(|count| log_count("proposer preferences", count)),
-            EventKind::PayloadAttestationMessageGloas(_) => self
+            EventKind::PayloadAttestationMessageGloas(_)
+            | EventKind::PayloadAttestationMessagePq022(_) => self
                 .payload_attestation_message_tx
                 .send(kind)
                 .map(|count| log_count("payload attestation message", count)),

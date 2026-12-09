@@ -2214,3 +2214,11 @@ number of validators populating each slot's committee use the selected epoch
 length, preserving every assertion and all minimal values (8). Complete both
 libraries and real native/HTTP/oracle/historical qualification again before
 shipping. This changes test setup only, with no production/prover/root change.
+Native PTC observations had a separate presentation gap: current-profile
+messages reached fork choice, but only the legacy verifier emitted the existing
+payload_attestation_message SSE topic. Add an explicitly typed1556-byte event
+after native signature/membership/duplicate checks, preserving legacy decoding.
+Codec controls and both real native gossip-envelope fixtures now require the
+original authenticated PTC message, no event for invalid signatures, and no
+duplicate event. Final cargo check, affected complete suites and shipping remain
+pending for this newer source. No native SSZ container/root or prover changes.

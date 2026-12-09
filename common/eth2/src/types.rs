@@ -1742,6 +1742,8 @@ pub type VersionedSseExecutionPayloadBid<E> = ForkVersionedResponse<SignedExecut
 pub type VersionedSseProposerPreferences = ForkVersionedResponse<SignedProposerPreferencesGloas>;
 pub type VersionedSsePayloadAttestationMessage =
     ForkVersionedResponse<PayloadAttestationMessageGloas>;
+pub type VersionedSsePayloadAttestationMessagePq022 =
+    ForkVersionedResponse<types::PayloadAttestationMessagePq022>;
 pub type VersionedSseHeadV2 = ForkVersionedResponse<SseHeadV2>;
 pub type VersionedSseInclusionList = ForkVersionedResponse<SignedInclusionList>;
 pub type VersionedSseInclusionListPq022 = ForkVersionedResponse<types::SignedInclusionListPq022>;
@@ -1841,6 +1843,7 @@ pub enum EventKind<E: EthSpec> {
     ExecutionPayloadBid(Box<VersionedSseExecutionPayloadBid<E>>),
     ProposerPreferences(Box<VersionedSseProposerPreferences>),
     PayloadAttestationMessageGloas(Box<VersionedSsePayloadAttestationMessage>),
+    PayloadAttestationMessagePq022(Box<VersionedSsePayloadAttestationMessagePq022>),
     FastConfirmation(SseFastConfirmation),
     InclusionList(Box<VersionedSseInclusionList>),
     InclusionListPq022(Box<VersionedSseInclusionListPq022>),
@@ -1872,7 +1875,8 @@ impl<E: EthSpec> EventKind<E> {
             EventKind::ExecutionPayloadAvailable(_) => "execution_payload_available",
             EventKind::ExecutionPayloadBid(_) => "execution_payload_bid",
             EventKind::ProposerPreferences(_) => "proposer_preferences",
-            EventKind::PayloadAttestationMessageGloas(_) => "payload_attestation_message",
+            EventKind::PayloadAttestationMessageGloas(_)
+            | EventKind::PayloadAttestationMessagePq022(_) => "payload_attestation_message",
             EventKind::FastConfirmation(_) => "fast_confirmation",
             EventKind::InclusionList(_) | EventKind::InclusionListPq022(_) => "inclusion_list",
         }
@@ -1996,14 +2000,38 @@ impl<E: EthSpec> EventKind<E> {
                     ServerError::InvalidServerSentEvent(format!("Proposer Preferences: {:?}", e))
                 })?,
             ))),
-            "payload_attestation_message" => Ok(EventKind::PayloadAttestationMessageGloas(
-                Box::new(serde_json::from_str(data).map_err(|e| {
+            "payload_attestation_message" => {
+                let value: serde_json::Value = serde_json::from_str(data).map_err(|e| {
                     ServerError::InvalidServerSentEvent(format!(
-                        "Payload Attestation Message: {:?}",
-                        e
+                        "Payload Attestation Message: {e:?}"
                     ))
-                })?),
-            )),
+                })?;
+                // The canonical wire fork name is shared with historical PQ.
+                // Select the native presentation only with its exact fixed width.
+                let native = value.get("version").and_then(|v| v.as_str()) == Some("pq")
+                    && value
+                        .get("data")
+                        .and_then(|v| v.get("signature"))
+                        .and_then(|v| v.as_str())
+                        .is_some_and(|signature| signature.len() == 2 + 1556 * 2);
+                if native {
+                    Ok(EventKind::PayloadAttestationMessagePq022(Box::new(
+                        serde_json::from_value(value).map_err(|e| {
+                            ServerError::InvalidServerSentEvent(format!(
+                                "Native PTC Message: {e:?}"
+                            ))
+                        })?,
+                    )))
+                } else {
+                    Ok(EventKind::PayloadAttestationMessageGloas(Box::new(
+                        serde_json::from_value(value).map_err(|e| {
+                            ServerError::InvalidServerSentEvent(format!(
+                                "Payload Attestation Message: {e:?}"
+                            ))
+                        })?,
+                    )))
+                }
+            }
             "fast_confirmation" => Ok(EventKind::FastConfirmation(
                 serde_json::from_str(data).map_err(|e| {
                     ServerError::InvalidServerSentEvent(format!("Fast Confirmation: {:?}", e))
@@ -4056,6 +4084,67 @@ mod native_il_event_tests {
             )
             .unwrap(),
             EventKind::InclusionList(_)
+        ));
+    }
+}
+
+#[cfg(test)]
+mod native_ptc_event_tests {
+    use super::*;
+
+    #[test]
+    fn native_ptc_sse_keeps_full_authentication_and_legacy_codec() {
+        type E = types::MinimalEthSpec;
+        let data = types::PayloadAttestationData {
+            beacon_block_root: Hash256::repeat_byte(0x72),
+            slot: Slot::new(17),
+            payload_present: true,
+            blob_data_available: false,
+        };
+        let response = ForkVersionedResponse {
+            version: ForkName::Pq022,
+            metadata: EmptyMetadata {},
+            data: types::PayloadAttestationMessagePq022 {
+                validator_index: 9,
+                data: data.clone(),
+                signature: types::XmssSignatureV022::empty(),
+            },
+        };
+        let raw = serde_json::to_string(&response).unwrap();
+        let event = EventKind::<E>::from_sse_bytes("payload_attestation_message", &raw).unwrap();
+        assert_eq!(event.topic_name(), "payload_attestation_message");
+        let EventKind::PayloadAttestationMessagePq022(decoded) = event else {
+            panic!("native PTC codec required")
+        };
+        assert_eq!(decoded.data, response.data);
+        let mut wrong: serde_json::Value = serde_json::from_str(&raw).unwrap();
+        wrong["version"] = serde_json::json!("gloas");
+        assert!(
+            EventKind::<E>::from_sse_bytes("payload_attestation_message", &wrong.to_string())
+                .is_err()
+        );
+        wrong["version"] = serde_json::json!("pq");
+        wrong["data"]["signature"] = serde_json::json!(format!("0x{}", "00".repeat(1555)));
+        assert!(
+            EventKind::<E>::from_sse_bytes("payload_attestation_message", &wrong.to_string())
+                .is_err()
+        );
+        let legacy = ForkVersionedResponse {
+            version: ForkName::Gloas,
+            metadata: EmptyMetadata {},
+            data: types::PayloadAttestationMessageGloas {
+                validator_index: 9,
+                data,
+                signature: bls::Signature::empty(),
+            },
+        };
+        assert!(matches!(
+            EventKind::<E>::from_sse_bytes(
+                "payload_attestation_message",
+                &serde_json::to_string(&legacy).unwrap()
+            )
+            .unwrap(),
+            EventKind::PayloadAttestationMessageGloas(_)
         ));
     }
 }

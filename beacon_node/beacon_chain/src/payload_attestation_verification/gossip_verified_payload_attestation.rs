@@ -373,6 +373,20 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
                 slot,
             });
         }
+        if let Some(handler) = self.event_handler.as_ref()
+            && handler.has_payload_attestation_message_subscribers()
+        {
+            handler.register(EventKind::PayloadAttestationMessagePq022(Box::new(
+                ForkVersionedResponse {
+                    version: self
+                        .spec
+                        .consensus_profile
+                        .wire_fork(types::ForkName::Pq022),
+                    metadata: Default::default(),
+                    data: message.clone(),
+                },
+            )));
+        }
         Ok((
             IndexedPayloadAttestation {
                 attesting_indices: vec![validator_index]

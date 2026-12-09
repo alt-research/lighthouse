@@ -2232,3 +2232,12 @@ limits and limit+1, preserve valid encoding/root equivalence, and retain the
 original no-proof-call oversized slashing control at its earlier type boundary.
 All52 frozen fixture bytes/roots remain untouched. Full cargo/test/strict-lint
 qualification and shipping are pending for this source; no prover changes.
+The complete pre-PTC-event gossip baseline abe885c40 is qualified: real shipping/
+test cargo check and strict lint, native3 and crypto_on3 with real crypto, full
+network minimal248/mainnet244 with their documented fake-BLS configuration,
+types21, HTTP45, historical PQ9 and current SDK019 activation2 all pass. The
+original7348573d arbitrary root and52 native fixtures are unchanged. Exact
+successful and failed logs/recipe/source/image are retained under
+docs/reviews/native-gossip-completion-20261209. This component image contains
+inherited executables and is never deployed. New PTC SSE and latest SSZ-boundary
+source qualification remain pending before real production shipping/resume.

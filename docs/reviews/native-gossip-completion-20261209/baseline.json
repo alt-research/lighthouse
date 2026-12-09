@@ -1,0 +1,114 @@
+{
+  "scope": "Native gossip imported-only FULL-head/payload-waiter completion baseline, including real SDK native authentication, both entire network preset libraries and preserved HTTP/oracle/historical gates. This predates the newer PTC SSE and PQ901d SSZ-boundary changes; not final current-head/shipping/runtime acceptance.",
+  "source": "abe885c40e0cfe599167a3d13289ff284843e30e",
+  "image": "lighthouse:pq022-native-gossip-completion-qualified",
+  "image_id": "sha256:03ede97bade2fefe558a64dd415f0f5e50c6f3233e8879aadb5b56538f7f3fbd",
+  "backend": "Production check/strict lint, native3 and crypto_on3, types, HTTP and historical controls use real blst/PQ SDK. Entire legacy network libraries use their documented fake-BLS backend; native PQ authentication remains genuine. Shipping never uses fake_crypto.",
+  "results": {
+    "crypto-on.log": [
+      "ok. 3 passed; 0 failed; 0 ignored; 0 measured; 245 filtered out; finished in 1.10s"
+    ],
+    "http.log": [
+      "ok. 45 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 295.38s"
+    ],
+    "legacy-current.log": [
+      "ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 142.89s"
+    ],
+    "legacy-pq.log": [
+      "ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 91.45s"
+    ],
+    "native-real.log": [
+      "ok. 3 passed; 0 failed; 0 ignored; 0 measured; 245 filtered out; finished in 23.02s"
+    ],
+    "network-mainnet.log": [
+      "ok. 244 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 130.71s"
+    ],
+    "network.log": [
+      "ok. 248 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 160.89s"
+    ],
+    "types.log": [
+      "ok. 21 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.41s"
+    ]
+  },
+  "preservation": "Original7348573d arbitrary root, generic fixture and52 frozen native vectors unchanged. Complete minimal248 and mainnet244 run with0ignored and0filtered. Mainnet fixture setup uses selected epoch length and validator coverage, preserving every original assertion.",
+  "failed_attempts": "Earlier fixture compile, strict receive-loop lint, expired shared-clock window, wrong preset/backend and missing offline Git cache attempts remain failed. The tentative arbitrary-root preset explanation was disproved; the original fixture was restored. Queued shipping was canceled when newer PTC work superseded it.",
+  "whole_network_accepted": false,
+  "logs": [
+    {
+      "file": "check.log.gz",
+      "sha256": "1bebd9b1f9fa7415167b6bf544ad6710a565634296fa1059f804f82e781a1eba"
+    },
+    {
+      "file": "clippy.log.gz",
+      "sha256": "bf15d4f52b45a10d16d46b2def3dcd50e7dc6d0e54aa1003078aed5d4cfb76e4"
+    },
+    {
+      "file": "crypto-on.log.gz",
+      "sha256": "f33dbc0cf1130afc40a459a877a1d2a61e280566cf8e4eeb803df9ccce517ce2"
+    },
+    {
+      "file": "http.log.gz",
+      "sha256": "38d2ff500dd3206bcb7314f736186d2b2aa6b94c988376075ef86ccd1f83a985"
+    },
+    {
+      "file": "legacy-current.log.gz",
+      "sha256": "dee3ee4631f8f34734a6edc7c93e694a15b7d73c3ade067085e8e607a3fed0a9"
+    },
+    {
+      "file": "legacy-pq.log.gz",
+      "sha256": "341e6d29ed23ae49935c66a621e8dc54b00b534cca8289615453ed08d79ee32b"
+    },
+    {
+      "file": "native-real.log.gz",
+      "sha256": "7db13509c26454758ae1043a8566e5d09f9960456aa5a8166041a963e4131e94"
+    },
+    {
+      "file": "network-mainnet.log.gz",
+      "sha256": "e47d79545c5a3327b293718981fb2e16588cdd4f6acae390cc88fbc69969ed6f"
+    },
+    {
+      "file": "network.log.gz",
+      "sha256": "02ea46f62ebec016004575e690fe97191438322a6d20185658b5b9f6e87a7bc6"
+    },
+    {
+      "file": "types.log.gz",
+      "sha256": "31bc4329af24bb9e25b1260f9b1d442865d2cb5c5da96874a086cf0606ad4b1e"
+    },
+    {
+      "file": "native-gossip-completion-first-build.log.gz",
+      "sha256": "dd6dfb5761c98f1880af163a9ff32f1cc7e94e1e93678ef2d2942e3e043199a3"
+    },
+    {
+      "file": "native-gossip-completion-second-build.log.gz",
+      "sha256": "ffd844d2b3e168dbf1cd2ea4a96afd1784173051c05d956a7c84c8ece48572a2"
+    },
+    {
+      "file": "native-gossip-completion-full-build.log.gz",
+      "sha256": "27481e44ac74213f35d7655d6bf6cd5906835335c89fcaa41908701bfcb5aa30"
+    },
+    {
+      "file": "native-gossip-completion-full-second-build.log.gz",
+      "sha256": "e024dc40cd28a48076c88ae51412baed766d6e0205700380880ccf572e8dfc5d"
+    },
+    {
+      "file": "native-gossip-completion-full-third-build.log.gz",
+      "sha256": "2a19dc65d8236b71aba9cca16f23d71396206cc8dd83ea4386dd6a0ed7cb2649"
+    },
+    {
+      "file": "native-gossip-completion-full-fourth-build.log.gz",
+      "sha256": "7f025a06374994ef644320ebdfddce1ff25b7260a69c8c3c154112fad632ef3b"
+    },
+    {
+      "file": "native-gossip-completion-full-fifth-build.log.gz",
+      "sha256": "51db7e197eb4724f8eb1ac09fefaa4c879a81aaba8555b49e41d696c43ac930c"
+    },
+    {
+      "file": "native-gossip-completion-full-sixth-build.log.gz",
+      "sha256": "4f533e6d454358ee16ac8d7863d32291d7e4cc6773fb109055f85c8fc288c0a9"
+    },
+    {
+      "file": "native-gossip-completion-shipping-first.log.gz",
+      "sha256": "e68e81d1ccee896b8c537b67bed705b88345eeafdfbe87c49c4d1d445fcde39e"
+    }
+  ]
+}

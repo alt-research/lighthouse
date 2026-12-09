@@ -802,8 +802,8 @@ starts at PQ genesis and uses a distinct private PQ fork version 0x82880001.
 
 ## 2026-12-09: Current-profile gossip envelope completion parity
 
-- [ ] Match existing historical gossip/RPC/HTTP completion: after an imported current-profile envelope, recompute head and release payload-waiting attestations.
-- [ ] Cover both immediate and unknown-block deferred imports with real native envelope verification; no completion for unavailable/pending/rejected imports.
+- [x] Match existing historical gossip/RPC/HTTP completion: after an imported current-profile envelope, recompute head and release payload-waiting attestations.
+- [x] Cover both immediate and unknown-block deferred imports with real native envelope verification; no completion for unavailable/pending/rejected imports.
 - [ ] Qualify cargo check, affected network tests and preserved native/historical regressions, then ship/resume unchanged used genesis/history/fences.
 - [ ] Recheck both peers' FULL parent bid eligibility and genuine native builder/coverage observations after the repair.
 
@@ -821,8 +821,8 @@ correctness, with no prover implementation or tuning changes.
 
 ### Full mainnet sync fixture portability
 
-- [ ] Preserve every sync/finality/column assertion; replace minimal-only eight-slot/eight-validator setup constants with the selected preset's epoch length.
-- [ ] Re-run the entire minimal and mainnet network libraries without omitting any sync tests; retain the failed unsupported-preset attempt separately.
+- [x] Preserve every sync/finality/column assertion; replace minimal-only eight-slot/eight-validator setup constants with the selected preset's epoch length.
+- [x] Re-run the entire minimal and mainnet network libraries without omitting any sync tests; retain the failed unsupported-preset attempt separately.
 
 ### Native PTC observation parity
 

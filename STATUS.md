@@ -2192,3 +2192,15 @@ tests; retain all5 expected events and derive a genuinely future two-epoch
 window. No production rules or assertions are relaxed. Next qualification uses
 complete mainnet and explicit network/spec-minimal feature suites, including
 minimal-only restart controls rather than enabling only the dependency feature.
+
+Complete explicit minimal executes248 cases:247 pass, including the added
+minimal-only restart coverage and the corrected live subscription window. The
+unchanged arbitrary root still differs with an explicit MainnetEthSpec, so the
+tentative preset explanation was disproved. Inspection of Makefile:test-network
+shows the original fixed-root fixture runs with fake_crypto (its arbitrary BLS
+decoder retains arbitrary bytes); real BLS arbitrary decoding falls back to
+valid empty encodings. Restore the original generic E fixture, never its root.
+Run the complete legacy network matrix in its documented backend configuration,
+and keep separate real-BLS/genuine-SDK native tests plus real HTTP/oracle/
+historical regressions. Shipping remains real blst/XMSS with no fake backend.
+All failed attempts are retained; no failure is relabeled as a passed test.

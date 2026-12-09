@@ -815,6 +815,6 @@ correctness, with no prover implementation or tuning changes.
 
 ### Full-network preset and shared-clock regression qualification
 
-- [ ] Preserve the original mainnet Base arbitrary root by explicitly pinning its original SSZ preset; never edit the expected root.
+- [ ] Preserve the original Base arbitrary root and generic preset; run its documented fake-BLS network matrix plus separate real-BLS/genuine-SDK native controls.
 - [ ] Keep the sync-subscription discovery/subscribe/unsubscribe assertions and make its lifetime relative to the actual shared clock, not already-expired absolute epoch1.
 - [ ] Run complete mainnet and explicitly enabled network spec-minimal suites, including minimal-only retained restart cases; keep native oracle/HTTP/historical gates.

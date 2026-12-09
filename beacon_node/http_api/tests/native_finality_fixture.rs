@@ -159,12 +159,13 @@ impl NativeFinalityFixture {
                     };
                     let mut attestation = AttestationPq022::<E> {
                         data,
-                        aggregation_bits: ssz::ProgressiveBitList::with_capacity(0),
+                        aggregation_bits: types::PqAggregationBits::default(),
                         committee_bits: Default::default(),
                     };
                     let committees = state.get_beacon_committees_at_slot(vote).unwrap();
                     let total = committees.iter().map(|c| c.committee.len()).sum();
-                    attestation.aggregation_bits = ssz::ProgressiveBitList::with_capacity(total);
+                    attestation.aggregation_bits =
+                        types::PqAggregationBits::with_capacity(total).unwrap();
                     let mut offset = 0;
                     for committee in committees {
                         attestation

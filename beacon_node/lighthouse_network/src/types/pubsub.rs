@@ -1647,7 +1647,7 @@ mod pq022_wire_tests {
                     message: types::AggregateAndProofPq022 {
                         aggregator_index: 3,
                         aggregate: types::AttestationPq022 {
-                            aggregation_bits: ssz::ProgressiveBitList::with_capacity(1),
+                            aggregation_bits: types::PqAggregationBits::with_capacity(1).unwrap(),
                             data,
                             committee_bits: Default::default(),
                         },

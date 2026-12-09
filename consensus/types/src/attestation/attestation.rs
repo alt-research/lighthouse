@@ -104,11 +104,10 @@ pub struct Attestation<E: EthSpec> {
     #[superstruct(only(Electra), partial_getter(rename = "aggregation_bits_electra"))]
     pub aggregation_bits: BitList<E::MaxValidatorsPerSlot>,
     // [Modified in Gloas:EIP7688]
-    #[superstruct(
-        only(Gloas, Pq, Pq022),
-        partial_getter(rename = "aggregation_bits_gloas")
-    )]
+    #[superstruct(only(Gloas, Pq), partial_getter(rename = "aggregation_bits_gloas"))]
     pub aggregation_bits: ProgressiveBitList,
+    #[superstruct(only(Pq022), partial_getter(rename = "aggregation_bits_pq022"))]
+    pub aggregation_bits: crate::PqAggregationBits<E>,
     pub data: AttestationData,
     // [Modified in Pq] Removed `signature`.
     #[superstruct(only(Base, Electra, Gloas))]
@@ -165,7 +164,8 @@ impl<E: EthSpec> Attestation<E> {
             };
             if fork_name == ForkName::Pq022 {
                 Ok(Attestation::Pq022(AttestationPq022 {
-                    aggregation_bits: ProgressiveBitList::with_capacity(committee_length),
+                    aggregation_bits: crate::PqAggregationBits::with_capacity(committee_length)
+                        .map_err(|_| Error::InvalidCommitteeLength)?,
                     data,
                     committee_bits,
                 }))

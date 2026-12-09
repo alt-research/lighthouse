@@ -97,11 +97,14 @@ pub struct IndexedAttestation<E: EthSpec> {
     pub attesting_indices: VariableList<u64, E::MaxValidatorsPerSlot>,
     // [Modified in Gloas:EIP7688]
     #[superstruct(
-        only(Gloas, Pq, PqCurrent, Pq022),
+        only(Gloas, Pq, PqCurrent),
         partial_getter(rename = "attesting_indices_gloas")
     )]
     #[serde(with = "ssz_types::serde_utils::quoted_u64_var_list")]
     pub attesting_indices: ProgressiveVariableList<u64, E::MaxValidatorsPerSlot>,
+    #[superstruct(only(Pq022), partial_getter(rename = "attesting_indices_pq022"))]
+    #[serde(with = "ssz_types::serde_utils::quoted_u64_var_list")]
+    pub attesting_indices: ProgressiveVariableList<u64, E::MaxValidatorsPerSlotPq>,
     pub data: AttestationData,
     // [Modified in Pq] Removed `signature`.
     #[superstruct(only(Base, Electra, Gloas))]

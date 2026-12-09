@@ -829,3 +829,9 @@ correctness, with no prover implementation or tuning changes.
 - [ ] Publish the original1556-byte native PTC message on the existing SSE topic after actual native authentication; reject invalid/duplicate messages before observation.
 - [ ] Preserve legacy event decoding and add explicit native codec controls plus real authenticated publication tests.
 - [ ] Qualify the final shipping source and retain actual native PTC observations for Dora; do not infer zero votes from removed block-body aggregates.
+
+### Latest PQ901d0903 SSZ boundary parity
+
+- [ ] Enforce the native aggregation-bit and indexed-attester maximum at construction/JSON/SSZ boundaries, using the selected preset's committee product.
+- [ ] Preserve progressive tree hashing and all52 original valid fixtures, historical types, request/operation limits and runtime guards.
+- [ ] Add exact/max+1 tests inside enclosing native containers for mainnet/minimal; qualify all affected builds, native/legacy/regression matrices and final source-bound shipping.

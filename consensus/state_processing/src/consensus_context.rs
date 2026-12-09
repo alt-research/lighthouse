@@ -221,19 +221,19 @@ impl<E: EthSpec> ConsensusContext<E> {
                 Entry::Vacant(vacant) => {
                     let indices =
                         crate::common::get_attesting_indices_from_state(state, attestation)?;
-                    let attesting_indices = ssz_types::ProgressiveVariableList::new(indices)
-                        .map_err(BeaconStateError::SszTypesError)?;
                     // Block attestations are collectively authenticated by process_stark.
                     let indexed_attestation =
                         if state.fork_name_unchecked() == types::ForkName::Pq022 {
                             IndexedAttestation::Pq022(IndexedAttestationPq022 {
-                                attesting_indices,
+                                attesting_indices: ssz_types::ProgressiveVariableList::new(indices)
+                                    .map_err(BeaconStateError::SszTypesError)?,
                                 data: attn.data.clone(),
                                 proof: Default::default(),
                             })
                         } else {
                             IndexedAttestation::Pq(IndexedAttestationPq {
-                                attesting_indices,
+                                attesting_indices: ssz_types::ProgressiveVariableList::new(indices)
+                                    .map_err(BeaconStateError::SszTypesError)?,
                                 data: attn.data.clone(),
                                 proof: Default::default(),
                             })

@@ -7,7 +7,7 @@ use safe_arith::{ArithError, SafeArith};
 use serde::{Deserialize, Serialize};
 use typenum::{
     U0, U1, U2, U4, U6, U8, U16, U17, U24, U32, U48, U64, U96, U128, U256, U512, U625, U1024,
-    U2048, U4096, U8192, U16384, U65536, U131072, U262144, U1048576, U16777216, U33554432,
+    U2048, U4096, U8192, U16384, U32768, U65536, U131072, U262144, U1048576, U16777216, U33554432,
     U134217728, U1073741824, U1099511627776, UInt, Unsigned, bit::B0,
 };
 
@@ -185,6 +185,8 @@ pub trait EthSpec: 'static + Default + Sync + Send + Clone + Debug + PartialEq +
      * New in Pq
      */
     type MaxCommitteesPerSlotPq: Unsigned + Clone + Sync + Send + Debug + PartialEq + Eq;
+    /// MAX_VALIDATORS_PER_COMMITTEE * MAX_COMMITTEES_PER_SLOT_PQ.
+    type MaxValidatorsPerSlotPq: Unsigned + Clone + Sync + Send + Debug + PartialEq + Eq;
     type MaxAttestationsPq: Unsigned + Clone + Sync + Send + Debug + PartialEq;
     type MaxStarkProofSize: Unsigned + Clone + Sync + Send + Debug + PartialEq + Eq;
     type MaxValidatorPreregistrationRequestsPerPayload: Unsigned
@@ -705,6 +707,7 @@ impl EthSpec for MainnetEthSpec {
     type MaxBuilderDepositRequestsPerPayload = U64;
     type MaxBuilderExitRequestsPerPayload = U16;
     type MaxCommitteesPerSlotPq = U16;
+    type MaxValidatorsPerSlotPq = U32768;
     type MaxAttestationsPq = U16;
     type MaxStarkProofSize = U1048576;
     type MaxValidatorPreregistrationRequestsPerPayload = U64;
@@ -795,6 +798,7 @@ impl EthSpec for MinimalEthSpec {
     type PtcWindowLength = U24; // (2 + MIN_SEED_LOOKAHEAD) * SLOTS_PER_EPOCH
     type MaxBuildersPerWithdrawalsSweep = U16;
     type MaxCommitteesPerSlotPq = U4;
+    type MaxValidatorsPerSlotPq = U8192;
     type AggregationCommitteeWindowLength = U24; // (2 + MIN_SEED_LOOKAHEAD) * SLOTS_PER_EPOCH
 
     params_from_eth_spec!(MainnetEthSpec {
@@ -948,6 +952,7 @@ impl EthSpec for GnosisEthSpec {
     type MaxBuilderDepositRequestsPerPayload = U64;
     type MaxBuilderExitRequestsPerPayload = U16;
     type MaxCommitteesPerSlotPq = U16;
+    type MaxValidatorsPerSlotPq = U32768;
     type MaxAttestationsPq = U16;
     type MaxStarkProofSize = U1048576;
     type MaxValidatorPreregistrationRequestsPerPayload = U64;
@@ -1010,6 +1015,10 @@ mod test {
         E::kzg_commitments_tree_depth();
         E::block_body_tree_depth();
         assert!(E::MaxValidatorsPerSlot::to_i32() >= E::MaxValidatorsPerCommittee::to_i32());
+        assert_eq!(
+            E::MaxValidatorsPerSlotPq::to_usize(),
+            E::MaxValidatorsPerCommittee::to_usize() * E::MaxCommitteesPerSlotPq::to_usize()
+        );
         assert_eq!(
             E::proposer_lookahead_slots(),
             (spec.min_seed_lookahead.as_usize() + 1) * E::slots_per_epoch() as usize

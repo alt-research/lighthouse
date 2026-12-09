@@ -357,22 +357,21 @@ fn indexed_for_state<E: EthSpec>(
     data: types::AttestationData,
     proof: types::AttestationProof<E>,
 ) -> Result<IndexedAttestation<E>, Error> {
-    let attesting_indices = indices.try_into()?;
     Ok(if state.fork_name_unchecked() == ForkName::Pq022 {
         IndexedAttestation::Pq022(types::IndexedAttestationPq022 {
-            attesting_indices,
+            attesting_indices: indices.try_into()?,
             data,
             proof,
         })
     } else if state.fork_name_unchecked() == ForkName::PqCurrent {
         IndexedAttestation::PqCurrent(IndexedAttestationPqCurrent {
-            attesting_indices,
+            attesting_indices: indices.try_into()?,
             data,
             proof,
         })
     } else {
         IndexedAttestation::Pq(IndexedAttestationPq {
-            attesting_indices,
+            attesting_indices: indices.try_into()?,
             data,
             proof,
         })

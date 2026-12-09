@@ -7,6 +7,7 @@ mod registrations;
 pub use registrations::*;
 mod aggregate_header;
 mod aggregate_transport;
+mod aggregation_bits;
 mod aggregation_committee;
 mod preregistration;
 mod proof;
@@ -15,6 +16,7 @@ mod voluntary_exit_request;
 
 pub use aggregate_header::{AggregateHeader, SignedAggregateHeader};
 pub use aggregate_transport::PqAggregateTransport;
+pub use aggregation_bits::PqAggregationBits;
 pub use aggregation_committee::{
     AggregationCommittee, AggregationCommitteeWindow, AggregationCommittees,
 };

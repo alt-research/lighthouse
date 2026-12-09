@@ -233,17 +233,26 @@ mod pq022_cheap_checks {
             (vec![0], vec![1]),
         ] {
             let backend = Probe::default();
-            let slashing = slashing(a, b);
-            assert!(
-                verify_attester_slashing_with_backend(
-                    &state,
-                    slashing.to_ref(),
-                    VerifySignatures::True,
-                    &spec,
-                    Some(&backend)
-                )
-                .is_err()
-            );
+            if a.len() > max || b.len() > max {
+                // Latest PQ moves this rejection into the type boundary. Keep
+                // this original case and its no-proof-call assertion.
+                assert!(
+                    ssz_types::ProgressiveVariableList::<u64,E::MaxValidatorsPerSlotPq>::new(a).is_err()
+                    || ssz_types::ProgressiveVariableList::<u64,E::MaxValidatorsPerSlotPq>::new(b).is_err()
+                );
+            } else {
+                let slashing = slashing(a, b);
+                assert!(
+                    verify_attester_slashing_with_backend(
+                        &state,
+                        slashing.to_ref(),
+                        VerifySignatures::True,
+                        &spec,
+                        Some(&backend)
+                    )
+                    .is_err()
+                );
+            }
             assert_eq!(backend.0.load(Ordering::SeqCst), 0);
         }
         let mut identical = slashing(vec![0], vec![0]);

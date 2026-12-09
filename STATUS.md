@@ -2222,3 +2222,13 @@ Codec controls and both real native gossip-envelope fixtures now require the
 original authenticated PTC message, no event for invalid signatures, and no
 duplicate event. Final cargo check, affected complete suites and shipping remain
 pending for this newer source. No native SSZ container/root or prover changes.
+Latest PQ901d0903 type-boundary follow-up: native aggregation bits use a bounded
+bitlist representation with unchanged progressive tree hashing; native indexed
+attesters use the selected committee product (32768 mainnet,8192 minimal).
+Historical types remain separate. Native construction, unsigned-aggregate
+conversion, producer and indexed-state paths propagate limit failures without
+truncation. New enclosing aggregate/block/slashing JSON/SSZ controls cover exact
+limits and limit+1, preserve valid encoding/root equivalence, and retain the
+original no-proof-call oversized slashing control at its earlier type boundary.
+All52 frozen fixture bytes/roots remain untouched. Full cargo/test/strict-lint
+qualification and shipping are pending for this source; no prover changes.

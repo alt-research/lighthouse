@@ -1078,7 +1078,10 @@ impl<E: EthSpec> PqAggregate<E> {
     ) -> Result<(Attestation<E>, AttestationProof<E>), AttestationError> {
         let aggregate = if fork == ForkName::Pq022 {
             Attestation::Pq022(AttestationPq022 {
-                aggregation_bits: self.aggregate.aggregation_bits,
+                aggregation_bits: types::PqAggregationBits::from_progressive(
+                    self.aggregate.aggregation_bits,
+                )
+                .map_err(|_| AttestationError::InvalidCommitteeLength)?,
                 data: self.aggregate.data,
                 committee_bits: self.aggregate.committee_bits,
             })

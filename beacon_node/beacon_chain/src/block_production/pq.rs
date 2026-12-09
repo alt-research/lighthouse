@@ -358,12 +358,16 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
             *block.body_mut().attestations_pq022_mut()? = ssz_types::ProgressiveVariableList::new(
                 attestations
                     .into_iter()
-                    .map(|attestation| types::AttestationPq022 {
-                        aggregation_bits: attestation.aggregation_bits,
-                        data: attestation.data,
-                        committee_bits: attestation.committee_bits,
+                    .map(|attestation| {
+                        types::PqAggregationBits::from_progressive(attestation.aggregation_bits)
+                            .map(|aggregation_bits| types::AttestationPq022 {
+                                aggregation_bits,
+                                data: attestation.data,
+                                committee_bits: attestation.committee_bits,
+                            })
                     })
-                    .collect(),
+                    .collect::<Result<Vec<_>, _>>()
+                    .map_err(BlockProductionError::BitfieldError)?,
             )
             .map_err(BlockProductionError::SszTypesError)?;
         } else {

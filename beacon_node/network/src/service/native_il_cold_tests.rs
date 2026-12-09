@@ -205,10 +205,9 @@ async fn native_complete_il_cold_authentication_eof_capacity_timeout_and_serving
                         validation_result,
                         ..
                     }) = service.network_recv.recv().await
+                        && message_id == id
                     {
-                        if message_id == id {
-                            break validation_result;
-                        }
+                        break validation_result;
                     }
                 }
             })
@@ -366,10 +365,9 @@ async fn native_complete_il_cold_authentication_eof_capacity_timeout_and_serving
                     validation_result,
                     ..
                 }) = service.network_recv.recv().await
+                    && message_id == id
                 {
-                    if message_id == id {
-                        break validation_result;
-                    }
+                    break validation_result;
                 }
             }
         })

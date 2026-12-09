@@ -2175,3 +2175,10 @@ complete private backup SHA256 is
 current gossip imports now share imported-only head/waiter completion; three
 new real native authentication regressions are awaiting compilation and tests.
 No prover settings, SDK pins or expected roots are changed.
+
+Current gossip codec/network code c33501a90 passes complete shipping/test
+cargo check and all3 new genuine native envelope completion controls (including
+deferred and rejected messages). Strict full-network test lint finds two
+pre-existing collapsible ifs in native IL cold tests; collapse only the receive
+condition, retaining every original assertion, timeout and root. Full library/
+HTTP/oracle/historical regressions continue before new production shipping.

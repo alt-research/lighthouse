@@ -789,7 +789,7 @@ starts at PQ genesis and uses a distinct private PQ fork version 0x82880001.
 
 - [x] Verify the pinned PQ validator/beacon-chain specification: aggregation candidates are members of the same beacon committee; retain the existing assignment path.
 - [x] Capture genuine SDK022 mode5 execution and independent proof/signature audit; stop all nine services cleanly and back up complete used histories/fences before another CL build.
-- [ ] Preserve the native fork when converting the shared unsigned aggregate API response into the VC signing input.
-- [ ] Exercise response/fork/data/committee rejection and the real fenced native aggregate signing stream; retain all old tests and expected roots.
+- [x] Preserve the native fork when converting the shared unsigned aggregate API response into the VC signing input.
+- [x] Exercise checked native/historical response conversion and the real fenced native aggregate signing stream; retain existing fork/data/committee rejection guards, all old tests and expected roots.
 - [ ] Run cargo check, relevant full suites and strict Clippy, link source-bound production binaries, then resume the same used network and verify actual aggregation/finality.
 - [ ] Finish paired builder/IL/8288 scenarios and Dora, then whole-network/hosted-CI/PR acceptance. Prover performance remains deferred.

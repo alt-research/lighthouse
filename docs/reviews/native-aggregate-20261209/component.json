@@ -1,0 +1,86 @@
+{
+  "source": "41158aa11232dcea7c8b65613c7f6775eeed558d",
+  "archive_sha256": "a481f8ee96a33f18e742f14acd9407fc4531192bed3caced124df49ad090d29f",
+  "spec": "780d3d1f6f2d70e54adf277ae124a53b95011bc2",
+  "sdk": "9d84a9bf3f07f812c6ad7b7126787defa8db61f4",
+  "complete_suite_counts": {
+    "types.log": 21,
+    "legacy-pq.log": 9,
+    "aggregate-client.log": 30,
+    "aggregate-services.log": 120,
+    "http.log": 45,
+    "legacy-current.log": 2,
+    "store.log": 26
+  },
+  "unique_complete_tests": 253,
+  "targeted_signer_recheck_not_double_counted": 1,
+  "cargo_check": "shipping and test targets passed",
+  "clippy": "strict affected test targets passed",
+  "native_frozen_fixtures_unchanged": 52,
+  "expected_roots_changed": false,
+  "prover_or_sdk_settings_changed": false,
+  "source_sha256": {
+    "common/eth2/src/types.rs": "8a96ae69cfdffc54ac1d4e3c564e16421de4ebbdd92788c480ff65b90b2c56b9",
+    "validator_client/validator_services/src/attestation_service.rs": "68b88d3fd6383ce249b19910544ba0e01832bff906f9f311cfa67ae8b4734500",
+    "validator_client/lighthouse_validator_store/src/pq022_tests.rs": "f97f2e926d6aaa2326d510bfe99b4820c7eb044ed75ffa97f54273db6a8c7a11"
+  },
+  "logs": {
+    "types.log": {
+      "sha256": "a1f06ea38a994bce06aa79d9187e01dbb4fe815ecbd7183f4d6cfab0ba7700bc",
+      "bytes": 13617
+    },
+    "legacy-pq.log": {
+      "sha256": "b876b2a42423cc2196bdd7692f2f7efda9a89105f2e678982a5c67f869d04c9f",
+      "bytes": 7029
+    },
+    "aggregate-client.log": {
+      "sha256": "216eebf94828459d725aec6ff4a1bdb97f39367fcf72c62966c63a8ab4a8caa1",
+      "bytes": 4165
+    },
+    "aggregate-check.log": {
+      "sha256": "026e06cd9358036392df00489cf7c5e921a3440a1f5e1b7d2986e808c46840a5",
+      "bytes": 6228
+    },
+    "aggregate-services.log": {
+      "sha256": "582b6a3ef96a1619630936edcce9a36910f799e7a9dd6a8df22627033fdbaf02",
+      "bytes": 14441
+    },
+    "clippy.log": {
+      "sha256": "82c3724cbdff8f6494cb413f67fbb6a600d0db50f2ef506750d0c59f6dbdc43d",
+      "bytes": 3549
+    },
+    "http.log": {
+      "sha256": "0f4b61c551ca226c56ad53b5db2db109db6e711a13e56ce693c15a65f468bb27",
+      "bytes": 5045633
+    },
+    "aggregate-signer.log": {
+      "sha256": "3c34f42a6894655cb9d6cd17e8d6a94cfaa3fdf8a7651bf799ca30ec4c0641e9",
+      "bytes": 7497
+    },
+    "legacy-current.log": {
+      "sha256": "3fdeec5f3cdd010e081b84dd0f4b380e6826b5c652eb76f8374b250d8a7e301d",
+      "bytes": 503
+    },
+    "store.log": {
+      "sha256": "61d7d9d9e8a7d7a45e546275972f42608beb4b5cd4bef95587de009c66cc580c",
+      "bytes": 4519
+    },
+    "cl-native-aggregate-first-build.log": {
+      "sha256": "03c786f083fb9de61b571e4e147ed1068ff4a901d08a1e6c25ecedcdb96da496",
+      "bytes": 96277
+    },
+    "cl-native-aggregate-second-build.log": {
+      "sha256": "45e243ee6e1ebb37cbf150c0a4cfd52d571072474c3e2da415aa94c096cc5501",
+      "bytes": 3229
+    },
+    "cl-native-aggregate-full-build.log": {
+      "sha256": "5f6af30777f7295bb6f109eb3018a10757c0b6cba3fa603a189c79337e072a6d",
+      "bytes": 37000
+    },
+    "cl-native-aggregate-third-build.log": {
+      "sha256": "e4a9577c7fa2c66adb520b28c23bddf2d317db492d4b2a6969e61774d705d4fe",
+      "bytes": 4251
+    }
+  },
+  "actual_shipping_and_same_genesis_runtime": "pending"
+}

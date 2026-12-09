@@ -2131,3 +2131,14 @@ chunk iteration); its original assertions and root values are unchanged.
 The source47 production receipt/full build attempts and real pre-repair canonical
 mode5 SDK audit are retained under native-envelope/native-aggregate-20261209.
 No private key, used material, signer DB or fence backup is published in evidence.
+
+Native aggregate code41158aa11232 passes complete shipping/test cargo check and
+strict affected test-target Clippy. All253 complete tests pass with zero failures,
+ignores or filtered cases:30 client,120 validator-services,26 real signer/store,
+21 types/oracle,45 full HTTP,9 historical PQ/BLS/backfill and2 genuine SDK019
+activation/restart cases. The targeted signer case is not counted twice. All52
+native frozen fixtures/expected roots are unchanged. Exact success logs, earlier
+failures, recipes, source/archive and code hashes are retained in
+`docs/reviews/native-aggregate-20261209/component.json`. The actual production
+build is linking both executables from this source before the same-genesis
+runtime aggregation/finality gate. No prover or SDK settings are changed.

@@ -2092,3 +2092,28 @@ logs, attempts, source/archive/code hashes and commands are retained in
 is in progress after a transient local proxy failure during apt downloads.
 The used network is stopped with latest complete history/fence backup; no whole
 network or hosted CI acceptance is claimed.
+
+## 2026-12-09: Native canonical mode5 verified; aggregate publication repair
+
+Production source47deb13bf0c8 now imports native blocks and envelopes on both CLs
+and both ELs. A genuine mode5 builder registration succeeds in canonical EL block1
+(a3e410a5a67eab9ba73944542cce6cb64cb2f163a12038f320f696f4f88a19d1).
+The independent read-only audit verifies the actual164416-byte SDK proof, rejects
+corrupted proof and changed statements, recomputes the execution header/MPT and
+witness-bound transaction ID, and verifies the carried-leaf1556-byte proposer
+signature (slot212, leaf3) on both retained CL blocks. The real builder deposit is
+registered at epoch27; finalized activation is still pending, with no checkpoint
+override. This is not whole-network acceptance.
+
+Later live slots contain attestation proofs, but VC aggregate publication logs
+`historical slot-leaf signer is unavailable in the SDK0.22 profile`. Inspection
+finds that the HTTP aggregate response holds shared unsigned committee metadata,
+then the VC wraps it unconditionally in historical `Attestation::Pq`, despite
+checking the native version. The existing native signer therefore cannot run.
+Reify the explicit Pq022 variant after the existing fork/data/committee checks.
+The normative aggregation candidates are the attesters of the corresponding
+beacon committee (PQ780d3d1f beacon-chain compute_aggregation_committee); no
+independent committee-duty API is required. All nine services are stopped cleanly
+and a complete private backup retains the latest histories and independent fences
+(SHA256 eff14333987de0255c4c8aa8304c1bf9349d47e27dcf8912cd81faac5f4ddb98).
+No used genesis, key, history, expected root, prover or SDK setting is reset.

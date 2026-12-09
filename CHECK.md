@@ -784,3 +784,12 @@ starts at PQ genesis and uses a distinct private PQ fork version 0x82880001.
 - [x] Bound latest material-profile build/IL responses while streaming, including unknown/chunked lengths; over-budget transport remains unavailable, never an INVALID execution verdict.
 - [x] Preserve legacy and historical bulk-body transports, and test exact limits, limit+1, declared oversize, truncation and timeout over actual TCP.
 - [x] Run affected Engine/builder/client regressions and unchanged lint rules; qualify exact03c95916 shipping link, source/SDK identities and dynamic loader.
+
+### Native aggregate publication runtime repair (2026-12-09)
+
+- [x] Verify the pinned PQ validator/beacon-chain specification: aggregation candidates are members of the same beacon committee; retain the existing assignment path.
+- [x] Capture genuine SDK022 mode5 execution and independent proof/signature audit; stop all nine services cleanly and back up complete used histories/fences before another CL build.
+- [ ] Preserve the native fork when converting the shared unsigned aggregate API response into the VC signing input.
+- [ ] Exercise response/fork/data/committee rejection and the real fenced native aggregate signing stream; retain all old tests and expected roots.
+- [ ] Run cargo check, relevant full suites and strict Clippy, link source-bound production binaries, then resume the same used network and verify actual aggregation/finality.
+- [ ] Finish paired builder/IL/8288 scenarios and Dora, then whole-network/hosted-CI/PR acceptance. Prover performance remains deferred.

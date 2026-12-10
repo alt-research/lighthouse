@@ -123,3 +123,7 @@ genuinely cold complete-package ReqResp, and builder fault injection remain
 separate live gates. The older failed campaign and its advanced used histories
 and fences remain stopped and intact. CI waiting is explicitly waived; no CI
 success or merge is claimed.
+
+Published as [PR #35](https://github.com/alt-research/lighthouse/pull/35), targeting
+`codex/eip8288-mode5-wrapper`. The repository has moved to
+`alt-research/lighthouse`. CI was not awaited and no merge was performed.

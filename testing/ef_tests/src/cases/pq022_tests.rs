@@ -52,7 +52,9 @@ fn check_body_loaders<E: EthSpec>(preset: &str) {
             .unwrap()
             .block;
         for loaded in [body, kzg] {
-            assert!(matches!(loaded, BeaconBlockBody::Pq022(_)));
+            let BeaconBlockBody::Pq022(loaded) = loaded else {
+                panic!("native fixture must load as SDK022")
+            };
             assert_eq!(loaded.as_ssz_bytes(), bytes);
             assert_eq!(loaded.tree_hash_root(), root);
         }

@@ -96,12 +96,19 @@ slot 40 passed actual SDK/header/MPT/state checks, and its 164,032-byte proof an
 original Dora downloads matched. New external-builder authentication at slot 41
 also passed independently.
 
-Post-recovery finalized advancement remains a strict pending gate. Both clients
-kept finalized epoch 2 and justified epoch 3 during initial pipeline recovery.
-Slots 39–44 had no aggregate attestations; actual committee proving resumed at
-43/44 and attestation inclusion resumed at 45. Historical participation for that
-interrupted epoch was 8/16, below quorum. The observer requires actual later
-finalized advancement and then rechecks all old canonical history.
+Post-recovery finality passed: both clients advanced from finalized epoch 2 to
+6 at head slot 64, with checkpoint root
+`0x8a5091c41de00a17d74f7c45436fa4002b140737a8150de38d5a5da6938ff8da`. Every old canonical header and receipt was rechecked at
+that point. The new post-recovery transaction and builder block remained
+canonical, all four databases passed integrity checks, and all immutable native
+history and 17 fence bindings were retained with monotonic high-water values.
+
+The initial recovery interval remains visible in the evidence. Slots 39–44 had
+no aggregate attestations; actual committee proving resumed at 43/44 and
+attestation inclusion resumed at 45. Epoch 4 retained 8/16 participation and
+epoch 5 eventually reached 10/16, both below quorum; the next full epoch reached
+16/16. The read-only observation window was extended to cover the later complete
+epochs. No protocol test, expected root, node setting or signing state changed.
 
 Cold-duty replay is a separate latency follow-up. The existing VC subscription
 scheduler deliberately subscribes more than two slots ahead, while native duty

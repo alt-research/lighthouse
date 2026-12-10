@@ -9,5 +9,5 @@
 - [x] Add disk round-trip and shutdown failure regressions without changing expected roots.
 - [x] Run cargo check, formatting and relevant regression suites with existing hooks enabled.
 - [x] Build the shipping image from the committed source and record its exact identity.
-- [ ] Re-run our complete private native devnet workload, local verification, PTC/builder/Dora and retained recovery acceptance.
+- [x] Re-run our complete private native devnet workload, local verification, PTC/builder/Dora and retained recovery acceptance.
 - [ ] Publish a separate English PR without waiting for CI or merging it.

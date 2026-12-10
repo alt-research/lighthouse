@@ -28,5 +28,5 @@
     "matrix-fresh.log": "0d82dbe80ce18371daba1b71b448f95928602bc7e3bd0254a8d076e9c40ae7a2"
   },
   "ci_wait_requested": false,
-  "devnet_acceptance_complete": false
+  "devnet_acceptance_complete": true
 }

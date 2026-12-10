@@ -116,7 +116,7 @@
     "all_next_leaf_values_monotonic": true,
     "fences": 17,
     "old_next_leaf_sum": 371,
-    "new_next_leaf_sum": 377
+    "new_next_leaf_sum": 623
   },
   "post_restore_transfer": {
     "slot": 40,
@@ -170,8 +170,8 @@
     "each_distinct_verified_signers": 2,
     "real_SDK_and_changed_message_leaf_signature_controls_passed": true
   },
-  "finality_advance_complete": false,
-  "cl_recovery_acceptance_complete": false,
+  "finality_advance_complete": true,
+  "cl_recovery_acceptance_complete": true,
   "ci_waited": false,
   "separate_unqualified_live_fault_gates": [
     "forced signed IL omission/EMPTY",
@@ -182,5 +182,122 @@
     "slot 34 and post-restore slot 40 used self-build; slot 37 selected builder 0 with a nonempty mode1 aggregate",
     "worker admission backpressure occurred under builder traffic and recovered without bypassing local verification",
     "strict positive-builder audit correctly refused slot 40 self-build; slot 41 actual external builder passed"
-  ]
+  ],
+  "final_recovery": {
+    "all_old_canonical_headers_and_receipts_unchanged": true,
+    "verified_CL_headers_per_peer": 38,
+    "verified_EL_headers_per_peer": 37,
+    "verified_receipts_per_peer": 19,
+    "old_head_slot": 37,
+    "new_head_slot": 64,
+    "required_finality_advance": true,
+    "old_finalized": {
+      "epoch": "2",
+      "root": "0xc9fc59765a8035bc917a246873b3ddd9d89f0ce9d6fde9393d460077d4bc03d8"
+    },
+    "new_finalized": {
+      "epoch": "6",
+      "root": "0x8a5091c41de00a17d74f7c45436fa4002b140737a8150de38d5a5da6938ff8da"
+    },
+    "same_nonoptimistic_canonical_head": "0x67de2a891699a156c4e33375890f1547d732eb38a4a99713e39b176fd140eddf",
+    "post_restore_transaction_and_builder_roots_still_canonical": true
+  },
+  "final_database_integrity": {
+    "vc-1/slashing_protection.sqlite": "ok",
+    "vc-2/slashing_protection.sqlite": "ok",
+    "builder-history/history.sqlite": "ok",
+    "dora/explorer.sqlite": "ok"
+  },
+  "final_live_services": [
+    {
+      "service": "8288-aggregator",
+      "image": "sha256:16a134b9d0f630d5512e24f8205cb61a4f9372723ba55c156b9ea56c8e8a7cac",
+      "running": true,
+      "OOMKilled": false,
+      "restart_count": 0
+    },
+    {
+      "service": "builder",
+      "image": "sha256:b7bdad2999725dd868680706878648873922ac73b90583100797c09bbbf937d3",
+      "running": true,
+      "OOMKilled": false,
+      "restart_count": 0
+    },
+    {
+      "service": "cl-1",
+      "image": "sha256:b7bdad2999725dd868680706878648873922ac73b90583100797c09bbbf937d3",
+      "running": true,
+      "OOMKilled": false,
+      "restart_count": 0
+    },
+    {
+      "service": "cl-2",
+      "image": "sha256:b7bdad2999725dd868680706878648873922ac73b90583100797c09bbbf937d3",
+      "running": true,
+      "OOMKilled": false,
+      "restart_count": 0
+    },
+    {
+      "service": "dora",
+      "image": "sha256:28e38ae4cd2579009b85307ec4dc25f8081356cc1c8a2c01d7d83bd6fbe8870f",
+      "running": true,
+      "OOMKilled": false,
+      "restart_count": 0
+    },
+    {
+      "service": "el-1",
+      "image": "sha256:16a134b9d0f630d5512e24f8205cb61a4f9372723ba55c156b9ea56c8e8a7cac",
+      "running": true,
+      "OOMKilled": false,
+      "restart_count": 0
+    },
+    {
+      "service": "el-2",
+      "image": "sha256:16a134b9d0f630d5512e24f8205cb61a4f9372723ba55c156b9ea56c8e8a7cac",
+      "running": true,
+      "OOMKilled": false,
+      "restart_count": 0
+    },
+    {
+      "service": "vc-1",
+      "image": "sha256:b7bdad2999725dd868680706878648873922ac73b90583100797c09bbbf937d3",
+      "running": true,
+      "OOMKilled": false,
+      "restart_count": 0
+    },
+    {
+      "service": "vc-2",
+      "image": "sha256:b7bdad2999725dd868680706878648873922ac73b90583100797c09bbbf937d3",
+      "running": true,
+      "OOMKilled": false,
+      "restart_count": 0
+    }
+  ],
+  "observation_window": {
+    "original_samples_retained": true,
+    "read_only_poller_only_stopped": true,
+    "original_window_seconds": 1200,
+    "additional_window_seconds": 1800,
+    "reason": "cold subscription/proof warmup left two epochs below quorum; observe complete later epochs",
+    "strict_condition_unchanged": "both finalized checkpoints > original epoch 2 and every old canonical header and receipt unchanged",
+    "node_or_signer_restarts": 0
+  },
+  "runtime_source": "967976cdb0dde0536b648e1b6fb7fcbeca03992f",
+  "runtime_source_changed_after_tested_revision": false,
+  "evidence_sha256": {
+    "before-stop-canonical.json": "7847d3588dda4853deb52af8faf433386867238079932a63e65566121a737118",
+    "final-restored-canonical.json": "ca514198417aafff4fd096faed87d2694368dd9f025da514f843b772a537a821",
+    "snapshot.json": "708ed5bffc713ab125a5b7be6ab947598cc276c05f45b8c4a0bf78cbcb0dce10",
+    "snapshot-verify.json": "19a7f19090470e7f6d424f6c12266cadaec3ca1ef1d326cbde0173a33af85033",
+    "restore.json": "674c1d06067b7f829faff077d3c201d04a3dfde4697ccb4a55daf26aad004761",
+    "final-history-compare.json": "1b22de5ed1ecfab4c45e3da20ac3c78659805bb87db241cb92370ca47c50c63f",
+    "after-restore-transfer.json": "9753eba9c54587ff0fbd8486d54e06904ab60b99b10900cd376c60b3a15cbe64",
+    "after-restore-display.json": "012d2af7bd203ab30291e429ba352218195ad8d6ac1e9ec2634a78b0915fa668",
+    "restored-builder-positive-slot37/report.json": "132fcd570f056930af376222a848b84a774aca8a3bef1f02bf45da515bb06850",
+    "post-restore-builder-slot41/report.json": "63c52eed8d136cf6a1ad6f821640079017cc2775874c44441075c242dd6e9a7d",
+    "pre-ptc-slot5/report.json": "748e261769fa7607f889a7b40dce2e034d55552b39bb42c49dc7aa291e53bbf1",
+    "restored-ptc-slot39/report.json": "c39749b6f874bd649fd13d627b89997188b7c61220b1253362562b4ade6d20cc",
+    "after-restore-finality-samples.jsonl": "0f012985cbbdc522b41e8b41367a60897d9f6a4486f8906b1dc1718771e1d0d0",
+    "after-restore-finality-samples-extended.jsonl": "fef9bc1a0b905cb84613fad11e1111aacc107b30a32a27a412ed29e61b2923c6"
+  }
 }

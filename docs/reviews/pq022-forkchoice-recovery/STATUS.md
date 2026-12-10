@@ -127,3 +127,11 @@ success or merge is claimed.
 Published as [PR #35](https://github.com/alt-research/lighthouse/pull/35), targeting
 `codex/eip8288-mode5-wrapper`. The repository has moved to
 `alt-research/lighthouse`. CI was not awaited and no merge was performed.
+
+## CI follow-up
+
+At submitted head `f4318f284`, `cargo-sort` reports unsorted dependencies in the
+Lighthouse and LCLI manifests. `check-code` and `check-msrv` both fail on eight
+missing SDK022 variants in the EF harness. The repair will preserve complete
+native schemas/authentication and unchanged reference roots. Other CI jobs are
+still running at this initial inspection; no result is inferred from that state.

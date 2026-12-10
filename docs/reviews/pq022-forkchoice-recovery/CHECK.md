@@ -11,3 +11,11 @@
 - [x] Build the shipping image from the committed source and record its exact identity.
 - [x] Re-run our complete private native devnet workload, local verification, PTC/builder/Dora and retained recovery acceptance.
 - [x] Publish a separate English PR without waiting for CI or merging it: [#35](https://github.com/alt-research/lighthouse/pull/35).
+
+## CI follow-up
+
+- [ ] Record failing jobs and preserve their diagnostics at the submitted head.
+- [ ] Restore complete native SDK022 EF harness dispatch without dropping original authentication or requests.
+- [ ] Sort only the two reported manifests, keeping dependency versions and the lockfile unchanged.
+- [ ] Add targeted schema/dispatch regressions and run workspace/MSRV/Clippy checks appropriate to the failures.
+- [ ] Commit and push the CI repairs to PR #35 without skipping tests or changing expected roots.

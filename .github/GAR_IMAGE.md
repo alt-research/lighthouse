@@ -44,7 +44,8 @@ The Workload Identity trust policy must admit the selected workflow branch
 and/or release tag. Missing settings fail before the expensive build. No
 long-lived Google Cloud key is required.
 
-Tag pushes publish automatically. Manual dispatch defaults to publication;
+Review-evidence-only changes under `docs/reviews/` do not retrigger branch
+image builds. Tag pushes publish automatically. Manual dispatch defaults to publication;
 `publish=false` always selects build-only validation, including when the selected
 workflow ref is a tag. Each push receives the source ref name (slashes replaced
 with hyphens), a short SHA tag, and the full source SHA tag.

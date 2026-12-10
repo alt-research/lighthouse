@@ -12,6 +12,7 @@ on:
   push:
     branches: ["ci/gar-image-pq8288"]
     tags: ["pq8288-devnet-*"]
+    paths-ignore: ["docs/reviews/**"]
   workflow_dispatch:
     inputs:
       ref:

@@ -24,6 +24,13 @@ The existing atomic fork-choice/fast-confirmation persistence path, stored
 schema, fork-choice rules, native and BLS implementations, and 15-second runtime
 limit remain in use. This is a lifecycle repair, not a new head-selection rule.
 It does not make hard process termination or power loss a clean shutdown.
+
+Resume loads the persisted proto-array, fork-choice store and unsatisfied IL
+roots, computes `get_head` at the current slot, and loads the chosen full block,
+state and execution envelope. Merely retaining newer block files cannot repair
+missing proto-array membership. Existing finalization-before-migration ordering
+and atomic fast-confirmation writes remain unchanged; the repair adds the missing
+application-owned shutdown checkpoint.
 Relevant consensus references are [Gloas fork choice](https://ethereum.github.io/consensus-specs/specs/gloas/fork-choice/)
 and [EIP-7732](https://eips.ethereum.org/EIPS/eip-7732).
 
@@ -53,21 +60,50 @@ shared Cargo cache. Its failure log is retained. Forcing recompilation of the
 correct source inputs resolved that cache contamination; the complete matrix
 was rerun successfully. Production inputs were not changed by the control.
 
-## Local network acceptance in progress
+## Local private network rehearsal
 
-A new independent genesis uses the qualified image, unchanged EL/Dora and real
-local verification workers. Both CLs are producing the same nonoptimistic head.
-The builder completed actual mode5 preregistration and deposit, with finalized
-activation still enforced. Slot 5 PTC verification passed: two distinct native
-signers cover eight committee positions, with both observers retained and
-changed-message, expected-leaf and signature controls rejected by the SDK.
+The nine-service network used a new independent SDK022 genesis, the qualified CL
+image and unchanged EL/Dora/local verification workers. Both clients selected
+external builder 0 after actual finalization. Slot 37 carried a mode1 dependency
+aggregate in its real builder-owned envelope. Original bid/envelope and retained
+nonempty IL signatures passed independent-process SDK checks, including changed
+message, leaf and signature rejection. The empty self-build bid was rejected as
+an external signature. Some slots used the normal self-build path; slot 40 is
+not counted as an external-builder success. Worker admission backpressure under
+builder traffic was retained in the evidence and recovered without a bypass.
 
-The full transaction, multi-key, builder-selection, explorer and stopped-snapshot
-recovery campaign is still running. Completion requires preserving all observed
-canonical CL/EL history and receipts, newly advancing finality after restart,
-and monotonic complete signing histories and all 17 independent fences.
+The complete published transaction suite passed: 11 positive cases, 11 rejection
+controls, original block audits, service union/pruning, and three multi-key cases
+containing four transactions. Dora original materials matched both EL/CL peers
+for 14 fixture blocks. Its 221-request surface sweep had no transport, JSON or
+template errors; all 19 non-200 responses were classified, and valid validator
+queries were rechecked successfully. Native PTC audits before and after recovery
+verified eight committee positions from two distinct signers and both observers.
 
-The original failed campaign, original snapshot and advanced used signing state
-remain preserved and stopped. An older snapshot must never overwrite that newer
-used state. No CI qualification or latest-draft-wide conformance is claimed;
-CI waiting is explicitly waived for this PR.
+At 03:25:53.025 UTC CL2 started `Improvement(Slot(39))`. The normal signing-safe
+stop began about three seconds later. Both CLs explicitly checkpointed at
+03:25:57.47; CL2 still reached the existing runtime deadline and exited at
+03:26:12.505. Supported `db inspect` on separate stopped DB copies confirmed all
+observed roots from slots 30–37 in both records. No original database was edited.
+
+The complete stopped snapshot, verification and restoration covered 3,308 file,
+permission and link entries and all four databases. The original stopped tree
+was preserved. After normal startup, all 38 old canonical CL headers, 37 old EL
+headers and 19 receipts remained identical on both peers; head advanced from 37
+to 39. Immutable reservations and signed leaves remained present with unchanged
+bindings and monotonic SQL counters and all 17 fences. New mode1 execution at
+slot 40 passed actual SDK/header/MPT/state checks, and its 164,032-byte proof and
+original Dora downloads matched. New external-builder authentication at slot 41
+also passed independently.
+
+Post-recovery finalized advancement remains a strict pending gate. The stop
+crossed voting slots and the first restarted epoch retained finalized epoch 2;
+only actual later finalized advancement can close this gate. The observer keeps
+both clients' samples and will recheck all old canonical history at that point.
+
+This qualifies the published private functional/recovery suite, not every
+latest-draft or adverse-network scenario. Forced signed IL omission/EMPTY,
+genuinely cold complete-package ReqResp, and builder fault injection remain
+separate live gates. The older failed campaign and its advanced used histories
+and fences remain stopped and intact. CI waiting is explicitly waived; no CI
+success or merge is claimed.

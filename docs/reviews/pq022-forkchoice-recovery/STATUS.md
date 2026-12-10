@@ -10,8 +10,15 @@ Its container exited at20:12:21.985, matching the15-second runtime shutdown limi
 CL1 persisted and exited immediately. Both clients reported live head62 beforehand;
 CL2's persisted fork-choice record lacks known roots59/62 and restarts at56.
 
-The next step is a deterministic disk regression with a retained blocking owner,
-then explicit application-owned shutdown persistence before runtime teardown.
-No CL code, test expectations, node data, signing history or fence has been changed.
-The failed restored network remains stopped; its used signing state is newer than
-the original snapshot and must not be overwritten by it. CI waiting is waived.
+`start_pq_aggregation` moves an `Arc<BeaconChain>` into each native blocking proof
+closure. The runtime's bounded shutdown can abandon that closure before the
+final destructor checkpoint. The application now retains its completed client,
+signals shutdown, explicitly checkpoints on a blocking worker, and propagates
+checkpoint failures as unsuccessful exit. The existing destructor remains a
+fallback. The15-second runtime limit and all fork-choice schemas/rules remain.
+
+Cargo check passed for the real Lighthouse binary. Disk round-trip regressions
+with a retained blocking owner and poisoned-fork-choice rejection are building.
+No existing test expectation, node data, signing history or fence was changed.
+The failed restored network remains stopped; its used signing state is newer
+than the original snapshot and must not be overwritten by it. CI waiting is waived.

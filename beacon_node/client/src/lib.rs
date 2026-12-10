@@ -33,6 +33,16 @@ impl<T: BeaconChainTypes> Client<T> {
         self.beacon_chain.clone()
     }
 
+    /// Persist explicitly before the runtime can abandon blocking chain owners.
+    pub fn persist_for_shutdown(&self) -> Result<(), String> {
+        if let Some(chain) = self.beacon_chain.as_ref() {
+            chain.persist_for_shutdown().map_err(|error| {
+                format!("Unable to persist beacon chain during shutdown: {error:?}")
+            })?;
+        }
+        Ok(())
+    }
+
     /// Returns the address of the client's standard eth2.0 API server, if it was started.
     pub fn http_api_listen_addr(&self) -> Option<SocketAddr> {
         self.http_api_listen_addr

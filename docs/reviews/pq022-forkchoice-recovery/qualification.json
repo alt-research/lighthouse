@@ -1,0 +1,32 @@
+{
+  "tested_source": "967976cdb0dde0536b648e1b6fb7fcbeca03992f",
+  "base_source": "1c850f9a4d4aa7723c816d41671c50cfc013f272",
+  "shipping_image": "sha256:b7bdad2999725dd868680706878648873922ac73b90583100797c09bbbf937d3",
+  "sdk022": "9d84a9bf3f07f812c6ad7b7126787defa8db61f4",
+  "arm_passed_tests": 161,
+  "x86_passed_tests": 49,
+  "failures_retained": [
+    "matrix.log (negative-control binary cache reuse)",
+    "check-and-regressions.log (new harness spec argument type, corrected without changing assertions)"
+  ],
+  "logs_sha256": {
+    "matrix-logs/shutdown.log": "2da26c374a5d5990b6b36e95e497e8e7a02afb9fc8252789f3093b8ddf3fa680",
+    "matrix-logs/history.log": "cf900dac4b713f8761fdf3d846ed2d6a5b86b071317a5a1bf48f51c769fe40e0",
+    "matrix-logs/clippy.log": "963084ae647f554ac395c7a9a9fc8f9248b6fe4f0f9463baf96f252e6e5aadbd",
+    "matrix-logs/invariants.log": "95073e268c4289cd7bcc445663b16e8cab7e9e4aee4e7ce4e8f98a87e4a56a01",
+    "matrix-logs/native.log": "a1de2a8409d100e5893e3deba9e71c9dce9f976f2b3466aacc1dcf4331cb2ca0",
+    "matrix-logs/check.log": "57a9c04b33b29eedd79fdda84338fa0eb4f927a263f8a000110a4f6885a0dd1f",
+    "matrix-logs/fcr.log": "66b12e51665c41f468ec3d0efa18bf3dd31f100cc802081d0fe921a3c63a933d",
+    "matrix-logs/forkchoice.log": "6242484167a8e2a447ad81adc16e6de277d6c4577826adb56ee9a5d95ca18b03",
+    "x86-logs/shutdown.log": "935d22291b43002115323bd2a81102e1073d24cdc31ee915145955e7b39690a1",
+    "x86-logs/check.log": "a36771dc3f72f84615cb38764c6bcb4e35e3a10ea6256c2df4ea5c528e4b29cf",
+    "x86-logs/toolchain.log": "b9e165b60b37b35e706b607e07b5f95274410affb8d84b55e0c81fd168071ee0",
+    "x86-logs/forkchoice.log": "5dc796a8cc184535ce17f8245627ca37d26863861b18e6764037ad19d6efa317",
+    "isolated-native.log": "d9dcb5d8b9fd32c5772f097774efb9941c171dc948015e96e311e919c73b18ac",
+    "drop-only-control.log": "1960d725d0df6b3b760056878555aad3f9bbb0ce2d5614a36f085a4b489368ef",
+    "matrix.log": "b5103f6a80c8ac38ea680aea16dc24f42ad0e50ab0def906ad87819f3836d4c9",
+    "matrix-fresh.log": "0d82dbe80ce18371daba1b71b448f95928602bc7e3bd0254a8d076e9c40ae7a2"
+  },
+  "ci_wait_requested": false,
+  "devnet_acceptance_complete": true
+}

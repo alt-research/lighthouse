@@ -247,7 +247,9 @@ mod tests {
         nodes.resize(64, [0; 32]);
         while nodes.len() > 1 {
             nodes = nodes
-                .chunks_exact(2)
+                .as_chunks::<2>()
+                .0
+                .iter()
                 .map(|pair| hash32_concat(&pair[0], &pair[1]))
                 .collect();
         }

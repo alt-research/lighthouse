@@ -1088,6 +1088,21 @@ impl<E: EthSpec> Tester<E> {
                     proof: Default::default(),
                 }))
             }
+            AttestationRef::Pq022(att) => {
+                let indices = state_processing::common::get_attesting_indices_from_state(
+                    state,
+                    attestation.to_ref(),
+                )
+                .map_err(|e| Error::InternalError(format!("attestation indexing failed: {e:?}")))?;
+                Ok(IndexedAttestation::Pq022(types::IndexedAttestationPq022 {
+                    attesting_indices: ssz_types::ProgressiveVariableList::new(indices).map_err(
+                        |e| Error::InternalError(format!("attesting indices failed: {e:?}")),
+                    )?,
+                    data: att.data.clone(),
+                    // Fork-choice fixtures supply already authenticated votes, like the BLS paths.
+                    proof: Default::default(),
+                }))
+            }
         }
     }
 
@@ -1466,7 +1481,8 @@ impl<E: EthSpec> Tester<E> {
             }
             native @ (SignedExecutionPayloadEnvelope::HezeCurrent(_)
             | SignedExecutionPayloadEnvelope::Eip8483Current(_)
-            | SignedExecutionPayloadEnvelope::PqCurrent(_)) => {
+            | SignedExecutionPayloadEnvelope::PqCurrent(_)
+            | SignedExecutionPayloadEnvelope::Pq022(_)) => {
                 return self.process_current_execution_payload(native, valid);
             }
             SignedExecutionPayloadEnvelope::Pq(envelope) => {
@@ -1907,6 +1923,78 @@ impl<E: EthSpec> Tester<E> {
                     result.map_err(|e| Error::InternalError(format!("PQ payload vote: {e:?}")))?;
                 } else if result.is_ok() {
                     return Err(Error::DidntFail("invalid PQ payload vote accepted".into()));
+                }
+                return Ok(());
+            }
+            PayloadAttestationMessage::Pq022(message) => {
+                let chain = &self.harness.chain;
+                // This runner tests the fork-choice callback, after gossip filtering. In
+                // particular, repeat votes are valid and a block/slot mismatch is a no-op.
+                let result = (|| {
+                    let root = message.data.beacon_block_root;
+                    let block = chain
+                        .store
+                        .get_blinded_block(&root)
+                        .map_err(|e| Error::InternalError(format!("payload block: {e:?}")))?
+                        .ok_or_else(|| Error::InternalError("unknown payload block".into()))?;
+                    let state = chain
+                        .store
+                        .get_hot_state(&block.state_root(), CACHE_STATE_IN_TESTS)
+                        .map_err(|e| Error::InternalError(format!("payload state: {e:?}")))?
+                        .ok_or_else(|| Error::InternalError("unknown payload state".into()))?;
+                    let slot = message.data.slot;
+                    if slot != state.slot() {
+                        return Ok(());
+                    }
+                    let ptc = state
+                        .get_ptc(slot, &self.spec)
+                        .map_err(|e| Error::InternalError(format!("payload committee: {e:?}")))?;
+                    if !ptc.0.contains(&(message.validator_index as usize))
+                        || chain.slot().ok() != Some(slot)
+                    {
+                        return Err(Error::InternalError(
+                            "payload vote outside current slot or PTC".into(),
+                        ));
+                    }
+                    let validator = state
+                        .get_validator(message.validator_index as usize)
+                        .map_err(|e| Error::InternalError(format!("payload validator: {e:?}")))?;
+                    let domain = self.spec.get_domain(
+                        slot.epoch(E::slots_per_epoch()),
+                        types::Domain::PTCAttester,
+                        &state.fork(),
+                        state.genesis_validators_root(),
+                    );
+                    if state.fork_name_unchecked() != ForkName::Pq022
+                        || !state_processing::pq::verify_signature_v022(
+                            &validator.pubkey,
+                            types::SignedRoot::signing_root(&message.data, domain),
+                            &message.signature,
+                        )
+                    {
+                        return Err(Error::InternalError(
+                            "invalid SDK022 payload vote signature".into(),
+                        ));
+                    }
+                    let indexed = IndexedPayloadAttestation::<E> {
+                        attesting_indices: VariableList::new(vec![message.validator_index])
+                            .unwrap(),
+                        data: message.data.clone(),
+                        signature: AggregateSignature::empty(),
+                    };
+                    chain
+                        .apply_payload_attestation_to_fork_choice(&indexed, &ptc)
+                        .map_err(|e| {
+                            Error::InternalError(format!("SDK022 payload vote import: {e:?}"))
+                        })
+                })();
+                if valid {
+                    result
+                        .map_err(|e| Error::InternalError(format!("SDK022 payload vote: {e:?}")))?;
+                } else if result.is_ok() {
+                    return Err(Error::DidntFail(
+                        "invalid SDK022 payload vote accepted".into(),
+                    ));
                 }
                 return Ok(());
             }

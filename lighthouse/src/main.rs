@@ -792,6 +792,7 @@ fn run<E: EthSpec>(
 
     // Enable only for common measurements, before root services create any producers.
     let mut measurement_tasks = None;
+    let mut beacon_node_for_shutdown = None;
     match LighthouseSubcommands::from_arg_matches(matches) {
         Ok(LighthouseSubcommands::DatabaseManager(db_manager_config)) => {
             info!("Running database manager for {} network", network_name);
@@ -865,15 +866,23 @@ fn run<E: EthSpec>(
             }
             let executor = context.executor.clone();
 
+            let (node_sender, node_receiver) = futures::channel::oneshot::channel();
+            beacon_node_for_shutdown = Some(node_receiver);
             executor.clone().spawn(
                 async move {
-                    if let Err(e) = ProductionBeaconNode::new(context.clone(), config).await {
-                        crit!(reason = ?e, "Failed to start beacon node");
-                        // Ignore the error since it always occurs during normal operation when
-                        // shutting down.
-                        let _ = executor
-                            .shutdown_sender()
-                            .try_send(ShutdownReason::Failure("Failed to start beacon node"));
+                    match ProductionBeaconNode::new(context.clone(), config).await {
+                        Ok(node) => {
+                            // Keep an application-owned handle independently of the
+                            // services and long-running native blocking proof work.
+                            let _ = node_sender.send(node);
+                        }
+                        Err(e) => {
+                            crit!(reason = ?e, "Failed to start beacon node");
+                            // Ignore the error during ordinary shutdown.
+                            let _ = executor
+                                .shutdown_sender()
+                                .try_send(ShutdownReason::Failure("Failed to start beacon node"));
+                        }
                     }
                 },
                 "beacon_node",
@@ -893,6 +902,30 @@ fn run<E: EthSpec>(
     info!(reason = ?shutdown_reason, "Shutting down..");
 
     environment.fire_signal();
+
+    // The runtime's bounded shutdown may leave a native blocking worker holding
+    // the last chain reference. Save before that bound can expire, rather than
+    // reporting a clean exit with only an old epoch checkpoint on disk.
+    let checkpoint_result = if let Some(node_receiver) = beacon_node_for_shutdown {
+        let handle = environment.runtime().handle().clone();
+        environment.runtime().block_on(async move {
+            match node_receiver.await {
+                Ok(node) => handle
+                    .spawn_blocking(move || node.into_inner().persist_for_shutdown())
+                    .await
+                    .map_err(|error| {
+                        format!("Beacon chain shutdown checkpoint task failed: {error}")
+                    })?,
+                // Startup was cancelled before a complete client was published.
+                Err(_) => Ok(()),
+            }
+        })
+    } else {
+        Ok(())
+    };
+    if checkpoint_result.is_ok() {
+        info!("Completed application shutdown checkpoint");
+    }
 
     if let Some(tracker) = measurement_tasks {
         // Keep the runtime alive while cancelled service futures are destroyed. In particular,
@@ -929,6 +962,9 @@ fn run<E: EthSpec>(
 
     // Shutdown the environment once all tasks have completed.
     environment.shutdown_on_idle();
+
+    // An unsuccessful checkpoint must not be accepted as a clean stopped backup.
+    checkpoint_result?;
 
     match shutdown_reason {
         ShutdownReason::Success(_) => Ok(()),

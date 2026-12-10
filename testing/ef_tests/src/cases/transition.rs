@@ -111,6 +111,15 @@ impl<E: EthSpec> LoadCase for TransitionTest<E> {
                 spec.consensus_profile = types::ConsensusProfile::Heze2f2bf712;
                 spec.pq_fork_epoch = Some(metadata.fork_epoch);
             }
+            ForkName::Pq022 => {
+                if metadata.fork_epoch != E::genesis_epoch() {
+                    return Err(Error::FailedToParseTest(
+                        "SDK022 requires native genesis; retained-state migration is unsupported"
+                            .into(),
+                    ));
+                }
+                spec = ForkName::Pq022.make_genesis_spec(spec);
+            }
             ForkName::Heze => {
                 spec.altair_fork_epoch = Some(Epoch::new(0));
                 spec.bellatrix_fork_epoch = Some(Epoch::new(0));

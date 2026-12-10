@@ -644,6 +644,98 @@ async fn fcr_restarts_after_finalization_without_head_change() {
 }
 
 #[tokio::test]
+async fn shutdown_checkpoint_preserves_head_with_retained_blocking_owner() {
+    let db_path = tempdir().unwrap();
+    let store = get_store(&db_path);
+    let chain_config = ChainConfig {
+        archive: true,
+        fast_confirmation: FastConfirmationMode::Disabled,
+        ..ChainConfig::default()
+    };
+    let harness = get_harness_generic(
+        store.clone(),
+        LOW_VALIDATOR_COUNT,
+        chain_config.clone(),
+        NodeCustodyType::Fullnode,
+    );
+    harness.chain.persist_for_shutdown().unwrap();
+    harness
+        .extend_chain(
+            3,
+            BlockStrategy::OnCanonicalHead,
+            AttestationStrategy::AllValidators,
+        )
+        .await;
+    let head = harness.chain.canonical_head.cached_head();
+    let head_root = head.head_block_root();
+    let slot_clock = harness.chain.slot_clock.clone();
+    let spec = harness.chain.spec.clone();
+    let load = || {
+        BeaconChain::<DiskHarnessType<E>>::load_fork_choice(
+            store.clone(),
+            fork_choice::ResetPayloadStatuses::OnlyWithInvalidPayload,
+            &spec,
+        )
+        .unwrap()
+        .unwrap()
+    };
+    assert!(load().get_block(&head_root).is_none());
+
+    // Reproduce a native blocking proof owner that outlives the async services.
+    // Dropping the harness cannot execute BeaconChain::drop while it is retained.
+    let owner = harness.chain.clone();
+    let (release, wait) = std::sync::mpsc::channel();
+    let worker = std::thread::spawn(move || {
+        let _ = wait.recv();
+        drop(owner);
+    });
+    harness.chain.persist_for_shutdown().unwrap();
+    let mut persisted = load();
+    assert!(persisted.get_block(&head_root).is_some());
+    assert_eq!(
+        persisted
+            .get_head(slot_clock.now().unwrap(), &spec)
+            .unwrap()
+            .root(),
+        head_root
+    );
+
+    // Prevent a destructor checkpoint from concealing a missing explicit write.
+    harness.chain.canonical_head.poison_fork_choice();
+    drop(head);
+    drop(harness);
+    release.send(()).unwrap();
+    worker.join().unwrap();
+    drop(persisted);
+    drop(store);
+
+    let resumed = TestHarness::builder(Spec::default())
+        .spec(spec.clone())
+        .keypairs(KEYPAIRS[0..LOW_VALIDATOR_COUNT].to_vec())
+        .resumed_disk_store(get_store(&db_path))
+        .testing_slot_clock(slot_clock)
+        .mock_execution_layer()
+        .chain_config(chain_config)
+        .build();
+    assert_eq!(
+        resumed.chain.canonical_head.cached_head().head_block_root(),
+        head_root
+    );
+    check_db_invariants(&resumed);
+}
+
+#[tokio::test]
+async fn shutdown_checkpoint_rejects_poisoned_fork_choice() {
+    let db_path = tempdir().unwrap();
+    let harness = get_harness(get_store(&db_path), LOW_VALIDATOR_COUNT);
+    harness.chain.canonical_head.poison_fork_choice();
+    assert!(matches!(
+        harness.chain.persist_for_shutdown(),
+        Err(BeaconChainError::ForkChoicePoisoned)
+    ));
+}
+
+#[tokio::test]
 async fn persisted_fork_choice_finalized_checkpoint_database_invariant() {
     let db_path = tempdir().unwrap();
     let store = get_store(&db_path);

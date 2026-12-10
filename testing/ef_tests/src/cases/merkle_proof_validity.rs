@@ -193,6 +193,10 @@ impl<E: EthSpec> LoadCase for KzgInclusionMerkleProofValidity<E> {
                 &path.join("object.ssz_snappy"),
             )?
             .into(),
+            ForkName::Pq022 => {
+                ssz_decode_file::<types::BeaconBlockBodyPq022<E>>(&path.join("object.ssz_snappy"))?
+                    .into()
+            }
             ForkName::Eip8483 => ssz_decode_file::<types::BeaconBlockBodyEip8483<E>>(
                 &path.join("object.ssz_snappy"),
             )?
@@ -336,6 +340,10 @@ impl<E: EthSpec> LoadCase for BeaconBlockBodyMerkleProofValidity<E> {
                 &path.join("object.ssz_snappy"),
             )?
             .into(),
+            ForkName::Pq022 => {
+                ssz_decode_file::<types::BeaconBlockBodyPq022<E>>(&path.join("object.ssz_snappy"))?
+                    .into()
+            }
             ForkName::Eip8483 => ssz_decode_file::<types::BeaconBlockBodyEip8483<E>>(
                 &path.join("object.ssz_snappy"),
             )?

@@ -40,6 +40,9 @@ impl<E: EthSpec> LoadCase for ForkTest<E> {
         // Decode pre-state with previous fork. Heze builds on Gloas, not on Pq.
         let previous_fork = match fork_name {
             ForkName::Heze | ForkName::HezeCurrent => ForkName::Gloas,
+            // SDK022 genesis is initialized through the integrated pre-PQ state,
+            // not by reinterpreting a retained older PQ schema.
+            ForkName::Pq022 => ForkName::Eip8483Current,
             _ => fork_name.previous_fork().unwrap_or(ForkName::Base),
         };
         let pre_spec = &previous_fork.make_genesis_spec(E::default_spec());
@@ -100,7 +103,7 @@ impl<E: EthSpec> Case for ForkTest<E> {
                 )
                 .map(|_| result_state)
             }
-            ForkName::PqCurrent => {
+            ForkName::PqCurrent | ForkName::Pq022 => {
                 state_processing::upgrade::current_profile::upgrade_to_pq(&mut result_state, spec)
                     .map(|_| result_state)
             }

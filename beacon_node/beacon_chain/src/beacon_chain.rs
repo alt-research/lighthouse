@@ -742,6 +742,18 @@ impl<T: BeaconChainTypes> BeaconChain<T> {
         )?))
     }
 
+    /// Checkpoint while the application still owns the runtime and chain.
+    /// Blocking proof tasks may retain an `Arc` beyond runtime shutdown, so
+    /// orderly shutdown cannot rely solely on the last owner's destructor.
+    pub fn persist_for_shutdown(&self) -> Result<(), Error> {
+        if self.canonical_head.fork_choice_poisoned() {
+            return Err(Error::ForkChoicePoisoned);
+        }
+        self.persist_op_pool()?;
+        self.persist_custody_context()?;
+        self.persist_fork_choice()
+    }
+
     /// Persists `self.op_pool` to disk.
     ///
     /// ## Notes
@@ -9047,13 +9059,7 @@ impl<T: BeaconChainTypes> Drop for BeaconChain<T> {
             return;
         }
 
-        let drop = || -> Result<(), Error> {
-            self.persist_op_pool()?;
-            self.persist_custody_context()?;
-            self.persist_fork_choice()
-        };
-
-        if let Err(e) = drop() {
+        if let Err(e) = self.persist_for_shutdown() {
             error!(
                 error = ?e,
                 "Failed to persist on BeaconChain drop"

@@ -96,13 +96,22 @@ slot 40 passed actual SDK/header/MPT/state checks, and its 164,032-byte proof an
 original Dora downloads matched. New external-builder authentication at slot 41
 also passed independently.
 
-Post-recovery finalized advancement remains a strict pending gate. The stop
-crossed voting slots and the first restarted epoch retained finalized epoch 2;
-only actual later finalized advancement can close this gate. The observer keeps
-both clients' samples and will recheck all old canonical history at that point.
+Post-recovery finalized advancement remains a strict pending gate. Both clients
+kept finalized epoch 2 and justified epoch 3 during initial pipeline recovery.
+Slots 39–44 had no aggregate attestations; actual committee proving resumed at
+43/44 and attestation inclusion resumed at 45. Historical participation for that
+interrupted epoch was 8/16, below quorum. The observer requires actual later
+finalized advancement and then rechecks all old canonical history.
 
-This qualifies the published private functional/recovery suite, not every
-latest-draft or adverse-network scenario. Forced signed IL omission/EMPTY,
+Cold-duty replay is a separate latency follow-up. The existing VC subscription
+scheduler deliberately subscribes more than two slots ahead, while native duty
+registration uses those subscriptions and native proof preparation adds its own
+pipeline. Do not reset histories, reuse leaves, override finality, or reinterpret
+the original roots to hide that recovery interval. Add an imminent-duty restart
+regression before changing subscription/prover startup behavior in a follow-up.
+
+This rehearsal covers the published private functional/recovery suite.
+Latest-draft-wide and adverse-network qualification remain separate. Forced signed IL omission/EMPTY,
 genuinely cold complete-package ReqResp, and builder fault injection remain
 separate live gates. The older failed campaign and its advanced used histories
 and fences remain stopped and intact. CI waiting is explicitly waived; no CI

@@ -170,6 +170,19 @@ Options:
       --xmss-cache-url <URL_OR_PATH>
           Load pregenerated devnet-0 PQ XMSS signing trees from an HTTP(S) URL
           or local file. Missing or invalid records are built locally.
+      --pq022-material-dir <DIRECTORY>
+          Authenticated SDK0.22 key/range materials for the explicit PQ780d3d1f
+          genesis profile.
+      --pq022-fence-dir <DIRECTORY>
+          Independently retained SDK0.22 counter fences, outside
+          validator/database snapshots. Existing history is required.
+      --pq022-private-vrf-prefix
+          Explicit private SDK0.22 genesis VRF prefix; valid only for the first
+          2^20 slots. Full-tree import validation remains strict.
+      --pq022-vrf-window-dir <DIRECTORY>
+          Public full-tree SDK0.22 VRF window anchors. Opens absolute slots
+          under the same immutable registered root; never a private-prefix
+          fallback.
 
 Flags:
       --beacon-nodes-sync-tolerances <SYNC_TOLERANCES>

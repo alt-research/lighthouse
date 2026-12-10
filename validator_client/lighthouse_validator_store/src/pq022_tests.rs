@@ -126,7 +126,7 @@ async fn native_aggregate_api_input_uses_fenced_signing_stream_and_rejects_old_f
     aggregation_bits.set(0, true).unwrap();
     let response = eth2::types::PqAggregate::<MainnetEthSpec> {
         aggregate: types::AttestationPq {
-            aggregation_bits,
+            aggregation_bits: aggregation_bits.into_progressive(),
             committee_bits,
             data: types::AttestationData {
                 slot: Slot::new(3),
@@ -142,6 +142,12 @@ async fn native_aggregate_api_input_uses_fenced_signing_stream_and_rejects_old_f
     };
     let sign_batch = |fork| {
         let (aggregate, proof) = response.clone().into_parts(fork).unwrap();
+        assert_eq!(
+            aggregate.tree_hash_root(),
+            response.aggregate.tree_hash_root()
+        );
+        assert_eq!(aggregate.num_set_aggregation_bits(), 1);
+        assert!(aggregate.get_aggregation_bit(0).unwrap());
         vec![AggregateToSign {
             pubkey: identity,
             aggregator_index: 0,

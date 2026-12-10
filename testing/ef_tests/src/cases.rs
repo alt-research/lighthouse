@@ -35,6 +35,8 @@ mod light_client_data_collection;
 mod light_client_verify_is_better_update;
 mod merkle_proof_validity;
 mod operations;
+#[cfg(test)]
+mod pq022_tests;
 mod rewards;
 mod sanity_blocks;
 mod sanity_slots;

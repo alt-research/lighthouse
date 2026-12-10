@@ -903,7 +903,8 @@ impl<E: EthSpec> GossipTester<E> {
                 types::SignedExecutionPayloadEnvelope::Gloas(envelope) => envelope,
                 envelope @ (types::SignedExecutionPayloadEnvelope::HezeCurrent(_)
                 | types::SignedExecutionPayloadEnvelope::Eip8483Current(_)
-                | types::SignedExecutionPayloadEnvelope::PqCurrent(_)) => {
+                | types::SignedExecutionPayloadEnvelope::PqCurrent(_)
+                | types::SignedExecutionPayloadEnvelope::Pq022(_)) => {
                     let verified = self
                         .harness
                         .chain

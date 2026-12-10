@@ -710,7 +710,7 @@ async fn shutdown_checkpoint_preserves_head_with_retained_blocking_owner() {
     drop(store);
 
     let resumed = TestHarness::builder(Spec::default())
-        .spec((*spec).clone())
+        .spec(spec.clone())
         .keypairs(KEYPAIRS[0..LOW_VALIDATOR_COUNT].to_vec())
         .resumed_disk_store(get_store(&db_path))
         .testing_slot_clock(slot_clock)

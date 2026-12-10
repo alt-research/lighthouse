@@ -130,8 +130,52 @@ Published as [PR #35](https://github.com/alt-research/lighthouse/pull/35), targe
 
 ## CI follow-up
 
-At submitted head `f4318f284`, `cargo-sort` reports unsorted dependencies in the
-Lighthouse and LCLI manifests. `check-code` and `check-msrv` both fail on eight
-missing SDK022 variants in the EF harness. The repair will preserve complete
-native schemas/authentication and unchanged reference roots. Other CI jobs are
-still running at this initial inspection; no result is inferred from that state.
+At submitted head `f4318f284`, workflow `48468214628` exposed three shared causes:
+unsorted root/LCLI dependency tables, eight missing SDK022 EF harness branches,
+and a native bounded bitlist used directly in a progressive API test fixture.
+The missing branches also block Lockbud, unused-dependency analysis and both EF
+presets; the bitlist error blocks debug and minimal tests. CLI compilation passes
+but its consistency check requires the four existing native VC options in the
+generated reference. None of these failures is a changed expected root.
+
+The EF adapters now preserve native bounded attestation indices, SDK022 carried
+leaf signatures, and complete current-profile envelopes/requests. Payload votes
+retain the specification's callback semantics for duplicates and slot mismatches.
+Native genesis dispatch is explicit; a retained-state SDK022 transition fails
+instead of reinterpreting the older schema. Historical and BLS branches remain.
+
+New file-loader regressions consume the existing independent mainnet/minimal
+zero/pattern corpus through raw Snappy files and compare the original bytes and
+roots through both body loaders. They also reject older schema families and
+unsupported retained-state transitions. These are loader checks; patterned
+signatures are not cryptographic proofs. Test-only `flate2` and `tempfile` use
+existing locked workspace versions; the lockfile changes only their two edges
+in the EF test package and normalizes one existing dependency-name ordering pair.
+No dependency revision or fixture/root changes.
+
+The complete workspace passes `cargo check --locked --workspace` with Rust
+1.99.1 and warnings denied, repeated after the final code repairs. Both exact
+CI Clippy targets (`make lint-full` and `make lint-spec-minimal`) pass with Rust
+1.100.1, including workspace tests and benches and both database backends. The
+full check exposed the current `chunks_exact_to_as_chunks` lint in the independent
+XMSS root test; its pair iteration was rewritten without changing the calculation
+or assertion. No lint allowance was added.
+
+The real aggregate signer regression passes with its original history/fence
+assertions and the added bit/root preservation checks. Both new EF regressions
+and all ten original `types_tests` SDK022 schema/vector tests pass, including
+both independently encoded presets, retained storage tags and pruned sidecar
+authentication. Formatting, manifest sorting, diff checks, the regenerated help
+consistency check and the five Lockbud-report parser tests pass. Actual Lockbud
+analysis and unused-dependency analysis remain remote CI checks; their original
+EF compile blocker is repaired, without changing either job.
+
+All three existing SDK022 XMSS tests pass: the official full-tree known answer
+and negative mutations, independent SSZ/Merkle root, and pruned cache binding to
+range, seed, key and reserved leaf. In total, 16 selected regression tests pass
+with zero failures and zero ignored tests.
+
+All 13 changed Rust/Cargo input hashes match the independently built source.
+The running network, production node paths and qualified recovery evidence above
+remain unchanged by this test-harness/documentation follow-up. No remote CI
+success is claimed and no merge is performed.

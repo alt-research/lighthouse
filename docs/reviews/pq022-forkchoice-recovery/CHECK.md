@@ -14,8 +14,15 @@
 
 ## CI follow-up
 
-- [ ] Record failing jobs and preserve their diagnostics at the submitted head.
-- [ ] Restore complete native SDK022 EF harness dispatch without dropping original authentication or requests.
-- [ ] Sort only the two reported manifests, keeping dependency versions and the lockfile unchanged.
-- [ ] Add targeted schema/dispatch regressions and run workspace/MSRV/Clippy checks appropriate to the failures.
-- [ ] Commit and push the CI repairs to PR #35 without skipping tests or changing expected roots.
+- [x] Record failing jobs and preserve their diagnostics at the submitted head.
+- [x] Restore complete native SDK022 EF harness dispatch without dropping original authentication or requests.
+- [x] Sort the two reported manifests without changing dependency versions.
+- [x] Repair the bounded-bitlist signer fixture while asserting the same aggregate root and participating bits.
+- [x] Regenerate the VC CLI reference and repeat the help consistency check.
+- [x] Add mainnet/minimal file-loader regressions using unchanged independent fixture bytes and roots; reject retained SDK022 transitions.
+- [x] Run the complete workspace check with the declared Rust 1.99.1 MSRV.
+- [x] Run both new EF regressions, the real aggregate signer regression, and all ten unchanged native schema/vector tests.
+- [x] Run complete mainnet/minimal workspace Clippy, including tests and benches, with Rust 1.100.1 and the unchanged lint rules.
+- [x] Recheck the final code with Rust 1.99.1 and match all 13 changed Rust/Cargo inputs against the independently built source.
+- [x] Run the existing SDK022 XMSS known-answer, mutation, root and cache tests after the Clippy-only test rewrite.
+- [x] Commit and push the CI repairs to PR #35 without skipping tests or changing expected roots.

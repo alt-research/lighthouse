@@ -1,0 +1,116 @@
+name: GAR image
+
+# Builds the PQ / EIP-8288 Lighthouse image (lighthouse, lcli) and pushes it
+# to Artifact Registry.
+#
+# - Push a pq8288-devnet-* tag whose commit carries this workflow, or
+# - run it by hand from stable, optionally with `ref` set to an older tag
+#   (for example pq8288-devnet-20261209-rc2) that predates this workflow.
+
+on:
+  push:
+    tags: ["pq8288-devnet-*"]
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: "Tag, branch or commit to build (empty: the selected branch)"
+        required: false
+        default: ""
+
+concurrency:
+  group: ${{ github.workflow }}-${{ inputs.ref || github.ref }}
+  cancel-in-progress: false
+
+env:
+  # Full image path (<region>-docker.pkg.dev/<project>/<repository>/<image>).
+  GAR_IMAGE: ${{ vars.GAR_IMAGE }}
+  PLATFORM: linux/amd64
+
+jobs:
+  build-docker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          sudo docker image prune --all --force
+          df -h /
+
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref || github.ref }}
+
+      - name: Source revision
+        id: src
+        run: |
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          echo "short=$(git rev-parse --short=12 HEAD)" >> "$GITHUB_OUTPUT"
+          ref='${{ inputs.ref || github.ref_name }}'
+          echo "ref=${ref//\//-}" >> "$GITHUB_OUTPUT"
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Authenticate to GCP
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GCP_ARTIFACT_WRITER_SERVICE_ACCOUNT }}
+
+      - name: Set up Cloud SDK
+        uses: google-github-actions/setup-gcloud@v2
+
+      - name: Configure Docker for GAR
+        run: gcloud auth configure-docker "${GAR_IMAGE%%/*}" --quiet
+
+      - name: Docker metadata
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: |
+            ${{ env.GAR_IMAGE }}
+          tags: |
+            type=raw,value=${{ steps.src.outputs.ref }}
+            type=raw,value=sha-${{ steps.src.outputs.short }}
+            type=raw,value=${{ steps.src.outputs.sha }}
+          labels: |
+            org.opencontainers.image.revision=${{ steps.src.outputs.sha }}
+
+      - name: Build and push
+        id: build
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: Dockerfile
+          platforms: ${{ env.PLATFORM }}
+          build-args: |
+            SOURCE_REVISION=${{ steps.src.outputs.sha }}
+            FEATURES=spec-minimal,portable
+            LCLI_FEATURES=portable
+            CARGO_BUILD_JOBS=2
+          push: true
+          provenance: false
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha,scope=eth2030-lighthouse
+          cache-to: type=gha,scope=eth2030-lighthouse,mode=max
+
+      - name: Summarize image
+        env:
+          TAGS: ${{ steps.meta.outputs.tags }}
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: |
+          {
+            echo "## Lighthouse PQ image pushed"
+            echo ""
+            echo '```'
+            echo "${TAGS}"
+            echo '```'
+            echo ""
+            echo "Digest: ${DIGEST}"
+          } >> "${GITHUB_STEP_SUMMARY}"

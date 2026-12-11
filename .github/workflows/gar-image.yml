@@ -31,7 +31,7 @@ concurrency:
 
 env:
   # Full image path (<region>-docker.pkg.dev/<project>/<repository>/<image>).
-  GAR_IMAGE: ${{ vars.GAR_IMAGE }}
+  GAR_IMAGE: ${{ secrets.GAR_IMAGE }}
   PLATFORM: linux/amd64
   # Branch pushes register/test the workflow; only tags and explicit dispatch publish.
   PUBLISH: ${{ (github.event_name == 'workflow_dispatch' && inputs.publish) || (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')) }}
@@ -60,8 +60,8 @@ jobs:
       - name: Validate publication settings
         if: env.PUBLISH == 'true'
         env:
-          WIF_PROVIDER: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
-          WRITER_ACCOUNT: ${{ vars.GCP_ARTIFACT_WRITER_SERVICE_ACCOUNT }}
+          WIF_PROVIDER: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          WRITER_ACCOUNT: ${{ secrets.GCP_ARTIFACT_WRITER_SERVICE_ACCOUNT }}
         run: |
           test -n "$GAR_IMAGE" || { echo "::error::Set GAR_IMAGE before publishing"; exit 1; }
           test -n "$WIF_PROVIDER" || { echo "::error::Set GCP_WORKLOAD_IDENTITY_PROVIDER before publishing"; exit 1; }
@@ -142,8 +142,8 @@ jobs:
         if: env.PUBLISH == 'true'
         uses: google-github-actions/auth@v2
         with:
-          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
-          service_account: ${{ vars.GCP_ARTIFACT_WRITER_SERVICE_ACCOUNT }}
+          workload_identity_provider: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ secrets.GCP_ARTIFACT_WRITER_SERVICE_ACCOUNT }}
 
       - name: Set up Cloud SDK
         if: env.PUBLISH == 'true'

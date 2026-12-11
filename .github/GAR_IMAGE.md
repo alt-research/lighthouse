@@ -32,7 +32,8 @@ The existing RC tags do not need to be changed or recreated.
 ## Publication settings
 
 Before using `publish=true` or pushing a new `pq8288-devnet-*` tag, configure
-these repository variables (or organization variables available to this repo):
+these repository secrets (or organization secrets available to this repo).
+Secrets keep the values masked in public run logs:
 
 - `GAR_IMAGE`: full repository-specific image path,
   `REGION-docker.pkg.dev/PROJECT/REPOSITORY/IMAGE`.

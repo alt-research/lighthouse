@@ -40,6 +40,45 @@ mod tests {
     };
 
     #[test]
+    fn public8288_body_preserves_explicit_empty_and_nonempty_proof() {
+        use crate::StoreOp;
+        type E = MinimalEthSpec;
+        let mut spec = ForkName::Gloas.make_genesis_spec(E::default_spec());
+        spec.consensus_profile = types::ConsensusProfile::Public8288;
+        let db = HotColdDB::<E, MemoryStore, MemoryStore>::open_ephemeral(
+            StoreConfig::default(),
+            Arc::new(spec),
+        )
+        .unwrap();
+        for bytes in [vec![], vec![1, 2, 3]] {
+            let root = Hash256::repeat_byte(7);
+            let mut message = types::ExecutionPayloadEnvelopeGloas::<E>::empty();
+            message.beacon_block_root = root;
+            message.payload.dependency_proof =
+                Some(types::DependencyProof8288::new(bytes).unwrap());
+            let envelope = Arc::new(types::SignedExecutionPayloadEnvelopeGloas {
+                message,
+                signature: bls::Signature::empty(),
+            });
+            db.do_atomically_with_block_and_blobs_cache(vec![StoreOp::PutPayloadEnvelope(
+                root,
+                envelope.clone(),
+            )])
+            .unwrap();
+            assert_eq!(
+                db.get_signed_payload_envelope(&root)
+                    .unwrap()
+                    .unwrap()
+                    .as_ssz_bytes(),
+                envelope.as_ssz_bytes()
+            );
+            db.do_atomically_with_block_and_blobs_cache(vec![StoreOp::DeletePayload(root)])
+                .unwrap();
+            assert!(db.get_signed_payload_envelope(&root).unwrap().is_none());
+        }
+    }
+
+    #[test]
     fn current_authentication_survives_body_pruning_and_is_deleted_with_its_summary() {
         use crate::{KeyValueStore, KeyValueStoreOp, StoreOp};
         use ssz::Decode;

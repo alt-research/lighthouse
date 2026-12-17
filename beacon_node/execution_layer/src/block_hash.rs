@@ -33,7 +33,9 @@ pub fn calculate_execution_block_hash_with_profile<E: EthSpec>(
     execution_requests: Option<ExecutionRequestsRef<E>>,
     profile: types::ConsensusProfile,
 ) -> Result<(ExecutionBlockHash, Hash256), crate::Error> {
-    let commitments = if profile.is_dependency8288() {
+    let commitments = if profile == types::ConsensusProfile::Public8288 {
+        crate::public8288::commitments(payload)
+    } else if profile.is_dependency8288() {
         crate::dependency8288::dependency_commitments(payload, profile)
     } else {
         crate::pq8288::dependency_commitments(payload)

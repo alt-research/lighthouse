@@ -310,6 +310,11 @@ fn main() {
                 .display_order(0)
         )
         .arg(
+            Arg::new("experimental-public8288")
+                .long("experimental-public8288").global(true).action(ArgAction::SetTrue)
+                .help("Enable the independent experimental eth2030-8288-p0-v6 genesis")
+        )
+        .arg(
             Arg::new("testnet-dir")
                 .short('t')
                 .long("testnet-dir")
@@ -441,6 +446,13 @@ fn main() {
     }
 
     let result = get_eth2_network_config(&matches).and_then(|eth2_network_config| {
+        if matches.get_flag("experimental-public8288")
+            != (eth2_network_config.config.consensus_profile == types::ConsensusProfile::Public8288)
+        {
+            return Err(
+                "--experimental-public8288 and eth2030-8288-p0-v6 must be selected together".into(),
+            );
+        }
         let eth_spec_id = eth2_network_config.eth_spec_id()?;
 
         // boot node subcommand circumvents the environment
@@ -562,8 +574,9 @@ fn run<E: EthSpec>(
                     .join("logs"),
             ),
             Some(("validator_client", vc_matches)) => {
-                let base_path = if vc_matches.contains_id("validators-dir") {
-                    parse_path_or_default(vc_matches, "validators-dir")?
+                let base_path = if let Some(path) = vc_matches.get_one::<PathBuf>("validators_dir")
+                {
+                    path.clone()
                 } else {
                     parse_path_or_default(matches, "datadir")?.join(DEFAULT_VALIDATOR_DIR)
                 };

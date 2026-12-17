@@ -212,6 +212,18 @@ impl<T: BeaconChainTypes> PayloadEnvelopeStreamer<T> {
             _ => EnvelopeAuthentication::Gloas,
         };
 
+        if self.spec.consensus_profile == types::ConsensusProfile::Public8288 {
+            return match self.adapter.get_public_envelope(beacon_block_root) {
+                Ok(Some(envelope)) => LoadedEnvelope::Complete(Ok(Some(Arc::new(
+                    SignedExecutionPayloadEnvelope::Gloas(envelope),
+                )))),
+                Ok(None) => LoadedEnvelope::NeedsPayload {
+                    summary: Box::new(summary),
+                    authentication,
+                },
+                Err(error) => LoadedEnvelope::Complete(Err(BeaconChainError::DBError(error))),
+            };
+        }
         match self.adapter.get_payload_body(beacon_block_root) {
             Ok(Some(payload_body)) => LoadedEnvelope::Complete(Ok(Some(Arc::new(
                 native_envelope(summary.into_envelope(payload_body), authentication),
@@ -392,14 +404,15 @@ fn reconstruct_envelope_from_body<E: EthSpec>(
                 expected_payload_hash,
             ))?;
     let dependency_proof = payload_body.dependency_proof;
-    let envelope = native_envelope(
-        summary.into_envelope_from_payload_body(
-            payload_body.transactions,
-            withdrawals,
-            block_access_list,
-        ),
-        authentication,
+    let mut projected = summary.into_envelope_from_payload_body(
+        payload_body.transactions,
+        withdrawals,
+        block_access_list,
     );
+    if profile == types::ConsensusProfile::Public8288 {
+        projected.message.payload.dependency_proof = dependency_proof.clone();
+    }
+    let envelope = native_envelope(projected, authentication);
     if dependency_proof
         .as_ref()
         .is_some_and(|proof| envelope.payload().dependency_proof.as_ref() != Some(proof))

@@ -703,11 +703,12 @@ impl<E: EthSpec, Hot: ItemStore, Cold: ItemStore> HotColdDB<E, Hot, Cold> {
         let Some(summary) = self.get_payload_envelope_summary(block_root)? else {
             return Ok(None);
         };
-        let Some(payload_body) = self.get_payload_body(block_root)? else {
+        let Some((body, proof)) = self.payload_body_parts(block_root)? else {
             return Ok(None);
         };
-
-        Ok(Some(summary.into_envelope(payload_body)))
+        let mut envelope = summary.into_envelope(body);
+        envelope.message.payload.dependency_proof = proof;
+        Ok(Some(envelope))
     }
 
     pub fn get_pq_payload_envelope_auth(
@@ -831,10 +832,27 @@ impl<E: EthSpec, Hot: ItemStore, Cold: ItemStore> HotColdDB<E, Hot, Cold> {
         &self,
         block_root: &Hash256,
     ) -> Result<Option<ExecutionPayloadBody<E>>, Error> {
-        self.hot_db
+        Ok(self.payload_body_parts(block_root)?.map(|(body, _)| body))
+    }
+
+    // P0 has no PQ authentication record. Keep proof availability atomic with
+    // the prunable payload. Historical body layouts remain exactly unchanged.
+    fn payload_body_parts(
+        &self,
+        block_root: &Hash256,
+    ) -> Result<Option<(ExecutionPayloadBody<E>, Option<types::DependencyProof8288>)>, Error> {
+        let Some(bytes) = self
+            .hot_db
             .get_bytes(DBColumn::PayloadBody, block_root.as_slice())?
-            .map(|bytes| ExecutionPayloadBody::from_ssz_bytes(&bytes).map_err(Error::from))
-            .transpose()
+        else {
+            return Ok(None);
+        };
+        if self.spec.consensus_profile == types::ConsensusProfile::Public8288 {
+            let (body, proof) =
+                <(ExecutionPayloadBody<E>, types::DependencyProof8288)>::from_ssz_bytes(&bytes)?;
+            return Ok(Some((body, Some(proof))));
+        }
+        Ok(Some((ExecutionPayloadBody::from_ssz_bytes(&bytes)?, None)))
     }
 
     /// Check if the persistent payload envelope summary exists on disk.
@@ -1172,13 +1190,19 @@ impl<E: EthSpec, Hot: ItemStore, Cold: ItemStore> HotColdDB<E, Hot, Cold> {
         ops.push(KeyValueStoreOp::PutKeyValue(
             DBColumn::PayloadBody,
             key.as_slice().into(),
-            // The tuple has the same SSZ container layout as `ExecutionPayloadBody`.
-            (
-                &payload.transactions,
-                &payload.withdrawals,
-                &payload.block_access_list,
-            )
-                .as_ssz_bytes(),
+            {
+                let body = (
+                    &payload.transactions,
+                    &payload.withdrawals,
+                    &payload.block_access_list,
+                );
+                match (&payload.dependency_proof, self.spec.consensus_profile) {
+                    (Some(proof), types::ConsensusProfile::Public8288) => {
+                        (body, proof).as_ssz_bytes()
+                    }
+                    _ => body.as_ssz_bytes(),
+                }
+            },
         ));
 
         self.payload_envelope_summary_as_kv_store_op(key, envelope, ops);

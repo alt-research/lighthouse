@@ -67,6 +67,8 @@ pub enum ConsensusProfile {
     Dependency8288Pq022,
     #[serde(rename = "eip8288-7188434f-pq780d3d1f-il-v1")]
     Dependency8288Pq022Material,
+    #[serde(rename = "eth2030-8288-p0-v6")]
+    Public8288,
 }
 
 impl ConsensusProfile {
@@ -125,7 +127,8 @@ impl ConsensusProfile {
     pub fn is_dependency8288(&self) -> bool {
         matches!(
             self,
-            Self::Dependency8288Genesis
+            Self::Public8288
+                | Self::Dependency8288Genesis
                 | Self::Dependency8288Pq022
                 | Self::Dependency8288Pq022Material
         )
@@ -146,6 +149,7 @@ impl ConsensusProfile {
     pub fn reference_revision(self) -> Option<&'static str> {
         match self {
             Self::Historical => None,
+            Self::Public8288 => Some("d2021d2719235f0df4726a1d330502cb15aa8ea3"),
             Self::Dependency8288Pq022 | Self::Dependency8288Pq022Material => {
                 Some("780d3d1f6f2d70e54adf277ae124a53b95011bc2")
             }
@@ -519,6 +523,25 @@ impl ChainSpec {
         }
         let scheduled =
             |epoch: Option<Epoch>| epoch.filter(|epoch| *epoch != self.far_future_epoch);
+        if self.consensus_profile == ConsensusProfile::Public8288 {
+            if self.gloas_fork_epoch != Some(Epoch::new(0))
+                || self.gloas_fork_version != [0x82, 0x88, 0, 6]
+                || self.deposit_chain_id != 8288002
+                || self.deposit_network_id != 8288002
+                || [
+                    self.heze_fork_epoch,
+                    self.eip8483_fork_epoch,
+                    self.pq_fork_epoch,
+                ]
+                .into_iter()
+                .any(|e| scheduled(e).is_some())
+            {
+                return Err(
+                    "Public8288 requires isolated BLS Gloas genesis 0x82880006 on 8288002".into(),
+                );
+            }
+            return Ok(());
+        }
         if self.consensus_profile.is_integrated_heze()
             && scheduled(self.eip8483_fork_epoch).is_some()
         {
@@ -5866,5 +5889,32 @@ mod native_il_material_profile_tests {
         spec.max_transactions_bytes_per_inclusion_list = 8193;
         assert!(spec.validate_consensus_profile().is_err());
         old.validate_consensus_profile().unwrap();
+    }
+}
+
+#[cfg(test)]
+mod public8288_tests {
+    use super::*;
+    #[test]
+    fn public8288_isolated_bls_genesis() {
+        let mut spec = ChainSpec::minimal();
+        spec.consensus_profile = ConsensusProfile::Public8288;
+        assert!(spec.validate_consensus_profile().is_err());
+        spec.gloas_fork_epoch = Some(Epoch::new(0));
+        spec.gloas_fork_version = [0x82, 0x88, 0, 6];
+        spec.deposit_chain_id = 8288002;
+        spec.deposit_network_id = 8288002;
+        spec.heze_fork_epoch = None;
+        spec.pq_fork_epoch = None;
+        spec.eip8483_fork_epoch = None;
+        spec.validate_consensus_profile().unwrap();
+        assert_eq!(spec.fork_name_at_epoch(Epoch::new(0)), ForkName::Gloas);
+        assert!(spec.consensus_profile.has_dependency_proof_transport());
+        assert!(!spec.consensus_profile.is_pq022());
+        spec.pq_fork_epoch = Some(Epoch::new(5));
+        assert!(spec.validate_consensus_profile().is_err());
+        spec.pq_fork_epoch = None;
+        spec.gloas_fork_version = [0x82, 0x88, 0, 4];
+        assert!(spec.validate_consensus_profile().is_err());
     }
 }

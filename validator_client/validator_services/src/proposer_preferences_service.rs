@@ -136,13 +136,22 @@ impl<S: ValidatorStore + 'static, T: SlotClock + 'static> ProposerPreferencesSer
                 continue;
             }
 
-            let (dependent_root, duties) = {
+            let (dependent_root, mut duties) = {
                 let proposers = self.duties_service.proposers.read();
                 match proposers.get(&epoch) {
                     Some((root, duties)) => (*root, duties.clone()),
                     None => continue,
                 }
             };
+
+            // A stale duty rejects the entire preference batch and leaves
+            // upcoming slots stuck retrying after a restart or root change.
+            if self.chain_spec.consensus_profile == types::ConsensusProfile::Public8288 {
+                let Some(now) = self.slot_clock.now() else {
+                    continue;
+                };
+                duties.retain(|duty| duty.slot > now);
+            }
 
             let published = published_preferences
                 .entry((epoch, dependent_root))

@@ -11,6 +11,7 @@ mod pq022_signer;
 mod pq_bench;
 mod pq_builder_registration_pop;
 mod pq_genesis;
+mod public8288;
 mod skip_slots;
 mod state_root;
 mod transition_blocks;
@@ -667,6 +668,7 @@ fn main() {
         )
         .subcommand(pq_builder_registration_pop::cli())
         .subcommand(pq_genesis::cli())
+        .subcommand(public8288::cli())
         .subcommand(pq022_signer::keygen_cli())
         .subcommand(pq022_signer::init_cli())
         .subcommand(pq022_requests::cli())
@@ -916,6 +918,9 @@ fn run<E: EthSpec>(env_builder: EnvironmentBuilder<E>, matches: &ArgMatches) -> 
             pq022_signer::init::<E>(get_network_config()?, matches)
         }
         Some(("pq-genesis", matches)) => pq_genesis::run::<E>(get_network_config()?, matches),
+        Some(("public8288-devnet", matches)) => {
+            public8288::run::<E>(get_network_config()?, matches)
+        }
         Some(("pq-bench", matches)) => {
             pq_bench::run(matches).map_err(|e| format!("Failed to run pq-bench command: {}", e))
         }

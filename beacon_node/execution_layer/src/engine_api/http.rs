@@ -647,6 +647,7 @@ impl<T: Clone> CachedResponse<T> {
 pub struct HttpJsonRpc {
     private_pq8288: bool,
     dependency8288: bool,
+    public8288: bool,
     native_pq_il: bool,
     native_pq_material: bool,
     pub client: Client,
@@ -670,6 +671,7 @@ impl HttpJsonRpc {
             engine_version_cache: Mutex::new(None),
             auth: None,
             private_pq8288: false,
+            public8288: false,
             dependency8288: false,
             native_pq_il: false,
             native_pq_material: false,
@@ -689,6 +691,7 @@ impl HttpJsonRpc {
             engine_version_cache: Mutex::new(None),
             auth: Some(auth),
             private_pq8288: false,
+            public8288: false,
             dependency8288: false,
             native_pq_il: false,
             native_pq_material: false,
@@ -707,6 +710,7 @@ impl HttpJsonRpc {
     pub fn with_consensus_profile(mut self, profile: types::ConsensusProfile) -> Self {
         self.private_pq8288 = profile.is_private_pq8288();
         self.dependency8288 = profile.is_dependency8288();
+        self.public8288 = profile == types::ConsensusProfile::Public8288;
         self.native_pq_il = profile.is_pq022();
         self.native_pq_material = profile.requires_native_il_materials();
         self
@@ -1354,10 +1358,14 @@ impl HttpJsonRpc {
         payload_id: PayloadId,
     ) -> Result<GetPayloadResponse<E>, Error> {
         if self.has_dependency_proof_transport()
-            && !matches!(fork_name, ForkName::PqCurrent | ForkName::Pq022)
+            && if self.public8288 {
+                fork_name != ForkName::Gloas
+            } else {
+                !matches!(fork_name, ForkName::PqCurrent | ForkName::Pq022)
+            }
         {
             return Err(Error::UnsupportedForkVariant(
-                "private PQ8288 requires PQ from genesis".into(),
+                "8288 payload requested for incompatible genesis fork".into(),
             ));
         }
         let method = if self.has_dependency_proof_transport() {
@@ -3087,6 +3095,26 @@ mod private_pq8288_tests {
             dependency_proof: Some(types::DependencyProof8288::empty()),
             ..Default::default()
         }
+    }
+
+    #[tokio::test]
+    async fn public8288_engine_requires_gloas_and_v8() {
+        let server = MockServer::unit_testing();
+        let api = client(&server, true, false).with_consensus_profile(ConsensusProfile::Public8288);
+        let _ = api.get_payload_v6::<Spec>(ForkName::Gloas, [0; 8]).await;
+        assert_eq!(last(&server)["method"], "engine_getPayloadV8");
+        for fork in [ForkName::PqCurrent, ForkName::Pq022] {
+            assert!(matches!(
+                api.get_payload_v6::<Spec>(fork, [0; 8]).await,
+                Err(Error::UnsupportedForkVariant(_))
+            ));
+        }
+        assert!(matches!(
+            client(&server, true, true)
+                .get_payload_v6::<Spec>(ForkName::Gloas, [0; 8])
+                .await,
+            Err(Error::UnsupportedForkVariant(_))
+        ));
     }
 
     #[tokio::test]

@@ -835,3 +835,9 @@ correctness, with no prover implementation or tuning changes.
 - [x] Enforce the native aggregation-bit and indexed-attester maximum at construction/JSON/SSZ boundaries, using the selected preset's committee product.
 - [x] Preserve progressive tree hashing and all52 original valid fixtures, historical types, request/operation limits and runtime guards.
 - [ ] Add exact/max+1 tests inside enclosing native containers for mainnet/minimal; qualify all affected builds, native/legacy/regression matrices and final source-bound shipping.
+
+## Public 8288 proposer wakeups
+
+- [ ] Correlate the missed P0 slots with proposer requests on both validators.
+- [ ] Recheck wall time at proposal boundaries only for the experimental Public8288 profile.
+- [ ] Cover early wakeups, rollback and late delivery, then build and check the controlled client.

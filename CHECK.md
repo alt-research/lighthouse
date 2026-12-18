@@ -838,6 +838,8 @@ correctness, with no prover implementation or tuning changes.
 
 ## Public 8288 proposer wakeups
 
-- [ ] Correlate the missed P0 slots with proposer requests on both validators.
-- [ ] Recheck wall time at proposal boundaries only for the experimental Public8288 profile.
-- [ ] Cover early wakeups, rollback and late delivery, then build and check the controlled client.
+- [x] Correlate the missed P0 slots with proposer requests on both validators.
+- [x] Recheck wall time at proposal boundaries only for the experimental Public8288 profile.
+- [x] Cover early wakeups, rollback and late delivery, then build and check the controlled client.
+- [x] Check early payload preparation and zero lookahead on Public8288.
+- [ ] Demonstrate continuous finality, zero missed votes and all intervals below five seconds together under contention.

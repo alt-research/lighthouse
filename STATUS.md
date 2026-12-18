@@ -1,3 +1,9 @@
+## 2026-12-18 · Public 8288 proposal and payload timing
+
+Public8288 rechecks the slot clock after early wakeups for proposer polling and payload preparation. Locked Cargo check, both timing tests and the minimal preset build passed. Other profiles keep their scheduling behavior.
+
+The controlled run covered 1280 two second Silver slots from genesis. All 7680 positions passed first read and canonical inclusion. All 7666 PTC acknowledgements matched and the three peers finalized epochs 2 through 38. The four EL streams completed 853 rounds with a maximum interval of 3070.230 ms. On a separate four second chain using the same GPU, both execution clients verified 674 real P0 transactions and the Lighthouse peers finalized epochs 2 through 85. EL2 recorded one 5085 ms interval. The repeat timed out in round 71 and had an eight second P0 block gap. Joint acceptance remains open. The P0 lock, SDK022, historical 8288, signing history and defaults remain unchanged.
+
 ## 2026-12-08: History-bound builder journal checkpoint foundation
 
 The existing key/genesis-scoped complete SQLite history can atomically retain a

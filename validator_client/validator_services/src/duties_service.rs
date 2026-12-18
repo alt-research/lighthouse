@@ -711,17 +711,32 @@ pub fn start_update_service<S: ValidatorStore + 'static, T: SlotClock + 'static>
     let duties_service = core_duties_service.clone();
     core_duties_service.executor.spawn(
         async move {
+            let clock = &duties_service.slot_clock;
+            let public =
+                duties_service.spec.consensus_profile == types::ConsensusProfile::Public8288;
+            let mut previous = if public { clock.now() } else { None };
             loop {
-                if let Some(duration) = duties_service.slot_clock.duration_to_next_slot() {
+                let slot = if public {
+                    match public_proposer_wake(clock, previous) {
+                        ProposerWake::Sleep(duration) => {
+                            sleep(duration).await;
+                            continue;
+                        }
+                        ProposerWake::Poll(slot) => {
+                            previous = Some(slot);
+                            Some(slot)
+                        }
+                    }
+                } else if let Some(duration) = clock.duration_to_next_slot() {
                     sleep(duration).await;
+                    clock.now()
                 } else {
-                    // Just sleep for one slot if we are unable to read the system clock, this gives
-                    // us an opportunity for the clock to eventually come good.
-                    sleep(duties_service.slot_clock.slot_duration()).await;
+                    sleep(clock.slot_duration()).await;
                     continue;
-                }
+                };
 
-                if let Err(e) = poll_beacon_proposers(&duties_service, &mut block_service_tx).await
+                if let Err(e) =
+                    poll_beacon_proposers(&duties_service, &mut block_service_tx, slot).await
                 {
                     error!(
                         error = ?e,
@@ -2030,6 +2045,37 @@ async fn fill_in_selection_proofs_selections_endpoint<
     }
 }
 
+#[derive(Debug, PartialEq)]
+enum ProposerWake {
+    Sleep(Duration),
+    Poll(Slot),
+}
+
+/// Timer deadlines are monotonic but the slot clock can move backwards. An early poll
+/// can spend the next slot boundary fetching duties for the previous slot. Sample once
+/// and keep the selected slot through dispatch. Skip stale slots after a long poll.
+fn public_proposer_wake<T: SlotClock>(clock: &T, previous: Option<Slot>) -> ProposerWake {
+    let Some(now) = clock.now_duration() else {
+        return ProposerWake::Sleep(clock.slot_duration());
+    };
+    let Some(slot) = clock.slot_of(now) else {
+        return ProposerWake::Sleep(
+            clock
+                .genesis_duration()
+                .saturating_sub(now)
+                .max(Duration::from_millis(1)),
+        );
+    };
+    if previous.is_none_or(|last| slot > last) {
+        return ProposerWake::Poll(slot);
+    }
+    let remaining = clock
+        .start_of(slot + 1)
+        .and_then(|start| start.checked_sub(now))
+        .unwrap_or_else(|| clock.slot_duration());
+    ProposerWake::Sleep(remaining.max(Duration::from_millis(1)))
+}
+
 /// Download the proposer duties for the current epoch and store them in `duties_service.proposers`.
 /// If there are any proposer for this slot, send out a notification to the block proposers.
 ///
@@ -2056,16 +2102,14 @@ async fn fill_in_selection_proofs_selections_endpoint<
 async fn poll_beacon_proposers<S: ValidatorStore, T: SlotClock + 'static>(
     duties_service: &DutiesService<S, T>,
     block_service_tx: &mut Sender<BlockServiceNotification>,
+    slot: Option<Slot>,
 ) -> Result<(), Error<S::Error>> {
     let _timer = validator_metrics::start_timer_vec(
         &validator_metrics::DUTIES_SERVICE_TIMES,
         &[validator_metrics::UPDATE_PROPOSERS],
     );
 
-    let current_slot = duties_service
-        .slot_clock
-        .now()
-        .ok_or(Error::UnableToReadSlotClock)?;
+    let current_slot = slot.ok_or(Error::UnableToReadSlotClock)?;
     let current_epoch = current_slot.epoch(S::E::slots_per_epoch());
 
     // Notify the block proposal service for any proposals that we have in our cache.
@@ -2475,6 +2519,36 @@ async fn notify_block_production_service<S: ValidatorStore>(
 #[cfg(test)]
 mod test {
     use super::*;
+
+    #[test]
+    fn public_proposer_rechecks_early_timer_and_does_not_replay_after_rollback() {
+        use ProposerWake::{Poll, Sleep};
+        let clock =
+            slot_clock::ManualSlotClock::new(Slot::new(0), Duration::ZERO, Duration::from_secs(4));
+        let last = Some(Slot::new(358));
+        clock.set_slot(358);
+        clock.advance_time(Duration::from_millis(3997));
+        assert_eq!(
+            public_proposer_wake(&clock, last),
+            Sleep(Duration::from_millis(3))
+        );
+        clock.advance_time(Duration::from_millis(3));
+        assert_eq!(public_proposer_wake(&clock, last), Poll(Slot::new(359)));
+        let last = Some(Slot::new(359));
+        clock.set_slot(358);
+        assert_eq!(
+            public_proposer_wake(&clock, last),
+            Sleep(Duration::from_secs(4))
+        );
+        clock.set_slot(359);
+        assert_eq!(
+            public_proposer_wake(&clock, last),
+            Sleep(Duration::from_secs(4))
+        );
+        clock.set_slot(362);
+        assert_eq!(public_proposer_wake(&clock, last), Poll(Slot::new(362)));
+        assert_eq!(public_proposer_wake(&clock, None), Poll(Slot::new(362)));
+    }
 
     #[test]
     fn measurement_supersession_requires_a_known_future_cutoff() {

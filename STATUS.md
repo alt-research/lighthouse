@@ -1,3 +1,9 @@
+## 2026-12-20 · Public8288 ready-channel retry and isolated repeat
+
+Lighthouse 9464277fd reserves ready-channel capacity for deferred Public8288 envelopes and permits one bounded 25 ms retry. Repeated wakeups leave that timer alone. Ten envelope tests, locked package checks and the minimal build passed. Both peers imported all 32 deferred receipts within 80 ms of deferral. Channel saturation was tested separately. See docs/reviews/public8288-silver-repeat.md in ETH2030.
+
+From Silver genesis all 24,576 positions and 24,512 scheduled PTC publication counts passed across 4,096 two-second slots. Silver finalized epochs 2–129 consecutively. The P0 peers finalized all 2,084 signed transactions with a maximum interval of 4,569 ms across six series. All 6,528 prior signing files and 2,730 earlier evidence files matched by hash. SDK022, historical 8288, P0 pins and defaults are unchanged.
+
 ## 2026-12-20 · Public8288 deferred envelope registration
 
 The first isolated trial lost slot 70 after a peer imported the slot 69 envelope about four seconds after the block. Public8288 now rechecks fork choice after registering a deferred envelope and wakes the matching root through the same queue. The minimal build at ae08f7636 passed locked package checks and nine envelope tests. The full repeat saw 24 deferred receipts across both peers. All had matching imports within 81 ms of the logged receipt. The repeat does not identify which notification released each envelope.

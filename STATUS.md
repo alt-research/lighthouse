@@ -1,3 +1,9 @@
+## 2026-12-20 · Public8288 deferred envelope registration
+
+The first isolated trial lost slot 70 after a peer imported the slot 69 envelope about four seconds after the block. Public8288 now rechecks fork choice after registering a deferred envelope and wakes the matching root through the same queue. The minimal build at ae08f7636 passed locked package checks and nine envelope tests. The full repeat saw 24 deferred receipts across both peers. All had matching imports within 81 ms of the logged receipt. The repeat does not identify which notification released each envelope.
+
+With EL 83ed629a the two peers finalized 2,084 signed P0 transactions across consecutive finalized epochs 2–261. Maximum EL import intervals were 4,488 and 4,419 ms. The concurrent Silver network met all 24,576 first-read positions and 24,490 scheduled PTC publications across 4,096 two-second slots from genesis. All three nodes finalized epochs 2–129. See the ETH2030 report in docs/reviews/public8288-silver-isolation.md. The previous failure remains recorded. Historical signing state, SDK022, legacy 8288, the P0 lock and default profiles are unchanged.
+
 ## 2026-12-18 · Public 8288 proposal and payload timing
 
 Public8288 rechecks the slot clock after early wakeups for proposer polling and payload preparation. Locked Cargo check, both timing tests and the minimal preset build passed. Other profiles keep their scheduling behavior.

@@ -843,3 +843,9 @@ correctness, with no prover implementation or tuning changes.
 - [x] Cover early wakeups, rollback and late delivery, then build and check the controlled client.
 - [x] Check early payload preparation and zero lookahead on Public8288.
 - [ ] Demonstrate continuous finality, zero missed votes and all intervals below five seconds together under contention.
+
+## Public8288 deferred payload envelope race
+
+- [ ] Recheck fork choice after queue registration and release only the matching envelope.
+- [ ] Exercise both arrival orders, unrelated roots, repeated notifications and the timeout.
+- [ ] Verify the isolated profile with the minimal Lighthouse build.

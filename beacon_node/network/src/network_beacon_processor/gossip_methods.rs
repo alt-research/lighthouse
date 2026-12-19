@@ -4867,6 +4867,10 @@ impl<T: BeaconChainTypes> NetworkBeaconProcessor<T> {
                             }
                         });
 
+                        let public = self.chain.spec.consensus_profile == types::ConsensusProfile::Public8288;
+                        if public {
+                            info!(slot = %envelope_slot, root = ?block_root, "Deferred P0 envelope received");
+                        }
                         if !self.submit_reprocess(ReprocessQueueMessage::UnknownBlockForEnvelope(
                             QueuedGossipEnvelope {
                                 beacon_block_slot: envelope_slot,
@@ -4880,6 +4884,14 @@ impl<T: BeaconChainTypes> NetworkBeaconProcessor<T> {
                                 ?block_root,
                                 "Failed to defer envelope import"
                             );
+                        } else if public && self.chain.block_is_known_to_fork_choice(&block_root) {
+                            // The import notification can precede registration when
+                            // verification and import run on different workers. Both
+                            // messages use the same FIFO. The original callback still
+                            // performs full gossip verification on every release.
+                            if !self.submit_reprocess(ReprocessQueueMessage::Public8288EnvelopeReady { block_root }) {
+                                warn!(?block_root, "Public8288 envelope recheck queue full");
+                            }
                         }
                     }
 

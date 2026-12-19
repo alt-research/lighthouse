@@ -114,6 +114,9 @@ pub enum ReprocessQueueMessage {
     EarlyBlock(QueuedGossipBlock),
     /// An execution payload envelope that references a block not yet in fork choice.
     UnknownBlockForEnvelope(QueuedGossipEnvelope),
+    /// Public8288 fork choice already had the block after queue registration.
+    /// Only wake its envelope. This is not a block or payload import event.
+    Public8288EnvelopeReady { block_root: Hash256 },
     /// A verified execution payload envelope that arrived before its slot and should be queued
     /// until the slot arrives.
     EarlyEnvelope(QueuedGossipEnvelope),
@@ -667,6 +670,18 @@ impl<S: SlotClock> ReprocessQueue<S> {
         }
     }
 
+    fn release_envelope(&mut self, block_root: Hash256) {
+        if let Some((envelope, delay_key)) = self.awaiting_envelopes_per_root.remove(&block_root) {
+            self.envelope_delay_queue.remove(&delay_key);
+            if self.send_ready(ReadyWork::Envelope(envelope)).is_err() {
+                error!(
+                    ?block_root,
+                    "Failed to send envelope for reprocessing after block import"
+                );
+            }
+        }
+    }
+
     // Return the owned miss/work item for retry without an extra heap allocation.
     #[allow(clippy::result_large_err)]
     fn send_ready(&self, work: ReadyWork) -> Result<(), TrySendError<ReadyWork>> {
@@ -1040,19 +1055,11 @@ impl<S: SlotClock> ReprocessQueue<S> {
 
                 self.next_lc_update += 1;
             }
+            InboundEvent::Msg(Public8288EnvelopeReady { block_root }) => {
+                self.release_envelope(block_root);
+            }
             InboundEvent::Msg(BlockImported { block_root }) => {
-                // Unqueue the envelope we have for this root, if any.
-                if let Some((envelope, delay_key)) =
-                    self.awaiting_envelopes_per_root.remove(&block_root)
-                {
-                    self.envelope_delay_queue.remove(&delay_key);
-                    if self.send_ready(ReadyWork::Envelope(envelope)).is_err() {
-                        error!(
-                            ?block_root,
-                            "Failed to send envelope for reprocessing after block import"
-                        );
-                    }
-                }
+                self.release_envelope(block_root);
 
                 // Unqueue the attestations we have for this root, if any.
                 if let Some(queued_ids) = self.awaiting_attestations_per_root.remove(&block_root) {
@@ -2437,6 +2444,47 @@ mod tests {
         assert!(queue.awaiting_envelopes_per_root.is_empty());
         // Delay queue entry should also be cancelled.
         assert_eq!(queue.envelope_delay_queue.len(), 0);
+    }
+
+    #[tokio::test]
+    async fn public8288_envelope_import_between_lookup_and_enqueue() {
+        tokio::time::pause();
+        let root = Hash256::repeat_byte(0xaa);
+        let other = Hash256::repeat_byte(0xbb);
+        for imported_first in [false, true] {
+            let mut queue = test_queue();
+            let (tx, mut rx) = mpsc::channel(4);
+            queue.ready_work_tx = tx;
+            let import =
+                || InboundEvent::Msg(ReprocessQueueMessage::BlockImported { block_root: root });
+            let recheck = |block_root| {
+                InboundEvent::Msg(ReprocessQueueMessage::Public8288EnvelopeReady { block_root })
+            };
+            if imported_first {
+                queue.handle_message(import());
+            }
+            queue.handle_message(InboundEvent::Msg(
+                ReprocessQueueMessage::UnknownBlockForEnvelope(QueuedGossipEnvelope {
+                    beacon_block_slot: Slot::new(1),
+                    beacon_block_root: root,
+                    process_fn: Box::pin(async {}),
+                    measurement: None,
+                }),
+            ));
+            queue.handle_message(recheck(other));
+            assert!(rx.try_recv().is_err());
+            if !imported_first {
+                queue.handle_message(import());
+            }
+            queue.handle_message(recheck(root));
+            queue.handle_message(recheck(root));
+            assert!(
+                matches!(rx.try_recv(), Ok(ReadyWork::Envelope(e)) if e.beacon_block_root == root)
+            );
+            assert!(rx.try_recv().is_err());
+            assert!(queue.awaiting_envelopes_per_root.is_empty());
+            assert!(queue.envelope_delay_queue.is_empty());
+        }
     }
 
     #[tokio::test]

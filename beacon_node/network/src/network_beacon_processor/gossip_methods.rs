@@ -4871,14 +4871,18 @@ impl<T: BeaconChainTypes> NetworkBeaconProcessor<T> {
                         if public {
                             info!(slot = %envelope_slot, root = ?block_root, "Deferred P0 envelope received");
                         }
-                        if !self.submit_reprocess(ReprocessQueueMessage::UnknownBlockForEnvelope(
-                            QueuedGossipEnvelope {
-                                beacon_block_slot: envelope_slot,
-                                beacon_block_root: block_root,
-                                process_fn,
-                                measurement,
-                            },
-                        )) {
+                        let queued = QueuedGossipEnvelope {
+                            beacon_block_slot: envelope_slot,
+                            beacon_block_root: block_root,
+                            process_fn,
+                            measurement,
+                        };
+                        let message = if public {
+                            ReprocessQueueMessage::Public8288UnknownBlockForEnvelope(queued)
+                        } else {
+                            ReprocessQueueMessage::UnknownBlockForEnvelope(queued)
+                        };
+                        if !self.submit_reprocess(message) {
                             error!(
                                 %envelope_slot,
                                 ?block_root,

@@ -855,3 +855,8 @@ correctness, with no prover implementation or tuning changes.
 - [x] Review PRE3 recovery, deferred envelope ordering and live resource checks.
 - [x] Exercise identified edge cases and verify the exact source and build.
 - [x] Reconcile 4,096 Silver slots from genesis, both P0 imports and prior signing history.
+
+## P6 Public8288 proposer timing
+
+- [ ] Bound wall-clock resampling across genesis, forward steps and rollbacks.
+- [ ] Run locked checks and capture strict publication results.

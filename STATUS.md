@@ -1,3 +1,9 @@
+## 2026-12-21 · Public8288 proposer resampling
+
+The isolated proposer loop at `9f57dcd95` rechecks the wall clock within 25 ms of requested sleep and keeps its highest dispatched slot through rollback. The three proposer tests replay both P5 forward steps, genesis, rollback and a multi-slot gap. Locked cargo check, the targeted test suite and the optimized minimal development build passed. Slashing checks and the 500 ms publication limit are unchanged.
+
+With EL `c756d2f4`, the 32,768-user staggered replay passed 1,637 consecutive slots with a 92.013 ms maximum local delay. The original arrival pattern passed the publication check through 1,640 slots but failed the EL admission and transaction wait checks. A later EL repeat lost both GPU hosts at height 1,212. The complete trials observed no host step of at least 5 ms. A jump into an already late slot can still breach the deadline. See the ETH2030 P6 report in docs/reviews/public8288-p6-clock.md.
+
 ## 2026-12-20 · Public8288 ready-channel retry and isolated repeat
 
 Lighthouse 9464277fd reserves ready-channel capacity for deferred Public8288 envelopes and permits one bounded 25 ms retry. Repeated wakeups leave that timer alone. Ten envelope tests, locked package checks and the minimal build passed. Both peers imported all 32 deferred receipts within 80 ms of deferral. Channel saturation was tested separately. See docs/reviews/public8288-silver-repeat.md in ETH2030.

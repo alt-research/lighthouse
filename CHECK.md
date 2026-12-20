@@ -858,5 +858,5 @@ correctness, with no prover implementation or tuning changes.
 
 ## P6 Public8288 proposer timing
 
-- [ ] Bound wall-clock resampling across genesis, forward steps and rollbacks.
-- [ ] Run locked checks and capture strict publication results.
+- [x] Bound wall-clock resampling across genesis, forward steps and rollbacks.
+- [x] Run locked checks and capture strict publication results.

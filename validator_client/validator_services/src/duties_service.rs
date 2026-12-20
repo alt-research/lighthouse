@@ -2051,29 +2051,33 @@ enum ProposerWake {
     Poll(Slot),
 }
 
-/// Timer deadlines are monotonic but the slot clock can move backwards. An early poll
-/// can spend the next slot boundary fetching duties for the previous slot. Sample once
-/// and keep the selected slot through dispatch. Skip stale slots after a long poll.
+// Public8288 alone uses the short-slot proposer loop. A monotonic timer for a
+// whole slot retains its old deadline across a forward CLOCK_REALTIME step.
+// Bound that stale sleep, including before genesis. Only the wall clock may
+// authorize dispatch. A step *into* a slot can already be late when observed.
+const PUBLIC_PROPOSER_RECHECK: Duration = Duration::from_millis(25);
+
 fn public_proposer_wake<T: SlotClock>(clock: &T, previous: Option<Slot>) -> ProposerWake {
+    let wait = |remaining: Duration| {
+        ProposerWake::Sleep(remaining.clamp(Duration::from_millis(1), PUBLIC_PROPOSER_RECHECK))
+    };
     let Some(now) = clock.now_duration() else {
-        return ProposerWake::Sleep(clock.slot_duration());
+        return wait(clock.slot_duration());
     };
     let Some(slot) = clock.slot_of(now) else {
-        return ProposerWake::Sleep(
-            clock
-                .genesis_duration()
-                .saturating_sub(now)
-                .max(Duration::from_millis(1)),
-        );
+        return wait(clock.genesis_duration().saturating_sub(now));
     };
+    // Keep the high-water mark through rollbacks. On a jump over several
+    // boundaries only the current slot is eligible, never the missed slots.
     if previous.is_none_or(|last| slot > last) {
         return ProposerWake::Poll(slot);
     }
-    let remaining = clock
-        .start_of(slot + 1)
-        .and_then(|start| start.checked_sub(now))
-        .unwrap_or_else(|| clock.slot_duration());
-    ProposerWake::Sleep(remaining.max(Duration::from_millis(1)))
+    wait(
+        clock
+            .start_of(slot + 1)
+            .and_then(|start| start.checked_sub(now))
+            .unwrap_or_else(|| clock.slot_duration()),
+    )
 }
 
 /// Download the proposer duties for the current epoch and store them in `duties_service.proposers`.
@@ -2521,6 +2525,70 @@ mod test {
     use super::*;
 
     #[test]
+    fn public_proposer_rebases_sleep_after_forward_step() {
+        use ProposerWake::{Poll, Sleep};
+        let clock =
+            slot_clock::ManualSlotClock::new(Slot::new(0), Duration::ZERO, Duration::from_secs(4));
+        clock.set_slot(380);
+        let last = Some(Slot::new(380));
+        clock.advance_time(Duration::from_micros(1_794_975));
+        assert_eq!(
+            public_proposer_wake(&clock, last),
+            Sleep(PUBLIC_PROPOSER_RECHECK)
+        );
+        // P5 slot 381. The original monotonic timer would have been 489.751 ms late.
+        clock.advance_time(Duration::from_micros(489_751));
+        loop {
+            match public_proposer_wake(&clock, last) {
+                Sleep(wait) => {
+                    assert!(!wait.is_zero() && wait <= Duration::from_millis(25));
+                    clock.advance_time(wait);
+                }
+                Poll(slot) => {
+                    assert_eq!(slot, Slot::new(381));
+                    assert_eq!(clock.now_duration(), Some(Duration::from_secs(1524)));
+                    break;
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn public_proposer_crossing_genesis_and_late_step_preserves_actual_slot_age() {
+        use ProposerWake::{Poll, Sleep};
+        let genesis = Duration::from_secs(30);
+        let clock = slot_clock::ManualSlotClock::new(Slot::new(0), genesis, Duration::from_secs(4));
+        clock.set_current_time(Duration::ZERO);
+        assert_eq!(
+            public_proposer_wake(&clock, None),
+            Sleep(PUBLIC_PROPOSER_RECHECK)
+        );
+        clock.set_current_time(genesis);
+        assert_eq!(public_proposer_wake(&clock, None), Poll(Slot::new(0)));
+        clock.set_slot(1180);
+        clock.advance_time(Duration::from_micros(3_906_242));
+        let previous = Some(Slot::new(1180));
+        assert_eq!(
+            public_proposer_wake(&clock, previous),
+            Sleep(PUBLIC_PROPOSER_RECHECK)
+        );
+        clock.advance_time(Duration::from_micros(585_872));
+        let slot = Slot::new(1181);
+        assert_eq!(public_proposer_wake(&clock, previous), Poll(slot));
+        assert_eq!(
+            clock
+                .now_duration()
+                .unwrap()
+                .checked_sub(clock.start_of(slot).unwrap()),
+            Some(Duration::from_micros(492_114))
+        );
+        assert_eq!(
+            public_proposer_wake(&clock, Some(slot)),
+            Sleep(PUBLIC_PROPOSER_RECHECK)
+        );
+    }
+
+    #[test]
     fn public_proposer_rechecks_early_timer_and_does_not_replay_after_rollback() {
         use ProposerWake::{Poll, Sleep};
         let clock =
@@ -2538,12 +2606,12 @@ mod test {
         clock.set_slot(358);
         assert_eq!(
             public_proposer_wake(&clock, last),
-            Sleep(Duration::from_secs(4))
+            Sleep(PUBLIC_PROPOSER_RECHECK)
         );
         clock.set_slot(359);
         assert_eq!(
             public_proposer_wake(&clock, last),
-            Sleep(Duration::from_secs(4))
+            Sleep(PUBLIC_PROPOSER_RECHECK)
         );
         clock.set_slot(362);
         assert_eq!(public_proposer_wake(&clock, last), Poll(Slot::new(362)));
